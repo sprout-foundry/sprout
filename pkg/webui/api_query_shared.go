@@ -34,10 +34,12 @@ import (
 // branching on the URL inside the goroutine, which keeps the control
 // flow linear and the log line accurate.
 type chatQueryOptions struct {
-	Provider           string
-	Model              string
-	ProjectFolder      string
-	SystemPrompt       string
+	Provider      string
+	Model         string
+	ProjectFolder string
+	SystemPrompt  string
+	// Tools limits this query to the named tools; empty is no limit.
+	Tools              []string
 	AllowSlashCommands bool
 	// EchoQueryInAccept controls whether the 202 Accepted response body
 	// includes the submitted query text. /api/query historically echoes
@@ -307,6 +309,17 @@ func (ws *ReactWebServer) runChatQuery(
 		clientAgent.SetSystemPrompt(opts.SystemPrompt)
 	}
 
+	var queryTools []string
+	if len(opts.Tools) > 0 {
+		queryTools = clientAgent.SetQueryTools(opts.Tools)
+		if len(queryTools) == 0 {
+			ws.rollbackActiveQuery(clientID, chatID)
+			writeJSONErr(w, http.StatusBadRequest, "no_known_tools",
+				"None of the named tools exist in this build")
+			return
+		}
+	}
+
 	// Shared-agent guard: in shared mode the CLI and WebUI share one Agent.
 	// If the CLI is mid-query, reject immediately so the user gets a clear
 	// "busy" message instead of a 500 or silent timeout.
@@ -355,6 +368,9 @@ func (ws *ReactWebServer) runChatQuery(
 	// leaking the activeQueries counter (which gates future requests).
 	go func() {
 		defer func() {
+			if queryTools != nil {
+				clientAgent.SetQueryTools(nil)
+			}
 			if recovered := recover(); recovered != nil {
 				ws.log().Error("panic in query goroutine",
 					slog.String("handler", logTag),
@@ -505,6 +521,9 @@ func (ws *ReactWebServer) runChatQuery(
 	// submitted query text; /api/proxy/chat does not.
 	if opts.EchoQueryInAccept {
 		resp["query"] = query
+	}
+	if queryTools != nil {
+		resp["tools"] = queryTools
 	}
 	writeJSON(w, http.StatusAccepted, resp)
 }

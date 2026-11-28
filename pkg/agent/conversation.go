@@ -141,6 +141,10 @@ func (a *Agent) getOptimizedToolDefinitions(messages []api.Message) []api.Tool {
 		tools = filterToolsByName(tools, allowed)
 	}
 
+	if querySet := queryToolAllowSet(a); querySet != nil {
+		tools = filterToolsByName(tools, querySet)
+	}
+
 	return tools
 }
 

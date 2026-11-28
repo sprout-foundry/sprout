@@ -53,10 +53,11 @@ func withWeekday(s, weekday, month, day, year string, today time.Time) string {
 		date = date.AddDate(1, 0, 0)
 	}
 	// A past date whose weekday is wrong most likely has the wrong year: the
-	// weekday is the person's. Its next occurrence takes that year; with
-	// none in the coming year, the text stays as written.
+	// weekday is the person's. Its next occurrence takes that year; with no
+	// matching year in the next 11 years (the longest stretch of years in
+	// which a month-day keeps a given weekday), the text stays as written.
 	if year != "" && date.Before(start) && !sameWeekday(date, weekday) {
-		for next := today.Year(); next <= today.Year()+1; next++ {
+		for next := today.Year(); next <= today.Year()+11; next++ {
 			c := time.Date(next, mon, d, 12, 0, 0, 0, time.UTC)
 			if c.Day() == d && !c.Before(start) && sameWeekday(c, weekday) {
 				return s[:len(s)-len(year)] + strconv.Itoa(next)

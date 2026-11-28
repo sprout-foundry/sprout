@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"strings"
+
 	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 )
 
@@ -13,7 +15,11 @@ func (a *Agent) SetQueryTools(names []string) []string {
 	var known []string
 	set := make(map[string]struct{}, len(names))
 	for name := range makeAllowedToolSet(names) {
-		if _, ok := reg.Lookup(name); !ok {
+		if prefix, ok := strings.CutSuffix(name, "*"); ok {
+			if !registryHasPrefix(reg.Names(), prefix) {
+				continue
+			}
+		} else if _, ok := reg.Lookup(name); !ok {
 			continue
 		}
 		set[name] = struct{}{}
@@ -37,4 +43,15 @@ func queryToolAllowSet(a *Agent) map[string]struct{} {
 	a.queryToolsMu.RLock()
 	defer a.queryToolsMu.RUnlock()
 	return a.queryTools
+}
+
+// registryHasPrefix reports whether a registered tool's name starts with
+// prefix, so a pattern such as "mcp_*" is kept when it admits something.
+func registryHasPrefix(names []string, prefix string) bool {
+	for _, n := range names {
+		if strings.HasPrefix(n, prefix) {
+			return true
+		}
+	}
+	return false
 }

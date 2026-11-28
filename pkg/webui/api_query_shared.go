@@ -309,17 +309,6 @@ func (ws *ReactWebServer) runChatQuery(
 		clientAgent.SetSystemPrompt(opts.SystemPrompt)
 	}
 
-	var queryTools []string
-	if len(opts.Tools) > 0 {
-		queryTools = clientAgent.SetQueryTools(opts.Tools)
-		if len(queryTools) == 0 {
-			ws.rollbackActiveQuery(clientID, chatID)
-			writeJSONErr(w, http.StatusBadRequest, "no_known_tools",
-				"None of the named tools exist in this build")
-			return
-		}
-	}
-
 	// Shared-agent guard: in shared mode the CLI and WebUI share one Agent.
 	// If the CLI is mid-query, reject immediately so the user gets a clear
 	// "busy" message instead of a 500 or silent timeout.
@@ -356,6 +345,19 @@ func (ws *ReactWebServer) runChatQuery(
 					"Command /"+headCmd+" is not safe to run from the WebUI. Use the CLI or the /api/command/execute safe surface.")
 				return
 			}
+		}
+	}
+
+	// The tool limit is set on the agent only once nothing else can refuse
+	// the request: in shared mode the agent is the CLI's too.
+	var queryTools []string
+	if len(opts.Tools) > 0 {
+		queryTools = clientAgent.SetQueryTools(opts.Tools)
+		if len(queryTools) == 0 {
+			ws.rollbackActiveQuery(clientID, chatID)
+			writeJSONErr(w, http.StatusBadRequest, "no_known_tools",
+				"None of the named tools exist in this build")
+			return
 		}
 	}
 

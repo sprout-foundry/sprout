@@ -42,3 +42,17 @@ func TestQueryTools_NoKnownNamesIsNoLimit(t *testing.T) {
 		t.Fatal("a list naming no tool this build has must not limit the agent")
 	}
 }
+
+func TestQueryTools_KeepAPatternThatAdmitsATool(t *testing.T) {
+	agent := newTestAgent(t)
+	defer agent.Shutdown()
+
+	known := agent.SetQueryTools([]string{"read_*", "zz_none_*"})
+	if len(known) != 1 || known[0] != "read_*" {
+		t.Fatalf("known %v, want the pattern that admits a tool", known)
+	}
+	names := seedToolNames(NewSeedToolRegistry(agent))
+	if !names["read_file"] || names["write_file"] {
+		t.Fatalf("registry %v, want read_ tools only", names)
+	}
+}

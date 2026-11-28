@@ -1721,7 +1721,7 @@ paths:
         - conversation/query
   /api/query:
     post:
-      description: Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text.
+      description: Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text. An optional `tools` list limits this query to the named tools; the 202 lists the ones this build has, and a list naming none of them is refused. A daemon that supports it lists `query_tools` in `/health`'s `features`.
       operationId: queryStart
       responses:
         "200":

@@ -59,8 +59,9 @@ func (ws *ReactWebServer) registerCoreRoutes(mux *http.ServeMux) {
 			// status`) tell which build a RUNNING daemon was started from
 			// versus what's now on disk — the core signal for the
 			// upgrade-restart flow.
-			"version": buildinfo.Version,
-			"commit":  buildinfo.Commit,
+			"version":  buildinfo.Version,
+			"commit":   buildinfo.Commit,
+			"features": daemonFeatures,
 		}
 		// Report whether an agent backend is available. In daemon mode
 		// (ws.agent == nil) agents are created per-client, so "available"

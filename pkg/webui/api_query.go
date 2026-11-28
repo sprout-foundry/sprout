@@ -294,15 +294,21 @@ func (ws *ReactWebServer) tryLookupChatSession(clientID, chatID string) *chatSes
 	return nil
 }
 
+// daemonFeatures names what this daemon's API supports, listed on /health so
+// a host can refuse to rely on a field an older daemon would ignore.
+// "query_tools": POST /api/query honors tools.
+var daemonFeatures = []string{"query_tools"}
+
 // queryRequest is the request body for POST /api/query. It mirrors the
 // QueryRequest schema documented in docs/api/openapi.base.yaml.
 type queryRequest struct {
-	Query         string `json:"query"`
-	ChatID        string `json:"chat_id,omitempty"`
-	Provider      string `json:"provider,omitempty"`
-	Model         string `json:"model,omitempty"`
-	ProjectFolder string `json:"project_folder,omitempty"`
-	SystemPrompt  string `json:"system_prompt,omitempty"`
+	Query         string   `json:"query"`
+	ChatID        string   `json:"chat_id,omitempty"`
+	Provider      string   `json:"provider,omitempty"`
+	Model         string   `json:"model,omitempty"`
+	ProjectFolder string   `json:"project_folder,omitempty"`
+	SystemPrompt  string   `json:"system_prompt,omitempty"`
+	Tools         []string `json:"tools,omitempty"`
 }
 
 // buildAPIQuery is the shared backend for POST /api/query. It validates the
@@ -334,6 +340,7 @@ func (ws *ReactWebServer) buildAPIQuery(w http.ResponseWriter, r *http.Request, 
 		Model:              q.Model,
 		ProjectFolder:      q.ProjectFolder,
 		SystemPrompt:       q.SystemPrompt,
+		Tools:              q.Tools,
 		AllowSlashCommands: true,
 		EchoQueryInAccept:  true,
 		LogTag:             "handleAPIQuery",

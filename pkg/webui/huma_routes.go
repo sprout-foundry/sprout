@@ -45,7 +45,7 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodPost,
 		Path:        "/api/query",
 		Summary:     "Start a query in a chat session.",
-		Description: "Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text.",
+		Description: "Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text. An optional `tools` list limits this query to the named tools; the 202 lists the ones this build has, and a list naming none of them is refused. A daemon that supports it lists `query_tools` in `/health`'s `features`.",
 		Tags:        []string{"conversation/query"},
 	}, ws.queryHumaHandler)
 

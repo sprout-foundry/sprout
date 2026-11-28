@@ -443,8 +443,9 @@ type Agent struct {
 	hostPersonasMu sync.RWMutex
 	hostPersonas   map[string]configuration.SubagentType
 
-	// allowedTools restricts which tools this agent may use. When non-nil, only tools whose names (lowercased) are keys can be invoked.
-	allowedTools map[string]bool
+	// queryTools limits the running query to these tools; nil is no limit.
+	queryToolsMu sync.RWMutex
+	queryTools   map[string]struct{}
 
 	// clarificationManager handles clarification requests from a subagent back to the parent/user.
 	// Shared by reference from the parent agent when spawned as a subagent; nil on root agents.

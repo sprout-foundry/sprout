@@ -1,7 +1,7 @@
 {
   "cerebras": {
     "source": "https://www.cerebras.ai/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "qwen-3.8-27b",
@@ -17,7 +17,7 @@
   },
   "chutes": {
     "source": "https://llm.chutes.ai/v1/models",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "Nemotron-3-Nano-Omni-30B-TEE",
@@ -167,7 +167,7 @@
   },
   "deepinfra": {
     "source": "https://api.deepinfra.com/v1/models",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "ByteDance/Seed-1.8",
@@ -743,12 +743,18 @@
         "input_per_mtok": 0.075,
         "output_per_mtok": 0.3,
         "cached_per_mtok": 0.015
+      },
+      {
+        "id": "inclusionAI/LingSante-3.1-air-VL",
+        "input_per_mtok": 0.06,
+        "output_per_mtok": 0.18,
+        "cached_per_mtok": 0.012
       }
     ]
   },
   "deepseek": {
     "source": "https://api-docs.deepseek.com/quick_start/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "deepseek-v4-flash",
@@ -808,7 +814,7 @@
   },
   "minimax": {
     "source": "https://platform.minimax.io/docs/guides/pricing-paygo",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "MiniMax-M2",
@@ -886,7 +892,7 @@
   },
   "mistral": {
     "source": "https://docs.mistral.ai/inference/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "mistral-large-latest",
@@ -1020,7 +1026,7 @@
   },
   "ollama-cloud": {
     "source": "https://ollama.com/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "deepseek-v4-flash",
@@ -1232,7 +1238,7 @@
   },
   "openai": {
     "source": "https://platform.openai.com/docs/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "gpt-5",
@@ -1824,7 +1830,7 @@
   },
   "openrouter": {
     "source": "https://openrouter.ai/api/v1/models",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "ai21/jamba-large-1.7",
@@ -2093,8 +2099,8 @@
       },
       {
         "id": "deepseek/deepseek-r1-0528",
-        "input_per_mtok": 0.571,
-        "output_per_mtok": 2.286
+        "input_per_mtok": 0.5,
+        "output_per_mtok": 2.18
       },
       {
         "id": "deepseek/deepseek-r1-distill-llama-70b",
@@ -2126,14 +2132,14 @@
       {
         "id": "deepseek/deepseek-v4-flash-0731",
         "input_per_mtok": 0.0456,
-        "output_per_mtok": 0.3,
+        "output_per_mtok": 0.27,
         "cached_per_mtok": 0.035
       },
       {
         "id": "deepseek/deepseek-v4-pro",
-        "input_per_mtok": 0.69296,
-        "output_per_mtok": 1.551,
-        "cached_per_mtok": 0.21
+        "input_per_mtok": 0.89,
+        "output_per_mtok": 1.5069,
+        "cached_per_mtok": 0.2
       },
       {
         "id": "google/gemini-2.5-flash",
@@ -2274,9 +2280,9 @@
       },
       {
         "id": "google/gemma-4-26b-a4b-it",
-        "input_per_mtok": 0.0765,
-        "output_per_mtok": 0.255,
-        "cached_per_mtok": 0.0425
+        "input_per_mtok": 0.0675,
+        "output_per_mtok": 0.225,
+        "cached_per_mtok": 0.0375
       },
       {
         "id": "google/gemma-4-26b-a4b-it:free",
@@ -2402,9 +2408,9 @@
       },
       {
         "id": "meta-llama/llama-3.3-70b-instruct",
-        "input_per_mtok": 0.71,
-        "output_per_mtok": 0.71,
-        "cached_per_mtok": 0.71
+        "input_per_mtok": 0.59,
+        "output_per_mtok": 0.79,
+        "cached_per_mtok": 0.295
       },
       {
         "id": "meta-llama/llama-4-maverick",
@@ -2603,9 +2609,8 @@
       },
       {
         "id": "moonshotai/kimi-k2.5",
-        "input_per_mtok": 0.5,
-        "output_per_mtok": 2.5,
-        "cached_per_mtok": 0.15
+        "input_per_mtok": 0.6,
+        "output_per_mtok": 3
       },
       {
         "id": "moonshotai/kimi-k2.6",
@@ -3341,8 +3346,9 @@
       },
       {
         "id": "qwen/qwen3.5-9b",
-        "input_per_mtok": 0.1,
-        "output_per_mtok": 0.25
+        "input_per_mtok": 0.085,
+        "output_per_mtok": 0.125,
+        "cached_per_mtok": 0.0765
       },
       {
         "id": "qwen/qwen3.5-flash-02-23",
@@ -3626,9 +3632,9 @@
       },
       {
         "id": "z-ai/glm-5.2",
-        "input_per_mtok": 0.62,
-        "output_per_mtok": 2.42,
-        "cached_per_mtok": 0.14
+        "input_per_mtok": 0.007,
+        "output_per_mtok": 6.8,
+        "cached_per_mtok": 0.006
       },
       {
         "id": "z-ai/glm-5.3",
@@ -3680,9 +3686,9 @@
       },
       {
         "id": "~moonshotai/kimi-latest",
-        "input_per_mtok": 0.1824,
-        "output_per_mtok": 11.0055,
-        "cached_per_mtok": 0.18
+        "input_per_mtok": 0.1453,
+        "output_per_mtok": 12.2894,
+        "cached_per_mtok": 0.14
       },
       {
         "id": "~openai/gpt-latest",
@@ -4083,8 +4089,8 @@
       },
       {
         "id": "meta/muse-glimmer-30b",
-        "input_per_mtok": 0.35,
-        "output_per_mtok": 1.5,
+        "input_per_mtok": 0.3,
+        "output_per_mtok": 1.2,
         "cached_per_mtok": 0.04
       },
       {
@@ -4111,9 +4117,9 @@
       },
       {
         "id": "nvidia/nemotron-3.5-lightning",
-        "input_per_mtok": 0.07,
+        "input_per_mtok": 0.05,
         "output_per_mtok": 0.2,
-        "cached_per_mtok": 0.04
+        "cached_per_mtok": 0.01
       },
       {
         "id": "nvidia/nemotron-3.5-lightning:free",
@@ -4127,9 +4133,9 @@
       },
       {
         "id": "deepseek/deepseek-v4-pro-0813",
-        "input_per_mtok": 0.111,
-        "output_per_mtok": 4.44,
-        "cached_per_mtok": 0.097
+        "input_per_mtok": 0.0999,
+        "output_per_mtok": 5,
+        "cached_per_mtok": 0.0999
       },
       {
         "id": "qwen/qwen3.8-2.4t-a95b",
@@ -4162,9 +4168,9 @@
       },
       {
         "id": "qwen/qwen3.8-27b",
-        "input_per_mtok": 0.035,
-        "output_per_mtok": 1.5,
-        "cached_per_mtok": 0.0175
+        "input_per_mtok": 0.06,
+        "output_per_mtok": 1.96,
+        "cached_per_mtok": 0.059
       },
       {
         "id": "z-ai/glm-5.2:free",
@@ -4173,9 +4179,9 @@
       },
       {
         "id": "deepseek/deepseek-v4-flash-vision-exp",
-        "input_per_mtok": 0.44,
-        "output_per_mtok": 1.32,
-        "cached_per_mtok": 0.028
+        "input_per_mtok": 0.2156,
+        "output_per_mtok": 0.6468,
+        "cached_per_mtok": 0.00686
       },
       {
         "id": "meta/muse-spark-1.2-contributor",
@@ -4253,9 +4259,9 @@
       },
       {
         "id": "z-ai/glm-5.3-flash",
-        "input_per_mtok": 0.12,
-        "output_per_mtok": 0.38,
-        "cached_per_mtok": 0.02
+        "input_per_mtok": 0.15,
+        "output_per_mtok": 0.5,
+        "cached_per_mtok": 0.03
       },
       {
         "id": "deepseek/deepseek-v4-flash-0731:batch",
@@ -4496,9 +4502,9 @@
       },
       {
         "id": "deepseek/deepseek-v4.1-flash",
-        "input_per_mtok": 0.0507,
-        "output_per_mtok": 0.2028,
-        "cached_per_mtok": 0.001014
+        "input_per_mtok": 0.051,
+        "output_per_mtok": 0.567,
+        "cached_per_mtok": 0.018
       },
       {
         "id": "inclusionai/ling-3.0-flash-vl",
@@ -4922,7 +4928,7 @@
       {
         "id": "nvidia/nemotron-3.5-super-vl",
         "input_per_mtok": 0.15,
-        "output_per_mtok": 0.47,
+        "output_per_mtok": 0.45,
         "cached_per_mtok": 0.02
       },
       {
@@ -4949,9 +4955,9 @@
       },
       {
         "id": "reflection/beam-1.0-501b-a23b",
-        "input_per_mtok": 0.25,
+        "input_per_mtok": 0.3,
         "output_per_mtok": 1,
-        "cached_per_mtok": 0.05
+        "cached_per_mtok": 0.04
       },
       {
         "id": "xingchen-agi/xing4.0-29b-a4b:free",
@@ -5217,8 +5223,8 @@
       },
       {
         "id": "thinkingmachines/inkling-2-small",
-        "input_per_mtok": 0.3,
-        "output_per_mtok": 1,
+        "input_per_mtok": 0.15,
+        "output_per_mtok": 0.5,
         "cached_per_mtok": 0.03
       },
       {
@@ -5311,9 +5317,9 @@
       },
       {
         "id": "thinkingmachines/inkling-2-mini",
-        "input_per_mtok": 0.075,
-        "output_per_mtok": 0.3,
-        "cached_per_mtok": 0.015
+        "input_per_mtok": 0.06,
+        "output_per_mtok": 0.24,
+        "cached_per_mtok": 0.012
       },
       {
         "id": "tngtech/deepseek-r1t2-chimera",
@@ -5338,12 +5344,24 @@
         "input_per_mtok": 0.5,
         "output_per_mtok": 1,
         "cached_per_mtok": 0.05
+      },
+      {
+        "id": "inclusionai/ling-3.2-flash",
+        "input_per_mtok": 0.3,
+        "output_per_mtok": 0.9,
+        "cached_per_mtok": 0.06
+      },
+      {
+        "id": "inclusionai/lingsante-3.1-air-vl",
+        "input_per_mtok": 0.06,
+        "output_per_mtok": 0.18,
+        "cached_per_mtok": 0.012
       }
     ]
   },
   "zai": {
     "source": "https://docs.z.ai/guides/overview/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "glm-4.5v",
@@ -5479,7 +5497,7 @@
   },
   "zai-coding": {
     "source": "https://docs.z.ai/guides/overview/pricing",
-    "last_verified": "2026-11-25",
+    "last_verified": "2026-11-28",
     "models": [
       {
         "id": "glm-4.5",

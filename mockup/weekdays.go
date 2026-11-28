@@ -48,8 +48,19 @@ func withWeekday(s, weekday, month, day, year string, today time.Time) string {
 	if date.Day() != d {
 		return s
 	}
-	if year == "" && date.Before(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)) {
+	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	if year == "" && date.Before(start) {
 		date = date.AddDate(1, 0, 0)
+	}
+	// A past date whose weekday is wrong most likely has the wrong year: the
+	// weekday is the person's, so the next year it falls on is kept.
+	if year != "" && date.Before(start) && !sameWeekday(date, weekday) {
+		for next := today.Year(); next <= today.Year()+6; next++ {
+			c := time.Date(next, mon, d, 12, 0, 0, 0, time.UTC)
+			if c.Day() == d && !c.Before(start) && sameWeekday(c, weekday) {
+				return s[:len(s)-len(year)] + strconv.Itoa(next)
+			}
+		}
 	}
 	right := date.Weekday().String()
 	if len(weekday) < 6 {
@@ -62,6 +73,10 @@ func withWeekday(s, weekday, month, day, year string, today time.Time) string {
 		right = strings.ToLower(right)
 	}
 	return right + s[len(weekday):]
+}
+
+func sameWeekday(date time.Time, weekday string) bool {
+	return strings.HasPrefix(strings.ToLower(date.Weekday().String()), strings.ToLower(weekday[:3]))
 }
 
 func monthNumber(name string) time.Month {

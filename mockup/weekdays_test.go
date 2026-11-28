@@ -19,6 +19,9 @@ func TestFixWeekdays(t *testing.T) {
 		"Meet on Monday at 7pm":             "Meet on Monday at 7pm",
 		"Saturday, 31 February 2027":        "Saturday, 31 February 2027",
 		"<p>Sunday, the 3rd of January</p>": "<p>Sunday, the 3rd of January</p>",
+		"Saturday 13 March 2026":            "Saturday 13 March 2027",
+		"Saturday, March 13, 2026":          "Saturday, March 13, 2027",
+		"Thursday 13 March 2025":            "Thursday 13 March 2025",
 	}
 	for in, want := range cases {
 		if got := fixWeekdays(in, today); got != want {

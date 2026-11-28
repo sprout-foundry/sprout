@@ -136,5 +136,5 @@ require (
 )
 
 // The mockup module lives in this repository (./mockup) and is released
-// on its own as mockup/v*, for the platform to draw with the same engine.
+// with every vX.Y.Z as mockup/vX.Y.Z, for the platform to draw with the same engine.
 replace github.com/sprout-foundry/sprout/mockup => ./mockup

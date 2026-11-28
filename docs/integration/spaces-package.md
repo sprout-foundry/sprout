@@ -921,19 +921,23 @@ at neither path sets `wasmBase`.
 
 ## Publishing (maintainers)
 
-Publishing runs in GitHub Actions on a version tag that matches
-`packages/spaces/package.json`:
+Sprout has one release tag, `vX.Y.Z`. Pushing it releases everything at
+that one version:
 
 ```bash
-git tag spaces-v1.0.0 -m "spaces v1.0.0"
-git push origin spaces-v1.0.0
+git tag v0.42.0 -m "v0.42.0"
+git push origin v0.42.0
 ```
 
-`.github/workflows/publish-spaces.yml` builds the package in production
-mode, validates the artifact (`docs/__tests__/spaces-package.test.js`)
-and publishes it. `@sprout-foundry/design` publishes the same way from
-`.github/workflows/publish-design.yml` on `design-v*` tags. A published
-version can never be overwritten; bump the version for every release.
+`.github/workflows/release.yml` builds and releases the binaries, then
+runs `.github/workflows/publish-spaces.yml` and
+`.github/workflows/publish-design.yml` at the same version: the spaces
+package is built in production mode, validated
+(`docs/__tests__/spaces-package.test.js`), published and attached to the
+`vX.Y.Z` release with `spaces-SHA256SUMS`; the design package is published.
+It also tags the mockup Go module `mockup/vX.Y.Z` on the same commit. A
+published version can never be overwritten, so every release is a new
+version.
 
 After a package's first publish, in its GitHub package settings: set the
 visibility to public, and under "Manage Actions access" give each host

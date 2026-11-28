@@ -647,7 +647,21 @@ jobs:
       with:
         fetch-depth: 0
     - name: Tag and push
+      # A re-run of the Release workflow (e.g. after a publish failure) must
+      # not fail on a tag that already exists; skip a tag that already points
+      # at the release commit, and refuse to move one that points elsewhere.
       run: |
         git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-        git tag "mockup/${GITHUB_REF_NAME}" "${GITHUB_REF_NAME}^{commit}"
+        git fetch origin "refs/tags/mockup/${GITHUB_REF_NAME}:refs/tags/mockup/${GITHUB_REF_NAME}" 2>/dev/null || true
+        TARGET="${GITHUB_REF_NAME}^{commit}"
+        if git rev-parse -q --verify "refs/tags/mockup/${GITHUB_REF_NAME}" >/dev/null; then
+          EXISTING="$(git rev-parse "refs/tags/mockup/${GITHUB_REF_NAME}^{commit}")"
+          if [ "$EXISTING" = "$TARGET" ]; then
+            echo "mockup/${GITHUB_REF_NAME} already points at $TARGET; skipping"
+            exit 0
+          fi
+          echo "::error::mockup/${GITHUB_REF_NAME} already points at $EXISTING, expected $TARGET"
+          exit 1
+        fi
+        git tag "mockup/${GITHUB_REF_NAME}" "$TARGET"
         git push origin "mockup/${GITHUB_REF_NAME}"

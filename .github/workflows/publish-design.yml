@@ -35,9 +35,19 @@ jobs:
           scope: '@sprout-foundry'
 
       - name: Publish to GitHub Packages
-        working-directory: packages/design
         run: |
           npm pkg set version="${{ inputs.version }}"
-          npm publish
+          npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/design
+          node -e "
+            const fs = require('fs');
+            const v = process.env.RELEASE_VERSION;
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            lock.version = v;
+            if (lock.packages && lock.packages['']) lock.packages[''].version = v;
+            if (lock.packages && lock.packages['packages/design']) lock.packages['packages/design'].version = v;
+            fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+          "
+          npm publish ./packages/design
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}

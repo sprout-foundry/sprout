@@ -38,8 +38,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Set the package version
-        run: npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/spaces
+      - name: Set the package, root and lockfile version
+        # The release-tag flow publishes at inputs.version, and the build
+        # artifact is validated against a root/spaces/lockfile lockstep —
+        # bumping only the workspace leaves the other two stale, so the
+        # validation step fails on every release after the first.
+        run: |
+          npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/spaces
+          npm pkg set version="${{ inputs.version }}"
+          node -e "
+            const fs = require('fs');
+            const v = process.env.RELEASE_VERSION;
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            lock.version = v;
+            if (lock.packages && lock.packages['']) lock.packages[''].version = v;
+            if (lock.packages && lock.packages['packages/spaces']) lock.packages['packages/spaces'].version = v;
+            fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+          "
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
 
       - name: Build the packages the spaces package depends on
         run: |

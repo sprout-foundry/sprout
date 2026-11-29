@@ -39,6 +39,9 @@ var compositionsFile []byte
 //go:embed kits/surfaces.json
 var surfacesFile []byte
 
+//go:embed kits/options.json
+var optionsFile []byte
+
 //go:embed fonts/fonts.json fonts/*.woff2 fonts/LICENSE
 var fontsFS embed.FS
 
@@ -79,6 +82,20 @@ type Surface struct {
 	About string `json:"about"`
 }
 
+// Option is a page-wide choice named on <html> (data-<attr>): the nav, the
+// footer, section edges, the frame, heading case, the body face.
+type Option struct {
+	Attr   string        `json:"attr"`
+	About  string        `json:"about"`
+	Values []OptionValue `json:"values"`
+}
+
+// OptionValue is one value of an option.
+type OptionValue struct {
+	ID    string `json:"id"`
+	About string `json:"about"`
+}
+
 // Font is a heading face a page may name (data-font), embedded when used.
 type Font struct {
 	ID       string `json:"id"`
@@ -99,6 +116,8 @@ var (
 	compBy     map[string]Composition
 	surfaces   []Surface
 	surfaceBy  map[string]Surface
+	options    []Option
+	optionBy   map[string]map[string]bool
 	fonts      []Font
 	fontBy     map[string]Font
 	fontFiles  map[string][]byte
@@ -115,6 +134,7 @@ func init() {
 	mustJSON(kitsFile, &kits)
 	mustJSON(compositionsFile, &comps)
 	mustJSON(surfacesFile, &surfaces)
+	mustJSON(optionsFile, &options)
 	raw, err := fontsFS.ReadFile("fonts/fonts.json")
 	if err != nil {
 		panic(fmt.Sprintf("mockupkit: %v", err))
@@ -145,6 +165,13 @@ func reindex() {
 	surfaceBy = make(map[string]Surface, len(surfaces))
 	for _, t := range surfaces {
 		surfaceBy[t.ID] = t
+	}
+	optionBy = make(map[string]map[string]bool, len(options))
+	for _, o := range options {
+		optionBy[o.Attr] = map[string]bool{}
+		for _, v := range o.Values {
+			optionBy[o.Attr][v.ID] = true
+		}
 	}
 	fontBy = make(map[string]Font, len(fonts))
 	for _, f := range fonts {
@@ -255,6 +282,29 @@ func Fonts() []Font {
 	return out
 }
 
+// OptionValues are the values of one page option, or nil for none.
+func OptionValues(attr string) []string {
+	for _, o := range options {
+		if o.Attr == attr {
+			ids := make([]string, len(o.Values))
+			for i, v := range o.Values {
+				ids[i] = v.ID
+			}
+			return ids
+		}
+	}
+	return nil
+}
+
+// OptionAttrs are the page options' attributes, in catalog order.
+func OptionAttrs() []string {
+	attrs := make([]string, len(options))
+	for i, o := range options {
+		attrs[i] = o.Attr
+	}
+	return attrs
+}
+
 // SurfaceIDs are the textures a page or section may name.
 func SurfaceIDs() []string {
 	ids := make([]string, len(surfaces))
@@ -302,12 +352,14 @@ const (
 )
 
 var (
-	htmlTagRe    = regexp.MustCompile(`(?is)<html\b[^>]*>`)
-	choiceAttrRe = regexp.MustCompile(`(?i)\sdata-(?:kit|palette|composition|font|surface)\s*=\s*(?:"[^"]*"|'[^']*')`)
-	attrRe       = regexp.MustCompile(`(?i)\bdata-(kit|palette|composition|font|surface)\s*=\s*["']([^"']*)["']`)
-	bodyOpenRe   = regexp.MustCompile(`(?is)<body\b[^>]*>`)
-	iconRefRe    = regexp.MustCompile(`#i-([a-z0-9-]+)`)
-	blockRe      = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(blockStart) + `.*?` + regexp.QuoteMeta(blockEnd))
+	htmlTagRe      = regexp.MustCompile(`(?is)<html\b[^>]*>`)
+	choiceAttrRe   = regexp.MustCompile(`(?i)\sdata-(?:kit|palette|composition|font|surface)\s*=\s*(?:"[^"]*"|'[^']*')`)
+	anyAttrSpaceRe = regexp.MustCompile(`(?i)\sdata-([a-z-]+)\s*=\s*(?:"[^"]*"|'[^']*')`)
+	anyAttrRe      = regexp.MustCompile(`(?i)\bdata-([a-z-]+)\s*=\s*["']([^"']*)["']`)
+	attrRe         = regexp.MustCompile(`(?i)\bdata-(kit|palette|composition|font|surface)\s*=\s*["']([^"']*)["']`)
+	bodyOpenRe     = regexp.MustCompile(`(?is)<body\b[^>]*>`)
+	iconRefRe      = regexp.MustCompile(`#i-([a-z0-9-]+)`)
+	blockRe        = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(blockStart) + `.*?` + regexp.QuoteMeta(blockEnd))
 )
 
 // Choice is the kit, palette, first-screen composition and heading font a
@@ -319,6 +371,9 @@ type Choice struct {
 	Composition, Font string
 	// Surface is the page's texture, empty for a plain page.
 	Surface string
+	// Options are the page-wide choices it names (data-nav, data-edge, …),
+	// by attribute; a choice left out is the default.
+	Options map[string]string
 	// Look is the project's own look, for a document that names the
 	// project palette and carries one (look.go).
 	Look *Look
@@ -368,6 +423,17 @@ func ChoiceOf(doc string) Choice {
 			}
 		}
 	}
+	if tag := htmlTagRe.FindString(doc); tag != "" {
+		for _, m := range anyAttrRe.FindAllStringSubmatch(tag, -1) {
+			name, v := strings.ToLower(m[1]), strings.TrimSpace(strings.ToLower(m[2]))
+			if optionBy[name][v] {
+				if c.Options == nil {
+					c.Options = map[string]string{}
+				}
+				c.Options[name] = v
+			}
+		}
+	}
 	if !c.Uses && iconRefRe.MatchString(doc) {
 		c.Uses = true
 	}
@@ -399,6 +465,11 @@ func Block(c Choice, iconNames []string) string {
 	if hasFont {
 		vars["--font-head"] = fmt.Sprintf("%q,%s", font.Family, font.Fallback)
 	}
+	body, hasBody := fontBy[c.Options["body-font"]]
+	hasBody = hasBody && c.Look == nil
+	if hasBody {
+		vars["--font-body"] = fmt.Sprintf("%q,%s", body.Family, body.Fallback)
+	}
 	// The project's look goes over both: its colours, type and corners.
 	if c.Look != nil {
 		for k, v := range lookVars(*c.Look) {
@@ -417,6 +488,10 @@ func Block(c Choice, iconNames []string) string {
 	if hasFont {
 		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");font-display:swap}\n",
 			font.Family, base64.StdEncoding.EncodeToString(fontFiles[font.ID]))
+	}
+	if hasBody && !(hasFont && body.ID == font.ID) {
+		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");font-display:swap}\n",
+			body.Family, base64.StdEncoding.EncodeToString(fontFiles[body.ID]))
 	}
 	b.WriteString(baseCSS)
 	if strings.HasSuffix(c.Palette, "-dark") || (c.Look != nil && c.Look.Dark) {
@@ -469,6 +544,12 @@ func WithChoice(doc string, c Choice) string {
 		closing = ">"
 	}
 	tag = choiceAttrRe.ReplaceAllString(tag, "")
+	tag = anyAttrSpaceRe.ReplaceAllStringFunc(tag, func(a string) string {
+		if m := anyAttrSpaceRe.FindStringSubmatch(a); m != nil && optionBy[strings.ToLower(m[1])] != nil {
+			return ""
+		}
+		return a
+	})
 	var b strings.Builder
 	b.WriteString(tag)
 	add := func(name, value string) {
@@ -485,6 +566,9 @@ func WithChoice(doc string, c Choice) string {
 	add("composition", c.Composition)
 	add("font", c.Font)
 	add("surface", c.Surface)
+	for _, o := range options {
+		add(o.Attr, c.Options[o.Attr])
+	}
 	b.WriteString(closing)
 	return doc[:loc[0]] + b.String() + doc[loc[1]:]
 }
@@ -602,6 +686,14 @@ func catalog(shortlist []Palette) string {
 	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
 	for _, t := range surfaces {
 		fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
+	}
+	b.WriteString("\nPage options on <html>, each optional; use the ones that suit the idea:\n")
+	for _, o := range options {
+		vals := make([]string, len(o.Values))
+		for i, v := range o.Values {
+			vals[i] = v.ID + " (" + v.About + ")"
+		}
+		fmt.Fprintf(&b, "- data-%s: %s %s\n", o.Attr, o.About, strings.Join(vals, "; "))
 	}
 	b.WriteString("\nHeading fonts (data-font), embedded for you:\n")
 	for _, f := range fonts {

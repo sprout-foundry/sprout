@@ -27,6 +27,8 @@ type Fingerprint struct {
 	// textures and photo bands its sections use.
 	Surface  string
 	Sections []string
+	// Options are the page options it names, as "attr=value".
+	Options []string
 	// Parts are the kit classes the first screen is built from, sorted.
 	Parts []string
 }
@@ -38,7 +40,7 @@ var (
 	}
 	compositionRe = htmlAttr("composition")
 	fontRe        = htmlAttr("font")
-	sectionLookRe = regexp.MustCompile(`\b(?:tex-[a-z]+|section-photo)\b`)
+	sectionLookRe = regexp.MustCompile(`\b(?:tex-[a-z]+|section-photo|zigzag|gallery-grid|timeline|cta-band|contact|photo-(?:polaroid|offset|stack|mono|duotone)|sticker|mark-underline|mark-circle|display-outline|ticker|blob)\b`)
 )
 
 // Of fingerprints a document.
@@ -50,6 +52,10 @@ func Of(doc string) Fingerprint {
 		f.Font = firstGroup(fontRe, tag)
 	}
 	f.Surface = c.Surface
+	for attr, v := range c.Options {
+		f.Options = append(f.Options, attr+"="+v)
+	}
+	sort.Strings(f.Options)
 	seen := map[string]bool{}
 	for _, m := range sectionLookRe.FindAllString(kit.Strip(doc), -1) {
 		if !seen[m] {

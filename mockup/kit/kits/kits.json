@@ -19,7 +19,8 @@
    "type",
    "content",
    "centered",
-   "photo"
+   "photo",
+   "links"
   ],
   "surfaces": [
    "dots",
@@ -55,7 +56,9 @@
    "type",
    "art",
    "photo",
-   "split-photo"
+   "split-photo",
+   "invite",
+   "links"
   ],
   "surfaces": [
    "dots",
@@ -92,7 +95,9 @@
    "content",
    "art",
    "photo",
-   "journal"
+   "journal",
+   "gallery",
+   "invite"
   ],
   "surfaces": [
    "paper",
@@ -161,7 +166,9 @@
    "poster",
    "art",
    "photo",
-   "journal"
+   "journal",
+   "gallery",
+   "links"
   ],
   "surfaces": [
    "grain",
@@ -232,7 +239,9 @@
    "band",
    "art",
    "photo",
-   "journal"
+   "journal",
+   "gallery",
+   "links"
   ],
   "surfaces": [
    "paper",
@@ -254,7 +263,9 @@
    "band",
    "centered",
    "art",
-   "split-photo"
+   "split-photo",
+   "invite",
+   "links"
   ],
   "surfaces": [
    "dots",
@@ -290,7 +301,9 @@
    "art",
    "content",
    "photo",
-   "journal"
+   "journal",
+   "gallery",
+   "invite"
   ],
   "surfaces": [
    "grain",
@@ -327,7 +340,9 @@
    "centered",
    "type",
    "photo",
-   "split-photo"
+   "split-photo",
+   "gallery",
+   "invite"
   ],
   "surfaces": [
    "contour",
@@ -362,7 +377,8 @@
    "poster",
    "tiles",
    "content",
-   "photo"
+   "photo",
+   "gallery"
   ],
   "surfaces": [
    "halftone",
@@ -433,7 +449,9 @@
    "centered",
    "tiles",
    "product",
-   "photo"
+   "photo",
+   "invite",
+   "links"
   ],
   "surfaces": [
    "grain",

@@ -261,3 +261,27 @@ func TestSurfaces(t *testing.T) {
 		t.Fatal("the catalog does not list surfaces")
 	}
 }
+
+func TestPageOptions(t *testing.T) {
+	c := ChoiceOf(`<html data-kit="craft" data-nav="masthead" data-edge="wave" data-frame="nope" data-body-font="nunito" data-other="x"><body></body></html>`)
+	if c.Options["nav"] != "masthead" || c.Options["edge"] != "wave" || c.Options["body-font"] != "nunito" {
+		t.Fatalf("options = %v", c.Options)
+	}
+	if _, ok := c.Options["frame"]; ok {
+		t.Fatal("an unknown value is read as none")
+	}
+	doc := WithChoice(`<html data-nav="pill" data-other="x"><body></body></html>`, Choice{Kit: "craft", Options: map[string]string{"footer": "columns"}})
+	if strings.Contains(doc, `data-nav=`) || !strings.Contains(doc, `data-footer="columns"`) || !strings.Contains(doc, `data-other="x"`) {
+		t.Fatalf("WithChoice did not set exactly the options: %s", doc)
+	}
+	block := Block(Choice{Kit: "craft", Palette: DefaultPalette, Font: "fraunces", Options: map[string]string{"body-font": "nunito"}}, []string{})
+	if strings.Count(block, "@font-face") != 2 || !strings.Contains(block, `--font-body:"Nunito"`) {
+		t.Errorf("the body font is not embedded as the text face")
+	}
+	if same := Block(Choice{Kit: "craft", Palette: DefaultPalette, Font: "fraunces", Options: map[string]string{"body-font": "fraunces"}}, []string{}); strings.Count(same, "@font-face") != 1 {
+		t.Errorf("one face used for both was embedded twice")
+	}
+	if !strings.Contains(Catalog(), "data-edge") || len(OptionValues("nav")) == 0 {
+		t.Fatal("the catalog does not list the page options")
+	}
+}

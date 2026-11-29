@@ -76,7 +76,7 @@ p{margin:0 0 1em}
 .media .i{width:3.2rem;height:3.2rem;opacity:.85}
 /* A picture slot holding the person's picture (set by whoever shows the page) */
 .has-img{background:var(--img) center/cover no-repeat}
-.has-img>:not(.float-card):not(.media-caption){visibility:hidden}
+.has-img:not(.section-photo)>:not(.float-card):not(.media-caption){visibility:hidden}
 .media-wide{--ratio:16/9}.media-square{--ratio:1}.media-tall{--ratio:3/4}
 .media-caption{position:absolute;left:1rem;bottom:1rem;background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--text);padding:.35rem .7rem;border-radius:var(--radius-sm);font-size:.82rem}
 /* Icons (from the sprite: <svg class="i"><use href="#i-name"/></svg>) */
@@ -241,6 +241,30 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 .article figure{margin:2rem 0}
 .article figure .media{--ratio:16/9;border-radius:var(--radius-sm)}
 .article figcaption{font-size:.85rem;color:var(--muted);margin-top:.5rem}
+/* Surfaces: a texture under the page (data-surface on <html>) or one
+   section (tex-<id>). A mask tinted from the text colour, so it follows the
+   palette and turns light on dark and primary sections. */
+:root[data-surface="grain"],.tex-grain{--tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--tex-size:180px;--tex-alpha:22%}
+:root[data-surface="paper"],.tex-paper{--tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .5' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 -1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");--tex-size:260px;--tex-alpha:18%}
+:root[data-surface="dots"],.tex-dots{--tex:radial-gradient(circle,#000 1.1px,transparent 1.3px);--tex-size:18px 18px;--tex-alpha:16%}
+:root[data-surface="grid"],.tex-grid{--tex:linear-gradient(#000 1px,transparent 1px),linear-gradient(90deg,#000 1px,transparent 1px);--tex-size:32px 32px;--tex-alpha:7%}
+:root[data-surface="pinstripe"],.tex-pinstripe{--tex:repeating-linear-gradient(90deg,#000 0 1px,transparent 1px 12px);--tex-size:auto;--tex-alpha:6%}
+:root[data-surface="linen"],.tex-linen{--tex:repeating-linear-gradient(0deg,#000 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,#000 0 1px,transparent 1px 4px);--tex-size:auto;--tex-alpha:4%}
+:root[data-surface="contour"],.tex-contour{--tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M-20 80c90-40 160 30 250 0s170-60 300-10'/%3E%3Cpath d='M-20 130c90-40 170 40 260 5s160-55 290-5'/%3E%3Cpath d='M-20 185c100-35 160 45 250 15s170-50 300 0'/%3E%3Cpath d='M-20 245c80-30 150 50 240 20s180-45 310 5'/%3E%3Cpath d='M-20 310c90-25 170 45 260 15s160-40 290 10'/%3E%3Cpath d='M-20 375c100-30 160 40 250 10s170-50 300 0'/%3E%3Cpath d='M-20 440c90-40 160 30 250 0s170-60 300-10'/%3E%3Cpath d='M-20 500c90-40 170 40 260 5s160-55 290-5'/%3E%3Cellipse cx='370' cy='250' rx='60' ry='34'/%3E%3Cellipse cx='370' cy='250' rx='30' ry='15'/%3E%3C/svg%3E");--tex-size:520px;--tex-alpha:9%}
+:root[data-surface="halftone"],.tex-halftone{--tex:radial-gradient(circle,#000 32%,transparent 34%);--tex-size:16px 16px;--tex-alpha:7%}
+:root[data-surface="checker"],.tex-checker{--tex:conic-gradient(#000 25%,transparent 0 50%,#000 0 75%,transparent 0);--tex-size:44px 44px;--tex-alpha:4%}
+:root[data-surface]:not([data-surface="mesh"]) body::before,:is(.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,currentColor var(--tex-alpha),transparent);-webkit-mask:var(--tex) 0 0/var(--tex-size);mask:var(--tex) 0 0/var(--tex-size)}
+:root[data-surface]:not([data-surface="mesh"]) body::before{position:fixed}
+:is(.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-mesh){position:relative;isolation:isolate}
+:root[data-surface="mesh"] body,.tex-mesh{background:radial-gradient(60% 50% at 10% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(55% 45% at 95% 15%,color-mix(in srgb,var(--primary) 20%,transparent),transparent 70%),radial-gradient(70% 60% at 50% 110%,color-mix(in srgb,var(--primary) 14%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
+.tex-mesh{background-attachment:scroll}
+/* A section over a photo: the section is the picture slot (data-img), under
+   a scrim from the palette so its text stays readable */
+.section-photo{position:relative;isolation:isolate;background:radial-gradient(120% 90% at 20% 10%,color-mix(in srgb,var(--accent) 35%,var(--soft)) 0%,transparent 55%),var(--soft)}
+.section-photo.has-img{color:#fff}
+.section-photo.has-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--text) 55%,transparent),color-mix(in srgb,var(--text) 70%,transparent))}
+.section-photo.has-img :is(h1,h2,h3,h4,.display,.lead,.eyebrow,.kicker,.muted,p){color:#fff}
+.section-photo.has-img .card :is(h1,h2,h3,h4,p,.muted){color:var(--text)}
 /* Modifiers on <html>: density, corners, contrast and type scale */
 :root[data-density="airy"]{--section:7.5rem;--hero:8.5rem;--grid-gap:2.25rem}
 :root[data-density="compact"]{--section:3.5rem;--hero:4.5rem;--grid-gap:1rem;--card-pad:1.1rem}

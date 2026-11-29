@@ -230,3 +230,34 @@ func TestKitsAndFontsList(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaces(t *testing.T) {
+	known := map[string]bool{}
+	for _, id := range SurfaceIDs() {
+		known[id] = true
+	}
+	if len(known) == 0 {
+		t.Fatal("no surfaces")
+	}
+	for name, k := range kits {
+		for _, s := range k.Surfaces {
+			if !known[s] {
+				t.Errorf("kit %s names unknown surface %q", name, s)
+			}
+		}
+	}
+	c := ChoiceOf(`<html data-kit="craft" data-surface="paper"><body></body></html>`)
+	if c.Surface != "paper" {
+		t.Fatalf("surface %q, want paper", c.Surface)
+	}
+	if ChoiceOf(`<html data-kit="craft" data-surface="velvet">`).Surface != "" {
+		t.Fatal("an unknown surface is read as none")
+	}
+	doc := WithChoice(`<html data-surface="dots"><body></body></html>`, Choice{Kit: "craft", Surface: "linen"})
+	if !strings.Contains(doc, `data-surface="linen"`) || strings.Contains(doc, `data-surface="dots"`) {
+		t.Fatalf("WithChoice did not set the surface: %s", doc)
+	}
+	if !strings.Contains(Catalog(), "tex-<id>") {
+		t.Fatal("the catalog does not list surfaces")
+	}
+}

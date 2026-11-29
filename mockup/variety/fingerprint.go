@@ -23,6 +23,10 @@ type Fingerprint struct {
 	Composition string
 	// Font is the page's named heading face (data-font), when it names one.
 	Font string
+	// Surface is the page's texture (data-surface), and Sections the
+	// textures and photo bands its sections use.
+	Surface  string
+	Sections []string
 	// Parts are the kit classes the first screen is built from, sorted.
 	Parts []string
 }
@@ -34,6 +38,7 @@ var (
 	}
 	compositionRe = htmlAttr("composition")
 	fontRe        = htmlAttr("font")
+	sectionLookRe = regexp.MustCompile(`\b(?:tex-[a-z]+|section-photo)\b`)
 )
 
 // Of fingerprints a document.
@@ -44,6 +49,15 @@ func Of(doc string) Fingerprint {
 		f.Composition = firstGroup(compositionRe, tag)
 		f.Font = firstGroup(fontRe, tag)
 	}
+	f.Surface = c.Surface
+	seen := map[string]bool{}
+	for _, m := range sectionLookRe.FindAllString(kit.Strip(doc), -1) {
+		if !seen[m] {
+			seen[m] = true
+			f.Sections = append(f.Sections, m)
+		}
+	}
+	sort.Strings(f.Sections)
 	f.Parts = firstScreenParts(kit.Strip(doc))
 	return f
 }

@@ -21,6 +21,11 @@
    "centered",
    "photo"
   ],
+  "surfaces": [
+   "dots",
+   "grid",
+   "mesh"
+  ],
   "fonts": [
    "outfit",
    "space-grotesk",
@@ -51,6 +56,11 @@
    "art",
    "photo",
    "split-photo"
+  ],
+  "surfaces": [
+   "dots",
+   "linen",
+   "paper"
   ],
   "fonts": [
    "nunito",
@@ -84,6 +94,10 @@
    "photo",
    "journal"
   ],
+  "surfaces": [
+   "paper",
+   "grain"
+  ],
   "fonts": [
    "instrument-serif",
    "fraunces",
@@ -112,6 +126,11 @@
    "band",
    "type",
    "tiles"
+  ],
+  "surfaces": [
+   "halftone",
+   "grid",
+   "mesh"
   ],
   "fonts": [
    "archivo-black",
@@ -144,6 +163,11 @@
    "photo",
    "journal"
   ],
+  "surfaces": [
+   "grain",
+   "grid",
+   "dots"
+  ],
   "fonts": [
    "instrument-serif",
    "outfit",
@@ -172,6 +196,11 @@
    "product",
    "centered",
    "tiles"
+  ],
+  "surfaces": [
+   "mesh",
+   "grid",
+   "dots"
   ],
   "fonts": [
    "space-grotesk",
@@ -205,6 +234,12 @@
    "photo",
    "journal"
   ],
+  "surfaces": [
+   "paper",
+   "grain",
+   "linen",
+   "checker"
+  ],
   "fonts": [
    "fraunces",
    "young-serif",
@@ -220,6 +255,11 @@
    "centered",
    "art",
    "split-photo"
+  ],
+  "surfaces": [
+   "dots",
+   "checker",
+   "halftone"
   ],
   "fonts": [
    "baloo-2",
@@ -251,6 +291,11 @@
    "content",
    "photo",
    "journal"
+  ],
+  "surfaces": [
+   "grain",
+   "linen",
+   "pinstripe"
   ],
   "fonts": [
    "gloock",
@@ -284,6 +329,12 @@
    "photo",
    "split-photo"
   ],
+  "surfaces": [
+   "contour",
+   "paper",
+   "grain",
+   "linen"
+  ],
   "fonts": [
    "fraunces",
    "young-serif",
@@ -312,6 +363,11 @@
    "tiles",
    "content",
    "photo"
+  ],
+  "surfaces": [
+   "halftone",
+   "checker",
+   "grain"
   ],
   "fonts": [
    "archivo-black",
@@ -344,6 +400,11 @@
    "content",
    "photo"
   ],
+  "surfaces": [
+   "grid",
+   "halftone",
+   "pinstripe"
+  ],
   "fonts": [
    "anton",
    "bebas-neue",
@@ -374,6 +435,11 @@
    "product",
    "photo"
   ],
+  "surfaces": [
+   "grain",
+   "mesh",
+   "grid"
+  ],
   "fonts": [
    "unbounded",
    "syne",
@@ -403,6 +469,11 @@
    "centered",
    "split-photo",
    "journal"
+  ],
+  "surfaces": [
+   "paper",
+   "grid",
+   "dots"
   ],
   "fonts": [
    "young-serif",

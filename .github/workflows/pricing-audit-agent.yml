@@ -16,10 +16,32 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # Mint a GitHub App installation token and use it for every write
+      # (git push, gh pr create/edit). This is the whole point: pushes made
+      # with the repository's GITHUB_TOKEN are suppressed by GitHub's
+      # anti-loop protection, so pull_request events (Build and Test, Sprout
+      # PR Review) never fire on a bot-maintained PR and no checks ever run
+      # on its head. An App installation token is NOT GITHUB_TOKEN, so a
+      # push with it fires pull_request as usual and the normal CI checks
+      # appear on the PR. The App token is also used for the base checkout
+      # because the remote URL embeds the checkout token and GitHub refuses
+      # cross-identity pushes (pushing as the App when the remote was built
+      # from GITHUB_TOKEN returns 403).
+      - name: Mint App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.SPROUT_APP_ID }}
+          private-key: ${{ secrets.SPROUT_APP_PRIVATE_KEY }}
+          owner: sprout-foundry
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout code
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -64,7 +86,7 @@ jobs:
       - name: Find or create the audit branch (single PR until merged)
         if: env.NO_ACTION != 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           # Reuse the open pricing-audit PR if one exists so all audit work
           # accumulates into a single PR until it is merged. A new branch/PR
@@ -159,7 +181,7 @@ jobs:
       - name: Push updates to the audit PR
         if: env.NO_ACTION != 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           PR_TITLE="fix(pricing): pricing and model audit"
           PR_BODY=$(cat <<'EOF'

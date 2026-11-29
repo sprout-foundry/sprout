@@ -1,16 +1,20 @@
 name: Publish @sprout-foundry/spaces
 
-# Publish only on explicit version tags (spaces-v*), like
-# publish-design.yml: a published version can never be overwritten, so
-# publishing on every push would fail (409) without a version bump.
-# The tag must match packages/spaces/package.json's version.
-#   git tag spaces-v1.0.0 -m "spaces v1.0.0"
-#   git push origin spaces-v1.0.0
+# Run by release.yml for each vX.Y.Z tag, after the GitHub release exists:
+# the package is published at X.Y.Z, the same version as the binary.
 on:
-  push:
-    tags:
-      - "spaces-v*"
+  workflow_call:
+    inputs:
+      version:
+        description: "The release's version, without the v (e.g. 0.42.0)"
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      version:
+        description: "The release's version, without the v (e.g. 0.42.0)"
+        required: true
+        type: string
 
 jobs:
   publish:
@@ -22,6 +26,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
 
       - uses: actions/setup-node@v4
         with:
@@ -29,17 +35,28 @@ jobs:
           registry-url: "https://npm.pkg.github.com"
           scope: "@sprout-foundry"
 
-      - name: Check the tag matches the package version
-        if: startsWith(github.ref, 'refs/tags/spaces-v')
-        run: |
-          version="$(node -p "require('./packages/spaces/package.json').version")"
-          if [ "spaces-v${version}" != "${GITHUB_REF_NAME}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match package version ${version}" >&2
-            exit 1
-          fi
-
       - name: Install dependencies
         run: npm ci
+
+      - name: Set the package, root and lockfile version
+        # The release-tag flow publishes at inputs.version, and the build
+        # artifact is validated against a root/spaces/lockfile lockstep —
+        # bumping only the workspace leaves the other two stale, so the
+        # validation step fails on every release after the first.
+        run: |
+          npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/spaces
+          npm pkg set version="${{ inputs.version }}"
+          node -e "
+            const fs = require('fs');
+            const v = process.env.RELEASE_VERSION;
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            lock.version = v;
+            if (lock.packages && lock.packages['']) lock.packages[''].version = v;
+            if (lock.packages && lock.packages['packages/spaces']) lock.packages['packages/spaces'].version = v;
+            fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+          "
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
 
       - name: Build the packages the spaces package depends on
         run: |
@@ -89,7 +106,7 @@ jobs:
         working-directory: packages/spaces
         run: |
           tgz="$(npm pack --silent | tail -n 1)"
-          sha256sum "$tgz" > SHA256SUMS
+          sha256sum "$tgz" > spaces-SHA256SUMS
           echo "tgz=$tgz" >> "$GITHUB_OUTPUT"
 
       - name: Publish to GitHub Packages
@@ -98,18 +115,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Attach the package to the tag's GitHub release
+      - name: Attach the package to the release
         # Hosts that choose the runtime version at run time (the Sprout
         # Foundry platform) fetch it from the public release instead of the
-        # registry, which needs a token even for a public package. Not the
-        # repository's latest release: that stays the CLI's.
-        if: startsWith(github.ref, 'refs/tags/spaces-v')
+        # registry, which needs a token even for a public package.
         working-directory: packages/spaces
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          version="${GITHUB_REF_NAME#spaces-v}"
-          gh release create "$GITHUB_REF_NAME" "${{ steps.pack.outputs.tgz }}" SHA256SUMS \
-            --title "@sprout-foundry/spaces $version" \
-            --notes "The @sprout-foundry/spaces $version package as published to GitHub Packages, and its SHA-256 (SHA256SUMS)." \
-            --latest=false
+        run: gh release upload "v${{ inputs.version }}" "${{ steps.pack.outputs.tgz }}" spaces-SHA256SUMS --clobber

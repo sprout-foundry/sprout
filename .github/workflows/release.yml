@@ -601,3 +601,67 @@ jobs:
           For installation instructions, please refer to the README.md documentation.
         draft: false
         prerelease: false
+
+  version:
+    name: Release version
+    needs: release
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.v.outputs.number }}
+    steps:
+    - id: v
+      run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  publish-spaces:
+    name: Publish @sprout-foundry/spaces
+    needs: version
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish-spaces.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+    secrets: inherit
+
+  publish-design:
+    name: Publish @sprout-foundry/design
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-design.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+    secrets: inherit
+
+  tag-mockup:
+    # Go names a submodule's versions by tags prefixed with its directory, so
+    # the mockup module gets mockup/vX.Y.Z on the release's commit.
+    name: Tag the mockup module
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+    - name: Tag and push
+      # A re-run of the Release workflow (e.g. after a publish failure) must
+      # not fail on a tag that already exists; skip a tag that already points
+      # at the release commit, and refuse to move one that points elsewhere.
+      run: |
+        git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+        git fetch origin "refs/tags/mockup/${GITHUB_REF_NAME}:refs/tags/mockup/${GITHUB_REF_NAME}" 2>/dev/null || true
+        TARGET="${GITHUB_REF_NAME}^{commit}"
+        if git rev-parse -q --verify "refs/tags/mockup/${GITHUB_REF_NAME}" >/dev/null; then
+          EXISTING="$(git rev-parse "refs/tags/mockup/${GITHUB_REF_NAME}^{commit}")"
+          if [ "$EXISTING" = "$TARGET" ]; then
+            echo "mockup/${GITHUB_REF_NAME} already points at $TARGET; skipping"
+            exit 0
+          fi
+          echo "::error::mockup/${GITHUB_REF_NAME} already points at $EXISTING, expected $TARGET"
+          exit 1
+        fi
+        git tag "mockup/${GITHUB_REF_NAME}" "$TARGET"
+        git push origin "mockup/${GITHUB_REF_NAME}"

@@ -1,15 +1,20 @@
 name: Publish @sprout-foundry/design
 
-# Publish only on explicit version tags (design-v*). This avoids
-# re-publish failures (409) when packages/design/** changes without
-# a version bump. To publish: tag and push.
-#   git tag design-v1.0.1 -m "design v1.0.1"
-#   git push origin design-v1.0.1
+# Run by release.yml for each vX.Y.Z tag: the package is published at
+# X.Y.Z, the same version as the binary.
 on:
-  push:
-    tags:
-      - 'design-v*'
+  workflow_call:
+    inputs:
+      version:
+        description: "The release's version, without the v (e.g. 0.42.0)"
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      version:
+        description: "The release's version, without the v (e.g. 0.42.0)"
+        required: true
+        type: string
 
 jobs:
   publish:
@@ -20,6 +25,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
 
       - uses: actions/setup-node@v4
         with:
@@ -28,7 +35,19 @@ jobs:
           scope: '@sprout-foundry'
 
       - name: Publish to GitHub Packages
-        working-directory: packages/design
-        run: npm publish
+        run: |
+          npm pkg set version="${{ inputs.version }}"
+          npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/design
+          node -e "
+            const fs = require('fs');
+            const v = process.env.RELEASE_VERSION;
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            lock.version = v;
+            if (lock.packages && lock.packages['']) lock.packages[''].version = v;
+            if (lock.packages && lock.packages['packages/design']) lock.packages['packages/design'].version = v;
+            fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+          "
+          npm publish ./packages/design
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}

@@ -33,7 +33,10 @@ jobs:
         with:
           app-id: ${{ secrets.SPROUT_APP_ID }}
           private-key: ${{ secrets.SPROUT_APP_PRIVATE_KEY }}
-          owner: sprout-foundry
+          # No `owner`: the token would otherwise be scoped to every repo
+          # this App is installed in. `repositories` scopes it to this repo
+          # only.
+          repositories: sprout
           permission-contents: write
           permission-pull-requests: write
 

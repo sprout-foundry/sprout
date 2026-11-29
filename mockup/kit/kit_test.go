@@ -285,3 +285,17 @@ func TestPageOptions(t *testing.T) {
 		t.Fatal("the catalog does not list the page options")
 	}
 }
+
+// A photo band shows its photo however it is set (the drawing's inline
+// background, or --img in a built app), and keeps its scrim under a texture.
+func TestPhotoBandCSS(t *testing.T) {
+	for _, want := range []string{
+		`.section-photo.has-img{color:#fff;background:var(--img) center/cover no-repeat}`,
+		`-webkit-mask:none;mask:none}`,
+		`:root[data-frame="boxed"][data-surface]:not([data-surface="mesh"]) body::before{position:absolute}`,
+	} {
+		if !strings.Contains(baseCSS, want) {
+			t.Errorf("base.css lacks %s", want)
+		}
+	}
+}

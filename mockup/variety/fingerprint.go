@@ -40,6 +40,7 @@ var (
 	}
 	compositionRe = htmlAttr("composition")
 	fontRe        = htmlAttr("font")
+	classAttrRe   = regexp.MustCompile(`(?is)\sclass\s*=\s*["']([^"']*)["']`)
 	sectionLookRe = regexp.MustCompile(`\b(?:tex-[a-z]+|section-photo|zigzag|gallery-grid|timeline|cta-band|contact|photo-(?:polaroid|offset|stack|mono|duotone)|sticker|mark-underline|mark-circle|display-outline|ticker|blob)\b`)
 )
 
@@ -57,10 +58,12 @@ func Of(doc string) Fingerprint {
 	}
 	sort.Strings(f.Options)
 	seen := map[string]bool{}
-	for _, m := range sectionLookRe.FindAllString(kit.Strip(doc), -1) {
-		if !seen[m] {
-			seen[m] = true
-			f.Sections = append(f.Sections, m)
+	for _, class := range classAttrRe.FindAllStringSubmatch(kit.Strip(doc), -1) {
+		for _, m := range sectionLookRe.FindAllString(class[1], -1) {
+			if !seen[m] {
+				seen[m] = true
+				f.Sections = append(f.Sections, m)
+			}
 		}
 	}
 	sort.Strings(f.Sections)

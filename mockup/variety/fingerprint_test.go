@@ -1,6 +1,9 @@
 package variety
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const archPage = `<!doctype html><html data-kit="soft" data-palette="terracotta-soft"><body>
 <nav class="nav"><div class="container"><a class="nav-brand">Clay &amp; Ember</a></div></nav>
@@ -66,5 +69,13 @@ func TestInventedProof(t *testing.T) {
 		if got := InventedProof("<p>" + s + "</p>"); len(got) != 0 {
 			t.Errorf("flagged %q: %v", s, got)
 		}
+	}
+}
+
+func TestFingerprintSectionsComeFromClasses(t *testing.T) {
+	doc := `<html data-kit="craft"><body><section class="section contact tex-paper"><p>Contact us for a timeline and a sticker.</p></section></body></html>`
+	got := Of(doc).Sections
+	if strings.Join(got, ",") != "contact,tex-paper" {
+		t.Fatalf("sections = %v, want only the classes", got)
 	}
 }

@@ -261,9 +261,9 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 /* A section over a photo: the section is the picture slot (data-img), under
    a dark scrim so the forced-white text stays readable on any palette */
 .section-photo{position:relative;isolation:isolate;background:radial-gradient(120% 90% at 20% 10%,color-mix(in srgb,var(--accent) 35%,var(--soft)) 0%,transparent 55%),var(--soft)}
-.section-photo.has-img{color:#fff}
-.section-photo.has-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,rgba(0,0,0,.45),rgba(0,0,0,.62))}
-.section-photo.has-img :is(h1,h2,h3,h4,.display,.lead,.eyebrow,.kicker,.muted,p){color:#fff}
+.section-photo.has-img{color:#fff;background:var(--img) center/cover no-repeat}
+.section-photo.has-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,rgba(0,0,0,.45),rgba(0,0,0,.62));-webkit-mask:none;mask:none}
+.section-photo.has-img :is(h1,h2,h3,h4,.display,.lead,.eyebrow,.kicker,.muted,p,li,strong,a:not(.btn),.stat,.stat-label,.price){color:#fff}
 .section-photo.has-img .card :is(h1,h2,h3,h4,p,.muted){color:var(--text)}
 /* Page options (data-nav, data-footer, data-edge, data-frame, data-case) */
 :root[data-nav="masthead"] .nav .container{flex-direction:column;justify-content:center;gap:.5rem;padding:1.25rem 0 .9rem;text-align:center}
@@ -290,6 +290,8 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 :root[data-edge="torn"]{--edge:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='16' preserveAspectRatio='none'%3E%3Cpath d='M0 0h200v9l-9 4-12-6-10 7-14-5-9 6-13-7-11 6-12-3-10 5-15-6-9 6-12-5-11 4-13-6-10 7-11-4-10 5-9-6V0z'/%3E%3C/svg%3E");--edge-w:200px;--edge-h:16px}
 :root[data-frame="boxed"]{background:var(--soft)}
 :root[data-frame="boxed"] body{max-width:calc(var(--max,1120px) + 8rem);margin:1.5rem auto;border-radius:var(--radius);box-shadow:var(--shadow-lg);overflow:clip}
+:root[data-frame="boxed"] body{position:relative;isolation:isolate}
+:root[data-frame="boxed"][data-surface]:not([data-surface="mesh"]) body::before{position:absolute}
 :root[data-frame="bordered"] body{margin:0}
 :root[data-frame="bordered"] body::after{content:"";position:fixed;inset:.75rem;border:1px solid var(--text);pointer-events:none;z-index:30}
 :root[data-frame="column"] body{max-width:44rem;margin-inline:auto;box-shadow:0 0 0 1px var(--border)}

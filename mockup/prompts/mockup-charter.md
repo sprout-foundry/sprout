@@ -109,6 +109,30 @@ It is added to your document for you, so do not copy any of it.
     data-img="dining-room" data-label="Photo of the dining room">`), its
     text is kept readable for you; one a page, for a call to action, a
     quote or the opening hours.
+  - More sections, to vary the page: `zigzag` (rows that alternate a
+    photo slot and its text), `gallery-grid` (photo slots of mixed
+    proportions), `timeline` (the day's order or a history: each child a
+    `time` and a line), `cta-band` (a rounded band in the primary colour
+    with one action), `contact` (a `<dl>` of address, hours and contact
+    beside a map-free note or a form). Use four to six sections of
+    different kinds, in the order this idea needs; never the same kind
+    twice in a row.
+  - Footers: with `data-footer="columns"` put `footer-col`s (each an `h4`
+    and a few lines) inside a `footer-cols`; with `data-footer="big"` put
+    the name in a `footer-name` first.
+  - Photo treatments, on a picture slot: `photo-polaroid` (a white frame,
+    slightly turned), `photo-offset` (a block of the accent behind it),
+    `photo-stack` (two or three photo slots overlapping), `photo-mono`
+    (black and white) and `photo-duotone` (tinted with the primary colour).
+    At most one treatment a page, where it suits the idea.
+  - Accents: `sticker` (a turned round badge holding one real fact: "New
+    term", "Open Sundays"), `mark-underline` or `mark-circle` on one or two
+    words of a headline, `display-outline` on a word of a `display`
+    headline, `ticker` (a strip of short repeated words, each a `<span>`),
+    and a `blob` of colour behind a section's content (absolutely placed
+    in a section with `position:relative` set in your style). At most two
+    kinds of accent a page, and none on a calm, minimal or luxe page unless
+    it suits it.
   - Photo-led first screens: `photo-hero` (a full-width `media` photo slot,
     then a `photo-hero-text` `container`; `photo-hero-over` sets the text
     over the photo) and `split-photo` (a `media` photo slot beside a

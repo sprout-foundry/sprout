@@ -99,7 +99,21 @@ func main() {
 			avoid := append([]kit.Choice(nil), recent...)
 			mu.Unlock()
 			started := time.Now()
-			res, err := mockup.Draw(context.Background(), stream, mockup.Request{Plan: plan, Avoid: avoid}, nil)
+			var raw strings.Builder
+			var rawMu sync.Mutex
+			res, err := mockup.Draw(context.Background(), stream, mockup.Request{Plan: plan, Avoid: avoid}, func(event string, data map[string]any) {
+				if event == mockup.EventChunk {
+					if c, ok := data["chunk"].(string); ok {
+						rawMu.Lock()
+						raw.WriteString(c)
+						rawMu.Unlock()
+					}
+				}
+			})
+			if err != nil {
+				// What the model wrote, to see why it was not a page.
+				_ = os.WriteFile(filepath.Join(*out, id+".failed.txt"), []byte(err.Error()+"\n\n"+raw.String()), 0o644)
+			}
 			_ = os.WriteFile(filepath.Join(*out, id+".secs"), []byte(fmt.Sprintf("%.1f", time.Since(started).Seconds())), 0o644)
 			if err == nil && *person {
 				mu.Lock()
@@ -138,7 +152,7 @@ func main() {
 		fmt.Fprintf(&r, "%-12s %-10s %-14s %-12s %-18s %-10s %-24s %s\n", d.id, d.print.Kit, d.print.Palette, dash(d.print.Composition),
 			dash(d.print.Font), dash(d.print.Surface), dash(strings.Join(d.print.Sections, ",")), strings.Join(variety.InventedProof(d.doc), "; "))
 	}
-	kits, comps, parts, surfaces := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	kits, comps, parts, surfaces, looks := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	var sum, max float64
 	var maxPair string
 	pairs := 0
@@ -146,6 +160,12 @@ func main() {
 		kits[ok[i].print.Kit]++
 		comps[dash(ok[i].print.Composition)]++
 		surfaces[dash(ok[i].print.Surface)]++
+		for _, o := range ok[i].print.Options {
+			looks[o]++
+		}
+		for _, sec := range ok[i].print.Sections {
+			looks[sec]++
+		}
 		for _, p := range ok[i].print.Parts {
 			parts[p]++
 		}
@@ -161,7 +181,7 @@ func main() {
 	if pairs > 0 {
 		fmt.Fprintf(&r, "\nfirst-screen similarity: mean %.2f, most alike %.2f (%s)\n", sum/float64(pairs), max, maxPair)
 	}
-	fmt.Fprintf(&r, "kits: %v\ncompositions: %v\nsurfaces: %v\n", kits, comps, surfaces)
+	fmt.Fprintf(&r, "kits: %v\ncompositions: %v\nsurfaces: %v\noptions, sections and accents: %v\n", kits, comps, surfaces, looks)
 	var common []string
 	for p, n := range parts {
 		if n*2 > len(ok) {

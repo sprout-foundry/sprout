@@ -42,5 +42,17 @@
  {
   "id": "journal",
   "about": "A journal: a `masthead` (the name large in the heading face, a few links under it) instead of the usual nav, then a `featured` post (a wide `media` photo slot beside its `post-meta`, title, a line of it and a read link), then a `post-list` of recent posts (each a small `media` photo slot, its date in `post-meta`, title and a line). Only for an idea whose content is posts the person publishes: a blog, a journal, a newsletter, recipes; never for a shop, a service, a class or an event. A post's own page is an `article`."
+ },
+ {
+  "id": "gallery",
+  "about": "A gallery: a `gallery-hero` of three to five `media` photo slots (the first large, the rest smaller) with the headline, `lead` and action beside or just above it. For makers, florists, photographers, venues and anything people choose by looking."
+ },
+ {
+  "id": "invite",
+  "about": "An invitation: an `invite` whose background is a `media` photo slot (or a texture), holding one `invite-card` centred on it: the occasion as the headline, an `invite-date` (the day number large in a `<strong>`, the month and weekday in a `<span>`), the place and time, and the RSVP action. For parties, weddings, launches and other events."
+ },
+ {
+  "id": "links",
+  "about": "A page of links: a `links` column with the `logo` or a small photo slot, the name, one line, and a `link-list` of large tappable links (the most important first), then a short line of contact. For a person or a small business sharing one link from social media."
  }
 ]

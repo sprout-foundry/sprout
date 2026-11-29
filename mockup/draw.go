@@ -194,6 +194,11 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			if rand.IntN(3) == 0 {
 				d.steer += " Consider one `section-photo` band over a photo, if this idea has a photo worth showing."
 			}
+			if attrs := kit.OptionAttrs(); len(attrs) > 0 {
+				attr := attrs[rand.IntN(len(attrs))]
+				vals := kit.OptionValues(attr)
+				d.steer += " Consider data-" + attr + `="` + vals[rand.IntN(len(vals))] + `" if it suits the idea.`
+			}
 			d.steer += " Name only a kit, palette, composition and font from the lists.\n"
 		}
 	}
@@ -340,7 +345,7 @@ func (d *draw) fail(reason string) error {
 }
 
 // freshNote is the change a different look on purpose asks for.
-const freshNote = "Draw this in a different look: another kit, palette, first-screen composition, heading font and surface than it has now. Keep every text and its data-c attribute, the same screens and the same behaviour."
+const freshNote = "Draw this in a different look: another kit, palette, first-screen composition, heading font, surface and page options than it has now. Keep every text and its data-c attribute, the same screens and the same behaviour."
 
 // steerRequest tells the draw what to steer away from: the person's recent
 // looks, and, for a different look on purpose, the current one. It names the
@@ -418,10 +423,15 @@ func keepRequest(c kit.Choice) string {
 	if c.Surface != "" {
 		parts = append(parts, `data-surface="`+c.Surface+`"`)
 	}
+	for _, attr := range kit.OptionAttrs() {
+		if v := c.Options[attr]; v != "" {
+			parts = append(parts, `data-`+attr+`="`+v+`"`)
+		}
+	}
 	if len(parts) == 0 {
 		return ""
 	}
-	return "\n\nKeep the current design exactly: put " + strings.Join(parts, ", ") + " on <html>. Do not choose a different kit, palette, composition, font or surface.\n"
+	return "\n\nKeep the current design exactly: put " + strings.Join(parts, ", ") + " on <html>. Do not choose a different kit, palette, composition, font, surface or page options.\n"
 }
 
 // nudgeCompositions are the compositions a draw may be nudged toward: all but

@@ -14,8 +14,34 @@ jobs:
       pull-requests: write
 
     steps:
+      # Mint a GitHub App installation token and use it for the checkout and
+      # the PR push. This is the whole point: pushes made with
+      # the repository's GITHUB_TOKEN are suppressed by GitHub's
+      # anti-loop protection, so pull_request events (Build and Test, Sprout
+      # PR Review) never fire on a bot-maintained PR and no checks ever run
+      # on its head. An App installation token is NOT GITHUB_TOKEN, so a
+      # push with it fires pull_request as usual and the normal CI checks
+      # appear on the PR. The App token is also used for the checkout
+      # because the remote URL embeds the checkout token and GitHub refuses
+      # cross-identity pushes (pushing as the App when the remote was built
+      # from GITHUB_TOKEN returns 403).
+      - name: Mint App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.SPROUT_APP_ID }}
+          private-key: ${{ secrets.SPROUT_APP_PRIVATE_KEY }}
+          # No `owner`: the token would otherwise be scoped to every repo
+          # this App is installed in. `repositories` scopes it to this repo
+          # only.
+          repositories: sprout
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -44,6 +70,7 @@ jobs:
       - name: Create pull request
         uses: peter-evans/create-pull-request@v7
         with:
+          token: ${{ steps.app-token.outputs.token }}
           branch: chore/refresh-provider-catalog
           commit-message: "chore: refresh provider catalog"
           title: "chore: refresh provider catalog"

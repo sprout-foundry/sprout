@@ -6,8 +6,10 @@ import { debugLog } from '../utils/log';
 import { getAdapter } from './apiAdapter';
 import { appendClientIdToUrl, getProxyBase } from './clientSession';
 import { notificationBus } from './notificationBus';
+import { TRANSPORT_WAKE_EVENT } from './transportWake';
 
 export type { WsEvent };
+export { TRANSPORT_WAKE_EVENT };
 
 /**
  * Whether the events socket attaches to the chat on screen when it connects.
@@ -93,7 +95,29 @@ class WebSocketService {
       window.addEventListener('pagehide', () => {
         this.sendControl('session_close');
       });
+      // A dropped socket waits out an exponential backoff (up to 30 s). When
+      // the tab is shown again, the network returns or the host says the
+      // machine is back, a reconnect can succeed now.
+      const wake = () => this.reconnectNow();
+      window.addEventListener('online', wake);
+      window.addEventListener(TRANSPORT_WAKE_EVENT, wake);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') wake();
+      });
     }
+  }
+
+  /** Reconnect a dropped socket now, skipping the rest of its backoff. Does
+   *  nothing for a socket that is open, connecting, closed on purpose or
+   *  never connected. */
+  reconnectNow(): void {
+    if (this.intentionalClose || !this.wasConnectedBefore || this.connecting) return;
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    this.connect();
   }
 
   /** Send a small control frame if the socket is open. Used for lifecycle

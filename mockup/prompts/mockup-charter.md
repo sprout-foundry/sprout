@@ -76,8 +76,9 @@ It is added to your document for you, so do not copy any of it.
     for food, animals, places, rooms, things made or sold, or events has at
     least one photo slot: in its first screen, or, when the composition keeps
     the first screen to type or content, in the section right after it. Label a slot as in the example,
-    by its subject in plain words ("Photo of a dog on a lead"), never with a
-    person's or a place's name. The nav's `logo` is always the
+    by its subject in plain words ("Photo of a dog on a lead", "Photo of a
+    bunch of tulips"), never with a name: not a person's, a place's or one
+    the page gives a product. The nav's `logo` is always the
     slot `logo`. At most six slots a page.
   - Imagery: beside its photos, the best picture is the business's
     own content laid out well (the timetable, the menu, the cakes and their

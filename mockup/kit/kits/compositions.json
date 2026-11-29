@@ -30,5 +30,17 @@
  {
   "id": "art",
   "about": "An art panel: a `split` with the headline beside a `media` panel whose surface and shape suit the idea (`media-dots`, `media-lines` or `media-mesh`; `media-rounded`, `media-round`, `media-blob` or `media-arch`) and an icon that is exactly the subject (a pot for pottery, never a fork). At most one `float-card` over it, holding a real or plainly placeholder fact (the next opening, a starting price), never a rating or review count."
+ },
+ {
+  "id": "photo",
+  "about": "A photo across the page: the first screen is a `photo-hero` holding a full-width `media` photo slot (`data-img`, labelled with what it shows) and a `photo-hero-text` `container` with the headline, `lead` and action, set just below the photo; add `photo-hero-over` to set them over the photo's lower part instead, for a bolder page. Prefer this when people come for a place or a thing they can see: a holiday let, a venue, a café or restaurant, flowers, food, scenery, a shop."
+ },
+ {
+  "id": "split-photo",
+  "about": "Half the first screen a photo: a `split-photo` with a `media` photo slot filling one half edge to edge and a `split-photo-text` holding the headline, `lead` and action on the other. Quiet and personal, for one person's practice: a teacher, a therapist, a photographer, a walker."
+ },
+ {
+  "id": "journal",
+  "about": "A journal: a `masthead` (the name large in the heading face, a few links under it) instead of the usual nav, then a `featured` post (a wide `media` photo slot beside its `post-meta`, title, a line of it and a read link), then a `post-list` of recent posts (each a small `media` photo slot, its date in `post-meta`, title and a line). Only for an idea whose content is posts the person publishes: a blog, a journal, a newsletter, recipes; never for a shop, a service or a class. A post's own page is an `article`."
  }
 ]

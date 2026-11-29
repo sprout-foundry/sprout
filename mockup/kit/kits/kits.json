@@ -18,7 +18,8 @@
    "product",
    "type",
    "content",
-   "centered"
+   "centered",
+   "photo"
   ],
   "fonts": [
    "outfit",
@@ -47,7 +48,9 @@
    "tiles",
    "centered",
    "type",
-   "art"
+   "art",
+   "photo",
+   "split-photo"
   ],
   "fonts": [
    "nunito",
@@ -77,7 +80,9 @@
    "poster",
    "type",
    "content",
-   "art"
+   "art",
+   "photo",
+   "journal"
   ],
   "fonts": [
    "instrument-serif",
@@ -135,7 +140,9 @@
    "type",
    "centered",
    "poster",
-   "art"
+   "art",
+   "photo",
+   "journal"
   ],
   "fonts": [
    "instrument-serif",
@@ -194,7 +201,9 @@
    "content",
    "poster",
    "band",
-   "art"
+   "art",
+   "photo",
+   "journal"
   ],
   "fonts": [
    "fraunces",
@@ -209,7 +218,8 @@
    "tiles",
    "band",
    "centered",
-   "art"
+   "art",
+   "split-photo"
   ],
   "fonts": [
    "baloo-2",
@@ -238,7 +248,9 @@
    "poster",
    "type",
    "art",
-   "content"
+   "content",
+   "photo",
+   "journal"
   ],
   "fonts": [
    "gloock",
@@ -268,7 +280,9 @@
    "content",
    "art",
    "centered",
-   "type"
+   "type",
+   "photo",
+   "split-photo"
   ],
   "fonts": [
    "fraunces",
@@ -296,7 +310,8 @@
    "band",
    "poster",
    "tiles",
-   "content"
+   "content",
+   "photo"
   ],
   "fonts": [
    "archivo-black",
@@ -326,7 +341,8 @@
    "band",
    "type",
    "tiles",
-   "content"
+   "content",
+   "photo"
   ],
   "fonts": [
    "anton",
@@ -355,7 +371,8 @@
    "band",
    "centered",
    "tiles",
-   "product"
+   "product",
+   "photo"
   ],
   "fonts": [
    "unbounded",
@@ -383,7 +400,9 @@
    "content",
    "type",
    "poster",
-   "centered"
+   "centered",
+   "split-photo",
+   "journal"
   ],
   "fonts": [
    "young-serif",

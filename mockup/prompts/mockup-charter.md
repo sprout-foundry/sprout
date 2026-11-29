@@ -23,7 +23,10 @@ It is added to your document for you, so do not copy any of it.
   `<html lang="en" data-kit="craft" data-palette="terracotta" data-composition="content" data-font="fraunces">`.
   Choose them for this product and its audience (the lists are at the
   end): the plan's design direction first, then the mood of the idea, then
-  the direction you are given for this one. Kits by kind of idea, as a
+  the direction you are given for this one. Words about how the page
+  should look ("a big photo across the top", "like a magazine", "clean
+  and simple") choose the kit, composition and layout; they are never
+  written on the page. Kits by kind of idea, as a
   start: parties, kids and family apps `playful`; bars, gigs and late
   nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and
   bespoke services `luxe`; wellness, gardens and therapists `organic`;
@@ -97,6 +100,17 @@ It is added to your document for you, so do not copy any of it.
     `<ul>` of places), `compare` (two panels: before and after, or two
     options), `faq` (`<details>` with a `<summary>` question), `story` (a
     `blockquote` beside a few lines about the person).
+  - Photo-led first screens: `photo-hero` (a full-width `media` photo slot,
+    then a `photo-hero-text` `container`; `photo-hero-over` sets the text
+    over the photo) and `split-photo` (a `media` photo slot beside a
+    `split-photo-text`).
+  - Journals: `masthead` (the name large, centred, with a `<nav>` of a few
+    links under it, in place of the usual nav), `featured` (a post's photo
+    slot beside its text), `post-meta` (a post's date and kind), `post-list`
+    (rows, each a small photo slot beside the post's text), `post-card` (a
+    post in a grid) and `article` (a post's own page: its title,
+    `post-meta`, a `<figure>` holding a photo slot and a `figcaption`, then
+    paragraphs).
   - Products: show software as it would look, built from kit parts inside
     a `frame-browser` (a window) or a `frame-phone` (a phone), rather than
     an art panel; it is the most convincing picture an app can have.

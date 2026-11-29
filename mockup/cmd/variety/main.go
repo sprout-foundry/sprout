@@ -38,6 +38,12 @@ var ideas = []struct{ id, goal string }{
 	{"plumber", "Hartley Plumbing: an emergency plumber's site with services, the area covered, prices to call out, and a call-back request."},
 	{"yoga", "Still Point Yoga: a yoga studio's timetable, teachers, first-class offer and a sign-up form."},
 	{"books", "Neighbourhood Book Swap: a small app where neighbours list books to lend and ask to borrow one."},
+	{"blog", "Rise & Crumb: a bakery blog of weekly recipes and kitchen stories, each post with a photo; clean and simple, with a big photo across the top."},
+	{"photographer", "Ana Ruiz Photography: a wedding and portrait photographer's site with her work, packages and a way to ask about a date."},
+	{"florist", "Petal & Pail: a farmers-market flower stall with this week's bouquets, prices and pickup orders for Saturday."},
+	{"wedding", "Sam & Priya's wedding: the day's details, where to stay, and an RSVP with meal choices."},
+	{"links", "Jo Bakes: one page of links for a baker on social media: the shop, the newsletter, the latest recipe and how to order."},
+	{"cottage", "Harbour Cottage: a holiday let by the sea with the rooms, the area, prices by season and a request to book dates."},
 }
 
 func main() {

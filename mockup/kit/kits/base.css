@@ -259,10 +259,10 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 :root[data-surface="mesh"] body,.tex-mesh{background:radial-gradient(60% 50% at 10% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(55% 45% at 95% 15%,color-mix(in srgb,var(--primary) 20%,transparent),transparent 70%),radial-gradient(70% 60% at 50% 110%,color-mix(in srgb,var(--primary) 14%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
 .tex-mesh{background-attachment:scroll}
 /* A section over a photo: the section is the picture slot (data-img), under
-   a scrim from the palette so its text stays readable */
+   a dark scrim so the forced-white text stays readable on any palette */
 .section-photo{position:relative;isolation:isolate;background:radial-gradient(120% 90% at 20% 10%,color-mix(in srgb,var(--accent) 35%,var(--soft)) 0%,transparent 55%),var(--soft)}
 .section-photo.has-img{color:#fff}
-.section-photo.has-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--text) 55%,transparent),color-mix(in srgb,var(--text) 70%,transparent))}
+.section-photo.has-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,rgba(0,0,0,.45),rgba(0,0,0,.62))}
 .section-photo.has-img :is(h1,h2,h3,h4,.display,.lead,.eyebrow,.kicker,.muted,p){color:#fff}
 .section-photo.has-img .card :is(h1,h2,h3,h4,p,.muted){color:var(--text)}
 /* Modifiers on <html>: density, corners, contrast and type scale */

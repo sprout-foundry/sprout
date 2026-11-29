@@ -188,13 +188,14 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			if comps := nudgeCompositions(); len(comps) > 0 {
 				d.steer += " Consider a `" + comps[rand.IntN(len(comps))] + "` first screen if the kit you choose offers it."
 			}
-			if surfaces := kit.SurfaceIDs(); len(surfaces) > 0 && rand.IntN(2) == 0 {
-				d.steer += " Consider the `" + surfaces[rand.IntN(len(surfaces))] + "` surface if the kit you choose lists it."
-			}
+			// No surface nudge: the chosen kit may not list the surfaces
+			// this kit happens to offer, and the steer does not know which
+			// kit is chosen. The name-only rule below tells the model to
+			// pick a surface from its kit's list.
 			if rand.IntN(3) == 0 {
 				d.steer += " Consider one `section-photo` band over a photo, if this idea has a photo worth showing."
 			}
-			d.steer += " Name only a kit, palette, composition and font from the lists.\n"
+			d.steer += " Name only a kit, palette, composition, font and surface from the lists.\n"
 		}
 	}
 	note := ChangeNote(req.Change, req.Part)

@@ -36,6 +36,9 @@ var kitsFile []byte
 //go:embed kits/compositions.json
 var compositionsFile []byte
 
+//go:embed kits/surfaces.json
+var surfacesFile []byte
+
 //go:embed fonts/fonts.json fonts/*.woff2 fonts/LICENSE
 var fontsFS embed.FS
 
@@ -53,16 +56,25 @@ type Palette struct {
 // are built (the brief), the first-screen compositions it suits, the heading
 // fonts that suit it, its variables and its own rules.
 type Kit struct {
-	About        string            `json:"about"`
-	Brief        string            `json:"brief"`
-	Compositions []string          `json:"compositions"`
-	Fonts        []string          `json:"fonts"`
-	Vars         map[string]string `json:"vars"`
-	CSS          string            `json:"css"`
+	About        string   `json:"about"`
+	Brief        string   `json:"brief"`
+	Compositions []string `json:"compositions"`
+	// Surfaces are the page and section textures that suit the kit.
+	Surfaces []string          `json:"surfaces"`
+	Fonts    []string          `json:"fonts"`
+	Vars     map[string]string `json:"vars"`
+	CSS      string            `json:"css"`
 }
 
 // Composition is a way to build a page's first screen.
 type Composition struct {
+	ID    string `json:"id"`
+	About string `json:"about"`
+}
+
+// Surface is a texture under the page (data-surface) or a section
+// (tex-<id>).
+type Surface struct {
 	ID    string `json:"id"`
 	About string `json:"about"`
 }
@@ -85,6 +97,8 @@ var (
 	kitNames   []string
 	comps      []Composition
 	compBy     map[string]Composition
+	surfaces   []Surface
+	surfaceBy  map[string]Surface
 	fonts      []Font
 	fontBy     map[string]Font
 	fontFiles  map[string][]byte
@@ -100,6 +114,7 @@ func init() {
 	mustJSON(palettesFile, &palettes)
 	mustJSON(kitsFile, &kits)
 	mustJSON(compositionsFile, &comps)
+	mustJSON(surfacesFile, &surfaces)
 	raw, err := fontsFS.ReadFile("fonts/fonts.json")
 	if err != nil {
 		panic(fmt.Sprintf("mockupkit: %v", err))
@@ -126,6 +141,10 @@ func reindex() {
 	compBy = make(map[string]Composition, len(comps))
 	for _, c := range comps {
 		compBy[c.ID] = c
+	}
+	surfaceBy = make(map[string]Surface, len(surfaces))
+	for _, t := range surfaces {
+		surfaceBy[t.ID] = t
 	}
 	fontBy = make(map[string]Font, len(fonts))
 	for _, f := range fonts {
@@ -236,6 +255,15 @@ func Fonts() []Font {
 	return out
 }
 
+// SurfaceIDs are the textures a page or section may name.
+func SurfaceIDs() []string {
+	ids := make([]string, len(surfaces))
+	for i, t := range surfaces {
+		ids[i] = t.ID
+	}
+	return ids
+}
+
 // CompositionIDs lists the first-screen compositions.
 func CompositionIDs() []string {
 	ids := make([]string, len(comps))
@@ -275,8 +303,8 @@ const (
 
 var (
 	htmlTagRe    = regexp.MustCompile(`(?is)<html\b[^>]*>`)
-	choiceAttrRe = regexp.MustCompile(`(?i)\sdata-(?:kit|palette|composition|font)\s*=\s*(?:"[^"]*"|'[^']*')`)
-	attrRe       = regexp.MustCompile(`(?i)\bdata-(kit|palette|composition|font)\s*=\s*["']([^"']*)["']`)
+	choiceAttrRe = regexp.MustCompile(`(?i)\sdata-(?:kit|palette|composition|font|surface)\s*=\s*(?:"[^"]*"|'[^']*')`)
+	attrRe       = regexp.MustCompile(`(?i)\bdata-(kit|palette|composition|font|surface)\s*=\s*["']([^"']*)["']`)
 	bodyOpenRe   = regexp.MustCompile(`(?is)<body\b[^>]*>`)
 	iconRefRe    = regexp.MustCompile(`#i-([a-z0-9-]+)`)
 	blockRe      = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(blockStart) + `.*?` + regexp.QuoteMeta(blockEnd))
@@ -289,6 +317,8 @@ type Choice struct {
 	// Composition and Font are empty when the document names none (or an
 	// unknown one).
 	Composition, Font string
+	// Surface is the page's texture, empty for a plain page.
+	Surface string
 	// Look is the project's own look, for a document that names the
 	// project palette and carries one (look.go).
 	Look *Look
@@ -317,6 +347,10 @@ func ChoiceOf(doc string) Choice {
 			case "font":
 				if _, ok := fontBy[v]; ok {
 					c.Font = v
+				}
+			case "surface":
+				if _, ok := surfaceBy[v]; ok {
+					c.Surface = v
 				}
 			case "palette":
 				c.Uses = true
@@ -450,6 +484,7 @@ func WithChoice(doc string, c Choice) string {
 	add("palette", c.Palette)
 	add("composition", c.Composition)
 	add("font", c.Font)
+	add("surface", c.Surface)
 	b.WriteString(closing)
 	return doc[:loc[0]] + b.String() + doc[loc[1]:]
 }
@@ -558,11 +593,15 @@ func catalog(shortlist []Palette) string {
 	b.WriteString("Kits (data-kit), each with what it suits, the first-screen compositions it suits, the heading fonts that suit it, and how its pages are built:\n")
 	for _, k := range kitNames {
 		kt := kits[k]
-		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(kt.Compositions, ", "), strings.Join(kt.Fonts, ", "), kt.Brief)
+		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Surfaces: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(kt.Compositions, ", "), strings.Join(kt.Surfaces, ", "), strings.Join(kt.Fonts, ", "), kt.Brief)
 	}
 	b.WriteString("\nFirst-screen compositions (data-composition):\n")
 	for _, c := range comps {
 		fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
+	}
+	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
+	for _, t := range surfaces {
+		fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
 	}
 	b.WriteString("\nHeading fonts (data-font), embedded for you:\n")
 	for _, f := range fonts {

@@ -127,7 +127,7 @@ func main() {
 
 	var r strings.Builder
 	fmt.Fprintf(&r, "model %s, %s\n\n", *model, time.Now().UTC().Format(time.RFC3339))
-	fmt.Fprintf(&r, "%-8s %-10s %-14s %-16s %-24s %s\n", "idea", "kit", "palette", "composition", "fonts", "invented proof")
+	fmt.Fprintf(&r, "%-12s %-10s %-14s %-12s %-18s %-10s %-24s %s\n", "idea", "kit", "palette", "composition", "fonts", "surface", "sections", "invented proof")
 	var ok []drawn
 	for _, d := range results {
 		if d.err != nil {
@@ -135,16 +135,17 @@ func main() {
 			continue
 		}
 		ok = append(ok, d)
-		fmt.Fprintf(&r, "%-8s %-10s %-14s %-16s %-24s %s\n", d.id, d.print.Kit, d.print.Palette, dash(d.print.Composition),
-			dash(d.print.Font), strings.Join(variety.InventedProof(d.doc), "; "))
+		fmt.Fprintf(&r, "%-12s %-10s %-14s %-12s %-18s %-10s %-24s %s\n", d.id, d.print.Kit, d.print.Palette, dash(d.print.Composition),
+			dash(d.print.Font), dash(d.print.Surface), dash(strings.Join(d.print.Sections, ",")), strings.Join(variety.InventedProof(d.doc), "; "))
 	}
-	kits, comps, parts := map[string]int{}, map[string]int{}, map[string]int{}
+	kits, comps, parts, surfaces := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	var sum, max float64
 	var maxPair string
 	pairs := 0
 	for i := range ok {
 		kits[ok[i].print.Kit]++
 		comps[dash(ok[i].print.Composition)]++
+		surfaces[dash(ok[i].print.Surface)]++
 		for _, p := range ok[i].print.Parts {
 			parts[p]++
 		}
@@ -160,7 +161,7 @@ func main() {
 	if pairs > 0 {
 		fmt.Fprintf(&r, "\nfirst-screen similarity: mean %.2f, most alike %.2f (%s)\n", sum/float64(pairs), max, maxPair)
 	}
-	fmt.Fprintf(&r, "kits: %v\ncompositions: %v\n", kits, comps)
+	fmt.Fprintf(&r, "kits: %v\ncompositions: %v\nsurfaces: %v\n", kits, comps, surfaces)
 	var common []string
 	for p, n := range parts {
 		if n*2 > len(ok) {

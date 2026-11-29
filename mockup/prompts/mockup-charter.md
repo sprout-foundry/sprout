@@ -100,6 +100,15 @@ It is added to your document for you, so do not copy any of it.
     `<ul>` of places), `compare` (two panels: before and after, or two
     options), `faq` (`<details>` with a `<summary>` question), `story` (a
     `blockquote` beside a few lines about the person).
+  - Surfaces: a texture instead of a flat colour, from the kit's list.
+    `data-surface` on `<html>` puts it under the whole page; the class
+    `tex-<id>` puts it under one section (`section tex-paper`). One surface
+    for the page, and at most one other on a section, so the page stays
+    calm. `section-photo` makes a band over a photo: the section itself is
+    the picture slot (`<section class="section section-photo"
+    data-img="dining-room" data-label="Photo of the dining room">`), its
+    text is kept readable for you; one a page, for a call to action, a
+    quote or the opening hours.
   - Photo-led first screens: `photo-hero` (a full-width `media` photo slot,
     then a `photo-hero-text` `container`; `photo-hero-over` sets the text
     over the photo) and `split-photo` (a `media` photo slot beside a

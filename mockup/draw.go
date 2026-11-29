@@ -188,7 +188,14 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			if comps := nudgeCompositions(); len(comps) > 0 {
 				d.steer += " Consider a `" + comps[rand.IntN(len(comps))] + "` first screen if the kit you choose offers it."
 			}
-			d.steer += " Name only a kit, palette, composition and font from the lists.\n"
+			// No surface nudge: the chosen kit may not list the surfaces
+			// this kit happens to offer, and the steer does not know which
+			// kit is chosen. The name-only rule below tells the model to
+			// pick a surface from its kit's list.
+			if rand.IntN(3) == 0 {
+				d.steer += " Consider one `section-photo` band over a photo, if this idea has a photo worth showing."
+			}
+			d.steer += " Name only a kit, palette, composition, font and surface from the lists.\n"
 		}
 	}
 	note := ChangeNote(req.Change, req.Part)
@@ -334,7 +341,7 @@ func (d *draw) fail(reason string) error {
 }
 
 // freshNote is the change a different look on purpose asks for.
-const freshNote = "Draw this in a different look: another kit, palette, first-screen composition and heading font than it has now. Keep every text and its data-c attribute, the same screens and the same behaviour."
+const freshNote = "Draw this in a different look: another kit, palette, first-screen composition, heading font and surface than it has now. Keep every text and its data-c attribute, the same screens and the same behaviour."
 
 // steerRequest tells the draw what to steer away from: the person's recent
 // looks, and, for a different look on purpose, the current one. It names the
@@ -409,10 +416,13 @@ func keepRequest(c kit.Choice) string {
 	if c.Font != "" {
 		parts = append(parts, `data-font="`+c.Font+`"`)
 	}
+	if c.Surface != "" {
+		parts = append(parts, `data-surface="`+c.Surface+`"`)
+	}
 	if len(parts) == 0 {
 		return ""
 	}
-	return "\n\nKeep the current design exactly: put " + strings.Join(parts, ", ") + " on <html>. Do not choose a different kit, palette, composition or font.\n"
+	return "\n\nKeep the current design exactly: put " + strings.Join(parts, ", ") + " on <html>. Do not choose a different kit, palette, composition, font or surface.\n"
 }
 
 // nudgeCompositions are the compositions a draw may be nudged toward: all but

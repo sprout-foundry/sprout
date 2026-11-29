@@ -322,3 +322,4 @@ export type { SpacesCommandPaletteProps } from './SpacesCommandPalette';
 export type { CommandDef } from '../components/CommandPalette';
 export { OPEN_COMMAND_PALETTE_EVENT } from '../config/layout';
 export { registerCommandHandler } from '../services/commandHandlers';
+export { TRANSPORT_WAKE_EVENT } from '../services/transportWake';

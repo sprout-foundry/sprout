@@ -1,4 +1,4 @@
-import { WebSocketService } from './websocket';
+import { TRANSPORT_WAKE_EVENT, WebSocketService } from './websocket';
 import { makeTestHost } from '../host/testHost';
 import type { SproutHost } from '../host/types';
 
@@ -551,6 +551,47 @@ describe('WebSocketService - Exponential Backoff', () => {
     vi.advanceTimersByTime(2500);
 
     expect(connectSpy).toHaveBeenCalled();
+  });
+});
+
+describe('WebSocketService - reconnect on wake', () => {
+  function dropped() {
+    const ws = WebSocketService.getInstance();
+    ws.connect();
+    mockReadyState = MockWebSocket.OPEN;
+    triggerWebSocketOpen();
+    mockReadyState = MockWebSocket.CLOSED;
+    triggerWebSocketClose();
+    const connectSpy = vi.spyOn(ws, 'connect');
+    return { ws, connectSpy };
+  }
+
+  it('reconnects at once when the host says the machine is back', () => {
+    const { connectSpy } = dropped();
+    window.dispatchEvent(new Event(TRANSPORT_WAKE_EVENT));
+    expect(connectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reconnects at once when the tab is shown again or the network returns', () => {
+    const { connectSpy } = dropped();
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+    expect(connectSpy).toHaveBeenCalled();
+  });
+
+  it('leaves an open socket and a socket closed on purpose alone', () => {
+    const ws = WebSocketService.getInstance();
+    ws.connect();
+    mockReadyState = MockWebSocket.OPEN;
+    triggerWebSocketOpen();
+    const connectSpy = vi.spyOn(ws, 'connect');
+    ws.reconnectNow();
+    expect(connectSpy).not.toHaveBeenCalled();
+
+    ws.disconnect();
+    mockReadyState = MockWebSocket.CLOSED;
+    ws.reconnectNow();
+    expect(connectSpy).not.toHaveBeenCalled();
   });
 });
 

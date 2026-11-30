@@ -126,6 +126,7 @@ func (c CustomProviderConfig) ToProviderConfig() (*providers.ProviderConfig, err
 		// estimates a fake "charged cost" from the live pricing catalog.
 		// An explicit billing_type in the user JSON is preserved as-is.
 		BillingType: defaultCustomProviderBillingType(normalized.BillingType, normalized.Endpoint),
+		SendChatID:  normalized.SendChatID,
 	}, nil
 }
 

@@ -68,10 +68,10 @@ type Request struct {
 	// colours. Empty Root draws in a palette of the kit's.
 	Root  string
 	Files Files
-	// Content is the current first look's content file: the fields the
+	// Content is the current design's content file: the fields the
 	// person set keep their text through this draw.
 	Content *Content
-	// Avoid are the choices of the person's recent first looks: the draw
+	// Avoid are the choices of the person's recent designs: the draw
 	// picks a different kit, composition and font unless the idea clearly
 	// calls for one of them.
 	Avoid []kit.Choice
@@ -383,7 +383,7 @@ func steerRequest(avoid []kit.Choice, fresh bool, current string, named []string
 	if len(kits) == 0 && len(families) == 0 && len(comps) == 0 {
 		return ""
 	}
-	out := "\n\nThis person's recent first looks used these, so this one must look different:"
+	out := "\n\nThis person's recent designs used these, so this one must look different:"
 	if len(kits) > 0 {
 		out += " use a kit other than " + strings.Join(kits, ", ")
 	}

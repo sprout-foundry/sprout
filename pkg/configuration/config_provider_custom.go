@@ -55,4 +55,7 @@ type CustomProviderConfig struct {
 	// alone (model_name, context_size, supports_vision): the provider never
 	// lists /models, probes the backend or asks the model registry.
 	DisableModelDiscovery bool `json:"disable_model_discovery,omitempty"`
+	// SendChatID adds the chat's id to each request body as chat_id, for a
+	// gateway that bills per conversation.
+	SendChatID bool `json:"send_chat_id,omitempty"`
 }

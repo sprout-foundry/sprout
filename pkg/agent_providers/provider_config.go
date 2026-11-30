@@ -41,6 +41,8 @@ type ProviderConfig struct {
 	Models  ModelConfig `json:"models"`
 	Retry   RetryConfig `json:"retry"`
 	Cost    CostConfig  `json:"cost"`
+	// SendChatID adds the chat's id to each request body as chat_id.
+	SendChatID bool `json:"send_chat_id,omitempty"`
 }
 
 // AuthConfig defines authentication configuration

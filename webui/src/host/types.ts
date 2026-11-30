@@ -44,6 +44,12 @@ export interface HostEntitlements {
    * static; Sprout then just renders the supplied value.
    */
   resolve?: () => Promise<void>;
+  /**
+   * The host's label for one chat's usage so far (e.g. "12 credits"), shown
+   * in place of Sprout's own cost estimate. Sprout calls it after each model
+   * call; null means the host has nothing to show for the chat.
+   */
+  chatUsage?: (chatId: string) => Promise<string | null>;
 }
 
 /**

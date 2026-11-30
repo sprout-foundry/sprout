@@ -176,6 +176,7 @@ func (p *GenericProvider) sendChatRequestImpl(ctx context.Context, messages []ap
 	if err != nil {
 		return nil, agenterrors.Wrap(err, "failed to build chat request")
 	}
+	requestBody = p.withChatID(ctx, requestBody)
 
 	req, sentBody, err := p.buildHTTPRequestCtx(ctx, requestBody, false)
 	if err != nil {

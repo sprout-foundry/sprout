@@ -43,7 +43,7 @@
     if(h.indexOf('tel:')===0)return 'tel';
     return 'none';
   }
-  var NONE_NOTE={mail:'This opens email',tel:'This calls the number',none:"This link isn't part of the first look"};
+  var NONE_NOTE={mail:'This opens email',tel:'This calls the number',none:"This link isn't part of the design"};
   function exportInternals(){
     if(typeof module!=='undefined'&&module.exports)module.exports={slugify:slugify,hrefSlug:hrefSlug,resolveLink:resolveLink,noneKind:noneKind,NONE_NOTE:NONE_NOTE};
   }

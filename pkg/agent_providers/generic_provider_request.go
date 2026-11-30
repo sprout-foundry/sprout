@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
+	"github.com/sprout-foundry/sprout/pkg/agent_audit"
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 	modelsettings "github.com/sprout-foundry/sprout/pkg/model_settings"
 	"github.com/sprout-foundry/sprout/pkg/secretdetect"
@@ -335,6 +336,33 @@ func rewriteMaxTokensToMaxCompletionTokens(requestBody []byte) ([]byte, bool, er
 func (p *GenericProvider) buildHTTPRequest(body []byte, streaming bool) (*http.Request, error) {
 	req, _, err := p.buildHTTPRequestCtx(context.Background(), body, streaming)
 	return req, err
+}
+
+// withChatID sets the calling chat's id on a JSON object body as chat_id when
+// the provider asks for it, replacing any configured value; any other body is
+// returned as is.
+func (p *GenericProvider) withChatID(ctx context.Context, body []byte) []byte {
+	if !p.config.SendChatID {
+		return body
+	}
+	cc, ok := agent_audit.CallContextFrom(ctx)
+	if !ok || cc.ChatID == "" {
+		return body
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil || fields == nil {
+		return body
+	}
+	id, err := json.Marshal(cc.ChatID)
+	if err != nil {
+		return body
+	}
+	fields["chat_id"] = id
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return body
+	}
+	return out
 }
 
 // buildHTTPRequestCtx builds the HTTP request bound to ctx.

@@ -1,5 +1,6 @@
 import { getPersonaColor } from '@sprout/ui';
 import { Cloud, Cpu, Server } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { getActiveHost } from '../../host/accessor';
 import { useProviderCatalog } from '../../contexts/ProviderCatalogContext';
 import './ChatMetricsStrip.css';
@@ -25,6 +26,37 @@ interface ChatMetricsStripProps {
   isConnected?: boolean;
   /** Clicking the model name opens the picker scoped to this provider. */
   onModelClick?: (provider: string) => void;
+  /** The chat these stats belong to; keys the host's per-chat usage. */
+  chatId?: string;
+}
+
+// The host's meter records a model call a moment after the call returns.
+const HOST_USAGE_SETTLE_MS = 1500;
+
+/** The host's label for this chat's usage, refreshed after each model call. */
+function useHostChatUsage(chatId: string | undefined, totalTokens: number): string | null {
+  const chatUsage = getActiveHost()?.entitlements?.chatUsage;
+  const [label, setLabel] = useState<string | null>(null);
+
+  useEffect(() => setLabel(null), [chatId]);
+
+  useEffect(() => {
+    if (!chatUsage || !chatId) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      chatUsage(chatId)
+        .then((next) => {
+          if (!cancelled) setLabel(next);
+        })
+        .catch(() => undefined);
+    }, HOST_USAGE_SETTLE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [chatUsage, chatId, totalTokens]);
+
+  return label;
 }
 
 const COST_WARN = 1.0;
@@ -69,7 +101,7 @@ function ProviderIcon({ provider }: { provider?: string }): JSX.Element | null {
   return <Cloud size={11} aria-hidden="true" />;
 }
 
-export function ChatMetricsStrip({ stats, isConnected, onModelClick }: ChatMetricsStripProps): JSX.Element | null {
+export function ChatMetricsStrip({ stats, isConnected, onModelClick, chatId }: ChatMetricsStripProps): JSX.Element | null {
   const { getProviderName } = useProviderCatalog();
 
   const provider = typeof stats?.provider === 'string' ? stats.provider : '';
@@ -85,6 +117,7 @@ export function ChatMetricsStrip({ stats, isConnected, onModelClick }: ChatMetri
   const maxCtx = Number(stats?.max_context_tokens ?? NaN);
   const contextPercent = Number(stats?.context_usage_percent ?? NaN);
   const totalCost = Number(stats?.total_cost ?? NaN);
+  const hostUsage = useHostChatUsage(chatId, totalTokens);
   const connectionPhase =
     (stats?.connection_phase as string | undefined) || (isConnected ? 'connected' : 'disconnected');
 
@@ -95,7 +128,8 @@ export function ChatMetricsStrip({ stats, isConnected, onModelClick }: ChatMetri
     Number.isFinite(totalTokens) ||
     Number.isFinite(contextPercent) ||
     Number.isFinite(currentCtx) ||
-    Number.isFinite(totalCost);
+    Number.isFinite(totalCost) ||
+    hostUsage !== null;
   // Nothing populated and connected — render nothing rather than an
   // empty stub. The disconnected pill is worth showing on its own.
   if (!hasAny && isConnected !== false) return null;
@@ -177,11 +211,20 @@ export function ChatMetricsStrip({ stats, isConnected, onModelClick }: ChatMetri
     );
   }
 
-  // Hosted usage is metered in credits, which the header shows; a dollar
-  // estimate here would disagree with the bill. host.8: the hosted transport
-  // authenticates against a platform (authMode 'bearer') — the former isCloud
-  // branch.
-  if (getActiveHost()?.transport.authMode !== 'bearer' && Number.isFinite(totalCost)) {
+  // A hosted chat is metered by the host, so its label replaces the dollar
+  // estimate, which would disagree with the bill.
+  if (hostUsage !== null) {
+    segments.push(
+      <span
+        key="cost"
+        className="chat-metrics-item chat-metrics-cost"
+        data-testid="status-bar-cost"
+        title="This chat's usage"
+      >
+        {hostUsage}
+      </span>,
+    );
+  } else if (getActiveHost()?.transport.authMode !== 'bearer' && Number.isFinite(totalCost)) {
     segments.push(
       <span
         key="cost"

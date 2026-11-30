@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
+	"github.com/sprout-foundry/sprout/pkg/agent_audit"
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 	modelsettings "github.com/sprout-foundry/sprout/pkg/model_settings"
 	"github.com/sprout-foundry/sprout/pkg/secretdetect"
@@ -335,6 +336,30 @@ func rewriteMaxTokensToMaxCompletionTokens(requestBody []byte) ([]byte, bool, er
 func (p *GenericProvider) buildHTTPRequest(body []byte, streaming bool) (*http.Request, error) {
 	req, _, err := p.buildHTTPRequestCtx(context.Background(), body, streaming)
 	return req, err
+}
+
+// withChatID prepends the calling chat's id to a JSON object body as chat_id
+// when the provider asks for it; any other body is returned as is.
+func (p *GenericProvider) withChatID(ctx context.Context, body []byte) []byte {
+	if !p.config.SendChatID || len(body) < 2 || body[0] != '{' {
+		return body
+	}
+	cc, ok := agent_audit.CallContextFrom(ctx)
+	if !ok || cc.ChatID == "" {
+		return body
+	}
+	id, err := json.Marshal(cc.ChatID)
+	if err != nil {
+		return body
+	}
+	rest := body[1:]
+	out := make([]byte, 0, len(body)+len(id)+12)
+	out = append(out, `{"chat_id":`...)
+	out = append(out, id...)
+	if trimmed := bytes.TrimSpace(rest); len(trimmed) > 0 && trimmed[0] != '}' {
+		out = append(out, ',')
+	}
+	return append(out, rest...)
 }
 
 // buildHTTPRequestCtx builds the HTTP request bound to ctx.

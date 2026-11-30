@@ -9,7 +9,10 @@ vi.mock('@sprout/ui', async () => {
 });
 
 const hostState = vi.hoisted(() => ({ host: null as unknown }));
-vi.mock('../../host/accessor', () => ({ getActiveHost: () => hostState.host }));
+vi.mock('../../host/accessor', () => ({
+  getActiveHost: () => hostState.host,
+  HOST_UPDATED_EVENT: 'sprout:host-updated',
+}));
 
 vi.mock('../../contexts/ProviderCatalogContext', () => ({
   useProviderCatalog: () => ({ getProviderName: (id: string) => (id === 'openrouter' ? 'OpenRouter' : id) }),
@@ -150,5 +153,19 @@ describe('ChatMetricsStrip', () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
     expect(chatUsage).toHaveBeenCalledTimes(2);
+  });
+
+  it('picks up chat usage from a host set after it mounted', async () => {
+    vi.useFakeTimers();
+    render({ stats: { total_tokens: 100 }, isConnected: true, chatId: 'chat-1' });
+
+    hostState.host = { transport: { authMode: 'bearer' }, entitlements: { chatUsage: async () => '3 credits' } };
+    act(() => {
+      window.dispatchEvent(new Event('sprout:host-updated'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(container.querySelector('[data-testid="status-bar-cost"]')?.textContent).toBe('3 credits');
   });
 });

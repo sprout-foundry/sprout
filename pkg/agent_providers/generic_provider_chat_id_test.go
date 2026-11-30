@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/sprout-foundry/sprout/pkg/agent_audit"
@@ -21,6 +22,7 @@ func TestWithChatID(t *testing.T) {
 	}{
 		{"opted in", true, chatCtx, body, `chat-"1"`},
 		{"opted in, empty object", true, chatCtx, []byte(`{ }`), `chat-"1"`},
+		{"replaces a configured chat_id", true, chatCtx, []byte(`{"chat_id":"configured","model":"m"}`), `chat-"1"`},
 		{"not opted in", false, chatCtx, body, ""},
 		{"no chat on context", true, context.Background(), body, ""},
 	}
@@ -35,6 +37,9 @@ func TestWithChatID(t *testing.T) {
 			id, _ := got["chat_id"].(string)
 			if id != tc.chatID {
 				t.Fatalf("chat_id = %q, want %q (body %s)", id, tc.chatID, out)
+			}
+			if n := strings.Count(string(out), `"chat_id"`); tc.chatID != "" && n != 1 {
+				t.Fatalf("chat_id appears %d times: %s", n, out)
 			}
 			if tc.chatID == "" && string(out) != string(tc.body) {
 				t.Fatalf("body changed: %s", out)

@@ -338,28 +338,31 @@ func (p *GenericProvider) buildHTTPRequest(body []byte, streaming bool) (*http.R
 	return req, err
 }
 
-// withChatID prepends the calling chat's id to a JSON object body as chat_id
-// when the provider asks for it; any other body is returned as is.
+// withChatID sets the calling chat's id on a JSON object body as chat_id when
+// the provider asks for it, replacing any configured value; any other body is
+// returned as is.
 func (p *GenericProvider) withChatID(ctx context.Context, body []byte) []byte {
-	if !p.config.SendChatID || len(body) < 2 || body[0] != '{' {
+	if !p.config.SendChatID {
 		return body
 	}
 	cc, ok := agent_audit.CallContextFrom(ctx)
 	if !ok || cc.ChatID == "" {
 		return body
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil || fields == nil {
+		return body
+	}
 	id, err := json.Marshal(cc.ChatID)
 	if err != nil {
 		return body
 	}
-	rest := body[1:]
-	out := make([]byte, 0, len(body)+len(id)+12)
-	out = append(out, `{"chat_id":`...)
-	out = append(out, id...)
-	if trimmed := bytes.TrimSpace(rest); len(trimmed) > 0 && trimmed[0] != '}' {
-		out = append(out, ',')
+	fields["chat_id"] = id
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return body
 	}
-	return append(out, rest...)
+	return out
 }
 
 // buildHTTPRequestCtx builds the HTTP request bound to ctx.

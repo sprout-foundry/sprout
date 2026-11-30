@@ -1,7 +1,7 @@
 import { getPersonaColor } from '@sprout/ui';
 import { Cloud, Cpu, Server } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getActiveHost } from '../../host/accessor';
+import { getActiveHost, HOST_UPDATED_EVENT } from '../../host/accessor';
 import { useProviderCatalog } from '../../contexts/ProviderCatalogContext';
 import './ChatMetricsStrip.css';
 
@@ -35,8 +35,15 @@ const HOST_USAGE_SETTLE_MS = 1500;
 
 /** The host's label for this chat's usage, refreshed after each model call. */
 function useHostChatUsage(chatId: string | undefined, totalTokens: number): string | null {
-  const chatUsage = getActiveHost()?.entitlements?.chatUsage;
+  const [host, setHost] = useState(getActiveHost);
+  const chatUsage = host?.entitlements?.chatUsage;
   const [label, setLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setHost(getActiveHost());
+    window.addEventListener(HOST_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(HOST_UPDATED_EVENT, refresh);
+  }, []);
 
   useEffect(() => setLabel(null), [chatId]);
 

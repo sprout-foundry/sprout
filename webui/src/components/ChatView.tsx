@@ -588,7 +588,7 @@ function Chat(props: ChatProps): JSX.Element {
               completionApi={completionApi}
               onUploadImage={handleUploadImage}
             />
-            <ChatMetricsStrip stats={stats} isConnected={isConnected} onModelClick={onModelClick} />
+            <ChatMetricsStrip stats={stats} isConnected={isConnected} onModelClick={onModelClick} chatId={chatId} />
             {/* Progress strip: compact latest-progress line for the active run,
                 scoped to this pane's chat so other chats' progress events don't leak in. */}
             <ProgressStrip chatId={chatId} />

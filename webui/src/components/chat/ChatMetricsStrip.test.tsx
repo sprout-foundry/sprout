@@ -8,6 +8,12 @@ vi.mock('@sprout/ui', async () => {
   return { ...actual, getPersonaColor: () => '#8888ff' };
 });
 
+const hostState = vi.hoisted(() => ({ host: null as unknown }));
+vi.mock('../../host/accessor', () => ({
+  getActiveHost: () => hostState.host,
+  HOST_UPDATED_EVENT: 'sprout:host-updated',
+}));
+
 vi.mock('../../contexts/ProviderCatalogContext', () => ({
   useProviderCatalog: () => ({ getProviderName: (id: string) => (id === 'openrouter' ? 'OpenRouter' : id) }),
 }));
@@ -27,6 +33,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  hostState.host = null;
+  vi.useRealTimers();
   act(() => {
     root?.unmount();
   });
@@ -124,5 +132,40 @@ describe('ChatMetricsStrip', () => {
     const items = container.querySelectorAll('.chat-metrics-item').length;
     const seps = container.querySelectorAll('.chat-metrics-sep').length;
     expect(seps).toBe(items - 1);
+  });
+
+  it("shows the host's chat usage in place of the cost estimate", async () => {
+    vi.useFakeTimers();
+    const chatUsage = vi.fn(async (chatId: string) => (chatId === 'chat-1' ? '12 credits' : null));
+    hostState.host = { transport: { authMode: 'bearer' }, entitlements: { chatUsage } };
+
+    render({ stats: { total_tokens: 100, total_cost: 0.5 }, isConnected: true, chatId: 'chat-1' });
+    expect(container.textContent).not.toContain('$');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(chatUsage).toHaveBeenCalledWith('chat-1');
+    expect(container.querySelector('[data-testid="status-bar-cost"]')?.textContent).toBe('12 credits');
+
+    render({ stats: { total_tokens: 250, total_cost: 0.9 }, isConnected: true, chatId: 'chat-1' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(chatUsage).toHaveBeenCalledTimes(2);
+  });
+
+  it('picks up chat usage from a host set after it mounted', async () => {
+    vi.useFakeTimers();
+    render({ stats: { total_tokens: 100 }, isConnected: true, chatId: 'chat-1' });
+
+    hostState.host = { transport: { authMode: 'bearer' }, entitlements: { chatUsage: async () => '3 credits' } };
+    act(() => {
+      window.dispatchEvent(new Event('sprout:host-updated'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(container.querySelector('[data-testid="status-bar-cost"]')?.textContent).toBe('3 credits');
   });
 });

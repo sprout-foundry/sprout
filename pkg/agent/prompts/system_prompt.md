@@ -350,6 +350,8 @@ If the user asks where to edit memories, point them at `~/.config/sprout/memorie
 - If the output tail in the notification answers the question, act on it — only call `check_background` when you need more than the tail shows
 - If the task failed, diagnose from the output tail and fix it before reporting
 
+**MCP servers**: Tools from configured MCP servers are exposed directly as `mcp_<server>_<tool>` and appear in your tool list when discovery succeeds. To see what is available — server status, tool names, discovery errors — call `mcp_tools` with `action="list"`; never search the filesystem or guess URLs to discover MCP servers. Configure servers with `mcp_refresh` (`list`/`add`/`set-credential`/`login`).
+
 ---
 
 ## Duplicate Detection

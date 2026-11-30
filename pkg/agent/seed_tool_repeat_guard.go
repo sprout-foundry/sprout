@@ -49,9 +49,40 @@ func newRepeatGuardExecutor(inner core.ToolExecutor, agent *Agent) *repeatGuardE
 }
 
 // GetTools delegates to the inner executor, advertising a tool's own JSON
-// schema where its handler defines one (see withHandlerSchemas).
+// schema where its handler defines one (see withHandlerSchemas) and
+// overlaying the MCP server's inputSchema onto bridged MCP tools.
 func (e *repeatGuardExecutor) GetTools() []core.Tool {
-	return withHandlerSchemas(e.inner.GetTools())
+	return overlayMCPSchemas(e.agent, withHandlerSchemas(e.inner.GetTools()))
+}
+
+// overlayMCPSchemas replaces the advertised parameters of bridged MCP tools
+// with the server's own inputSchema. The seed registry can only rebuild a
+// flat parameter list, which drops nested objects, enums and array items;
+// the schema overlay restores what the server actually declared.
+func overlayMCPSchemas(agent *Agent, list []core.Tool) []core.Tool {
+	if agent == nil || len(list) == 0 {
+		return list
+	}
+	// One lookup for the whole list: mcpSchemasForOverlay goes through
+	// getMCPTools, which takes the MCP init lock, and GetTools runs every
+	// turn — a per-tool call here would re-enter that lock per tool.
+	schemas := agent.mcpSchemasForOverlay()
+	var out []core.Tool
+	for i, t := range list {
+		schema, ok := schemas[t.Function.Name]
+		if !ok {
+			continue
+		}
+		if out == nil {
+			out = make([]core.Tool, len(list))
+			copy(out, list)
+		}
+		out[i].Function.Parameters = schema
+	}
+	if out == nil {
+		return list
+	}
+	return out
 }
 
 // Execute runs the batch, observes each call against the per-turn repeat

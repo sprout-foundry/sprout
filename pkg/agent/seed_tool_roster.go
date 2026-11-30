@@ -64,7 +64,8 @@ func providerToolAllowSet(a *Agent) map[string]struct{} {
 // seed registry rebuilds each schema from the flat parameter list, which
 // keeps names, types and descriptions only; a tool defined by a full schema
 // (a host tool) would otherwise lose its nested properties, enums and array
-// items.
+// items. Bridged MCP tools are overlaid separately (overlayMCPSchemas),
+// which needs the agent.
 func withHandlerSchemas(list []core.Tool) []core.Tool {
 	reg := tools.GetNewToolRegistry()
 	var out []core.Tool

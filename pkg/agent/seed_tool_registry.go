@@ -81,5 +81,15 @@ func newSeedToolRegistryWithPublisher(agent *Agent, ep core.EventPublisher) *cor
 		}
 	}
 
+	// Direct MCP tools: advertised from the manager's discovery, executed
+	// through executeMCPTool. Without this the model could read about a
+	// server's tools (mcp_tools list) but had no callable tool for them.
+	// The same allowlists gate the registration as gate the handler-based
+	// roster above, so a tool filtered out of the model's view is not left
+	// executable in the registry.
+	if agent != nil {
+		registerMCPTools(registry, agent, allowSet, personaSet, providerSet, querySet)
+	}
+
 	return registry
 }

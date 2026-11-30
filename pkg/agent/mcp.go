@@ -457,6 +457,14 @@ func resolveMCPToolIdentityFromNames(rest string, names []string) (server, tool 
 
 // executeMCPTool executes an MCP tool
 func (a *Agent) executeMCPTool(toolName string, args map[string]interface{}) (string, error) {
+	return a.executeMCPToolContext(a.mcpCallContext(), toolName, args)
+}
+
+// executeMCPToolContext executes an MCP tool under the given context. The
+// context bounds the server-side call: the seed bridge passes the turn's
+// context so an interrupted turn cancels an in-flight server call instead
+// of waiting out the transport timeout.
+func (a *Agent) executeMCPToolContext(ctx context.Context, toolName string, args map[string]interface{}) (string, error) {
 	serverName, actualToolName, err := a.resolveMCPToolIdentity(toolName)
 	if err != nil {
 		return "", err
@@ -486,7 +494,6 @@ func (a *Agent) executeMCPTool(toolName string, args map[string]interface{}) (st
 		return "", err
 	}
 
-	ctx := a.mcpCallContext()
 	result, err := a.mcpSub.GetManager().CallTool(ctx, serverName, actualToolName, args)
 	if err != nil {
 		return "", agenterrors.Wrapf(err, "failed to call MCP tool %s/%s", serverName, actualToolName)
@@ -568,18 +575,53 @@ func formatMCPResult(result *mcp.MCPToolCallResult) string {
 
 // handleMCPToolsCommand handles the mcp_tools meta command
 func (a *Agent) handleMCPToolsCommand(args map[string]interface{}) (string, error) {
+	return a.handleMCPToolsCommandContext(a.mcpCallContext(), args)
+}
+
+// handleMCPToolsCommandContext is handleMCPToolsCommand under an explicit
+// context: the seed bridge passes the turn's context so list's per-server
+// discovery probes and call's server-side invocation are cancelled when the
+// turn ends instead of running to their own timeouts.
+func (a *Agent) handleMCPToolsCommandContext(ctx context.Context, args map[string]interface{}) (string, error) {
 	action, ok := args["action"].(string)
 	if !ok {
 		return "", agenterrors.NewInvalidInputError("mcp_tools command requires 'action' parameter", nil)
 	}
 
-	ctx := a.mcpCallContext()
-
 	switch action {
 	case "list":
 		tools := a.getMCPTools()
+		// A bare "no tools" hides the difference between "no servers
+		// configured" and "servers configured but discovery failing" — the
+		// exact gap that strands a model with a running server it cannot
+		// call. Probe the servers so the report names the failure.
 		if len(tools) == 0 {
-			return "No MCP tools available", nil
+			var servers []mcp.MCPServer
+			if a.mcpSub.GetManager() != nil {
+				servers = a.mcpSub.GetManager().ListServers()
+			}
+			if len(servers) == 0 {
+				return "No MCP servers configured. Add one with `sprout mcp add` or mcp_refresh add.", nil
+			}
+			probes := mcp.ProbeServerTools(ctx, servers)
+			var output strings.Builder
+			output.WriteString("No MCP tools available. Per-server status:\n")
+			for _, p := range probes {
+				switch {
+				case !p.Running:
+					if p.AutoStart {
+						output.WriteString(fmt.Sprintf("- %s: stopped (auto_start on, but not running — try mcp_refresh refresh)\n", p.Name))
+					} else {
+						output.WriteString(fmt.Sprintf("- %s: stopped (auto_start off — start it with mcp_refresh refresh)\n", p.Name))
+					}
+				case p.Error != "":
+					output.WriteString(fmt.Sprintf("- %s: running but tools/list failed: %s\n", p.Name, p.Error))
+				default:
+					output.WriteString(fmt.Sprintf("- %s: running but reports no tools\n", p.Name))
+				}
+			}
+			output.WriteString("Fix the failing servers above, then run mcp_refresh refresh to reload the tool cache.")
+			return output.String(), nil
 		}
 
 		var output strings.Builder

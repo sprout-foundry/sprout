@@ -28,5 +28,5 @@ assert.strictEqual(r.noneKind('tel:+15551234'),'tel');
 assert.strictEqual(r.noneKind('https://example.com'),'none');
 assert.strictEqual(r.NONE_NOTE.mail,'This opens email');
 assert.strictEqual(r.NONE_NOTE.tel,'This calls the number');
-assert.strictEqual(r.NONE_NOTE.none,"This link isn't part of the first look");
+assert.strictEqual(r.NONE_NOTE.none,"This link isn't part of the design");
 console.log('runtime resolution checks passed');

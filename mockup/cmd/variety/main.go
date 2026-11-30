@@ -1,5 +1,5 @@
 // Command variety draws a fixed set of ideas and reports how alike their
-// first looks are: the kit, palette, composition and fonts each chose, the
+// designs are: the kit, palette, composition and fonts each chose, the
 // pairwise similarity of their first screens, and any invented ratings.
 //
 //	VARIETY_API_KEY=... go run ./cmd/variety -base https://api.deepinfra.com/v1/openai -model deepseek-ai/DeepSeek-V4.1-Flash -out /tmp/variety

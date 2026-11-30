@@ -101,7 +101,12 @@ function ProviderIcon({ provider }: { provider?: string }): JSX.Element | null {
   return <Cloud size={11} aria-hidden="true" />;
 }
 
-export function ChatMetricsStrip({ stats, isConnected, onModelClick, chatId }: ChatMetricsStripProps): JSX.Element | null {
+export function ChatMetricsStrip({
+  stats,
+  isConnected,
+  onModelClick,
+  chatId,
+}: ChatMetricsStripProps): JSX.Element | null {
   const { getProviderName } = useProviderCatalog();
 
   const provider = typeof stats?.provider === 'string' ? stats.provider : '';

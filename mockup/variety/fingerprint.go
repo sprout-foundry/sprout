@@ -1,4 +1,4 @@
-// Package variety measures how alike first looks are, so a change to the
+// Package variety measures how alike designs are, so a change to the
 // kit or the charter can be checked for whether it makes pages more
 // varied or less: a structural fingerprint of a page's first screen, a
 // similarity between two of them, and the invented social proof a page
@@ -15,7 +15,7 @@ import (
 	"github.com/sprout-foundry/sprout/mockup/kit"
 )
 
-// Fingerprint is what a first look's first screen is made of.
+// Fingerprint is what a design's first screen is made of.
 type Fingerprint struct {
 	Kit, Palette string
 	// Composition is the first screen's composition when the page names one
@@ -189,7 +189,7 @@ func jaccard(a, b []string) float64 {
 var proofRe = regexp.MustCompile(`(?i)(\b[1-5][.,]\d\s*(★|·|stars?|/\s*5|rating|from\b)|★{3,}|\b\d[\d,]*\s*\+?\s*(happy|satisfied|five-star|5-star)\b|\bfrom\s+\d[\d,]*\s+(reviews|ratings|customers|clients|guests|walks|potters|students|families)\b|\b\d[\d,]*\s+(reviews|ratings)\b)`)
 
 // InventedProof lists the ratings, review counts and customer numbers a page
-// states: a first look has no reviews to quote, so each is invented.
+// states: a design has no reviews to quote, so each is invented.
 func InventedProof(doc string) []string {
 	text := textOf(kit.Strip(doc))
 	var out []string

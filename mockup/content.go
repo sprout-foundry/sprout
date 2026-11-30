@@ -13,7 +13,7 @@ import (
 	nethtml "golang.org/x/net/html"
 )
 
-// Field is one piece of text on the first look: an element's own text, or a
+// Field is one piece of text on the design: an element's own text, or a
 // form field's placeholder.
 type Field struct {
 	Key     string `json:"key"`
@@ -39,7 +39,7 @@ type Field struct {
 	fresh bool
 }
 
-// Content is the first look's text, in page order.
+// Content is the design's text, in page order.
 type Content struct {
 	Version int     `json:"version"`
 	Fields  []Field `json:"fields"`

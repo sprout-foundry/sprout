@@ -200,7 +200,7 @@ func TestDraw_KeepOnWholeRedraw(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*asked) != 1 || !strings.Contains((*asked)[0], "Keep the current design") || strings.Contains((*asked)[0], "recent first looks") {
+	if len(*asked) != 1 || !strings.Contains((*asked)[0], "Keep the current design") || strings.Contains((*asked)[0], "recent designs") {
 		t.Fatalf("the ask = %v", *asked)
 	}
 	if c := kit.ChoiceOf(res.HTML); c.Kit != "soft" || c.Palette != "sage-linen" || c.Composition != "band" || c.Font != "fraunces" {

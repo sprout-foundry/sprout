@@ -692,9 +692,9 @@
         "context_length": 163840,
         "description": "May 28th update to the [original DeepSeek R1](/deepseek/deepseek-r1) Performance on par with [OpenAI o1](/openai/o1), but open-sourced and with fully open reasoning tokens. It's 671B parameters in size, with 37B active...",
         "id": "deepseek/deepseek-r1-0528",
-        "input_cost": 0.571,
+        "input_cost": 0.5,
         "name": "DeepSeek: R1 0528",
-        "output_cost": 2.286,
+        "output_cost": 2.18,
         "tags": [
           "tools",
           "reasoning",
@@ -773,7 +773,7 @@
         "id": "deepseek/deepseek-v4-flash-0731",
         "input_cost": 0.0456,
         "name": "DeepSeek: DeepSeek V4 Flash 0731",
-        "output_cost": 0.3,
+        "output_cost": 0.27,
         "tags": [
           "tools",
           "reasoning",
@@ -781,13 +781,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.21,
+        "cached_input_cost": 0.2,
         "context_length": 1048576,
         "description": "DeepSeek V4 Pro is a large-scale Mixture-of-Experts model from DeepSeek with 1.6T total parameters and 49B activated parameters, supporting a 1M-token context window. It is designed for advanced reasoning, coding, and long-horizon agentic tasks.",
         "id": "deepseek/deepseek-v4-pro",
-        "input_cost": 0.69296,
+        "input_cost": 0.89,
         "name": "DeepSeek: DeepSeek V4 Pro",
-        "output_cost": 1.551,
+        "output_cost": 1.5069,
         "tags": [
           "tools",
           "reasoning",
@@ -1132,13 +1132,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0425,
+        "cached_input_cost": 0.0375,
         "context_length": 262144,
         "description": "Gemma 4 26B A4B IT is an instruction-tuned Mixture-of-Experts (MoE) model from Google DeepMind. Despite 25.2B total parameters, only 3.8B activate per token during inference — delivering near-31B quality at...",
         "id": "google/gemma-4-26b-a4b-it",
-        "input_cost": 0.0765,
+        "input_cost": 0.0675,
         "name": "Google: Gemma 4 26B A4B ",
-        "output_cost": 0.255,
+        "output_cost": 0.225,
         "tags": [
           "tools",
           "vision",
@@ -1426,13 +1426,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.71,
+        "cached_input_cost": 0.295,
         "context_length": 131072,
         "description": "The Meta Llama 3.3 multilingual large language model (LLM) is a pretrained and instruction tuned generative model in 70B (text in/text out). The Llama 3.3 instruction tuned text only model...",
         "id": "meta-llama/llama-3.3-70b-instruct",
-        "input_cost": 0.71,
+        "input_cost": 0.59,
         "name": "Meta: Llama 3.3 70B Instruct",
-        "output_cost": 0.71,
+        "output_cost": 0.79,
         "tags": [
           "tools",
           "structured_output"
@@ -1895,13 +1895,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.15,
         "context_length": 262144,
         "description": "Kimi K2.5 is Moonshot AI's native multimodal model, delivering state-of-the-art visual coding capability and a self-directed agent swarm paradigm. Built on Kimi K2 with continued pretraining over approximately 15T mixed...",
         "id": "moonshotai/kimi-k2.5",
-        "input_cost": 0.5,
+        "input_cost": 0.6,
         "name": "MoonshotAI: Kimi K2.5",
-        "output_cost": 2.5,
+        "output_cost": 3,
         "tags": [
           "tools",
           "vision",
@@ -3688,12 +3687,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.0765,
         "context_length": 262144,
         "description": "Qwen3.5-9B is a multimodal foundation model from the Qwen3.5 family, designed to deliver strong reasoning, coding, and visual understanding in an efficient 9B-parameter architecture. It uses a unified vision-language design...",
         "id": "qwen/qwen3.5-9b",
-        "input_cost": 0.1,
+        "input_cost": 0.085,
         "name": "Qwen: Qwen3.5-9B",
-        "output_cost": 0.25,
+        "output_cost": 0.125,
         "tags": [
           "tools",
           "vision",
@@ -4380,13 +4380,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.14,
+        "cached_input_cost": 0.006,
         "context_length": 1048576,
         "description": "GLM 5.2 is a large-scale reasoning model from Z.ai. It supports text input and output with a 1M-token context window, and is suited for long-horizon agent workflows, project-level software engineering,...",
         "id": "z-ai/glm-5.2",
-        "input_cost": 0.62,
+        "input_cost": 0.007,
         "name": "Z.ai: GLM 5.2",
-        "output_cost": 2.42,
+        "output_cost": 6.8,
         "tags": [
           "tools",
           "reasoning",
@@ -4513,13 +4513,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.18,
+        "cached_input_cost": 0.14,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the MoonshotAI Kimi family.",
         "id": "~moonshotai/kimi-latest",
-        "input_cost": 0.1824,
+        "input_cost": 0.1453,
         "name": "MoonshotAI Kimi Latest",
-        "output_cost": 11.0055,
+        "output_cost": 12.2894,
         "tags": [
           "tools",
           "vision",
@@ -5522,9 +5522,9 @@
         "context_length": 131072,
         "description": "Muse Glimmer 30B is a dense, open-weight multimodal model from Meta Superintelligence Labs, distilled from Muse Spark and optimized for autonomous agents on consumer hardware. It is suited for long-horizon agentic and coding workflows, with multi-step reasoning, reliable tool use, failure recovery, image understanding, and multilingual support across more than 100 languages.",
         "id": "meta/muse-glimmer-30b",
-        "input_cost": 0.35,
+        "input_cost": 0.3,
         "name": "Meta: Muse Glimmer 30B",
-        "output_cost": 1.5,
+        "output_cost": 1.2,
         "tags": [
           "tools",
           "vision",
@@ -5589,11 +5589,11 @@
         ]
       },
       {
-        "cached_input_cost": 0.04,
+        "cached_input_cost": 0.01,
         "context_length": 262144,
         "description": "NVIDIA Nemotron 3.5 Lightning is an open mixture-of-experts model from NVIDIA, with 3B active parameters out of 30B total. It is suited for high-throughput agentic workloads and specialized tasks that benefit from domain-specific customization.",
         "id": "nvidia/nemotron-3.5-lightning",
-        "input_cost": 0.07,
+        "input_cost": 0.05,
         "name": "NVIDIA: Nemotron 3.5 Lightning",
         "output_cost": 0.2,
         "tags": [
@@ -5628,13 +5628,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.097,
+        "cached_input_cost": 0.0999,
         "context_length": 1048576,
         "description": "DeepSeek V4 Pro 0813 is a large-scale mixture-of-experts model from DeepSeek. This is the GA release of DeepSeek V4 Pro, with a 1M-token context window and support for tool calls, JSON output, and thinking mode.",
         "id": "deepseek/deepseek-v4-pro-0813",
-        "input_cost": 0.111,
+        "input_cost": 0.0999,
         "name": "DeepSeek: DeepSeek V4 Pro 0813",
-        "output_cost": 4.44,
+        "output_cost": 5,
         "tags": [
           "tools",
           "reasoning",
@@ -5715,13 +5715,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0175,
+        "cached_input_cost": 0.059,
         "context_length": 1000000,
         "description": "Qwen3.8 27B is an open-weight dense vision-language model from Qwen. It is suited for coding, professional workflows, research, multimodal interaction, and long-running agent tasks, with flexible thinking that can be enabled or disabled.",
         "id": "qwen/qwen3.8-27b",
-        "input_cost": 0.035,
+        "input_cost": 0.06,
         "name": "Qwen: Qwen3.8 27B",
-        "output_cost": 1.5,
+        "output_cost": 1.96,
         "tags": [
           "tools",
           "vision",
@@ -5741,13 +5741,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.028,
+        "cached_input_cost": 0.00686,
         "context_length": 1048576,
         "description": "DeepSeek V4 Flash Vision Exp is an experimental vision-enabled version of [DeepSeek V4 Flash 0731](https://openrouter.ai/deepseek/deepseek-v4-flash-0731) from DeepSeek, adding image understanding while matching the base model on text capabilities including agents,...",
         "id": "deepseek/deepseek-v4-flash-vision-exp",
-        "input_cost": 0.44,
+        "input_cost": 0.2156,
         "name": "DeepSeek: DeepSeek V4 Flash Vision Exp",
-        "output_cost": 1.32,
+        "output_cost": 0.6468,
         "tags": [
           "tools",
           "vision",
@@ -5936,13 +5936,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.02,
+        "cached_input_cost": 0.03,
         "context_length": 1048576,
         "description": "GLM-5.3-Flash is Z.ai's first natively multimodal model, delivering frontier coding and agentic performance at flash-tier cost. With 320B total and 18B active parameters, it outperforms GLM-5.2 at one-tenth the price while approaching Claude Opus 4.8 on coding and agentic benchmarks.",
         "id": "z-ai/glm-5.3-flash",
-        "input_cost": 0.12,
+        "input_cost": 0.15,
         "name": "Z.ai: GLM 5.3 Flash",
-        "output_cost": 0.38,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -6535,13 +6535,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.001014,
+        "cached_input_cost": 0.018,
         "context_length": 1048576,
         "description": "DeepSeek V4.1 Flash is a sparse mixture-of-experts model from DeepSeek, and the cost-efficient tier of the V4.1 family. DeepSeek reports that it exceeds V4 Pro on performance, speed, and task completion time, so it sits ahead of the previous flagship rather than beneath it.",
         "id": "deepseek/deepseek-v4.1-flash",
-        "input_cost": 0.0507,
+        "input_cost": 0.051,
         "name": "DeepSeek: DeepSeek V4.1 Flash",
-        "output_cost": 0.2028,
+        "output_cost": 0.567,
         "tags": [
           "tools",
           "vision",
@@ -7582,7 +7582,7 @@
         "id": "nvidia/nemotron-3.5-super-vl",
         "input_cost": 0.15,
         "name": "NVIDIA: Nemotron 3.5 Super VL",
-        "output_cost": 0.47,
+        "output_cost": 0.45,
         "tags": [
           "tools",
           "vision",
@@ -7649,11 +7649,11 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
+        "cached_input_cost": 0.04,
         "context_length": 1048576,
         "description": "Beam 1.0 is Reflection's open-weight reasoning model for coding and long-horizon agentic workflows. It uses a sparse mixture-of-experts architecture with 501B total and 23B active parameters per token, and a 1M-token context window.\n\nBeam targets software engineering, multi-step tool use, and mathematical and scientific reasoning, with an emphasis on token efficiency. It takes text input and produces text output, supports configurable reasoning effort, function calling and structured outputs, and is released under Apache 2.0.",
         "id": "reflection/beam-1.0-501b-a23b",
-        "input_cost": 0.25,
+        "input_cost": 0.3,
         "name": "Reflection: Beam 1.0 501B A23B",
         "output_cost": 1,
         "tags": [
@@ -8311,9 +8311,9 @@
         "context_length": 1048576,
         "description": "Inkling 2 Small is an open-weight multimodal mixture-of-experts reasoning model from Thinking Machines Lab, with 17B active parameters out of 594B total. It is the first model in the second Inkling generation. It was trained with reinforcement learning on long-horizon coding tasks across many agent harnesses, and is suited for agentic coding, autonomous research, agentic knowledge work and retrieval-augmented generation, with English and general multilingual support. It accepts text and image input (no audio), supports tool calling and variable reasoning effort, and has a 1M-token context window.",
         "id": "thinkingmachines/inkling-2-small",
-        "input_cost": 0.3,
+        "input_cost": 0.15,
         "name": "Thinking Machines: Inkling 2 Small",
-        "output_cost": 1,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -8542,13 +8542,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.015,
+        "cached_input_cost": 0.012,
         "context_length": 1048576,
         "description": "Inkling 2 Mini is an open-weight multimodal looped transformer from Thinking Machines Lab, with 3.4B active parameters out of 26.4B total (MoE).",
         "id": "thinkingmachines/inkling-2-mini",
-        "input_cost": 0.075,
+        "input_cost": 0.06,
         "name": "Thinking Machines: Inkling 2 Mini",
-        "output_cost": 0.3,
+        "output_cost": 0.24,
         "tags": [
           "tools",
           "vision",
@@ -8605,6 +8605,36 @@
         "input_cost": 0.5,
         "name": "Xiaomi: MiMo-V2.6-Flash-MOPD",
         "output_cost": 1,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.06,
+        "context_length": 1048576,
+        "description": "Ling 3.2 Flash is a hybrid reasoning model from inclusionAI that accepts text and image input, with a 1M-token context window and up to 200 images per request. Thinking can be switched off per request.",
+        "id": "inclusionai/ling-3.2-flash",
+        "input_cost": 0.3,
+        "name": "inclusionAI: Ling 3.2 Flash",
+        "output_cost": 0.9,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.012,
+        "context_length": 131072,
+        "description": "LingSante 3.1 Air VL is inclusionAI's medical vision-language model, a 124B total / 5.5B active MoE. It takes text and up to 16 images (scans, skin and meal photos, lab reports) and returns careful, structured answers for imaging reports, clinical questions and medical agents. Thinking is on by default. A research model, not a medical device.",
+        "id": "inclusionai/lingsante-3.1-air-vl",
+        "input_cost": 0.06,
+        "name": "inclusionAI: LingSante 3.1 Air VL",
+        "output_cost": 0.18,
         "tags": [
           "tools",
           "vision",

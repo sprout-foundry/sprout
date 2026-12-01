@@ -12,21 +12,20 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/gorilla/websocket"
 )
 
-// waitForTakeover blocks on the raw WebSocket connection waiting for a
-// session_takeover message from the client. This is used during conflict
-// resolution (SP-046) — the new connection is in a "pending" state where
-// only the takeover message is accepted. A client's keep-alive (a ping it
-// sends as it connects, a pong or a heartbeat) may arrive first: a ping is
-// answered and keep-alives are skipped, while any other message ends the
-// wait. Returns true if the client confirmed takeover, false if it
-// disconnected, sent something else, or did not answer within the window.
-func (ws *ReactWebServer) waitForTakeover(conn *websocket.Conn, sessionID string) bool {
+// waitForTakeover blocks on the connection waiting for a session_takeover
+// message from the client. This is used during conflict resolution (SP-046) —
+// the new connection is in a "pending" state where only the takeover message
+// is accepted. A client's keep-alive (a ping it sends as it connects, a pong
+// or a heartbeat) may arrive first: a ping is answered and keep-alives are
+// skipped, while any other message ends the wait. Returns true if the client
+// confirmed takeover, false if it disconnected, sent something else, or did
+// not answer within the window.
+func (ws *ReactWebServer) waitForTakeover(safeConn *SafeConn, sessionID string) bool {
 	// Limit frame size to prevent a malicious client from sending a
 	// multi-gigabyte WebSocket frame during the takeover window.
+	conn := safeConn.Conn()
 	conn.SetReadLimit(512 * 1024)
 	// Set a generous read deadline so the client has time to decide.
 	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -47,7 +46,12 @@ func (ws *ReactWebServer) waitForTakeover(conn *websocket.Conn, sessionID string
 			ws.log().Info("WebSocket session confirmed takeover", slog.String("session_id", sessionID))
 			return true
 		case AllowedMessageTypePing:
-			if err := conn.WriteJSON(map[string]interface{}{
+			// Answer through the SafeConn: it takes the write mutex,
+			// validates the outbound type, and sets a fresh write
+			// deadline (the conflict write preceding this wait leaves a
+			// stale one on the conn, which a delayed ping would otherwise
+			// trip over).
+			if err := safeConn.WriteJSON(map[string]interface{}{
 				"type": "pong",
 				"data": map[string]interface{}{"timestamp": time.Now().Unix()},
 			}); err != nil {

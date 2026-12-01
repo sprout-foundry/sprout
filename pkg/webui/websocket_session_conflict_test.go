@@ -420,7 +420,8 @@ func newWaitForTakeoverTestServer(t *testing.T, srv *ReactWebServer) *httptest.S
 		}
 		defer conn.Close()
 
-		result := srv.waitForTakeover(conn, "test-session")
+		safeConn := NewSafeConn(conn)
+		result := srv.waitForTakeover(safeConn, "test-session")
 		resp := map[string]interface{}{"status": "takeover_failed"}
 		if result {
 			resp = map[string]interface{}{"status": "takeover_confirmed"}

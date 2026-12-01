@@ -25,6 +25,7 @@ p{margin:0 0 1em}
 .section{padding:var(--section,5.5rem) 0}
 .section-soft{background:var(--soft)}
 .section-surface{background:var(--surface)}
+.section-band{background:color-mix(in srgb,var(--primary) 24%,var(--bg))}
 .section-dark{background:var(--text);color:var(--bg)}.section-dark h1,.section-dark h2,.section-dark h3{color:var(--bg)}.section-dark .muted,.section-dark .lead{color:color-mix(in srgb,var(--bg) 75%,transparent)}
 .stack>*+*{margin-top:var(--gap,1rem)}
 .row{display:flex;flex-wrap:wrap;gap:var(--gap,1rem);align-items:center}

@@ -34,6 +34,9 @@ import (
 // is MiniCPM5 (detected by tokenizer, not by model_type).
 const minicpm5Arch = "minicpm5"
 
+// inklingArch is the config.json model_type of Inkling 2 builds.
+const inklingArch = "inkling2_loop_text"
+
 // isMiniCPM5Tokenizer reports whether the tokenizer.json at path carries
 // the /think and /no_think control tokens on consecutive ids — MiniCPM5's
 // layout (ids 130080/130081 on the shipped model), stricter than sinter's

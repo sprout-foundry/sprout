@@ -60,10 +60,27 @@ func buildPrompt(model *llm.Model, modelDir string, messages []api.Message, tool
 				msgs[i] = llm.ChatMessage{Role: "tool", Content: gemmaFormatToolResponse(callNames[m.ToolCallID], m.Content)}
 				continue
 			}
+			if arch == inklingArch {
+				// Inkling's template renders the tool result itself as a
+				// <|message_tool|> segment, naming the function from the
+				// matching assistant call's ID.
+				msgs[i] = llm.ChatMessage{Role: "tool", ToolCallID: m.ToolCallID, Content: m.Content}
+				continue
+			}
 			msgs[i] = convertToolResponse(arch, m.Content)
 		}
 		if m.Role == "assistant" && len(m.ToolCalls) > 0 {
-			if raw, ok := m.Meta[localRawContentMetaKey]; ok {
+			if arch == inklingArch {
+				// The template rebuilds the thought and each invoke segment
+				// from the structured fields; replaying the raw text here would
+				// nest a second <|message_model|> header inside the text block.
+				calls := make([]llm.ToolCall, len(m.ToolCalls))
+				for j, tc := range m.ToolCalls {
+					calls[j] = llm.ToolCall{ID: tc.ID, Name: tc.Function.Name, Args: tc.Function.Arguments}
+				}
+				msgs[i].ToolCalls = calls
+				msgs[i].Content = ""
+			} else if raw, ok := m.Meta[localRawContentMetaKey]; ok {
 				msgs[i].Content = raw
 			} else {
 				msgs[i].Content = formatAssistantToolCalls(arch, m.ToolCalls)
@@ -94,6 +111,16 @@ func buildPrompt(model *llm.Model, modelDir string, messages []api.Message, tool
 		// LFM3: declarations live inside the system turn (the template's
 		// <tools> block); parsing and replay share the Qwen grammar.
 		return model.FormatChatThinking(lfm3AppendToolDeclarations(msgs, tools), enableThinking)
+	}
+	if arch == inklingArch {
+		// Inkling renders tool_declare as its own system segment and replays
+		// assistant calls as invoke_tool_json; both live in the template, so
+		// the engine owns the whole rendering. Its template has no thinking
+		// switch — the effort line is the knob — so enableThinking is moot.
+		prompt, ok := model.FormatChatTools(msgs, inklingToolSpecs(tools))
+		if ok {
+			return prompt
+		}
 	}
 	prompt := model.FormatChatThinking(msgs, enableThinking)
 	if len(tools) > 0 {

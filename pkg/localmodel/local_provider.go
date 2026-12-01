@@ -24,6 +24,7 @@ import (
 	"github.com/sprout-foundry/sinter/llm"
 	"github.com/sprout-foundry/sinter/llm/catalog"
 	_ "github.com/sprout-foundry/sinter/llm/gemma4"
+	_ "github.com/sprout-foundry/sinter/llm/inkling2"
 	_ "github.com/sprout-foundry/sinter/llm/lfm2"
 	_ "github.com/sprout-foundry/sinter/llm/lfm3"
 	_ "github.com/sprout-foundry/sinter/llm/qwen2"

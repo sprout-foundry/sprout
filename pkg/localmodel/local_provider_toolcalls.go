@@ -31,6 +31,8 @@ func parseLocalToolCalls(arch, text string) (string, []api.ToolCall) {
 		return parseGemmaToolCalls(text)
 	case minicpm5Arch:
 		return parseMiniCPM5ToolCalls(text)
+	case inklingArch:
+		return parseInklingToolCalls(text)
 	default:
 		return parseQwenToolCalls(text)
 	}

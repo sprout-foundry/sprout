@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -309,5 +310,19 @@ func TestWithSurface(t *testing.T) {
 	}
 	if plain := WithSurface(doc, ""); strings.Contains(plain, "data-surface") {
 		t.Fatalf("a plain page keeps a texture: %s", plain)
+	}
+}
+
+// An icon the kit does not have is named with the kit's closest ones; a
+// known icon and a self-drawn shape are not.
+func TestUnknownIcons(t *testing.T) {
+	doc := `<svg class="i"><use href="#i-cupcake"/></svg><svg class="i"><use href="#i-cake"/></svg><svg viewBox="0 0 24 24"><path d="M2 2h20"/></svg>`
+	got := UnknownIcons(doc)
+	if len(got) != 1 {
+		t.Fatalf("unknown icons = %v", got)
+	}
+	near := got["cupcake"]
+	if !slices.Contains(near, "cake") || !slices.Contains(near, "cake-slice") {
+		t.Fatalf("near cupcake = %v", near)
 	}
 }

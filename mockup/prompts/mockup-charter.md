@@ -60,8 +60,9 @@ It is added to your document for you, so do not copy any of it.
     colour) and `glow` (a soft coloured glow behind a hero).
     `section-soft` and `section-surface` are quiet: barely set off from the
     page. A part that must stand out gets `section-band` (clearly tinted),
-    `section-primary` or `section-dark`, whose texts the kit already makes
-    readable; never lighten a section's text yourself.
+    `section-primary` or `section-dark`, which keep their texts readable
+    for you. Text colours you set yourself are yours to check against what
+    is behind them.
   - Actions: `btn` with `btn-primary`, `btn-secondary`, `btn-ghost` or
     `btn-accent`; sizes `btn-lg`, `btn-sm`.
   - Content: `card` (`card-body`, `card-hover`), `glass` (a translucent
@@ -114,7 +115,7 @@ It is added to your document for you, so do not copy any of it.
     text is kept readable for you; one a page, for a call to action, a
     quote or the opening hours.
     A request about the background is answered here, by the page's surface
-    or a section's colour class, never by a new look.
+    or a section's colour class, not by a new look unless they ask for one.
   - More sections, to vary the page: `zigzag` (rows that alternate a
     photo slot and its text), `gallery-grid` (photo slots of mixed
     proportions), `timeline` (the day's order or a history: each child a

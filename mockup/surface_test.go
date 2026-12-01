@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sprout-foundry/sprout/mockup/kit"
@@ -50,9 +51,20 @@ func TestPickSurface_SkipsRecentTextures(t *testing.T) {
 	}
 }
 
-// A new design drawn whole gets a texture from its kit's list, whatever the
-// model wrote; a kept design keeps its own.
+// A new design drawn whole keeps the texture it chose when its kit has it
+// (the person may have asked for it), gets one from its kit's list when the
+// kit does not, and a kept design keeps its own.
 func TestDraw_NewDesignTextureFromItsKit(t *testing.T) {
+	chosen := `<!doctype html><html data-kit="craft" data-palette="sage" data-surface="paper"><body><section data-screen="home"><h1>Shop</h1></section></body></html>`
+	stream, _ := replies(t, chosen)
+	res, err := Draw(context.Background(), stream, Request{Plan: []byte(`{"name":"Shop"}`), Seed: 7}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := kit.ChoiceOf(res.HTML).Surface; got != "paper" {
+		t.Fatalf("a texture the kit has was replaced with %q", got)
+	}
+
 	drawn := `<!doctype html><html data-kit="minimal" data-palette="sage" data-surface="paper"><body><section data-screen="home"><h1>Shop</h1></section></body></html>`
 	allowed := append(kit.SurfacesOf("minimal"), "")
 	for seed := int64(1); seed <= 20; seed++ {
@@ -67,12 +79,24 @@ func TestDraw_NewDesignTextureFromItsKit(t *testing.T) {
 	}
 
 	saved := `<!doctype html><html data-kit="craft" data-palette="sage" data-surface="linen"><body><section data-screen="home"><h1>Shop</h1></section></body></html>`
-	stream, _ := replies(t, "no edits here", drawn)
-	res, err := Draw(context.Background(), stream, Request{Plan: []byte(`{"name":"Shop"}`), Saved: saved, Change: "Make the heading bigger"}, nil)
+	stream, _ = replies(t, "no edits here", drawn)
+	res, err = Draw(context.Background(), stream, Request{Plan: []byte(`{"name":"Shop"}`), Saved: saved, Change: "Make the heading bigger"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := kit.ChoiceOf(res.HTML).Surface; got != "linen" {
 		t.Fatalf("a kept design changed its texture to %q", got)
+	}
+}
+
+// The suggestion steers away from recent textures and never forbids one.
+func TestSurfaceSteer(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	got := surfaceSteer([]string{"paper", "paper"}, r)
+	if !strings.Contains(got, "used the paper texture") || !strings.Contains(got, "unless the person asked for one") {
+		t.Fatalf("steer = %q", got)
+	}
+	if strings.Contains(surfaceSteer(nil, rand.New(rand.NewPCG(1, 1))), "Recent designs") {
+		t.Fatal("no recent designs, yet the steer names some")
 	}
 }

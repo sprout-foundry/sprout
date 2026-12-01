@@ -24,7 +24,12 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	TouchActivity()
 	warmSystemPrefix(model, p.modelDir, messages, tools)
 
-	prompt := buildPrompt(model, p.modelDir, messages, tools, !disableThinking)
+	marked := markImages(model, messages)
+	parts, err := localImageParts(model, messages)
+	if err != nil {
+		return nil, err
+	}
+	prompt := buildPrompt(model, p.modelDir, marked, tools, !disableThinking)
 	cfg := llm.DefaultGenerateConfig()
 	// Real output budget against the context window — see
 	// localMaxOutputTokens. The 512 default truncated real turns
@@ -65,7 +70,7 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	// persists it in history and buildPrompt replays it on later turns.
 	var trace strings.Builder
 	cfg.ReasoningFn = func(chunk string) { trace.WriteString(chunk) }
-	text, err := model.GenerateText(ctx, prompt, cfg)
+	text, err := generateText(ctx, model, prompt, parts, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("generation failed: %w", err)
 	}
@@ -112,7 +117,12 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	TouchActivity()
 	warmSystemPrefix(model, p.modelDir, messages, tools)
 
-	prompt := buildPrompt(model, p.modelDir, messages, tools, !disableThinking)
+	marked := markImages(model, messages)
+	parts, err := localImageParts(model, messages)
+	if err != nil {
+		return nil, err
+	}
+	prompt := buildPrompt(model, p.modelDir, marked, tools, !disableThinking)
 	cfg := llm.DefaultGenerateConfig()
 	// Real output budget against the context window — see
 	// localMaxOutputTokens. The 512 default truncated real turns
@@ -148,7 +158,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	logMLXMemory("stream-start")
 	start := time.Now()
 
-	err = model.Generate(ctx, prompt, cfg, func(tokenID int) {
+	err = generate(ctx, model, prompt, parts, cfg, func(tokenID int) {
 		generatedTokens++
 		tok := model.DecodeToken(tokenID)
 		if hasTools {

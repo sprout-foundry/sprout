@@ -19,16 +19,77 @@ import (
 // hfBaseURL and hfHTTPClient are package vars so tests can point the
 // downloader at an httptest server.
 var (
-	hfBaseURL    = "https://huggingface.co"
-	hfHTTPClient = &http.Client{Transport: &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		ResponseHeaderTimeout: 60 * time.Second,
-		TLSHandshakeTimeout:   30 * time.Second,
-		IdleConnTimeout:       90 * time.Second,
-	}}
+	hfBaseURL = "https://huggingface.co"
+	// hfHTTPClient re-attaches HF_TOKEN on redirects. A resolve request
+	// 302s from huggingface.co to a CDN host, and the stdlib drops
+	// Authorization when the host changes — fine for public repos (the
+	// CDN URL is signed) but a private one then answers 404. The token is
+	// only forwarded to HuggingFace's own hosts, never a third party.
+	hfHTTPClient = &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			ResponseHeaderTimeout: 60 * time.Second,
+			TLSHandshakeTimeout:   30 * time.Second,
+			IdleConnTimeout:       90 * time.Second,
+		},
+		CheckRedirect: hfForwardToken,
+	}
 	hfProgressInterval = 200 * time.Millisecond
 	hfRetryBackoff     = time.Second
 )
+
+// hfTrustedHosts are the hosts an HF_TOKEN may be sent to: the API and the
+// CDN domains its resolve redirects land on.
+var hfTrustedHosts = map[string]bool{
+	"huggingface.co": true,
+	"hf.co":          true,
+	".hf.co":         true,
+	".hf.dev":        true,
+}
+
+func hfTrustedHost(host string) bool {
+	h := strings.ToLower(host)
+	if hfTrustedHosts[h] {
+		return true
+	}
+	for suffix, ok := range hfTrustedHosts {
+		if ok && strings.HasPrefix(suffix, ".") && strings.HasSuffix(h, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// hfForwardToken copies the Authorization header onto a redirect whose
+// target is an HF host, and refuses to follow one that leaves HF with the
+// header set (the stdlib would strip it silently; failing loudly is better
+// than a confusing 404 from wherever it pointed).
+func hfForwardToken(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	var tok string
+	for _, v := range via {
+		if h := v.Header.Get("Authorization"); h != "" {
+			tok = h
+			break
+		}
+	}
+	if tok == "" {
+		return nil
+	}
+	target := req.URL.Hostname()
+	// Same host as the request that carried the token: not a leak.
+	if len(via) > 0 && strings.EqualFold(via[0].URL.Hostname(), target) {
+		req.Header.Set("Authorization", tok)
+		return nil
+	}
+	if !hfTrustedHost(target) {
+		return fmt.Errorf("refusing to forward HF_TOKEN to %s", target)
+	}
+	req.Header.Set("Authorization", tok)
+	return nil
+}
 
 const (
 	hfRevision       = "main"

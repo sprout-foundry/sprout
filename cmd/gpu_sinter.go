@@ -48,8 +48,12 @@ func prepareSinterModel(ctx context.Context, out io.Writer, name string) (dir, m
 		}
 	}
 	dir = status.Dir
-	if !status.Installed {
-		_, _ = fmt.Fprintf(out, "Downloading %s from %s (one time)...\n", status.Name, status.HFRepo)
+	if status.NeedsDownload() {
+		if status.Installed {
+			_, _ = fmt.Fprintf(out, "Updating %s (sprout adapter, one time)...\n", status.Name)
+		} else {
+			_, _ = fmt.Fprintf(out, "Downloading %s from %s (one time)...\n", status.Name, status.HFRepo)
+		}
 		var lastPct int64 = -1
 		dir, err = localmodel.EnsureModel(ctx, *status, func(done, total int64) {
 			if total <= 0 {

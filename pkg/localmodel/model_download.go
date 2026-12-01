@@ -8,8 +8,12 @@ package localmodel
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,11 +21,28 @@ import (
 	"github.com/sprout-foundry/sinter/llm/catalog"
 )
 
+// NeedsDownload reports whether EnsureModel has work to do: the weights
+// are missing, or the model ships an adapter that isn't in place yet. An
+// install that predates the adapter has the base weights only, which are a
+// different model from the one the catalog describes.
+func (s ModelStatus) NeedsDownload() bool {
+	return !s.Installed || (s.Adapter != nil && !s.AdapterInstalled)
+}
+
 // EnsureModel downloads a model from Hugging Face if it's not already
 // installed. progressFn receives aggregate bytes across all selected repo
-// files; total is known once the file listing completes.
+// files; total is known once the file listing completes. A model with an
+// Adapter also gets that file, including on an install that predates the
+// adapter — the base weights without it are a different, worse model.
 func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCallback) (string, error) {
 	if status.Installed {
+		// Weights are here; the adapter is an upgrade to them. Failing to
+		// fetch it (offline, repo down) must not stop a model that ran
+		// yesterday from running today — say so and carry on with the base
+		// weights; the next EnsureModel retries.
+		if err := ensureAdapter(ctx, status, progressFn); err != nil {
+			log.Printf("local: %s: adapter not fetched (%v); running the untuned base model", status.Name, err)
+		}
 		return status.Dir, nil
 	}
 
@@ -43,7 +64,90 @@ func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCal
 
 	patchTokenizerConfig(dest)
 
+	if err := ensureAdapter(ctx, status, progressFn); err != nil {
+		return "", err
+	}
+
 	return dest, nil
+}
+
+// ensureAdapter places status.Adapter.File in status.Dir, downloading it
+// when missing or when its digest doesn't match Adapter.SHA256. The hash
+// is the whole check: a file that matches is left alone, one that doesn't
+// is replaced, so a re-published adapter propagates on the next EnsureModel
+// without a version bump anywhere else. A nil progressFn is fine.
+func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressCallback) error {
+	a := status.Adapter
+	if a == nil {
+		return nil
+	}
+	if status.AdapterInstalled {
+		return nil
+	}
+	final := filepath.Join(status.Dir, filepath.Base(a.File))
+	if ok, _ := fileMatchesSHA256(final, a.SHA256); ok {
+		return nil
+	}
+	// Whatever is at final fails the pin (a stale adapter from an older
+	// catalog, or a truncated file). The loader merges any lora_*.safetensors
+	// it finds, so remove it now rather than let a failed fetch below leave
+	// an unverified adapter in place of none.
+	if err := os.Remove(final); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("adapter %s: remove stale: %w", a.File, err)
+	}
+	// The size comes from the repo so the resumable downloader knows when
+	// the file is complete.
+	files, err := listHFFiles(ctx, a.HFRepo)
+	if err != nil {
+		return fmt.Errorf("adapter %s: %w", a.File, err)
+	}
+	var hf hfFile
+	for _, f := range files {
+		if f.Path == a.File {
+			hf = f
+			break
+		}
+	}
+	if hf.Path == "" {
+		return fmt.Errorf("adapter %s not found in %s", a.File, a.HFRepo)
+	}
+	// downloadHFFile uses hf.Path for both the remote URL and the local
+	// file, so fetch into a staging dir that mirrors the repo path and
+	// then move the file to its bare name in the model dir — the loader
+	// looks for lora_*.safetensors at the top level only.
+	stage := filepath.Join(status.Dir, ".adapter-download")
+	hf.Path = a.File
+	tracker := &progressTracker{fn: progressFn, interval: hfProgressInterval, total: hf.Size}
+	err = downloadHFFileWithRetry(ctx, a.HFRepo, hf, stage, tracker)
+	if err != nil {
+		_ = os.RemoveAll(stage)
+		return fmt.Errorf("adapter download: %w", err)
+	}
+	defer os.RemoveAll(stage)
+	if err := os.Rename(filepath.Join(stage, filepath.FromSlash(a.File))+partSuffix, final); err != nil {
+		return fmt.Errorf("adapter %s: finalize: %w", a.File, err)
+	}
+	if ok, got := fileMatchesSHA256(final, a.SHA256); !ok {
+		_ = os.Remove(final)
+		return fmt.Errorf("adapter %s: sha256 mismatch (want %s, got %s)", a.File, a.SHA256, got)
+	}
+	return nil
+}
+
+// fileMatchesSHA256 reports whether path exists and hashes to want (hex).
+// The computed digest is returned either way for diagnostics.
+func fileMatchesSHA256(path, want string) (bool, string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, ""
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return false, ""
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	return got == strings.ToLower(want), got
 }
 
 // patchTokenizerConfig patches tokenizer_config.json for models whose chat

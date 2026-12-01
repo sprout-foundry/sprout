@@ -90,6 +90,11 @@ func buildPrompt(model *llm.Model, modelDir string, messages []api.Message, tool
 		}
 		return model.FormatChat(msgs)
 	}
+	if arch == lfm3Arch {
+		// LFM3: declarations live inside the system turn (the template's
+		// <tools> block); parsing and replay share the Qwen grammar.
+		return model.FormatChatThinking(lfm3AppendToolDeclarations(msgs, tools), enableThinking)
+	}
 	prompt := model.FormatChatThinking(msgs, enableThinking)
 	if len(tools) > 0 {
 		// Some architectures (e.g. LFM2) embed tools into the system
@@ -141,6 +146,9 @@ func staticPromptPrefix(model *llm.Model, modelDir string, sysMsgs []api.Message
 			}
 		}
 		return model.FormatChatPrefix(msgs)
+	}
+	if arch == lfm3Arch {
+		return model.FormatChatPrefix(lfm3AppendToolDeclarations(msgs, tools))
 	}
 	prefix := model.FormatChatPrefix(msgs)
 	if len(tools) > 0 {

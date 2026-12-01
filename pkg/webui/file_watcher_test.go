@@ -84,31 +84,39 @@ func TestFileWatcher_NewFileChange_PublishesEvent(t *testing.T) {
 		t.Fatalf("write file: %v", err)
 	}
 
-	// Wait for the event
-	select {
-	case event := <-ch:
-		if event.Type != events.EventTypeFileContentChanged {
-			t.Fatalf("expected event type %q, got %q", events.EventTypeFileContentChanged, event.Type)
+	// Wait for the event that carries the written content: WriteFile
+	// truncates before it writes, so the watcher may first report the empty
+	// file.
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case event := <-ch:
+			if event.Type != events.EventTypeFileContentChanged {
+				t.Fatalf("expected event type %q, got %q", events.EventTypeFileContentChanged, event.Type)
+			}
+			data, ok := event.Data.(map[string]interface{})
+			if !ok {
+				t.Fatal("event data is not a map")
+			}
+			if data["file_path"] != filePath {
+				t.Errorf("expected file_path %q, got %q", filePath, data["file_path"])
+			}
+			if _, deleted := data["deleted"]; deleted {
+				t.Error("expected deleted to be absent, but it was present")
+			}
+			if size, ok := data["size"].(int64); ok && size == 0 {
+				continue
+			}
+			if modTime, ok := data["mod_time"].(int64); !ok || modTime == 0 {
+				t.Error("expected non-zero mod_time")
+			}
+			if _, ok := data["size"].(int64); !ok {
+				t.Error("expected a size")
+			}
+			return
+		case <-deadline:
+			t.Fatal("timed out waiting for a file change event with the written content")
 		}
-		data, ok := event.Data.(map[string]interface{})
-		if !ok {
-			t.Fatal("event data is not a map")
-		}
-		if data["file_path"] != filePath {
-			t.Errorf("expected file_path %q, got %q", filePath, data["file_path"])
-		}
-		if _, deleted := data["deleted"]; deleted {
-			t.Error("expected deleted to be absent, but it was present")
-		}
-		// Verify mod_time and size are populated (non-zero)
-		if modTime, ok := data["mod_time"].(int64); !ok || modTime == 0 {
-			t.Error("expected non-zero mod_time")
-		}
-		if size, ok := data["size"].(int64); !ok || size == 0 {
-			t.Error("expected non-zero size")
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for file change event")
 	}
 }
 

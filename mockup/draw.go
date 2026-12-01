@@ -173,6 +173,8 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			seed = rand.Int64()
 		}
 		d.shortlist = kit.Shortlist(tokens, named, avoid, seed, ShortlistSize)
+		d.recentSurfaces = recentSurfaces(req.Avoid, req.Fresh, current)
+		d.rng = rand.New(rand.NewPCG(uint64(seed), uint64(seed)>>1))
 	}
 	if keep != nil {
 		// Avoid is ignored: the current look is kept exactly.
@@ -188,10 +190,6 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			if comps := nudgeCompositions(); len(comps) > 0 {
 				d.steer += " Consider a `" + comps[rand.IntN(len(comps))] + "` first screen if the kit you choose offers it."
 			}
-			// No surface nudge: the chosen kit may not list the surfaces
-			// this kit happens to offer, and the steer does not know which
-			// kit is chosen. The name-only rule below tells the model to
-			// pick a surface from its kit's list.
 			if rand.IntN(3) == 0 {
 				d.steer += " Consider one `section-photo` band over a photo, if this idea has a photo worth showing."
 			}
@@ -265,6 +263,10 @@ type draw struct {
 	// named is the colour families the person named in their words.
 	named  []string
 	locale string
+	// recentSurfaces and rng pick a new design's page texture (surface.go);
+	// rng is nil when the current design is kept exactly.
+	recentSurfaces []string
+	rng            *rand.Rand
 }
 
 func (d *draw) emit(event string, data map[string]any) {
@@ -319,6 +321,8 @@ func (d *draw) whole(ctx context.Context, plan []byte, current, note string, kee
 		if d.look == nil && keep.Look != nil {
 			source = kit.WithLook(source, *keep.Look)
 		}
+	} else if d.rng != nil {
+		source = withPickedSurface(source, d.recentSurfaces, d.rng)
 	}
 	return d.finish(source, "whole"), nil
 }

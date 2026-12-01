@@ -299,3 +299,15 @@ func TestPhotoBandCSS(t *testing.T) {
 		}
 	}
 }
+
+// WithSurface changes only the page texture: the other choices stay.
+func TestWithSurface(t *testing.T) {
+	doc := `<html data-kit="craft" data-palette="look" data-surface="paper" lang="en"><body></body></html>`
+	got := WithSurface(doc, "linen")
+	if !strings.Contains(got, `data-surface="linen"`) || strings.Contains(got, `"paper"`) || !strings.Contains(got, `data-palette="look"`) || !strings.Contains(got, `lang="en"`) {
+		t.Fatalf("WithSurface = %s", got)
+	}
+	if plain := WithSurface(doc, ""); strings.Contains(plain, "data-surface") {
+		t.Fatalf("a plain page keeps a texture: %s", plain)
+	}
+}

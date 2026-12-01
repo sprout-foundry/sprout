@@ -22,7 +22,9 @@ func TestSanitizeClientID(t *testing.T) {
 		{"client\\with\\backslashes", "clientwithbackslashes"},
 		{"../traversal", "traversal"},
 		{"", "default"},
-		{"  spaces  ", "  spaces  "},
+		{"  spaces  ", "spaces"},
+		{"be9e72ad-58d2, be9e72ad-58d2", "be9e72ad-58d2"},
+		{`"be9e72ad-58d2, be9e72ad-58d2"`, "be9e72ad-58d2"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {

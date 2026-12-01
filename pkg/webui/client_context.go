@@ -183,6 +183,10 @@ func (ws *ReactWebServer) resolveClientID(r *http.Request) string {
 // sanitizeClientID removes any path traversal characters from a client ID
 // to prevent directory traversal attacks when constructing config paths.
 func sanitizeClientID(id string) string {
+	// A header sent twice reaches here merged by a proxy ("a, a"); the first
+	// value is the client's, without the quotes a cookie may have added.
+	id, _, _ = strings.Cut(id, ",")
+	id = strings.Trim(strings.TrimSpace(id), `"`)
 	// Remove path separators and traversal sequences
 	id = strings.ReplaceAll(id, "/", "")
 	id = strings.ReplaceAll(id, "\\", "")

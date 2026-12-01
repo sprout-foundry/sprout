@@ -84,39 +84,31 @@ func TestFileWatcher_NewFileChange_PublishesEvent(t *testing.T) {
 		t.Fatalf("write file: %v", err)
 	}
 
-	// Wait for the event that carries the written content: WriteFile
-	// truncates before it writes, so the watcher may first report the empty
-	// file.
-	deadline := time.After(3 * time.Second)
-	for {
-		select {
-		case event := <-ch:
-			if event.Type != events.EventTypeFileContentChanged {
-				t.Fatalf("expected event type %q, got %q", events.EventTypeFileContentChanged, event.Type)
-			}
-			data, ok := event.Data.(map[string]interface{})
-			if !ok {
-				t.Fatal("event data is not a map")
-			}
-			if data["file_path"] != filePath {
-				t.Errorf("expected file_path %q, got %q", filePath, data["file_path"])
-			}
-			if _, deleted := data["deleted"]; deleted {
-				t.Error("expected deleted to be absent, but it was present")
-			}
-			if size, ok := data["size"].(int64); ok && size == 0 {
-				continue
-			}
-			if modTime, ok := data["mod_time"].(int64); !ok || modTime == 0 {
-				t.Error("expected non-zero mod_time")
-			}
-			if _, ok := data["size"].(int64); !ok {
-				t.Error("expected a size")
-			}
-			return
-		case <-deadline:
-			t.Fatal("timed out waiting for a file change event with the written content")
+	// Wait for the event
+	select {
+	case event := <-ch:
+		if event.Type != events.EventTypeFileContentChanged {
+			t.Fatalf("expected event type %q, got %q", events.EventTypeFileContentChanged, event.Type)
 		}
+		data, ok := event.Data.(map[string]interface{})
+		if !ok {
+			t.Fatal("event data is not a map")
+		}
+		if data["file_path"] != filePath {
+			t.Errorf("expected file_path %q, got %q", filePath, data["file_path"])
+		}
+		if _, deleted := data["deleted"]; deleted {
+			t.Error("expected deleted to be absent, but it was present")
+		}
+		// Verify mod_time and size are populated (non-zero)
+		if modTime, ok := data["mod_time"].(int64); !ok || modTime == 0 {
+			t.Error("expected non-zero mod_time")
+		}
+		if size, ok := data["size"].(int64); !ok || size == 0 {
+			t.Error("expected non-zero size")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for file change event")
 	}
 }
 
@@ -165,11 +157,9 @@ func TestFileWatcher_FileRemoved_PublishesDeletedEvent(t *testing.T) {
 	}
 }
 
-// TestFileWatcher_Debounce_DeduplicatesRapidWrites verifies that multiple
-// writes within the debounce window (2s) produce only one event.
-//
-// NOTE: Because the debounce interval is 2 seconds, this test sleeps for
-// ~2.5 seconds.
+// TestFileWatcher_Debounce_DeduplicatesRapidWrites verifies that rapid
+// writes within the debounce window (2s) are reported twice at most: once as
+// they start, and once more with the file as it ends up.
 func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping debounce test in short mode (requires 2s sleep)")
@@ -192,10 +182,9 @@ func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	// The first write triggers an event (it has no prior debounce record).
-	// The subsequent 4 writes should all be debounced (dropped).
-	// We must wait longer than the debounce interval before concluding there
-	// are no more events.
+	// The first write is reported a moment later; the writes after it are
+	// reported once more, as the file ends up, when the debounce interval
+	// has passed. We must wait longer than the interval to see that report.
 	allEvents := drainEvents(ch, 3*time.Second)
 
 	// Filter to only file_content_changed events for our specific file
@@ -213,8 +202,8 @@ func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 		}
 	}
 
-	if len(fileEvents) != 1 {
-		t.Errorf("expected exactly 1 debounced event, got %d", len(fileEvents))
+	if len(fileEvents) != 2 {
+		t.Errorf("expected 2 events (the burst, then its final state), got %d", len(fileEvents))
 	}
 }
 

@@ -2,6 +2,7 @@
 import {
   getWebUIClientId,
   normalizeClientId,
+  resolveWebUIClientId,
   persistTabProjectFolderPath,
   getTabProjectFolderPath,
 } from './clientSession';
@@ -338,6 +339,17 @@ describe('normalizeClientId', () => {
     vi.stubGlobal('window', win);
     try {
       expect(getWebUIClientId()).toBe('be9e72ad');
+      expect(session['sprout.webuiClientId']).toBe('be9e72ad');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('repairs a malformed id on the async resolve path too', async () => {
+    const session: Record<string, string> = { 'sprout.webuiClientId': '"be9e72ad, be9e72ad"' };
+    vi.stubGlobal('window', createMockWindow(session, {}));
+    try {
+      expect(await resolveWebUIClientId()).toBe('be9e72ad');
       expect(session['sprout.webuiClientId']).toBe('be9e72ad');
     } finally {
       vi.unstubAllGlobals();

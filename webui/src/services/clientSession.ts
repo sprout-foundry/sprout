@@ -32,6 +32,17 @@ const WINDOW_NAME_PREFIX = 'sproutClientId:';
 const clientIDCookieName = 'sprout_client_id';
 
 /**
+ * The client ID stored for this tab, normalized; a malformed stored value
+ * (a merged header, cookie quotes) is repaired in place.
+ */
+function readStoredClientId(): string | null {
+  const raw = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const id = normalizeClientId(raw);
+  if (id && id !== raw) window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, id);
+  return id;
+}
+
+/**
  * Read the per-tab client ID from window.name.
  *
  * window.name is scoped to the browsing context (tab/window): it survives
@@ -159,7 +170,7 @@ function startOwnershipResponder(): void {
   ch.addEventListener('message', (ev) => {
     const msg = ev.data as OwnershipReply;
     if (!msg || msg.type !== 'who-owns') return;
-    const mine = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const mine = readStoredClientId();
     if (mine && mine === msg.id) {
       const answer: OwnershipAnswer = { type: 'i-own', id: mine, nonce: msg.nonce };
       ch.postMessage(answer);
@@ -227,7 +238,7 @@ export function resolveClientIdentity(): Promise<void> {
     // it first would make this window answer its own who-owns question
     // (our stored id matches the probe target), breaking reload persistence.
 
-    const stored = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const stored = readStoredClientId();
     if (!stored) {
       // Nothing adopted yet; getWebUIClientId's normal path runs later
       // (first real caller). That path can adopt the shared cookie's id,
@@ -279,7 +290,7 @@ async function avoidCookieIdOwnedByLiveWindow(): Promise<void> {
   const cookieId = readCookie(clientIDCookieName);
   if (!cookieId || cookieId === 'default') return;
   if (!(await isIdOwnedByLiveWindow(cookieId))) return;
-  if (window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY)) return;
+  if (readStoredClientId()) return;
   const fresh = generateClientId();
   window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, fresh);
   writeClientIdToWindowName(fresh);
@@ -324,10 +335,8 @@ export function getWebUIClientId(): string {
     return 'default';
   }
 
-  const stored = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
-  const existing = normalizeClientId(stored);
+  const existing = readStoredClientId();
   if (existing) {
-    if (existing !== stored) window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, existing);
     writeClientIdToWindowName(existing);
     return existing;
   }
@@ -469,7 +478,7 @@ function startClaimHeartbeat(): void {
   if (claimHeartbeatStarted || typeof window === 'undefined') return;
   claimHeartbeatStarted = true;
   const beat = () => {
-    const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const id = readStoredClientId();
     if (!id) return;
     const registry = readClaimRegistry();
     registry.set(id, { id, t: Date.now() });
@@ -482,7 +491,7 @@ function startClaimHeartbeat(): void {
     // another window adopt this ID while the tab is parked. The TTL
     // backstop reaps the claim if the tab never comes back.
     if (event.persisted) return;
-    const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const id = readStoredClientId();
     if (!id) return;
     try {
       const registry = readClaimRegistry();
@@ -614,7 +623,7 @@ function syncClientIdFromResponse(response: Response): void {
   const headerValue = normalizeClientId(response.headers.get(WEBUI_CLIENT_ID_HEADER));
   if (!headerValue) return;
 
-  const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const existing = readStoredClientId();
   if (existing !== headerValue) {
     // Only overwrite sessionStorage if the response header has a non-default value.
     // This prevents the server's default from overwriting a user-generated UUID.
@@ -643,7 +652,7 @@ function syncClientIdFromResponse(response: Response): void {
  * under another, so a chat's live events never reached the page.
  */
 function adoptedDuringRecovery(): string | null {
-  const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const id = readStoredClientId();
   return id && id !== 'default' ? id : null;
 }
 
@@ -670,7 +679,7 @@ export function resolveWebUIClientId(): Promise<string> {
   _resolvedClientId = (async (): Promise<string> => {
     // Fast path: sessionStorage already has a value (e.g. from a prior page
     // visit or from a previous syncClientIdFromResponse call during this session).
-    const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const existing = readStoredClientId();
     if (existing && existing !== 'default') {
       writeClientIdToWindowName(existing);
       return existing;

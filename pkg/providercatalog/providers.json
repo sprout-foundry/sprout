@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-27T19:02:43Z",
+  "updated_at": "2026-11-28T17:37:40Z",
   "source": "refresh_provider_catalog",
   "onboarding_order": [
     "deepinfra",
@@ -2934,8 +2934,8 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.5710000000000001,
-          "output_cost": 2.2859999999999996
+          "input_cost": 0.5,
+          "output_cost": 2.1799999999999997
         },
         {
           "id": "deepseek/deepseek-r1-distill-llama-70b",
@@ -3013,7 +3013,7 @@
             "structured_output"
           ],
           "input_cost": 0.045599999999999995,
-          "output_cost": 0.3,
+          "output_cost": 0.27,
           "cached_input_cost": 0.035
         },
         {
@@ -3081,9 +3081,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.68459,
-          "output_cost": 1.544,
-          "cached_input_cost": 0.21
+          "input_cost": 0.8899999999999999,
+          "output_cost": 1.5069,
+          "cached_input_cost": 0.19999999999999998
         },
         {
           "id": "deepseek/deepseek-v4-pro-0813",
@@ -3124,9 +3124,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.050699999999999995,
-          "output_cost": 0.20279999999999998,
-          "cached_input_cost": 0.001014
+          "input_cost": 0.051,
+          "output_cost": 0.5670000000000001,
+          "cached_input_cost": 0.018
         },
         {
           "id": "deepseek/deepseek-v4.1-flash-1017",
@@ -3888,8 +3888,8 @@
             "vision",
             "structured_output"
           ],
-          "input_cost": 0.049999999999999996,
-          "output_cost": 0.09999999999999999,
+          "input_cost": 0.04,
+          "output_cost": 0.049999999999999996,
           "cached_input_cost": 0.02
         },
         {
@@ -3914,9 +3914,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.09,
-          "output_cost": 0.3,
-          "cached_input_cost": 0.049999999999999996
+          "input_cost": 0.0675,
+          "output_cost": 0.22499999999999998,
+          "cached_input_cost": 0.0375
         },
         {
           "id": "google/gemma-4-26b-a4b-it:free",
@@ -5799,9 +5799,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.07,
+          "input_cost": 0.049999999999999996,
           "output_cost": 0.19999999999999998,
-          "cached_input_cost": 0.04
+          "cached_input_cost": 0.01
         },
         {
           "id": "nvidia/nemotron-3.5-lightning:free",
@@ -5825,7 +5825,7 @@
             "structured_output"
           ],
           "input_cost": 0.15,
-          "output_cost": 0.47,
+          "output_cost": 0.44999999999999996,
           "cached_input_cost": 0.02
         },
         {
@@ -8005,9 +8005,10 @@
           "context_length": 128000,
           "tags": [
             "tools",
-            "reasoning"
+            "reasoning",
+            "structured_output"
           ],
-          "input_cost": 0.44999999999999996,
+          "input_cost": 0.45,
           "output_cost": 3.5
         },
         {
@@ -8356,8 +8357,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.09999999999999999,
-          "output_cost": 0.25
+          "input_cost": 0.08499999999999999,
+          "output_cost": 0.125,
+          "cached_input_cost": 0.0765
         },
         {
           "id": "qwen/qwen3.5-9b:batch",
@@ -9205,8 +9207,8 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.3,
-          "output_cost": 1,
+          "input_cost": 0.15,
+          "output_cost": 0.5,
           "cached_input_cost": 0.03
         },
         {
@@ -9850,9 +9852,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.62,
-          "output_cost": 2.42,
-          "cached_input_cost": 0.14
+          "input_cost": 0.007,
+          "output_cost": 6.8,
+          "cached_input_cost": 0.006
         },
         {
           "id": "z-ai/glm-5.2:batch",
@@ -10138,9 +10140,9 @@
             "reasoning",
             "structured_output"
           ],
-          "input_cost": 0.18239999999999998,
-          "output_cost": 11.0055,
-          "cached_input_cost": 0.18
+          "input_cost": 0.1453,
+          "output_cost": 12.289399999999999,
+          "cached_input_cost": 0.14
         },
         {
           "id": "~openai/gpt-astra-latest",

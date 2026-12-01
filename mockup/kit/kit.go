@@ -314,6 +314,11 @@ func SurfaceIDs() []string {
 	return ids
 }
 
+// SurfacesOf lists the page textures that suit a kit; nil for an unknown kit.
+func SurfacesOf(kitID string) []string {
+	return append([]string(nil), kits[kitID].Surfaces...)
+}
+
 // CompositionIDs lists the first-screen compositions.
 func CompositionIDs() []string {
 	ids := make([]string, len(comps))
@@ -353,6 +358,7 @@ const (
 
 var (
 	htmlTagRe      = regexp.MustCompile(`(?is)<html\b[^>]*>`)
+	surfaceAttrRe  = regexp.MustCompile(`(?i)\sdata-surface\s*=\s*(?:"[^"]*"|'[^']*')`)
 	choiceAttrRe   = regexp.MustCompile(`(?i)\sdata-(?:kit|palette|composition|font|surface)\s*=\s*(?:"[^"]*"|'[^']*')`)
 	anyAttrSpaceRe = regexp.MustCompile(`(?i)\sdata-([a-z-]+)\s*=\s*(?:"[^"]*"|'[^']*')`)
 	anyAttrRe      = regexp.MustCompile(`(?i)\bdata-([a-z-]+)\s*=\s*["']([^"']*)["']`)
@@ -571,6 +577,24 @@ func WithChoice(doc string, c Choice) string {
 	}
 	b.WriteString(closing)
 	return doc[:loc[0]] + b.String() + doc[loc[1]:]
+}
+
+// WithSurface sets the page texture on the document's <html> tag, or removes
+// it for a plain page, leaving every other attribute as it is.
+func WithSurface(doc, surface string) string {
+	loc := htmlTagRe.FindStringIndex(doc)
+	if loc == nil {
+		return doc
+	}
+	tag := surfaceAttrRe.ReplaceAllString(doc[loc[0]:loc[1]], "")
+	if surface != "" {
+		end := len(tag) - 1
+		if strings.HasSuffix(tag, "/>") {
+			end = len(tag) - 2
+		}
+		tag = tag[:end] + ` data-surface="` + html.EscapeString(surface) + `"` + tag[end:]
+	}
+	return doc[:loc[0]] + tag + doc[loc[1]:]
 }
 
 // Strip removes what Assemble added, giving back the model's document.

@@ -583,6 +583,57 @@ func TestWaitForTakeover_KeepAlivesExtendTheWait(t *testing.T) {
 	}
 }
 
+// Keep-alives cannot extend the wait past the absolute cap: a client that
+// pings forever is dropped at the absolute deadline.
+func TestWaitForTakeover_AbsoluteCap(t *testing.T) {
+	prevIdle, prevAbsolute := takeoverWaitIdle, takeoverWaitAbsolute
+	takeoverWaitIdle = 5 * time.Second
+	takeoverWaitAbsolute = 400 * time.Millisecond
+	t.Cleanup(func() {
+		takeoverWaitIdle = prevIdle
+		takeoverWaitAbsolute = prevAbsolute
+	})
+
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(testSrv.URL, "http"), http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	// Ping repeatedly. The absolute deadline trips well before a confirm
+	// could arrive; write errors are expected once the server hangs up.
+	heartbeat := []byte(`{"type":"heartbeat"}`)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			if err := conn.WriteMessage(websocket.TextMessage, heartbeat); err != nil {
+				return
+			}
+			time.Sleep(120 * time.Millisecond)
+		}
+	}()
+	defer close(done)
+
+	// After the absolute cap trips, the handler writes takeover_failed.
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_failed" {
+		t.Errorf("expected takeover_failed after the absolute cap, got %v", msg)
+	}
+}
+
 func TestWaitForTakeover_InvalidJSON(t *testing.T) {
 	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
 	if err != nil {

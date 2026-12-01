@@ -22,18 +22,32 @@ import (
 // skipped, while any other message ends the wait. Returns true if the client
 // confirmed takeover, false if it disconnected, sent something else, or did
 // not answer within the window.
-// takeoverWaitIdle is how long the takeover wait waits for the client's next
-// message: a keep-alive starts it again, so a client still pinging is never
-// dropped before it confirms.
-var takeoverWaitIdle = 10 * time.Second
+//
+// takeoverWaitIdle and takeoverWaitAbsolute are package variables only so
+// tests can shorten them; production code never mutates them. takeoverWaitIdle
+// is how long the wait allows a gap between keep-alives: a keep-alive
+// restarts it, so a client still pinging is never dropped before it confirms.
+// takeoverWaitAbsolute caps the whole wait regardless of keep-alives: a
+// client that keeps pinging cannot hold an untracked connection indefinitely.
+var (
+	takeoverWaitIdle     = 10 * time.Second
+	takeoverWaitAbsolute = 30 * time.Second
+)
 
 func (ws *ReactWebServer) waitForTakeover(safeConn *SafeConn, sessionID string) bool {
 	// Limit frame size to prevent a malicious client from sending a
 	// multi-gigabyte WebSocket frame during the takeover window.
 	conn := safeConn.Conn()
 	conn.SetReadLimit(512 * 1024)
+	// Compute the absolute cap once; every iteration resets the idle deadline
+	// but cannot push it past the overall cap.
+	overallDeadline := time.Now().Add(takeoverWaitAbsolute)
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(takeoverWaitIdle))
+		deadline := time.Now().Add(takeoverWaitIdle)
+		if deadline.After(overallDeadline) {
+			deadline = overallDeadline
+		}
+		_ = conn.SetReadDeadline(deadline)
 		_, rawMsg, err := conn.ReadMessage()
 		if err != nil {
 			return false

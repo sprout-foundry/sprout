@@ -610,14 +610,14 @@ func (a *Agent) handleMCPToolsCommandContext(ctx context.Context, args map[strin
 				switch {
 				case !p.Running:
 					if p.AutoStart {
-						output.WriteString(fmt.Sprintf("- %s: stopped (auto_start on, but not running — try mcp_refresh refresh)\n", p.Name))
+						fmt.Fprintf(&output, "- %s: stopped (auto_start on, but not running — try mcp_refresh refresh)\n", p.Name)
 					} else {
-						output.WriteString(fmt.Sprintf("- %s: stopped (auto_start off — start it with mcp_refresh refresh)\n", p.Name))
+						fmt.Fprintf(&output, "- %s: stopped (auto_start off — start it with mcp_refresh refresh)\n", p.Name)
 					}
 				case p.Error != "":
-					output.WriteString(fmt.Sprintf("- %s: running but tools/list failed: %s\n", p.Name, p.Error))
+					fmt.Fprintf(&output, "- %s: running but tools/list failed: %s\n", p.Name, p.Error)
 				default:
-					output.WriteString(fmt.Sprintf("- %s: running but reports no tools\n", p.Name))
+					fmt.Fprintf(&output, "- %s: running but reports no tools\n", p.Name)
 				}
 			}
 			output.WriteString("Fix the failing servers above, then run mcp_refresh refresh to reload the tool cache.")

@@ -81,13 +81,13 @@ func hfForwardToken(req *http.Request, via []*http.Request) error {
 	target := req.URL.Hostname()
 	// Same host as the request that carried the token: not a leak.
 	if len(via) > 0 && strings.EqualFold(via[0].URL.Hostname(), target) {
-		req.Header.Set("Authorization", tok)
+		req.Header.Set("Authorization", tok) // #nosec G119 -- same host as the request that carried the token
 		return nil
 	}
 	if !hfTrustedHost(target) {
 		return fmt.Errorf("refusing to forward HF_TOKEN to %s", target)
 	}
-	req.Header.Set("Authorization", tok)
+	req.Header.Set("Authorization", tok) // #nosec G119 -- hfTrustedHost allowlist checked on the line above
 	return nil
 }
 

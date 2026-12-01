@@ -34,13 +34,13 @@ func (h *adapterHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// staging dir, then moves the file to its bare name — the loader wants
 	// it flat in the model dir.
 	const tree = "/api/models/org/adapters/tree/main"
-	switch {
-	case r.URL.Path == tree:
+	switch r.URL.Path {
+	case tree:
 		_ = json.NewEncoder(w).Encode([]hfTreeEntry{{Type: "file", Path: h.path, Size: int64(len(h.body))}})
-	case r.URL.Path == "/org/adapters/resolve/main/"+h.path:
+	case "/org/adapters/resolve/main/" + h.path:
 		h.hits++
 		http.Redirect(w, r, "/cdn/"+h.path, http.StatusFound) //nolint:gosec // G710: redirect within the test server
-	case r.URL.Path == "/cdn/"+h.path:
+	case "/cdn/" + h.path:
 		_, _ = w.Write(h.body)
 	default:
 		http.NotFound(w, r)

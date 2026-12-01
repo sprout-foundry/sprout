@@ -123,7 +123,7 @@ func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressC
 		_ = os.RemoveAll(stage)
 		return fmt.Errorf("adapter download: %w", err)
 	}
-	defer os.RemoveAll(stage)
+	defer func() { _ = os.RemoveAll(stage) }()
 	if err := os.Rename(filepath.Join(stage, filepath.FromSlash(a.File))+partSuffix, final); err != nil {
 		return fmt.Errorf("adapter %s: finalize: %w", a.File, err)
 	}
@@ -141,7 +141,7 @@ func fileMatchesSHA256(path, want string) (bool, string) {
 	if err != nil {
 		return false, ""
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return false, ""

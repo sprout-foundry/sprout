@@ -2,12 +2,17 @@ package tools
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
 	mockupkit "github.com/sprout-foundry/sprout/mockup/kit"
 	"github.com/sprout-foundry/sprout/pkg/events"
 )
+
+// surfaceAttrRe strips the page texture from a document for comparison. The
+// texture is picked per draw (a random seed), so it varies run to run.
+var surfaceAttrRe = regexp.MustCompile(`\sdata-surface="[^"]*"`)
 
 const kitMockupPage = `<!doctype html><html lang="en" data-kit="studio" data-palette="deep-sea-dark"><head><title>Muddy Paws</title></head>` +
 	`<body><section data-screen="home"><h1 class="display">Muddy Paws</h1><svg class="i"><use href="#i-calendar"/></svg></section>` +
@@ -33,7 +38,7 @@ func TestDrawMockup_KitIsStreamedAndSaved(t *testing.T) {
 	if !strings.Contains(system, "## The kit's catalogue") || !strings.Contains(system, "- studio:") || !strings.Contains(system, "- craft:") {
 		t.Errorf("the charter must carry the kit's catalogue with every kit's brief")
 	}
-	saved := readMockup(t, root)
+	saved := surfaceAttrRe.ReplaceAllString(readMockup(t, root), "")
 	if saved != mockupkit.Assemble(kitMockupPage) || strings.Count(saved, kitStart) != 1 {
 		t.Fatalf("saved document must be the assembled one, got %.200q", saved)
 	}
@@ -52,7 +57,7 @@ func TestDrawMockup_KitIsStreamedAndSaved(t *testing.T) {
 		t.Errorf("the stream must carry the kit once, just after <body>")
 	}
 	done := model.events[len(model.events)-1].Data
-	if unkeyed(done["html"].(string)) != saved {
+	if surfaceAttrRe.ReplaceAllString(unkeyed(done["html"].(string)), "") != saved {
 		t.Errorf("done html must be the saved document")
 	}
 }

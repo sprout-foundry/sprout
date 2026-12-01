@@ -202,7 +202,7 @@ func (ws *ReactWebServer) handleWebSocket_Agent(w http.ResponseWriter, r *http.R
 		})
 
 		// Block here until the client either confirms takeover or disconnects.
-		if !ws.waitForTakeover(conn, sessionID) {
+		if !ws.waitForTakeover(safeConn, sessionID) {
 			ws.log().Info("WebSocket disconnected without confirming takeover", slog.String("session_id", sessionID), slog.String("tracking_key", trackingKey))
 			return
 		}

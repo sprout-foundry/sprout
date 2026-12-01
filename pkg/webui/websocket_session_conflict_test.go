@@ -420,7 +420,8 @@ func newWaitForTakeoverTestServer(t *testing.T, srv *ReactWebServer) *httptest.S
 		}
 		defer conn.Close()
 
-		result := srv.waitForTakeover(conn, "test-session")
+		safeConn := NewSafeConn(conn)
+		result := srv.waitForTakeover(safeConn, "test-session")
 		resp := map[string]interface{}{"status": "takeover_failed"}
 		if result {
 			resp = map[string]interface{}{"status": "takeover_confirmed"}
@@ -505,15 +506,131 @@ func TestWaitForTakeover_WrongMessageType(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// Send a different message type (ping is allowed but wrong for takeover)
+	// Send a different message type (allowed, but not a takeover)
 	sendMessage(t, conn, map[string]interface{}{
-		"type": "ping",
+		"type": "request_stats",
 	})
 
 	msg := readMessage(t, conn, 5*time.Second)
 	status, ok := msg["status"].(string)
 	if !ok || status != "takeover_failed" {
 		t.Errorf("expected takeover_failed when sending wrong message type, got %v", msg)
+	}
+}
+
+// A client's keep-alive ping can reach the server before its takeover
+// confirmation: the ping is answered and the takeover still goes through.
+func TestWaitForTakeover_PingBeforeTakeover(t *testing.T) {
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+
+	dialURL := "ws" + strings.TrimPrefix(testSrv.URL, "http")
+	conn, _, err := dialer.Dial(dialURL, http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	sendMessage(t, conn, map[string]interface{}{"type": "ping"})
+	if msg := readMessage(t, conn, 5*time.Second); msg["type"] != "pong" {
+		t.Fatalf("expected a pong for the ping, got %v", msg)
+	}
+	sendMessage(t, conn, map[string]interface{}{"type": "heartbeat"})
+	sendMessage(t, conn, map[string]interface{}{"type": "session_takeover"})
+
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_confirmed" {
+		t.Errorf("expected takeover_confirmed after a ping, got %v", msg)
+	}
+}
+
+// Keep-alives start the wait again: a client that pings for longer than the
+// wait before confirming is still taken over.
+func TestWaitForTakeover_KeepAlivesExtendTheWait(t *testing.T) {
+	prev := takeoverWaitIdle
+	takeoverWaitIdle = 300 * time.Millisecond
+	t.Cleanup(func() { takeoverWaitIdle = prev })
+
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(testSrv.URL, "http"), http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	for i := 0; i < 7; i++ {
+		sendMessage(t, conn, map[string]interface{}{"type": "heartbeat"})
+		time.Sleep(150 * time.Millisecond)
+	}
+	sendMessage(t, conn, map[string]interface{}{"type": "session_takeover"})
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_confirmed" {
+		t.Errorf("expected takeover_confirmed after keep-alives past the wait, got %v", msg)
+	}
+}
+
+// Keep-alives cannot extend the wait past the absolute cap: a client that
+// pings forever is dropped at the absolute deadline.
+func TestWaitForTakeover_AbsoluteCap(t *testing.T) {
+	prevIdle, prevAbsolute := takeoverWaitIdle, takeoverWaitAbsolute
+	takeoverWaitIdle = 5 * time.Second
+	takeoverWaitAbsolute = 400 * time.Millisecond
+	t.Cleanup(func() {
+		takeoverWaitIdle = prevIdle
+		takeoverWaitAbsolute = prevAbsolute
+	})
+
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(testSrv.URL, "http"), http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	// Ping repeatedly. The absolute deadline trips well before a confirm
+	// could arrive; write errors are expected once the server hangs up.
+	heartbeat := []byte(`{"type":"heartbeat"}`)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			if err := conn.WriteMessage(websocket.TextMessage, heartbeat); err != nil {
+				return
+			}
+			time.Sleep(120 * time.Millisecond)
+		}
+	}()
+	defer close(done)
+
+	// After the absolute cap trips, the handler writes takeover_failed.
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_failed" {
+		t.Errorf("expected takeover_failed after the absolute cap, got %v", msg)
 	}
 }
 

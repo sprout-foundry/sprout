@@ -33,7 +33,7 @@ func (ws *ReactWebServer) waitForTakeover(safeConn *SafeConn, sessionID string) 
 	conn := safeConn.Conn()
 	conn.SetReadLimit(512 * 1024)
 	for {
-		conn.SetReadDeadline(time.Now().Add(takeoverWaitIdle))
+		_ = conn.SetReadDeadline(time.Now().Add(takeoverWaitIdle))
 		_, rawMsg, err := conn.ReadMessage()
 		if err != nil {
 			return false

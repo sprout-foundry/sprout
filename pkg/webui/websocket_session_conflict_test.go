@@ -505,15 +505,48 @@ func TestWaitForTakeover_WrongMessageType(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// Send a different message type (ping is allowed but wrong for takeover)
+	// Send a different message type (allowed, but not a takeover)
 	sendMessage(t, conn, map[string]interface{}{
-		"type": "ping",
+		"type": "request_stats",
 	})
 
 	msg := readMessage(t, conn, 5*time.Second)
 	status, ok := msg["status"].(string)
 	if !ok || status != "takeover_failed" {
 		t.Errorf("expected takeover_failed when sending wrong message type, got %v", msg)
+	}
+}
+
+// A client's keep-alive ping can reach the server before its takeover
+// confirmation: the ping is answered and the takeover still goes through.
+func TestWaitForTakeover_PingBeforeTakeover(t *testing.T) {
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+
+	dialURL := "ws" + strings.TrimPrefix(testSrv.URL, "http")
+	conn, _, err := dialer.Dial(dialURL, http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	sendMessage(t, conn, map[string]interface{}{"type": "ping"})
+	if msg := readMessage(t, conn, 5*time.Second); msg["type"] != "pong" {
+		t.Fatalf("expected a pong for the ping, got %v", msg)
+	}
+	sendMessage(t, conn, map[string]interface{}{"type": "heartbeat"})
+	sendMessage(t, conn, map[string]interface{}{"type": "session_takeover"})
+
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_confirmed" {
+		t.Errorf("expected takeover_confirmed after a ping, got %v", msg)
 	}
 }
 

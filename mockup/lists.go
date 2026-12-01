@@ -278,22 +278,36 @@ var genericColumns = map[string]bool{"Text": true, "Heading": true, "Main headin
 // no two columns named alike.
 func listColumns(items [][]Field) []string {
 	first := items[0]
-	cols := make([]string, 0, len(first))
-	generic := 0
-	seen := map[string]int{}
+	labels := make([]string, len(first))
+	var plain []int
 	for c := range first {
-		label := columnLabel(items, c)
-		if label == "" || genericColumns[label] {
-			switch generic {
-			case 0:
-				label = "Name"
-			case 1:
-				label = "Description"
-			default:
-				label = fmt.Sprintf("Detail %d", generic-1)
-			}
-			generic++
+		labels[c] = columnLabel(items, c)
+		if labels[c] == "" || genericColumns[labels[c]] {
+			plain = append(plain, c)
 		}
+	}
+	// The plain parts take plain names in order, except that a part on a
+	// heading is the item's name wherever it sits (a description written
+	// before its heading is still the description).
+	for i, c := range plain {
+		if labels[c] == "Heading" || labels[c] == "Main heading" {
+			plain = append([]int{c}, append(append([]int{}, plain[:i]...), plain[i+1:]...)...)
+			break
+		}
+	}
+	for rank, c := range plain {
+		switch rank {
+		case 0:
+			labels[c] = "Name"
+		case 1:
+			labels[c] = "Description"
+		default:
+			labels[c] = fmt.Sprintf("Detail %d", rank-1)
+		}
+	}
+	cols := make([]string, 0, len(first))
+	seen := map[string]int{}
+	for _, label := range labels {
 		if n := seen[label]; n > 0 {
 			seen[label]++
 			label = fmt.Sprintf("%s %d", label, n+1)

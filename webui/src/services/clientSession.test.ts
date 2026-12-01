@@ -1,5 +1,11 @@
 // @ts-nocheck
-import { getWebUIClientId, persistTabProjectFolderPath, getTabProjectFolderPath } from './clientSession';
+import {
+  getWebUIClientId,
+  normalizeClientId,
+  resolveWebUIClientId,
+  persistTabProjectFolderPath,
+  getTabProjectFolderPath,
+} from './clientSession';
 
 // Mock window with isolated storage per "tab"
 function createMockWindow(sessionStore: Record<string, string>, localStore: Record<string, string>) {
@@ -315,5 +321,38 @@ describe('resolveClientIdentity — cloned popup oracle', () => {
     const { resolveClientIdentity } = await import('./clientSession');
     await resolveClientIdentity();
     expect(session['sprout.webuiClientId']).toBe('inherited-id');
+  });
+});
+
+describe('normalizeClientId', () => {
+  it('keeps the first value of a merged header, without cookie quotes', () => {
+    expect(normalizeClientId('be9e72ad, be9e72ad')).toBe('be9e72ad');
+    expect(normalizeClientId('"be9e72ad, be9e72ad"')).toBe('be9e72ad');
+    expect(normalizeClientId('webui-1')).toBe('webui-1');
+    expect(normalizeClientId('" "')).toBeNull();
+    expect(normalizeClientId(null)).toBeNull();
+  });
+
+  it('repairs a malformed id already stored in the tab', () => {
+    const session: Record<string, string> = { 'sprout.webuiClientId': '"be9e72ad, be9e72ad"' };
+    const win = createMockWindow(session, {});
+    vi.stubGlobal('window', win);
+    try {
+      expect(getWebUIClientId()).toBe('be9e72ad');
+      expect(session['sprout.webuiClientId']).toBe('be9e72ad');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('repairs a malformed id on the async resolve path too', async () => {
+    const session: Record<string, string> = { 'sprout.webuiClientId': '"be9e72ad, be9e72ad"' };
+    vi.stubGlobal('window', createMockWindow(session, {}));
+    try {
+      expect(await resolveWebUIClientId()).toBe('be9e72ad');
+      expect(session['sprout.webuiClientId']).toBe('be9e72ad');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

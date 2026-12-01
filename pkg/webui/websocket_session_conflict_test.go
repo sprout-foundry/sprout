@@ -551,6 +551,38 @@ func TestWaitForTakeover_PingBeforeTakeover(t *testing.T) {
 	}
 }
 
+// Keep-alives start the wait again: a client that pings for longer than the
+// wait before confirming is still taken over.
+func TestWaitForTakeover_KeepAlivesExtendTheWait(t *testing.T) {
+	prev := takeoverWaitIdle
+	takeoverWaitIdle = 300 * time.Millisecond
+	t.Cleanup(func() { takeoverWaitIdle = prev })
+
+	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
+	if err != nil {
+		t.Fatalf("NewReactWebServer: %v", err)
+	}
+	srv.upgrader.CheckOrigin = func(_ *http.Request) bool { return true }
+	testSrv := newWaitForTakeoverTestServer(t, srv)
+	dialer := websocket.DefaultDialer
+	dialer.HandshakeTimeout = 5 * time.Second
+	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(testSrv.URL, "http"), http.Header{})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	for i := 0; i < 7; i++ {
+		sendMessage(t, conn, map[string]interface{}{"type": "heartbeat"})
+		time.Sleep(150 * time.Millisecond)
+	}
+	sendMessage(t, conn, map[string]interface{}{"type": "session_takeover"})
+	msg := readMessage(t, conn, 5*time.Second)
+	if status, _ := msg["status"].(string); status != "takeover_confirmed" {
+		t.Errorf("expected takeover_confirmed after keep-alives past the wait, got %v", msg)
+	}
+}
+
 func TestWaitForTakeover_InvalidJSON(t *testing.T) {
 	srv, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
 	if err != nil {

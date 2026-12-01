@@ -22,14 +22,18 @@ import (
 // skipped, while any other message ends the wait. Returns true if the client
 // confirmed takeover, false if it disconnected, sent something else, or did
 // not answer within the window.
+// takeoverWaitIdle is how long the takeover wait waits for the client's next
+// message: a keep-alive starts it again, so a client still pinging is never
+// dropped before it confirms.
+var takeoverWaitIdle = 10 * time.Second
+
 func (ws *ReactWebServer) waitForTakeover(safeConn *SafeConn, sessionID string) bool {
 	// Limit frame size to prevent a malicious client from sending a
 	// multi-gigabyte WebSocket frame during the takeover window.
 	conn := safeConn.Conn()
 	conn.SetReadLimit(512 * 1024)
-	// Set a generous read deadline so the client has time to decide.
-	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	for {
+		conn.SetReadDeadline(time.Now().Add(takeoverWaitIdle))
 		_, rawMsg, err := conn.ReadMessage()
 		if err != nil {
 			return false

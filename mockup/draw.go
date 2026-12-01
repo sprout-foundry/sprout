@@ -198,6 +198,9 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 				vals := kit.OptionValues(attr)
 				d.steer += " Consider data-" + attr + `="` + vals[rand.IntN(len(vals))] + `" if it suits the idea.`
 			}
+			if d.rng != nil {
+				d.steer += surfaceSteer(d.recentSurfaces, d.rng)
+			}
 			d.steer += " Name only a kit, palette, composition, font and surface from the lists.\n"
 		}
 	}
@@ -322,7 +325,7 @@ func (d *draw) whole(ctx context.Context, plan []byte, current, note string, kee
 			source = kit.WithLook(source, *keep.Look)
 		}
 	} else if d.rng != nil {
-		source = withPickedSurface(source, d.recentSurfaces, d.rng)
+		source = withKitSurface(source, d.recentSurfaces, d.rng)
 	}
 	return d.finish(source, "whole"), nil
 }

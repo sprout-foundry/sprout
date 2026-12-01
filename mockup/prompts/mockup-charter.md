@@ -46,7 +46,7 @@ It is added to your document for you, so do not copy any of it.
   than a generic template.
 - Write markup with the kit's classes:
   - Layout: `container` (or `narrow`), `section` (`section-soft`,
-    `section-surface`, `section-dark`), `grid-2`/`grid-3`/`grid-4`,
+    `section-surface`, `section-band`, `section-dark`), `grid-2`/`grid-3`/`grid-4`,
     `split` (text beside media), `row` (`between`), `stack`, `center`.
   - Navigation: `<nav class="nav"><div class="container">` with
     `nav-brand` (a `logo` square holding an icon or initial) and
@@ -58,6 +58,11 @@ It is added to your document for you, so do not copy any of it.
     `<span>` for one or two key words; `rule` for a thin divider.
   - Sections: also `section section-primary` (a band in the primary
     colour) and `glow` (a soft coloured glow behind a hero).
+    `section-soft` and `section-surface` are quiet: barely set off from the
+    page. A part that must stand out gets `section-band` (clearly tinted),
+    `section-primary` or `section-dark`, which keep their texts readable
+    for you. Text colours you set yourself are yours to check against what
+    is behind them.
   - Actions: `btn` with `btn-primary`, `btn-secondary`, `btn-ghost` or
     `btn-accent`; sizes `btn-lg`, `btn-sm`.
   - Content: `card` (`card-body`, `card-hover`), `glass` (a translucent
@@ -109,6 +114,8 @@ It is added to your document for you, so do not copy any of it.
     data-img="dining-room" data-label="Photo of the dining room">`), its
     text is kept readable for you; one a page, for a call to action, a
     quote or the opening hours.
+    A request about the background is answered here, by the page's surface
+    or a section's colour class, not by a new look unless they ask for one.
   - More sections, to vary the page: `zigzag` (rows that alternate a
     photo slot and its text), `gallery-grid` (photo slots of mixed
     proportions), `timeline` (the day's order or a history: each child a

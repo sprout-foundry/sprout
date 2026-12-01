@@ -25,6 +25,7 @@ p{margin:0 0 1em}
 .section{padding:var(--section,5.5rem) 0}
 .section-soft{background:var(--soft)}
 .section-surface{background:var(--surface)}
+.section-band{background:color-mix(in srgb,var(--primary) 24%,var(--bg))}
 .section-dark{background:var(--text);color:var(--bg)}.section-dark h1,.section-dark h2,.section-dark h3{color:var(--bg)}.section-dark .muted,.section-dark .lead{color:color-mix(in srgb,var(--bg) 75%,transparent)}
 .stack>*+*{margin-top:var(--gap,1rem)}
 .row{display:flex;flex-wrap:wrap;gap:var(--gap,1rem);align-items:center}
@@ -281,10 +282,10 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 .footer-name{font-family:var(--font-head);font-weight:var(--head-weight,700);font-size:clamp(3rem,12vw,9rem);line-height:.9;letter-spacing:-.04em;margin:0 0 1.5rem;color:var(--text)}
 :root[data-footer="band"] .footer{background:var(--primary);color:var(--on-primary)}
 :root[data-footer="band"] .footer :is(a,h2,h3,h4,p,.muted,.footer-name){color:var(--on-primary)}
-:root[data-edge] :is(.section-soft,.section-surface,.section-dark,.section-primary,.section-photo,.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-mesh){padding-bottom:calc(var(--section,5.5rem) + 1.5rem)}
-:root[data-edge="slant"] :is(.section-soft,.section-surface,.section-dark,.section-primary,.section-photo){clip-path:polygon(0 0,100% 0,100% calc(100% - 3.5vw),0 100%)}
-:root[data-edge="curve"] :is(.section-soft,.section-surface,.section-dark,.section-primary,.section-photo){-webkit-mask:radial-gradient(140% 100% at 50% 0,#000 calc(100% - 1px),transparent 100%);mask:radial-gradient(140% 100% at 50% 0,#000 calc(100% - 1px),transparent 100%)}
-:root:is([data-edge="wave"],[data-edge="zigzag"],[data-edge="torn"]) :is(.section-soft,.section-surface,.section-dark,.section-primary,.section-photo){-webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - var(--edge-h)) no-repeat,var(--edge) bottom/var(--edge-w) var(--edge-h) repeat-x;mask:linear-gradient(#000,#000) top/100% calc(100% - var(--edge-h)) no-repeat,var(--edge) bottom/var(--edge-w) var(--edge-h) repeat-x}
+:root[data-edge] :is(.section-soft,.section-surface,.section-band,.section-dark,.section-primary,.section-photo,.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-mesh){padding-bottom:calc(var(--section,5.5rem) + 1.5rem)}
+:root[data-edge="slant"] :is(.section-soft,.section-surface,.section-band,.section-dark,.section-primary,.section-photo){clip-path:polygon(0 0,100% 0,100% calc(100% - 3.5vw),0 100%)}
+:root[data-edge="curve"] :is(.section-soft,.section-surface,.section-band,.section-dark,.section-primary,.section-photo){-webkit-mask:radial-gradient(140% 100% at 50% 0,#000 calc(100% - 1px),transparent 100%);mask:radial-gradient(140% 100% at 50% 0,#000 calc(100% - 1px),transparent 100%)}
+:root:is([data-edge="wave"],[data-edge="zigzag"],[data-edge="torn"]) :is(.section-soft,.section-surface,.section-band,.section-dark,.section-primary,.section-photo){-webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - var(--edge-h)) no-repeat,var(--edge) bottom/var(--edge-w) var(--edge-h) repeat-x;mask:linear-gradient(#000,#000) top/100% calc(100% - var(--edge-h)) no-repeat,var(--edge) bottom/var(--edge-w) var(--edge-h) repeat-x}
 :root[data-edge="wave"]{--edge:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 0h160v12c-20 0-40 12-80 12S20 12 0 12z'/%3E%3C/svg%3E");--edge-w:160px;--edge-h:24px}
 :root[data-edge="zigzag"]{--edge:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M0 0h24v0L12 12z'/%3E%3C/svg%3E");--edge-w:24px;--edge-h:12px}
 :root[data-edge="torn"]{--edge:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='16' preserveAspectRatio='none'%3E%3Cpath d='M0 0h200v9l-9 4-12-6-10 7-14-5-9 6-13-7-11 6-12-3-10 5-15-6-9 6-12-5-11 4-13-6-10 7-11-4-10 5-9-6V0z'/%3E%3C/svg%3E");--edge-w:200px;--edge-h:16px}

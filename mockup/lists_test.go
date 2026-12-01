@@ -140,3 +140,31 @@ func TestKeyed_ListNoise(t *testing.T) {
 		t.Fatalf("lists = %q, want %q", names, want)
 	}
 }
+
+func TestListColumns_TheHeadingIsTheName(t *testing.T) {
+	page := `<!doctype html><html><body><section data-screen="home">
+<div class="stack" data-list="What we do">
+  <div class="card"><span>01</span><p>From $38, four ways to fill a vase</p><h3>Bouquets</h3></div>
+  <div class="card"><span>02</span><p>Shop front, or within 5 miles</p><h3>Pickup or delivery</h3></div>
+</div></section></body></html>`
+	_, c := Keyed(page, nil)
+	if len(c.Lists) != 1 {
+		t.Fatalf("lists = %+v", c.Lists)
+	}
+	cols := c.Lists[0].Columns
+	var name, desc string
+	for _, f := range c.Fields {
+		if f.List == "" || f.Item != 0 {
+			continue
+		}
+		switch cols[f.Col] {
+		case "Name":
+			name = f.Text
+		case "Description":
+			desc = f.Text
+		}
+	}
+	if name != "Bouquets" || desc != "From $38, four ways to fill a vase" {
+		t.Errorf("columns %v: name %q, description %q", cols, name, desc)
+	}
+}

@@ -6,6 +6,21 @@ import { readMovedItem } from './movedStorageKey';
 import { publishProjectFolderResponse } from './projectFolderResponses';
 
 export const WEBUI_CLIENT_ID_HEADER = 'X-Sprout-Client-ID';
+
+/**
+ * A client ID as stored: a header a proxy merged ("a, a") keeps its first
+ * value, and the quotes a cookie may carry are dropped. Null when nothing is
+ * left.
+ */
+export function normalizeClientId(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const first = raw
+    .split(',')[0]
+    .trim()
+    .replace(/^"+|"+$/g, '')
+    .trim();
+  return first || null;
+}
 export const WEBUI_CLIENT_ID_QUERY_PARAM = 'client_id';
 const WEBUI_CLIENT_ID_STORAGE_KEY = 'sprout.webuiClientId';
 const WEBUI_PROJECT_FOLDER_PATH_STORAGE_KEY = 'sprout.projectFolderTabPath';
@@ -32,8 +47,7 @@ const clientIDCookieName = 'sprout_client_id';
 function readClientIdFromWindowName(): string | null {
   if (typeof window === 'undefined' || !window.name) return null;
   if (!window.name.startsWith(WINDOW_NAME_PREFIX)) return null;
-  const id = window.name.slice(WINDOW_NAME_PREFIX.length).trim();
-  return id || null;
+  return normalizeClientId(window.name.slice(WINDOW_NAME_PREFIX.length));
 }
 
 /**
@@ -310,8 +324,10 @@ export function getWebUIClientId(): string {
     return 'default';
   }
 
-  const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const stored = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const existing = normalizeClientId(stored);
   if (existing) {
+    if (existing !== stored) window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, existing);
     writeClientIdToWindowName(existing);
     return existing;
   }
@@ -334,7 +350,7 @@ export function getWebUIClientId(): string {
   // are on different origins (Cloudflare Pages + tunnel) AND no other
   // window has claimed that ID for a different project folder. See
   // claimOrGenerateClientId for why a naive adoption is unsafe.
-  const cookieValue = readCookie(clientIDCookieName);
+  const cookieValue = normalizeClientId(readCookie(clientIDCookieName));
   if (cookieValue && cookieValue !== 'default') {
     const claimed = claimOrGenerateClientId(cookieValue);
     if (claimed !== cookieValue) {
@@ -595,7 +611,7 @@ export function getSSHProxyContext(): { hostAlias: string; remotePath: string } 
  *   4. On page reload, sessionStorage has the client ID (or cookie fallback for same-origin)
  */
 function syncClientIdFromResponse(response: Response): void {
-  const headerValue = response.headers.get(WEBUI_CLIENT_ID_HEADER);
+  const headerValue = normalizeClientId(response.headers.get(WEBUI_CLIENT_ID_HEADER));
   if (!headerValue) return;
 
   const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);

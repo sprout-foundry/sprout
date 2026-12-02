@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"html"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 )
@@ -735,54 +734,56 @@ func CatalogFor(shortlist []Palette) string {
 	return CatalogOf(Offer{Palettes: shortlist})
 }
 
-// CatalogOf is the kit's reference limited to what a draw is offered: its
-// palettes, kits and compositions (each in full when left empty).
+// CatalogOf is the kit's reference limited to what a draw is offered.
 func CatalogOf(o Offer) string {
 	return catalog(o)
 }
 
-// catalog lists the kits, compositions and palettes offered (all of each
-// kind left empty), and the surfaces, options and fonts in full.
+// catalog lists the palettes offered (all base ones when none are), and,
+// when looks are offered, only their kits, each with its own look's
+// composition, font and surface; options are always listed in full.
 func catalog(o Offer) string {
 	palettes := o.Palettes
 	if len(palettes) == 0 {
 		palettes = BasePalettes()
 	}
-	kitIDs := o.Kits
-	if len(kitIDs) == 0 {
-		kitIDs = kitNames
+	looks := map[string]LookOption{}
+	var kitIDs []string
+	used := map[string]bool{}
+	for _, l := range o.Looks {
+		looks[l.Kit] = l
+		kitIDs = append(kitIDs, l.Kit)
+		used[l.Composition], used[l.Font] = true, true
+		if l.Surface != "" {
+			used[l.Surface] = true
+		}
 	}
-	only := func(ids, offer []string) []string {
-		if len(offer) == 0 {
-			return ids
-		}
-		var out []string
-		for _, id := range ids {
-			if slices.Contains(offer, id) {
-				out = append(out, id)
-			}
-		}
-		return out
+	offering := len(kitIDs) > 0
+	if !offering {
+		kitIDs = kitNames
 	}
 	var b strings.Builder
 	b.WriteString("Kits (data-kit), each with what it suits, the first-screen compositions it suits, the heading fonts that suit it, and how its pages are built:\n")
 	for _, k := range kitIDs {
 		kt := kits[k]
-		surfaces := only(kt.Surfaces, o.Surfaces)
-		if len(o.Surfaces) > 0 {
-			surfaces = append(surfaces, "none")
+		comps, surfaces, fonts := kt.Compositions, kt.Surfaces, kt.Fonts
+		if l, ok := looks[k]; ok {
+			comps, fonts, surfaces = []string{l.Composition}, []string{l.Font}, []string{"none"}
+			if l.Surface != "" {
+				surfaces = []string{l.Surface}
+			}
 		}
-		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Surfaces: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(only(kt.Compositions, o.Compositions), ", "), strings.Join(surfaces, ", "), strings.Join(only(kt.Fonts, o.Fonts), ", "), kt.Brief)
+		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Surfaces: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(comps, ", "), strings.Join(surfaces, ", "), strings.Join(fonts, ", "), kt.Brief)
 	}
 	b.WriteString("\nFirst-screen compositions (data-composition):\n")
 	for _, c := range comps {
-		if len(o.Compositions) == 0 || slices.Contains(o.Compositions, c.ID) {
+		if !offering || used[c.ID] {
 			fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
 		}
 	}
 	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
 	for _, t := range surfaces {
-		if len(o.Surfaces) == 0 || slices.Contains(o.Surfaces, t.ID) {
+		if !offering || used[t.ID] {
 			fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
 		}
 	}
@@ -796,7 +797,7 @@ func catalog(o Offer) string {
 	}
 	b.WriteString("\nHeading fonts (data-font), embedded for you:\n")
 	for _, f := range fonts {
-		if len(o.Fonts) == 0 || slices.Contains(o.Fonts, f.ID) {
+		if !offering || used[f.ID] {
 			fmt.Fprintf(&b, "- %s: %s\n", f.ID, f.About)
 		}
 	}

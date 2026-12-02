@@ -5,15 +5,12 @@ import (
 	"strings"
 )
 
-// Offer is what one draw may choose from: a few palettes, kits and
-// first-screen compositions instead of the whole catalogue, so two ideas
-// do not settle on the same favourites.
+// Offer is what one draw may choose from instead of the whole catalogue:
+// a few palettes, and a few whole looks, so two ideas do not settle on the
+// same favourites. Either left empty lists the catalogue's own in full.
 type Offer struct {
-	Palettes     []Palette
-	Kits         []string
-	Compositions []string
-	Fonts        []string
-	Surfaces     []string
+	Palettes []Palette
+	Looks    []LookOption
 }
 
 // KitShortlist picks n kits for a draw: the kit that best matches the look
@@ -50,51 +47,48 @@ func KitShortlist(tokens, look []string, avoid map[string]bool, rng *rand.Rand, 
 // florists, family apps, …" end of its description), compared by stem so
 // "family" matches "families".
 func kitMatch(name string, tokens []string) int {
-	suits := map[string]bool{}
 	about := strings.ToLower(kits[name].About)
 	if i := strings.LastIndex(about, " for "); i >= 0 {
 		about = about[i:]
 	}
-	for _, w := range strings.FieldsFunc(about, func(r rune) bool { return (r < 'a' || r > 'z') && r != '\'' }) {
-		if st := stem(w); len(st) >= 4 {
-			suits[st] = true
-		}
-	}
-	score := 0
-	for _, t := range tokens {
-		if suits[stem(t)] {
-			score++
-		}
-	}
-	return score
+	return matches(stems(about), tokens)
 }
 
 // lookMatch counts the words of the asked-for look ("cosy and warm") that
 // the kit's whole description uses.
 func lookMatch(name string, look []string) int {
-	words := map[string]bool{}
-	for _, w := range strings.FieldsFunc(strings.ToLower(kits[name].About), func(r rune) bool { return r < 'a' || r > 'z' }) {
-		words[stem(w)] = true
-	}
-	score := 0
-	for _, w := range look {
-		if st := stem(strings.ToLower(w)); len(st) >= 4 && words[st] {
-			score++
-		}
-	}
-	return score
+	return matches(stems(strings.ToLower(kits[name].About)), look)
 }
 
+func matches(stems map[string]bool, words []string) int {
+	n := 0
+	for _, w := range words {
+		if st := stem(strings.ToLower(w)); len(st) >= 4 && stems[st] {
+			n++
+		}
+	}
+	return n
+}
+
+func stems(text string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return (r < 'a' || r > 'z') && r != '\'' }) {
+		out[stem(w)] = true
+	}
+	return out
+}
+
+// stem folds a plural to its singular: "families" and "family", "classes"
+// and "class", "cakes" and "cake".
 func stem(w string) string {
 	w = strings.TrimSuffix(strings.TrimSuffix(w, "'s"), "'")
-	for _, suffix := range []string{"ies", "es", "s"} {
-		if strings.HasSuffix(w, suffix) && len(w)-len(suffix) >= 4 {
-			w = strings.TrimSuffix(w, suffix)
-			if suffix == "ies" {
-				w += "y"
-			}
-			break
-		}
+	switch {
+	case len(w) > 4 && strings.HasSuffix(w, "ies"):
+		return strings.TrimSuffix(w, "ies") + "y"
+	case len(w) > 4 && (strings.HasSuffix(w, "sses") || strings.HasSuffix(w, "xes") || strings.HasSuffix(w, "zes") || strings.HasSuffix(w, "ches") || strings.HasSuffix(w, "shes")):
+		return strings.TrimSuffix(w, "es")
+	case len(w) > 4 && strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
+		return strings.TrimSuffix(w, "s")
 	}
 	return w
 }
@@ -165,28 +159,4 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		out = append(out, o)
 	}
 	return out
-}
-
-// OfferOf is the catalogue offer that lists the looks' parts.
-func OfferOf(palettes []Palette, looks []LookOption) Offer {
-	o := Offer{Palettes: palettes}
-	for _, l := range looks {
-		o.Kits = appendNew(o.Kits, l.Kit)
-		o.Compositions = appendNew(o.Compositions, l.Composition)
-		o.Fonts = appendNew(o.Fonts, l.Font)
-		o.Surfaces = appendNew(o.Surfaces, l.Surface)
-	}
-	return o
-}
-
-func appendNew(list []string, v string) []string {
-	if v == "" {
-		return list
-	}
-	for _, x := range list {
-		if x == v {
-			return list
-		}
-	}
-	return append(list, v)
 }

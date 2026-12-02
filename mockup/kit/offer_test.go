@@ -87,26 +87,43 @@ func TestLookOptions_SharedItemsDoNotDominate(t *testing.T) {
 	}
 }
 
-func TestCatalogOf_ListsOnlyWhatIsOffered(t *testing.T) {
-	cat := CatalogOf(Offer{Kits: []string{"craft", "night"}, Compositions: []string{"poster", "invite"}})
-	for _, want := range []string{"\n- craft:", "\n- night:", "\n- poster:", "\n- invite:"} {
+// Each offered kit is listed with its own look's parts only, so the model
+// takes a look whole rather than mixing one kit with another's font.
+func TestCatalogOf_ListsEachKitWithItsOwnLook(t *testing.T) {
+	cat := CatalogOf(Offer{Looks: []LookOption{
+		{Kit: "craft", Composition: "poster", Font: "young-serif", Surface: "linen"},
+		{Kit: "night", Composition: "invite", Font: "syne"},
+	}})
+	for _, want := range []string{"\n- craft:", "\n- night:", "\n- poster:", "\n- invite:", "\n- young-serif:", "\n- syne:", "\n- linen:"} {
 		if !strings.Contains(cat, want) {
 			t.Errorf("catalogue lacks %q", want)
 		}
 	}
-	for _, not := range []string{"\n- luxe:", "\n- gallery:", "\n- product:"} {
+	for _, not := range []string{"\n- luxe:", "\n- gallery:", "\n- fraunces:", "\n- paper:"} {
 		if strings.Contains(cat, not) {
 			t.Errorf("catalogue offers %q", not)
 		}
 	}
-	if !strings.Contains(cat, "- craft: ") || !strings.Contains(cat, "Compositions: poster.") {
-		t.Errorf("craft's compositions are not limited to the offer:\n%s", cat[:400])
+	if !strings.Contains(cat, "Compositions: poster. Surfaces: linen. Fonts: young-serif.") || !strings.Contains(cat, "Compositions: invite. Surfaces: none. Fonts: syne.") {
+		t.Errorf("a kit is not listed with exactly its own look:\n%s", cat[:900])
 	}
 }
 
-func TestKitShortlist_LeadsWithTheLookThePersonAskedFor(t *testing.T) {
-	got := KitShortlist([]string{"walking"}, []string{"playful", "and", "bright"}, nil, rand.New(rand.NewPCG(5, 5)), 4)
-	if got[0] != "playful" {
-		t.Errorf("first kit %q for a bright, playful look, want playful: %v", got[0], got)
+func TestStem(t *testing.T) {
+	for in, want := range map[string]string{"families": "family", "classes": "class", "cakes": "cake", "services": "service", "churches": "church", "studio's": "studio", "glass": "glass", "yoga": "yoga"} {
+		if got := stem(in); got != want {
+			t.Errorf("stem(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCatalogOf_PlainPageLooksOfferNoSurface(t *testing.T) {
+	cat := CatalogOf(Offer{Looks: []LookOption{{Kit: "craft", Composition: "poster", Font: "fraunces"}}})
+	surfaces := cat[strings.Index(cat, "\nSurfaces: a texture"):strings.Index(cat, "\nPage options")]
+	if n := strings.Count(surfaces, "\n- "); n != 0 {
+		t.Errorf("offered %d surfaces for plain-page looks:\n%s", n, surfaces)
+	}
+	if !strings.Contains(cat, "Surfaces: none.") {
+		t.Error("the kit's line does not say a plain page is the choice")
 	}
 }

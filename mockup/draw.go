@@ -162,15 +162,9 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 		d.shortlist = kit.Shortlist(tokens, named, avoid, seed, ShortlistSize)
 		d.recentSurfaces = recentSurfaces(req.Avoid, req.Fresh, current)
 		d.rng = rand.New(rand.NewPCG(uint64(seed), uint64(seed)>>1))
-		d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
-		recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })
-		for v := range recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Font }) {
-			recent[v] = true
+		if req.Look == nil && req.Root == "" {
+			d.offerLooks(req, tokens, current)
 		}
-		for _, v := range d.recentSurfaces {
-			recent[v] = true
-		}
-		d.looks = kit.LookOptions(d.kits, recent, d.rng)
 	}
 	if keep != nil {
 		// Avoid is ignored: the current look is kept exactly.
@@ -302,7 +296,7 @@ func (d *draw) whole(ctx context.Context, plan []byte, current, note string, kee
 	d.start("whole")
 	var seq int
 	streamer := kit.Streamer{Look: d.look}
-	text, err := d.stream(ctx, charter(kit.OfferOf(d.shortlist, d.looks)), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
+	text, err := d.stream(ctx, charter(kit.Offer{Palettes: d.shortlist, Looks: d.looks}), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
 		seq++
 		d.emit(EventChunk, map[string]any{"seq": seq, "chunk": streamer.Feed(chunk)})
 	})
@@ -447,4 +441,19 @@ func lookLine(l kit.LookOption) string {
 		return line + ", on a plain page"
 	}
 	return line + ", on the " + l.Surface + " surface"
+}
+
+// offerLooks picks the whole looks a new idea's design is offered. A
+// product's or brand's draw is not offered any: it keeps the full catalogue
+// to match its own look.
+func (d *draw) offerLooks(req Request, tokens []string, current string) {
+	d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
+	recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })
+	for v := range recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Font }) {
+		recent[v] = true
+	}
+	for _, v := range d.recentSurfaces {
+		recent[v] = true
+	}
+	d.looks = kit.LookOptions(d.kits, recent, d.rng)
 }

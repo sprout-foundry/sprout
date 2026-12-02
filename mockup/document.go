@@ -50,7 +50,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 		cat += "\n\n## Palette shortlist\n\nPick the palette from the shortlist above — do not name a palette that is not in it. " +
 			"A colour the person named in their words always wins.\n"
 	}
-	if offer.Kits != nil {
+	if len(offer.Looks) > 0 {
 		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
 			"do not name others. Of those, pick what suits this idea best.\n"
 	}

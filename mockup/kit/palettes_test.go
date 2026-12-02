@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 )
@@ -24,16 +26,16 @@ func TestFamiliesAreDerivedForEveryPalette(t *testing.T) {
 	}
 	// A spread of obvious cases.
 	cases := map[string]string{
-		"sage-linen":    "green",
-		"terracotta":    "red",
-		"slate-blue":    "blue",
-		"espresso":      "brown/earth",
-		"onyx-pearl":    "neutral",
-		"cherry-blossom": "pink",
-		"aurora":        "teal",
+		"sage-linen":      "green",
+		"terracotta":      "red",
+		"slate-blue":      "blue",
+		"espresso":        "brown/earth",
+		"onyx-pearl":      "neutral",
+		"cherry-blossom":  "pink",
+		"aurora":          "teal",
 		"lavender-fields": "indigo/violet",
-		"chamomile":     "yellow/gold",
-		"honey-bee":     "orange",
+		"chamomile":       "yellow/gold",
+		"honey-bee":       "orange",
 	}
 	for id, want := range cases {
 		p, ok := paletteBy[id]
@@ -118,4 +120,45 @@ func TestShortlistFitsTheMood(t *testing.T) {
 	if fit == 0 {
 		t.Errorf("shortlist fits nothing about the brief: %v", got)
 	}
+}
+
+// Text in every palette reads on every background it is set on: the
+// draw puts primary and muted labels on soft bands as well as the page.
+func TestPaletteTextIsReadable(t *testing.T) {
+	for _, p := range palettes {
+		for _, fg := range []string{"text", "muted", "primary"} {
+			for _, bg := range []string{"bg", "surface", "soft"} {
+				if r := contrastRatio(p.Colors[fg], p.Colors[bg]); r < 4.5 {
+					t.Errorf("palette %s: %s on %s is %.2f:1, want at least 4.5:1", p.ID, fg, bg, r)
+				}
+			}
+		}
+		if r := contrastRatio(p.Colors["on_primary"], p.Colors["primary"]); r < 4.5 {
+			t.Errorf("palette %s: on_primary on primary is %.2f:1, want at least 4.5:1", p.ID, r)
+		}
+	}
+}
+
+func contrastRatio(a, b string) float64 {
+	la, lb := relativeLuminance(a), relativeLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+func relativeLuminance(hex string) float64 {
+	var rgb [3]int
+	fmt.Sscanf(strings.TrimPrefix(hex, "#"), "%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2])
+	var l float64
+	for i, w := range []float64{0.2126, 0.7152, 0.0722} {
+		c := float64(rgb[i]) / 255
+		if c <= 0.03928 {
+			c /= 12.92
+		} else {
+			c = math.Pow((c+0.055)/1.055, 2.4)
+		}
+		l += w * c
+	}
+	return l
 }

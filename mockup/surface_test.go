@@ -4,7 +4,6 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/sprout-foundry/sprout/mockup/kit"
@@ -86,17 +85,5 @@ func TestDraw_NewDesignTextureFromItsKit(t *testing.T) {
 	}
 	if got := kit.ChoiceOf(res.HTML).Surface; got != "linen" {
 		t.Fatalf("a kept design changed its texture to %q", got)
-	}
-}
-
-// The suggestion steers away from recent textures and never forbids one.
-func TestSurfaceSteer(t *testing.T) {
-	r := rand.New(rand.NewPCG(5, 6))
-	got := surfaceSteer([]string{"paper", "paper"}, r)
-	if !strings.Contains(got, "used the paper texture") || !strings.Contains(got, "unless the person asked for one") {
-		t.Fatalf("steer = %q", got)
-	}
-	if strings.Contains(surfaceSteer(nil, rand.New(rand.NewPCG(1, 1))), "Recent designs") {
-		t.Fatal("no recent designs, yet the steer names some")
 	}
 }

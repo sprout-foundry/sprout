@@ -101,7 +101,11 @@ func main() {
 			started := time.Now()
 			var raw strings.Builder
 			var rawMu sync.Mutex
-			res, err := mockup.Draw(context.Background(), stream, mockup.Request{Plan: plan, Avoid: avoid}, func(event string, data map[string]any) {
+			offered := func(ctx context.Context, system, user string, onChunk func(string)) (string, error) {
+				_ = os.WriteFile(filepath.Join(*out, id+".offer.txt"), []byte(offerOf(system)), 0o644)
+				return stream(ctx, system, user, onChunk)
+			}
+			res, err := mockup.Draw(context.Background(), offered, mockup.Request{Plan: plan, Avoid: avoid}, func(event string, data map[string]any) {
 				if event == mockup.EventChunk {
 					if c, ok := data["chunk"].(string); ok {
 						rawMu.Lock()
@@ -280,4 +284,22 @@ func setThinking(payload map[string]any, model string, on bool) {
 		}
 		payload["thinking"] = map[string]any{"type": state}
 	}
+}
+
+// offerOf is the kits and first-screen compositions a draw's charter lists.
+func offerOf(system string) string {
+	var b strings.Builder
+	for _, section := range []struct{ from, to string }{{"Kits (data-kit)", "First-screen compositions"}, {"First-screen compositions", "\nSurfaces: a texture"}, {"Heading fonts (data-font)", "\nModifiers on"}} {
+		i, j := strings.Index(system, section.from), strings.Index(system, section.to)
+		if i < 0 || j < i {
+			continue
+		}
+		for _, line := range strings.Split(system[i:j], "\n") {
+			if name, _, ok := strings.Cut(strings.TrimPrefix(line, "- "), ":"); ok && strings.HasPrefix(line, "- ") {
+				b.WriteString(name + " ")
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
 }

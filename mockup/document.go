@@ -38,22 +38,21 @@ var (
 	screenRe = regexp.MustCompile(`data-screen\s*=\s*["']([^"']+)["']`)
 )
 
-// charter and editCharter are the prompts without their version
-// line, followed by the design kit's catalogue. A shortlist, when given,
-// is listed instead of the full catalogue, so the model names a palette
-// from it.
-func charter(shortlist []kit.Palette) string { return withKitCatalog(charterFile, shortlist) }
-func editCharter() string                    { return withKitCatalog(editFile, nil) }
+// charter and editCharter are the prompts without their version line,
+// followed by the design kit's catalogue: for a new design, only what it is
+// offered, so the model names a palette, kit and composition from that.
+func charter(offer kit.Offer) string { return withKitCatalog(charterFile, offer) }
+func editCharter() string            { return withKitCatalog(editFile, kit.Offer{}) }
 
-// withKitCatalog returns the prompt with the kit's catalogue appended; when
-// a shortlist is given, the palette section lists only those palettes, so
-// the model names one from the shortlist rather than from the whole kit.
-func withKitCatalog(text string, shortlist []kit.Palette) string {
-	cat := kit.Catalog()
-	if shortlist != nil {
-		cat = kit.CatalogFor(shortlist)
+func withKitCatalog(text string, offer kit.Offer) string {
+	cat := kit.CatalogOf(offer)
+	if offer.Palettes != nil {
 		cat += "\n\n## Palette shortlist\n\nPick the palette from the shortlist above — do not name a palette that is not in it. " +
 			"A colour the person named in their words always wins.\n"
+	}
+	if offer.Kits != nil {
+		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
+			"do not name others. Of those, pick what suits this idea best.\n"
 	}
 	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
 }

@@ -1,0 +1,112 @@
+package kit
+
+import (
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestKitShortlist_LeadsWithTheBestMatchAndAvoidsRecentKits(t *testing.T) {
+	for seed := uint64(1); seed <= 20; seed++ {
+		rng := rand.New(rand.NewPCG(seed, seed))
+		got := KitShortlist([]string{"florists", "flower", "farms"}, nil, map[string]bool{"luxe": true}, rng, 4)
+		if len(got) != 4 {
+			t.Fatalf("seed %d: %d kits, want 4: %v", seed, len(got), got)
+		}
+		if got[0] != "organic" {
+			t.Errorf("seed %d: first kit %q, want the one made for florists", seed, got[0])
+		}
+		seen := map[string]bool{}
+		for _, k := range got {
+			if seen[k] || k == "luxe" {
+				t.Errorf("seed %d: repeated or avoided kit in %v", seed, got)
+			}
+			seen[k] = true
+		}
+	}
+}
+
+func TestKitShortlist_SpreadsAcrossTheKits(t *testing.T) {
+	used := map[string]bool{}
+	for seed := uint64(1); seed <= 40; seed++ {
+		for _, k := range KitShortlist(nil, nil, nil, rand.New(rand.NewPCG(seed, seed)), 4) {
+			used[k] = true
+		}
+	}
+	if len(used) != len(kitNames) {
+		t.Errorf("40 shortlists offered %d of %d kits", len(used), len(kitNames))
+	}
+}
+
+func TestKitShortlist_EverythingAvoidedStillOffersKits(t *testing.T) {
+	avoid := map[string]bool{}
+	for _, k := range kitNames {
+		avoid[k] = true
+	}
+	if got := KitShortlist(nil, nil, avoid, rand.New(rand.NewPCG(1, 1)), 4); len(got) != 4 {
+		t.Errorf("got %v, want 4 kits", got)
+	}
+}
+
+func TestLookOptions_DressEachKitFromItsOwnLists(t *testing.T) {
+	kitIDs := []string{"editorial", "playful", "sport", "craft"}
+	recent := map[string]bool{"type": true, "fraunces": true}
+	for seed := uint64(1); seed <= 30; seed++ {
+		looks := LookOptions(kitIDs, recent, rand.New(rand.NewPCG(seed, seed)))
+		if len(looks) != len(kitIDs) {
+			t.Fatalf("seed %d: %d looks for %d kits", seed, len(looks), len(kitIDs))
+		}
+		for _, l := range looks {
+			k := kits[l.Kit]
+			if !slices.Contains(k.Compositions, l.Composition) || !slices.Contains(k.Fonts, l.Font) || (l.Surface != "" && !slices.Contains(k.Surfaces, l.Surface)) {
+				t.Errorf("seed %d: %+v is not from its kit's lists", seed, l)
+			}
+			if l.Composition == "art" || recent[l.Composition] || recent[l.Font] {
+				t.Errorf("seed %d: %+v uses the art panel or a recent pick", seed, l)
+			}
+		}
+	}
+}
+
+// A composition or font many kits share comes up less often than one that
+// only a few have, so the offered looks spread across the kit.
+func TestLookOptions_SharedItemsDoNotDominate(t *testing.T) {
+	content := 0
+	for seed := uint64(1); seed <= 400; seed++ {
+		for _, l := range LookOptions([]string{"soft"}, nil, rand.New(rand.NewPCG(seed, seed))) {
+			if l.Composition == "content" {
+				content++
+			}
+		}
+	}
+	// soft lists nine compositions; content is shared by eight kits, so a
+	// plain one-in-nine pick would land on it about 44 times in 400.
+	if content >= 40 {
+		t.Errorf("content offered %d times in 400, want it picked less than its share", content)
+	}
+}
+
+func TestCatalogOf_ListsOnlyWhatIsOffered(t *testing.T) {
+	cat := CatalogOf(Offer{Kits: []string{"craft", "night"}, Compositions: []string{"poster", "invite"}})
+	for _, want := range []string{"\n- craft:", "\n- night:", "\n- poster:", "\n- invite:"} {
+		if !strings.Contains(cat, want) {
+			t.Errorf("catalogue lacks %q", want)
+		}
+	}
+	for _, not := range []string{"\n- luxe:", "\n- gallery:", "\n- product:"} {
+		if strings.Contains(cat, not) {
+			t.Errorf("catalogue offers %q", not)
+		}
+	}
+	if !strings.Contains(cat, "- craft: ") || !strings.Contains(cat, "Compositions: poster.") {
+		t.Errorf("craft's compositions are not limited to the offer:\n%s", cat[:400])
+	}
+}
+
+func TestKitShortlist_LeadsWithTheLookThePersonAskedFor(t *testing.T) {
+	got := KitShortlist([]string{"walking"}, []string{"playful", "and", "bright"}, nil, rand.New(rand.NewPCG(5, 5)), 4)
+	if got[0] != "playful" {
+		t.Errorf("first kit %q for a bright, playful look, want playful: %v", got[0], got)
+	}
+}

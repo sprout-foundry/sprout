@@ -88,25 +88,12 @@ type Request struct {
 	// with Saved set and Fresh unset keeps Saved's own choice, so an update
 	// keeps its design; only Fresh picks anew.
 	Keep *kit.Choice
-	// Direction is a design direction the draw leans toward when it suits
-	// the idea; empty picks one at random, so ideas alike do not all come
-	// out alike.
+	// Direction is the look the person asked for, in their words; the kits
+	// a new design is offered lead with ones that match it.
 	Direction string
 	// Seed makes the palette shortlist reproducible (tests, replays);
 	// zero draws one at random.
 	Seed int64
-}
-
-// Directions are the design directions a draw leans toward, one at random.
-var Directions = []string{
-	"bold and graphic: strong colour, big confident type",
-	"quiet and elegant: space, fine lines, restraint",
-	"warm and handmade: earthy colour, friendly serif type",
-	"playful and bright: rounded shapes, cheerful colour",
-	"editorial: a magazine feel, large serif headlines",
-	"modern and crisp: clean sans type, precise layout",
-	"retro: print-poster type, thick outlines",
-	"natural and calm: soft organic shapes, gentle colour",
 }
 
 // Result is a finished draw.
@@ -175,6 +162,15 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 		d.shortlist = kit.Shortlist(tokens, named, avoid, seed, ShortlistSize)
 		d.recentSurfaces = recentSurfaces(req.Avoid, req.Fresh, current)
 		d.rng = rand.New(rand.NewPCG(uint64(seed), uint64(seed)>>1))
+		d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
+		recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })
+		for v := range recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Font }) {
+			recent[v] = true
+		}
+		for _, v := range d.recentSurfaces {
+			recent[v] = true
+		}
+		d.looks = kit.LookOptions(d.kits, recent, d.rng)
 	}
 	if keep != nil {
 		// Avoid is ignored: the current look is kept exactly.
@@ -182,13 +178,14 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 	} else {
 		d.steer = steerRequest(req.Avoid, req.Fresh, current, d.named)
 		if req.Look == nil && req.Root == "" {
-			direction := req.Direction
-			if direction == "" {
-				direction = Directions[rand.IntN(len(Directions))]
+			if direction := strings.TrimSpace(req.Direction); direction != "" {
+				d.steer += "\n\nFor this one, lean toward a " + direction + " look, where it suits the idea."
 			}
-			d.steer += "\n\nFor this one, lean toward a " + direction + " look, where it suits the idea."
-			if comps := nudgeCompositions(); len(comps) > 0 {
-				d.steer += " Consider a `" + comps[rand.IntN(len(comps))] + "` first screen if the kit you choose offers it."
+			if len(d.looks) > 0 {
+				d.steer += "\n\nFor this design, take one of these looks, whichever suits the idea best:"
+				for _, l := range d.looks {
+					d.steer += "\n- " + lookLine(l)
+				}
 			}
 			if rand.IntN(3) == 0 {
 				d.steer += " Consider one `section-photo` band over a photo, if this idea has a photo worth showing."
@@ -197,9 +194,6 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 				attr := attrs[rand.IntN(len(attrs))]
 				vals := kit.OptionValues(attr)
 				d.steer += " Consider data-" + attr + `="` + vals[rand.IntN(len(vals))] + `" if it suits the idea.`
-			}
-			if d.rng != nil {
-				d.steer += surfaceSteer(d.recentSurfaces, d.rng)
 			}
 			d.steer += " Name only a kit, palette, composition, font and surface from the lists.\n"
 		}
@@ -263,6 +257,10 @@ type draw struct {
 	// shortlist is the palette shortlist offered in the charter (nil when
 	// the current design is kept exactly).
 	shortlist []kit.Palette
+	// kits and looks are what a new design is offered (nil when the
+	// current design is kept).
+	kits  []string
+	looks []kit.LookOption
 	// named is the colour families the person named in their words.
 	named  []string
 	locale string
@@ -304,7 +302,7 @@ func (d *draw) whole(ctx context.Context, plan []byte, current, note string, kee
 	d.start("whole")
 	var seq int
 	streamer := kit.Streamer{Look: d.look}
-	text, err := d.stream(ctx, charter(d.shortlist), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
+	text, err := d.stream(ctx, charter(kit.OfferOf(d.shortlist, d.looks)), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
 		seq++
 		d.emit(EventChunk, map[string]any{"seq": seq, "chunk": streamer.Feed(chunk)})
 	})
@@ -442,15 +440,11 @@ func keepRequest(c kit.Choice) string {
 	return "\n\nKeep the current design exactly: put " + strings.Join(parts, ", ") + " on <html>. Do not choose a different kit, palette, composition, font, surface or page options.\n"
 }
 
-// nudgeCompositions are the compositions a draw may be nudged toward: all but
-// the art panel, which only ever comes from the drawing choosing it, so a
-// nudge never pulls a first screen away from the business's own content.
-func nudgeCompositions() []string {
-	var out []string
-	for _, id := range kit.CompositionIDs() {
-		if id != "art" {
-			out = append(out, id)
-		}
+// lookLine says one offered look in the request's words.
+func lookLine(l kit.LookOption) string {
+	line := "data-kit=\"" + l.Kit + "\" with the " + l.Composition + " first screen and data-font=\"" + l.Font + "\""
+	if l.Surface == "" {
+		return line + ", on a plain page"
 	}
-	return out
+	return line + ", on the " + l.Surface + " surface"
 }

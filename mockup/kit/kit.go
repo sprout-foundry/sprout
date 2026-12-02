@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -724,36 +725,66 @@ func (s *Streamer) Feed(chunk string) string {
 // Catalog is the kit's reference for the model: the kits, the palettes by
 // mood, and the icon names.
 func Catalog() string {
-	return catalog(BasePalettes())
+	return catalog(Offer{})
 }
 
 // CatalogFor is the kit's reference with only the given palettes listed: the
 // shortlist a draw offers the model, so it names a palette from that list
 // and not from the full catalogue.
 func CatalogFor(shortlist []Palette) string {
-	return catalog(shortlist)
+	return CatalogOf(Offer{Palettes: shortlist})
 }
 
-// catalog lists the kits, compositions and fonts in full, and the palettes
-// given (or all base palettes when nil).
-func catalog(shortlist []Palette) string {
-	palettes := shortlist
+// CatalogOf is the kit's reference limited to what a draw is offered: its
+// palettes, kits and compositions (each in full when left empty).
+func CatalogOf(o Offer) string {
+	return catalog(o)
+}
+
+// catalog lists the kits, compositions and palettes offered (all of each
+// kind left empty), and the surfaces, options and fonts in full.
+func catalog(o Offer) string {
+	palettes := o.Palettes
 	if len(palettes) == 0 {
 		palettes = BasePalettes()
 	}
+	kitIDs := o.Kits
+	if len(kitIDs) == 0 {
+		kitIDs = kitNames
+	}
+	only := func(ids, offer []string) []string {
+		if len(offer) == 0 {
+			return ids
+		}
+		var out []string
+		for _, id := range ids {
+			if slices.Contains(offer, id) {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
 	var b strings.Builder
 	b.WriteString("Kits (data-kit), each with what it suits, the first-screen compositions it suits, the heading fonts that suit it, and how its pages are built:\n")
-	for _, k := range kitNames {
+	for _, k := range kitIDs {
 		kt := kits[k]
-		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Surfaces: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(kt.Compositions, ", "), strings.Join(kt.Surfaces, ", "), strings.Join(kt.Fonts, ", "), kt.Brief)
+		surfaces := only(kt.Surfaces, o.Surfaces)
+		if len(o.Surfaces) > 0 {
+			surfaces = append(surfaces, "none")
+		}
+		fmt.Fprintf(&b, "- %s: %s Compositions: %s. Surfaces: %s. Fonts: %s. %s\n", k, kt.About, strings.Join(only(kt.Compositions, o.Compositions), ", "), strings.Join(surfaces, ", "), strings.Join(only(kt.Fonts, o.Fonts), ", "), kt.Brief)
 	}
 	b.WriteString("\nFirst-screen compositions (data-composition):\n")
 	for _, c := range comps {
-		fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
+		if len(o.Compositions) == 0 || slices.Contains(o.Compositions, c.ID) {
+			fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
+		}
 	}
 	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
 	for _, t := range surfaces {
-		fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
+		if len(o.Surfaces) == 0 || slices.Contains(o.Surfaces, t.ID) {
+			fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
+		}
 	}
 	b.WriteString("\nPage options on <html>, each optional; use the ones that suit the idea:\n")
 	for _, o := range options {
@@ -765,7 +796,9 @@ func catalog(shortlist []Palette) string {
 	}
 	b.WriteString("\nHeading fonts (data-font), embedded for you:\n")
 	for _, f := range fonts {
-		fmt.Fprintf(&b, "- %s: %s\n", f.ID, f.About)
+		if len(o.Fonts) == 0 || slices.Contains(o.Fonts, f.ID) {
+			fmt.Fprintf(&b, "- %s: %s\n", f.ID, f.About)
+		}
 	}
 	b.WriteString("\nModifiers on <html>, each optional: data-density=\"airy|compact\", data-corners=\"sharp|round\", data-contrast=\"high\", data-scale=\"large|small\" (the headline size).\n")
 	b.WriteString("\nPalettes (data-palette), with their mood and colours; \"-soft\" ones have a tinted background, \"-dark\" ones are dark. The primary colour carries the buttons and highlights, so pick a palette whose primary suits the feel (a vivid one for an energetic product, a grey one only for a quiet look):\n")

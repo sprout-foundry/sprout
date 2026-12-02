@@ -3,7 +3,6 @@ package mockup
 import (
 	"math/rand/v2"
 	"slices"
-	"strings"
 
 	"github.com/sprout-foundry/sprout/mockup/kit"
 )
@@ -31,20 +30,6 @@ func withKitSurface(source string, recent []string, r *rand.Rand) string {
 		return source
 	}
 	return kit.WithSurface(source, pickSurface(c.Kit, recent, r))
-}
-
-// surfaceSteer suggests a texture for a new design: away from the person's
-// recent ones, and toward a plain page now and then. The person's own words
-// come first.
-func surfaceSteer(recent []string, r *rand.Rand) string {
-	var b strings.Builder
-	if len(recent) > 0 {
-		b.WriteString(" Recent designs used the " + strings.Join(slices.Compact(slices.Sorted(slices.Values(recent))), ", ") + " texture: choose another surface from your kit's list, or a plain page, unless the person asked for one.")
-	}
-	if r.IntN(2) == 0 {
-		b.WriteString(" A plain page with no texture suits many ideas; consider it.")
-	}
-	return b.String()
 }
 
 // recentSurfaces are the textures of the person's recent designs, and of the

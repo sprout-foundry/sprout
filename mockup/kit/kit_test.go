@@ -327,6 +327,20 @@ func TestUnknownIcons(t *testing.T) {
 	}
 }
 
+// The timetable first-screen composition is styled and offered: base.css
+// defines its first-screen classes and an academic look naming it is listed.
+func TestTimetableComposition(t *testing.T) {
+	for _, want := range []string{".timetable-hero", ".timetable-next"} {
+		if !strings.Contains(baseCSS, want) {
+			t.Errorf("base.css lacks %s", want)
+		}
+	}
+	cat := CatalogOf(Offer{Looks: []LookOption{{Kit: "academic", Composition: "timetable", Font: "young-serif"}}})
+	if !strings.Contains(cat, "Compositions: timetable.") || !strings.Contains(cat, "\n- timetable: ") {
+		t.Errorf("the catalogue does not offer the timetable composition to academic:\n%s", cat)
+	}
+}
+
 // The menu first-screen composition is styled and offered: base.css defines
 // its first-screen classes and a craft look naming it is listed.
 func TestMenuComposition(t *testing.T) {

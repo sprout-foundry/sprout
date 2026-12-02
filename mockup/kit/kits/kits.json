@@ -59,7 +59,8 @@
    "split-photo",
    "invite",
    "links",
-   "menu"
+   "menu",
+   "timetable"
   ],
   "surfaces": [
    "dots",
@@ -98,7 +99,8 @@
    "photo",
    "journal",
    "gallery",
-   "invite"
+   "invite",
+   "timetable"
   ],
   "surfaces": [
    "paper",
@@ -345,7 +347,8 @@
    "photo",
    "split-photo",
    "gallery",
-   "invite"
+   "invite",
+   "timetable"
   ],
   "surfaces": [
    "contour",
@@ -418,7 +421,8 @@
    "type",
    "tiles",
    "content",
-   "photo"
+   "photo",
+   "timetable"
   ],
   "surfaces": [
    "grid",
@@ -491,7 +495,8 @@
    "poster",
    "centered",
    "split-photo",
-   "journal"
+   "journal",
+   "timetable"
   ],
   "surfaces": [
    "paper",

@@ -56,6 +56,10 @@
   "about": "The price list is the first screen: a `menu-hero` section whose first child is the business name as an `h1` (not `display`) with one short line of when or where in `small` or `muted`; then a `menu-board`, two columns on wide screens, of 6 to 10 `menu-item`s (name, `<span class=\"leader\">`, `price`), grouped under one or two `h3` headings when the offer has groups; then one primary action under the board. No `eyebrow` and no `lead`. Suits cafes, bakeries, market stalls, salons and anything sold from a price list."
  },
  {
+  "id": "timetable",
+  "about": "The week's sessions are the first screen: a `timetable-hero` section whose first child is the business name as an `h1` (not `display`) on one side, and filling the rest a `timetable-next` card for the next session (the day large, the time, what it is, and the booking action as the one primary button); then the rest of the week as `timetable` rows (`day`, a line of what, `time`). No `eyebrow` and no `lead`. Suits classes, lessons, clubs, studios and anything people come to at a set time."
+ },
+ {
   "id": "links",
   "about": "A page of links: a `links` column with the `logo` or a small photo slot, the name, one line, and a `link-list` of large tappable links (the most important first), then a short line of contact. For a person or a small business sharing one link from social media."
  }

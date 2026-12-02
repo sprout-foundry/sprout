@@ -7,6 +7,8 @@ import { HostProvider, registerActiveHost, useHost } from '../host';
 import type { SproutHost } from '../host';
 import { backendURLs } from '../host/agentBackend';
 import { SproutProviders } from '../providers';
+import { flush as flushLayout } from '../services/layoutPersistence';
+import { setHostProjectScope } from '../services/repoScope';
 import { applyHostThemeOverrides, clearHostThemeOverrides, resolveHostThemeOverrides } from '../themes/hostTheme';
 import type { AppState } from '../types/app';
 import { resolveSpace } from '../spaces/registry';
@@ -320,6 +322,9 @@ export function SproutSpaces({
   className,
   children,
 }: SproutSpacesProps): JSX.Element {
+  // Saved tabs, layout and chats belong to this project: a hosted project
+  // (no local folder) scopes them before anything below reads them.
+  if (!project.root) setHostProjectScope(project.repoUrl || project.id, flushLayout);
   const ctx: SpaceContext = useMemo(() => ({ hasMockup: !!hasMockup }), [hasMockup]);
   const resolved = useMemo(() => resolveSpace(space, ctx), [space, ctx]);
 

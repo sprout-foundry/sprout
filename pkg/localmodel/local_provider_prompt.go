@@ -177,6 +177,15 @@ func staticPromptPrefix(model *llm.Model, modelDir string, sysMsgs []api.Message
 	if arch == lfm3Arch {
 		return model.FormatChatPrefix(lfm3AppendToolDeclarations(msgs, tools))
 	}
+	if arch == inklingArch {
+		// The template renders the tool declaration itself (before the
+		// system turn), so the prefix must come from the same renderer as
+		// buildPrompt, cue included — the holdback drops the cue.
+		prefix, ok := model.FormatChatTools(msgs, inklingToolSpecs(tools))
+		if ok {
+			return prefix
+		}
+	}
 	prefix := model.FormatChatPrefix(msgs)
 	if len(tools) > 0 {
 		if toolPrompt := formatToolsPrompt(arch, tools); toolPrompt != "" {

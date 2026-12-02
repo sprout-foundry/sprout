@@ -162,7 +162,7 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 		d.shortlist = kit.Shortlist(tokens, named, avoid, seed, ShortlistSize)
 		d.recentSurfaces = recentSurfaces(req.Avoid, req.Fresh, current)
 		d.rng = rand.New(rand.NewPCG(uint64(seed), uint64(seed)>>1))
-		if req.Look == nil && req.Root == "" {
+		if d.look == nil {
 			d.offerLooks(req, tokens, current)
 		}
 	}
@@ -171,7 +171,7 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 		d.steer = keepRequest(*keep)
 	} else {
 		d.steer = steerRequest(req.Avoid, req.Fresh, current, d.named)
-		if req.Look == nil && req.Root == "" {
+		if d.look == nil {
 			if direction := strings.TrimSpace(req.Direction); direction != "" {
 				d.steer += "\n\nFor this one, lean toward a " + direction + " look, where it suits the idea."
 			}
@@ -443,9 +443,9 @@ func lookLine(l kit.LookOption) string {
 	return line + ", on the " + l.Surface + " surface"
 }
 
-// offerLooks picks the whole looks a new idea's design is offered. A
-// product's or brand's draw is not offered any: it keeps the full catalogue
-// to match its own look.
+// offerLooks picks the whole looks a new design is offered. A draw in a
+// product's, project's or brand's own look is not offered any: it keeps the
+// full catalogue to match that look.
 func (d *draw) offerLooks(req Request, tokens []string, current string) {
 	d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
 	recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })

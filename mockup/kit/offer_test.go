@@ -117,11 +117,11 @@ func TestStem(t *testing.T) {
 	}
 }
 
-func TestCatalogOf_PlainPageLooksOfferNoSurface(t *testing.T) {
+func TestCatalogOf_PlainPageLooksOfferAPlainPage(t *testing.T) {
 	cat := CatalogOf(Offer{Looks: []LookOption{{Kit: "craft", Composition: "poster", Font: "fraunces"}}})
 	surfaces := cat[strings.Index(cat, "\nSurfaces: a texture"):strings.Index(cat, "\nPage options")]
-	if n := strings.Count(surfaces, "\n- "); n != 0 {
-		t.Errorf("offered %d surfaces for plain-page looks:\n%s", n, surfaces)
+	if strings.Count(surfaces, "\n- ") != 1 || !strings.Contains(surfaces, "\n- none: a plain page") {
+		t.Errorf("plain-page looks should offer only a plain page:\n%s", surfaces)
 	}
 	if !strings.Contains(cat, "Surfaces: none.") {
 		t.Error("the kit's line does not say a plain page is the choice")

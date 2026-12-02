@@ -787,6 +787,9 @@ func catalog(o Offer) string {
 			fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
 		}
 	}
+	if offering {
+		b.WriteString("- none: a plain page, no texture\n")
+	}
 	b.WriteString("\nPage options on <html>, each optional; use the ones that suit the idea:\n")
 	for _, o := range options {
 		vals := make([]string, len(o.Values))

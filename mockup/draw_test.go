@@ -274,28 +274,38 @@ func TestDraw_NewDesignIsOfferedAShortlistOfKits(t *testing.T) {
 	}
 }
 
-// A product's or a project's draw matches its own look: it keeps the whole
-// kit to choose from and is offered no looks.
-func TestDraw_ProductAndProjectDrawsKeepTheFullCatalogue(t *testing.T) {
+// A draw in a product's or brand's own look keeps the whole kit to choose
+// from and is offered no looks; a project with no styling of its own yet is
+// a new design and is offered them.
+func TestDraw_OnlyANewDesignIsOfferedLooks(t *testing.T) {
 	look := &kit.Look{Colors: map[string]string{"primary": "#7c3aed", "bg": "#0b0d12"}, Dark: true}
 	root := t.TempDir()
-	for name, req := range map[string]Request{
-		"product": {Plan: []byte(`{"brief":"archive cards"}`), Look: look},
-		"project": {Plan: []byte(`{"brief":"archive cards"}`), Root: root, Files: dirFiles{root}},
+	for name, c := range map[string]struct {
+		req     Request
+		offered bool
+	}{
+		"product":          {Request{Plan: []byte(`{"brief":"archive cards"}`), Look: look}, false},
+		"brand":            {Request{Plan: []byte(`{"brief":"a bakery"}`), Look: look, LookIsBrand: true}, false},
+		"unstyled project": {Request{Plan: []byte(`{"brief":"a bakery"}`), Root: root, Files: dirFiles{root}}, true},
+		"new idea":         {Request{Plan: []byte(`{"brief":"a bakery"}`)}, true},
 	} {
 		var system, user string
 		stream := func(_ context.Context, s, u string, _ func(string)) (string, error) {
 			system, user = s, u
 			return page, nil
 		}
-		if _, err := Draw(context.Background(), stream, req, nil); err != nil {
+		if _, err := Draw(context.Background(), stream, c.req, nil); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if n, all := kitsListed(system), kitsListed(kit.Catalog()); n != all {
-			t.Errorf("%s: the catalogue lists %d kits, want all %d", name, n, all)
+		want := kitsListed(kit.Catalog())
+		if c.offered {
+			want = KitShortlistSize
 		}
-		if strings.Contains(system, "do not name others") || strings.Contains(user, "take one of these looks") {
-			t.Errorf("%s: a draw in its own look was offered looks", name)
+		if n := kitsListed(system); n != want {
+			t.Errorf("%s: the catalogue lists %d kits, want %d", name, n, want)
+		}
+		if got := strings.Contains(system, "do not name others") && strings.Contains(user, "take one of these looks"); got != c.offered {
+			t.Errorf("%s: offered looks = %v, want %v", name, got, c.offered)
 		}
 	}
 }

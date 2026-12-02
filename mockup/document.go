@@ -52,6 +52,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 	}
 	if len(offer.Looks) > 0 {
 		text = withOfferedComposition(text)
+		text = withOfferedKits(text, offer.Looks)
 		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
 			"do not name others. Of those, pick what suits this idea best.\n"
 	}
@@ -65,6 +66,19 @@ func withOfferedComposition(text string) string {
 	old := "The composition is one of the kit's: `content` when the offer\n  itself is the draw (a menu, a timetable, prices), `product` for an app,\n  otherwise whichever of the kit's makes this idea's first screen\n  striking. The font is one of the kit's or any other that fits."
 	with := "The composition and font are the ones the look on offer names for this kit — do not name another composition or font."
 	return strings.Replace(text, old, with, 1)
+}
+
+// withOfferedKits rewrites the charter's "Kits by kind of idea" list so
+// that, when looks are offered, it names only the offered kits — a list
+// of kits the offer forbids would contradict the catalogue.
+func withOfferedKits(text string, looks []kit.LookOption) string {
+	old := "Kits by kind of idea, as a\n  start: parties, kids and family apps `playful`; bars, gigs and late\n  nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and\n  bespoke services `luxe`; wellness, gardens and therapists `organic`;\n  tutors, lessons and courses `academic`; record shops, barbers and diners\n  `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and\n  local services `bold`, `clean` or `soft`; apps and tools `clean` or\n  `studio`."
+	var b strings.Builder
+	b.WriteString("Kits by kind of idea, as a start:")
+	for _, l := range looks {
+		b.WriteString(" " + l.Kit + ".")
+	}
+	return strings.Replace(text, old, b.String(), 1)
 }
 
 func stripCharterVersion(text string) string {

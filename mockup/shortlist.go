@@ -148,9 +148,3 @@ func recentOf(avoid []kit.Choice, fresh bool, current string, part func(kit.Choi
 	}
 	return out
 }
-
-// briefTokens are the words of a short phrase, such as the look the person
-// asked for.
-func briefTokens(phrase string) []string {
-	return wordRe.FindAllString(strings.ToLower(phrase), -1)
-}

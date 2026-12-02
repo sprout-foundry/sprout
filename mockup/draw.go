@@ -88,9 +88,6 @@ type Request struct {
 	// with Saved set and Fresh unset keeps Saved's own choice, so an update
 	// keeps its design; only Fresh picks anew.
 	Keep *kit.Choice
-	// Direction is the look the person asked for, in their words; the kits
-	// a new design is offered lead with ones that match it.
-	Direction string
 	// Seed makes the palette shortlist reproducible (tests, replays);
 	// zero draws one at random.
 	Seed int64
@@ -172,9 +169,6 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 	} else {
 		d.steer = steerRequest(req.Avoid, req.Fresh, current, d.named)
 		if d.look == nil {
-			if direction := strings.TrimSpace(req.Direction); direction != "" {
-				d.steer += "\n\nFor this one, lean toward a " + direction + " look, where it suits the idea."
-			}
 			if len(d.looks) > 0 {
 				d.steer += "\n\nFor this design, take one of these looks, whichever suits the idea best:"
 				for _, l := range d.looks {
@@ -447,7 +441,7 @@ func lookLine(l kit.LookOption) string {
 // product's, project's or brand's own look is not offered any: it keeps the
 // full catalogue to match that look.
 func (d *draw) offerLooks(req Request, tokens []string, current string) {
-	d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
+	d.kits = kit.KitShortlist(tokens, tokens, recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
 	recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })
 	for v := range recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Font }) {
 		recent[v] = true

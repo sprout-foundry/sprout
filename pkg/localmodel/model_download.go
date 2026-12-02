@@ -47,6 +47,12 @@ func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCal
 	}
 
 	dest := status.Dir
+	// Validate free space before the first byte moves: a 20 GB model on a
+	// nearly full disk otherwise fails minutes in, after the user has
+	// waited. Best the user hears it up front with the numbers.
+	if err := checkDiskSpace(dest, status.Name, status.DownloadBytes); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return "", fmt.Errorf("create models dir: %w", err)
 	}

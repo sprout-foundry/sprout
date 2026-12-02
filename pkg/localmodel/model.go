@@ -43,6 +43,11 @@ type ModelStatus struct {
 	// predates the adapter shows up as not yet the tuned model.
 	Adapter          *catalog.AdapterSource `json:"adapter,omitempty"`
 	AdapterInstalled bool                   `json:"adapter_installed,omitempty"`
+	// DownloadBytes is the approximate download size from the catalog (0
+	// when unknown); Blurb is the catalog's one-line positioning. Both feed
+	// the pickers and the free-space check before a download starts.
+	DownloadBytes uint64 `json:"download_bytes,omitempty"`
+	Blurb         string `json:"blurb,omitempty"`
 }
 
 // ProgressCallback is called during model download with bytes downloaded
@@ -169,6 +174,8 @@ func catalogStatus(m *catalog.CatalogModel, dir string, installed bool) ModelSta
 		ServerBackend:    m.ServerBackend,
 		Adapter:          m.Adapter,
 		AdapterInstalled: adapterInstalled,
+		DownloadBytes:    m.DownloadBytes,
+		Blurb:            m.Blurb,
 	}
 }
 
@@ -289,6 +296,16 @@ func TieredModelInfos(ram uint64) []api.ModelInfo {
 		if !installed {
 			info.Tags = append(info.Tags, "not downloaded")
 		}
+		// The catalog's positioning line and the download size answer the
+		// two questions a picker row gets: "which one" and "what does it
+		// cost me". Size only matters before the download.
+		if tm.Model.Blurb != "" {
+			info.Description += " — " + tm.Model.Blurb
+		}
+		if !installed && tm.Model.DownloadBytes > 0 {
+			info.Description += fmt.Sprintf(" (%.0f GB download)", float64(tm.Model.DownloadBytes)/(1024*1024*1024))
+		}
+		info.DownloadBytes = tm.Model.DownloadBytes
 		infos = append(infos, info)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -376,5 +377,61 @@ func TestEnsureModelProgressChainsBaseAndAdapter(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, ".adapter-download")); !os.IsNotExist(err) {
 		t.Errorf("staging dir left behind; stat err=%v", err)
+	}
+}
+
+// checkDiskSpace refuses a download the models volume can't hold (plus
+// headroom), passes when it fits, and treats an unknown size as "don't
+// know, don't block". SPROUT_ALLOW_LOW_DISK overrides the refusal.
+func TestCheckDiskSpace(t *testing.T) {
+	dir := withIsolatedModelsDir(t)
+	free, ok := DiskSpaceFor(dir)
+	if !ok || free == 0 {
+		t.Skip("free disk space unavailable on this platform")
+	}
+
+	if err := checkDiskSpace(dir, "m", free/4); err != nil {
+		t.Fatalf("a download well under free space must pass: %v", err)
+	}
+	err := checkDiskSpace(dir, "m", free) // exceeds free once headroom is added
+	if !errors.Is(err, ErrInsufficientDisk) {
+		t.Fatalf("want ErrInsufficientDisk, got %v", err)
+	}
+	var diskErr *insufficientDiskError
+	if !errors.As(err, &diskErr) || diskErr.Free != free || diskErr.Download != free {
+		t.Fatalf("error must carry the figures for a UI; got %+v", err)
+	}
+	t.Setenv("SPROUT_ALLOW_LOW_DISK", "1")
+	if err := checkDiskSpace(dir, "m", free); err != nil {
+		t.Fatalf("SPROUT_ALLOW_LOW_DISK must override: %v", err)
+	}
+	t.Setenv("SPROUT_ALLOW_LOW_DISK", "")
+	if err := checkDiskSpace(dir, "m", 0); err != nil {
+		t.Fatalf("unknown size must not block: %v", err)
+	}
+}
+
+// StartDownload refuses on a full disk synchronously, so the UI gets the
+// reason rather than a job that fails on the next poll.
+func TestStartDownloadRefusesOnFullDisk(t *testing.T) {
+	withIsolatedModelsDir(t)
+	clearDownloadRegistry(t)
+	free, ok := DiskSpaceFor(DefaultModelsDir)
+	if !ok || free == 0 {
+		t.Skip("free disk space unavailable on this platform")
+	}
+	// Size a catalog entry past the volume: + headroom overflows it.
+	for i := range catalog.ModelCatalog {
+		if catalog.ModelCatalog[i].Name == "gemma4-e2b" {
+			old := catalog.ModelCatalog[i].DownloadBytes
+			catalog.ModelCatalog[i].DownloadBytes = free
+			t.Cleanup(func() { catalog.ModelCatalog[i].DownloadBytes = old })
+		}
+	}
+	if _, err := StartDownload("gemma4-e2b"); err == nil || !errors.Is(err, ErrInsufficientDisk) {
+		t.Fatalf("want ErrInsufficientDisk from StartDownload, got %v", err)
+	}
+	if job := DownloadStatus("gemma4-e2b"); job != nil {
+		t.Fatalf("a refused download must not register a job: %+v", job)
 	}
 }

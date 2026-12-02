@@ -200,13 +200,29 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		if len(toolCalls) > 0 {
 			resp.Choices[0].Message.Meta = map[string]string{localRawContentMetaKey: outputBuf.String()}
 		}
+		resp.Usage = api.ChatUsage{
+			PromptTokens:     promptTokens,
+			CompletionTokens: completionTokens,
+			TotalTokens:      promptTokens + completionTokens,
+		}
 		return resp, nil
 	}
 
+	// Completion tokens count the visible text, re-encoded the same way
+	// the non-stream path and the tool branch count it, so Usage means the
+	// same thing whichever path produced it (generatedTokens also counts
+	// filtered thinking and EOS tokens and is not comparable).
+	promptTokens := len(model.TokenizerEncode(prompt))
+	completionTokens := len(model.TokenizerEncode(outputBuf.String()))
 	return &api.ChatResponse{
 		ID:     "chatcmpl-local",
 		Object: "chat.completion",
 		Model:  p.modelID,
+		Usage: api.ChatUsage{
+			PromptTokens:     promptTokens,
+			CompletionTokens: completionTokens,
+			TotalTokens:      promptTokens + completionTokens,
+		},
 		Choices: []api.Choice{{
 			Index:        0,
 			FinishReason: budgetFinishReason(model, generatedTokens, cfg.MaxTokens, nil),

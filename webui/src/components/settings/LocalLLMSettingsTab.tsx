@@ -144,6 +144,7 @@ export function LocalLLMSettingsTab(): ReactElement {
             key={model.id}
             model={model}
             recommended={model.id === status.recommended_model}
+            diskFree={status.disk_free ?? 0}
             running={status.running}
             starting={starting}
             onStart={handleStart}
@@ -166,6 +167,8 @@ export function LocalLLMSettingsTab(): ReactElement {
 interface ModelCardProps {
   model: LocalLLMModel;
   recommended: boolean;
+  /** Free bytes on the models volume, 0 when unknown. */
+  diskFree: number;
   running: boolean;
   starting: boolean;
   onStart: (modelId: string) => void;
@@ -176,6 +179,7 @@ interface ModelCardProps {
 function ModelCard({
   model,
   recommended,
+  diskFree,
   running,
   starting,
   onStart,
@@ -186,6 +190,16 @@ function ModelCard({
   const downloading = dl?.status === 'downloading';
   const pct =
     downloading && dl.total_bytes ? Math.min(100, Math.round((dl.bytes_downloaded * 100) / dl.total_bytes)) : null;
+  const blocked = model.tier === 'blocked';
+  const noDisk = model.fits_disk === false;
+  const sizeOnDisk = model.download_bytes ? `${formatBytes(model.download_bytes)} on disk` : '';
+  // The shortfall in the terms the user can act on: what it needs, what
+  // is there. Headroom is folded into "needs" server-side (fits_disk).
+  const diskNote = noDisk
+    ? `Not enough free disk space: needs ${sizeOnDisk.replace(' on disk', '')}${
+        diskFree ? `, ${formatBytes(diskFree)} free` : ''
+      }.`
+    : '';
 
   return (
     <div className="local-llm-model-card">
@@ -194,10 +208,15 @@ function ModelCard({
           {model.name}
           {recommended && <span className="local-llm-recommended-tag">Recommended</span>}
         </div>
+        {model.blurb && <div className="local-llm-model-blurb">{model.blurb}</div>}
         <div className="local-llm-model-meta">
-          {model.size_hint}
-          {model.description ? ` — ${model.description}` : ''}
+          {[model.size_hint, sizeOnDisk, model.description].filter(Boolean).join(' — ')}
         </div>
+        {noDisk && !model.present && (
+          <div className="local-llm-download-error">
+            <XCircle size={12} /> {diskNote}
+          </div>
+        )}
         {downloading && (
           <div className="local-llm-download-progress" role="progressbar" aria-label={`Downloading ${model.name}`}>
             <div className="local-llm-download-bar">
@@ -247,8 +266,18 @@ function ModelCard({
           <button type="button" className="settings-action-btn" onClick={() => onCancel(model.id)}>
             <Square size={12} /> Cancel
           </button>
+        ) : blocked ? (
+          <span className="local-llm-present-badge" title={model.description}>
+            Needs more RAM
+          </span>
         ) : (
-          <button type="button" className="settings-action-btn" onClick={() => onDownload(model.id)}>
+          <button
+            type="button"
+            className="settings-action-btn"
+            onClick={() => onDownload(model.id)}
+            disabled={noDisk}
+            title={noDisk ? 'Not enough free disk space for this download.' : `Download ${model.name}`}
+          >
             <Download size={14} /> Download
           </button>
         )}

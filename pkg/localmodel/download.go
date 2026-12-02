@@ -82,6 +82,12 @@ func StartDownload(modelID string) (DownloadStatusPayload, error) {
 	if status.Installed {
 		return zero, fmt.Errorf("%s is already installed", status.Name)
 	}
+	// Refuse synchronously on a full disk so the caller gets the reason
+	// now, not as a failed job on the next poll. EnsureModel checks again
+	// for callers that reach it directly (the CLI).
+	if err := checkDiskSpace(status.Dir, status.Name, status.DownloadBytes); err != nil {
+		return zero, err
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &downloadJob{

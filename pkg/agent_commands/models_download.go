@@ -27,6 +27,12 @@ func ensureLocalModelDownloaded(out *outputSink, modelID string) error {
 		return nil
 	}
 
+	// Disk first: a refusal here costs nothing, and the RAM warnings below
+	// only make sense for a download that can happen.
+	if err := localmodel.CheckDiskSpace(status.Dir, status.Name, status.DownloadBytes); err != nil {
+		return err
+	}
+
 	ram := localmodel.TotalSystemRAM()
 	if tier, known := catalog.SelectableForRAM(status.Name, ram); known {
 		switch {
@@ -38,8 +44,15 @@ func ensureLocalModelDownloaded(out *outputSink, modelID string) error {
 		}
 	}
 
+	if status.Blurb != "" {
+		out.println(status.Blurb)
+	}
 	out.println()
-	out.printf("Downloading %s from %s...\n", status.Name, status.HFRepo)
+	if status.DownloadBytes > 0 {
+		out.printf("Downloading %s (%s on disk) from %s...\n", status.Name, formatDownloadBytes(int64(status.DownloadBytes)), status.HFRepo)
+	} else {
+		out.printf("Downloading %s from %s...\n", status.Name, status.HFRepo)
+	}
 	out.println("This is a one-time download.")
 	out.println()
 
@@ -91,16 +104,4 @@ func ensureLocalRuntime(ctx context.Context, out *outputSink) error {
 	return nil
 }
 
-func formatDownloadBytes(n int64) string {
-	const unit = 1024
-	switch {
-	case n < unit:
-		return fmt.Sprintf("%d B", n)
-	case n < unit*unit:
-		return fmt.Sprintf("%.1f KB", float64(n)/unit)
-	case n < unit*unit*unit:
-		return fmt.Sprintf("%.1f MB", float64(n)/(unit*unit))
-	default:
-		return fmt.Sprintf("%.2f GB", float64(n)/(unit*unit*unit))
-	}
-}
+func formatDownloadBytes(n int64) string { return localmodel.FormatBytes(n) }

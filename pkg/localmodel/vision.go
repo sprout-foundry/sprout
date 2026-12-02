@@ -36,8 +36,15 @@ const (
 	localImageMaxTokens = 1024
 )
 
-// modelDirAcceptsImages reports whether the model in dir has a vision tower,
-// from config.json alone so callers need not load the weights.
+// modelDirAcceptsImages reports whether the model in dir can take images
+// without loading it: config.json must declare a vision tower, the engine
+// must have a vision path for its architecture, and — once the weights
+// are on disk — the checkpoint must actually carry the tower. Each check
+// catches what the previous one cannot: gemma4 and qwen3_5 both ship a
+// vision_config block but only qwen3_5 has a tower in the engine, and a
+// text-only export of a multimodal model keeps the architecture and the
+// config block while dropping the weights. A false yes is a hard error the
+// moment a user attaches an image.
 func modelDirAcceptsImages(dir string) bool {
 	if dir == "" {
 		return false
@@ -47,12 +54,50 @@ func modelDirAcceptsImages(dir string) bool {
 		return false
 	}
 	var cfg struct {
+		Arch       string `json:"model_type"`
+		TextConfig *struct {
+			ModelType string `json:"model_type"`
+		} `json:"text_config"`
 		VisionConfig json.RawMessage `json:"vision_config"`
 	}
 	if json.Unmarshal(data, &cfg) != nil {
 		return false
 	}
-	return len(cfg.VisionConfig) > 0 && string(cfg.VisionConfig) != "null"
+	if len(cfg.VisionConfig) == 0 || string(cfg.VisionConfig) == "null" {
+		return false
+	}
+	arch := cfg.Arch
+	if cfg.TextConfig != nil && cfg.TextConfig.ModelType != "" {
+		arch = cfg.TextConfig.ModelType
+	}
+	keys := llm.ArchVisionTowerKeys(arch)
+	if len(keys) == 0 {
+		return false
+	}
+	return visionTowerPresent(dir, keys)
+}
+
+// visionTowerPresent reports whether the checkpoint in dir holds any of
+// the architecture's tower weights, read from the safetensors header (no
+// tensor data is touched). A directory without weights — a catalog entry
+// not yet downloaded — answers true: its stock download carries the tower,
+// and the installed check runs once it lands.
+func visionTowerPresent(dir string, keys []string) bool {
+	weights := filepath.Join(dir, "model.safetensors")
+	if _, err := os.Stat(weights); err != nil {
+		return os.IsNotExist(err)
+	}
+	sf, err := llm.OpenSafetensors(weights)
+	if err != nil {
+		return false
+	}
+	defer sf.Release()
+	for _, k := range keys {
+		if sf.Has(k) {
+			return true
+		}
+	}
+	return false
 }
 
 // visionDir is the directory whose capabilities the provider currently
@@ -70,7 +115,18 @@ func (p *LocalProvider) visionDir() string {
 	return ""
 }
 
-func (p *LocalProvider) SupportsVision() bool { return modelDirAcceptsImages(p.visionDir()) }
+func (p *LocalProvider) SupportsVision() bool {
+	// A loaded model is the authority; the config-only answer covers the
+	// picker before load and must agree with it (ArchSupportsImages is
+	// the same set the loaded check uses).
+	p.mu.Lock()
+	model := p.model
+	p.mu.Unlock()
+	if model != nil {
+		return model.SupportsImages()
+	}
+	return modelDirAcceptsImages(p.visionDir())
+}
 
 // CannotAcceptImages is the structural veto (api.StructuralVisionCapability):
 // true only while the transport really cannot carry images — a text-only
@@ -110,8 +166,8 @@ func localImageParts(model *llm.Model, messages []api.Message) ([]llm.ImagePart,
 	if len(imgs) == 0 {
 		return nil, nil
 	}
-	if model.Config().VisionConfig == nil {
-		return nil, fmt.Errorf("local provider: %s has no vision tower", model.Config().Arch)
+	if !model.SupportsImages() {
+		return nil, fmt.Errorf("local provider: %s does not support image input", model.Config().Arch)
 	}
 	if len(imgs) > localMaxImagesPerRequest {
 		return nil, fmt.Errorf("local provider: %d images in request, the limit is %d", len(imgs), localMaxImagesPerRequest)

@@ -58,7 +58,8 @@
    "photo",
    "split-photo",
    "invite",
-   "links"
+   "links",
+   "menu"
   ],
   "surfaces": [
    "dots",
@@ -241,7 +242,8 @@
    "photo",
    "journal",
    "gallery",
-   "links"
+   "links",
+   "menu"
   ],
   "surfaces": [
    "paper",
@@ -303,7 +305,8 @@
    "photo",
    "journal",
    "gallery",
-   "invite"
+   "invite",
+   "menu"
   ],
   "surfaces": [
    "grain",
@@ -378,7 +381,8 @@
    "tiles",
    "content",
    "photo",
-   "gallery"
+   "gallery",
+   "menu"
   ],
   "surfaces": [
    "halftone",
@@ -451,7 +455,8 @@
    "product",
    "photo",
    "invite",
-   "links"
+   "links",
+   "menu"
   ],
   "surfaces": [
    "grain",

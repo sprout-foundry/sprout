@@ -52,6 +52,10 @@
   "about": "An invitation: an `invite` whose background is a `media` photo slot (or a texture), holding one `invite-card` centred on it: the occasion as the headline, an `invite-date` (the day number large in a `<strong>`, the month and weekday in a `<span>`), the place and time, and the RSVP action. For parties, weddings, launches and other events."
  },
  {
+  "id": "menu",
+  "about": "The price list is the first screen: a `menu-hero` section whose first child is the business name as an `h1` (not `display`) with one short line of when or where in `small` or `muted`; then a `menu-board`, two columns on wide screens, of 6 to 10 `menu-item`s (name, `<span class=\"leader\">`, `price`), grouped under one or two `h3` headings when the offer has groups; then one primary action under the board. No `eyebrow` and no `lead`. Suits cafes, bakeries, market stalls, salons and anything sold from a price list."
+ },
+ {
   "id": "links",
   "about": "A page of links: a `links` column with the `logo` or a small photo slot, the name, one line, and a `link-list` of large tappable links (the most important first), then a short line of contact. For a person or a small business sharing one link from social media."
  }

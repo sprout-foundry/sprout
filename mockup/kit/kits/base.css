@@ -300,6 +300,12 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 :root[data-frame="column"] :is(.grid-3,.grid-4){grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 :root[data-case="caps"] :is(h1,h2,h3,.display,.h1,.h2,.h3,.nav-brand){text-transform:uppercase;letter-spacing:.02em}
 :root[data-case="smallcaps"] :is(h1,h2,h3,.display,.h1,.h2,.h3,.nav-brand){font-variant-caps:all-small-caps;letter-spacing:.04em}
+/* The price list as the first screen: a menu-hero and a two-column menu-board */
+.menu-hero{padding:var(--section,5.5rem) 0 1.5rem}
+.menu-board{display:grid;grid-template-columns:1fr 1fr;column-gap:3.5rem;row-gap:0.25rem}
+.menu-board h3{grid-column:1/-1;margin:1.5rem 0 .5rem}
+.menu-board h3:first-child{margin-top:0}
+@media (max-width:820px){.menu-board{grid-template-columns:1fr}}
 /* More first screens: a gallery, an invitation, a page of links */
 .gallery-hero{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(9rem,22vh));gap:.6rem}
 .gallery-hero>.media{--ratio:auto;height:100%;border-radius:var(--radius-sm)}

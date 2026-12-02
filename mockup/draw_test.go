@@ -68,8 +68,8 @@ func TestDraw_InTheProductsOwnLook(t *testing.T) {
 		t.Fatal("the finished page carries the product's look")
 	}
 	// The variety steering is for new ideas: a product's screen gets no
-	// kit offer, and is told to keep its own type and layout.
-	if strings.Contains((*asked)[0], "take one of these looks") {
+	// direction or kit offer, and is told to keep its own type and layout.
+	if strings.Contains((*asked)[0], "lean toward") || strings.Contains((*asked)[0], "take one of these looks") {
 		t.Fatalf("a product's screen was steered like a new idea: %s", (*asked)[0])
 	}
 	if !strings.Contains((*asked)[0], "Name no data-font") || !strings.Contains((*asked)[0], "the way the product's existing screens are") {

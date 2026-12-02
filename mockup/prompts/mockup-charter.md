@@ -22,7 +22,8 @@ It is added to your document for you, so do not copy any of it.
   composition and a heading font:
   `<html lang="en" data-kit="craft" data-palette="terracotta" data-composition="content" data-font="fraunces">`.
   Choose them for this product and its audience (the lists are at the
-  end): the plan's design direction first, then the mood of the idea. Words about how the page
+  end): the plan's design direction first, then the mood of the idea, then
+  the direction you are given for this one. Words about how the page
   should look ("a big photo across the top", "like a magazine", "clean
   and simple") choose the kit, composition and layout; they are never
   written on the page. Kits by kind of idea, as a

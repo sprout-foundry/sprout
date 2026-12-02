@@ -40,7 +40,7 @@ func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCal
 		// fetch it (offline, repo down) must not stop a model that ran
 		// yesterday from running today — say so and carry on with the base
 		// weights; the next EnsureModel retries.
-		if err := ensureAdapter(ctx, status, progressFn); err != nil {
+		if err := ensureAdapter(ctx, status, progressFn, 0, 0); err != nil {
 			log.Printf("local: %s: adapter not fetched (%v); running the untuned base model", status.Name, err)
 		}
 		return status.Dir, nil
@@ -58,13 +58,17 @@ func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCal
 	if status.HFInclude != "" {
 		localDir = filepath.Dir(dest)
 	}
-	if err := downloadHFRepo(ctx, status.HFRepo, status.HFInclude, localDir, progressFn); err != nil {
+	baseDone, baseTotal, err := downloadHFRepo(ctx, status.HFRepo, status.HFInclude, localDir, progressFn)
+	if err != nil {
 		return "", fmt.Errorf("download failed: %w", err)
 	}
 
 	patchTokenizerConfig(dest)
 
-	if err := ensureAdapter(ctx, status, progressFn); err != nil {
+	// The adapter continues the base download's progress stream: one
+	// monotonic (downloaded, total) pair for the whole install, instead of
+	// the adapter's own counter resetting the job to a few MB.
+	if err := ensureAdapter(ctx, status, progressFn, baseDone, baseTotal); err != nil {
 		return "", err
 	}
 
@@ -76,7 +80,10 @@ func EnsureModel(ctx context.Context, status ModelStatus, progressFn ProgressCal
 // is the whole check: a file that matches is left alone, one that doesn't
 // is replaced, so a re-published adapter propagates on the next EnsureModel
 // without a version bump anywhere else. A nil progressFn is fine.
-func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressCallback) error {
+// baseDone/baseTotal are the byte counts already downloaded by earlier
+// phases of the same EnsureModel call; the adapter's progress continues
+// from them so callers see one cumulative stream.
+func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressCallback, baseDone, baseTotal int64) error {
 	a := status.Adapter
 	if a == nil {
 		return nil
@@ -117,7 +124,7 @@ func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressC
 	// looks for lora_*.safetensors at the top level only.
 	stage := filepath.Join(status.Dir, ".adapter-download")
 	hf.Path = a.File
-	tracker := &progressTracker{fn: progressFn, interval: hfProgressInterval, total: hf.Size}
+	tracker := &progressTracker{fn: progressFn, interval: hfProgressInterval, done: baseDone, total: baseTotal + hf.Size}
 	err = downloadHFFileWithRetry(ctx, a.HFRepo, hf, stage, tracker)
 	if err != nil {
 		_ = os.RemoveAll(stage)
@@ -131,6 +138,7 @@ func ensureAdapter(ctx context.Context, status ModelStatus, progressFn ProgressC
 		_ = os.Remove(final)
 		return fmt.Errorf("adapter %s: sha256 mismatch (want %s, got %s)", a.File, a.SHA256, got)
 	}
+	tracker.flush()
 	return nil
 }
 

@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sprout-foundry/sinter/llm/catalog"
@@ -261,5 +263,118 @@ func TestFileMatchesSHA256(t *testing.T) {
 	up := bytes.ToUpper([]byte(want))
 	if ok, _ := fileMatchesSHA256(p, string(up)); !ok {
 		t.Fatal("uppercase digest should match")
+	}
+}
+
+// twoRepoHub serves a base-model repo and an adapter repo from one server,
+// so a single EnsureModel call can exercise the chained progress stream.
+type twoRepoHub struct {
+	files map[string]map[string][]byte // repo -> path -> body
+}
+
+func (h *twoRepoHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	for repo, files := range h.files {
+		tree := "/api/models/" + repo + "/tree/main"
+		resolve := "/" + repo + "/resolve/main/"
+		switch {
+		case r.URL.Path == tree:
+			entries := []hfTreeEntry{}
+			for p, b := range files {
+				entries = append(entries, hfTreeEntry{Type: "file", Path: p, Size: int64(len(b))})
+			}
+			_ = json.NewEncoder(w).Encode(entries)
+			return
+		case strings.HasPrefix(r.URL.Path, resolve):
+			p := strings.TrimPrefix(r.URL.Path, resolve)
+			if _, ok := files[p]; !ok {
+				http.NotFound(w, r)
+				return
+			}
+			http.Redirect(w, r, "/cdn/"+p, http.StatusFound) //nolint:gosec // G710: redirect within the test server
+			return
+		}
+	}
+	if strings.HasPrefix(r.URL.Path, "/cdn/") {
+		p := strings.TrimPrefix(r.URL.Path, "/cdn/")
+		for _, files := range h.files {
+			if b, ok := files[p]; ok {
+				_, _ = w.Write(b)
+				return
+			}
+		}
+	}
+	http.NotFound(w, r)
+}
+
+// A fresh install reports one cumulative progress stream: the base
+// download's byte counts are not reset when the adapter phase starts, the
+// total only grows, and the final report is the exact sum. This is the
+// regression that made a fresh LFM3-VL install finish at 80 KB of 5.4 MB
+// in the UI while 1.6 GB had landed.
+func TestEnsureModelProgressChainsBaseAndAdapter(t *testing.T) {
+	base := map[string][]byte{
+		"config.json":       []byte(`{"model_type":"lfm3_vl","text_config":{"num_attention_heads":16,"hidden_size":2048}}`),
+		"model.safetensors": bytes.Repeat([]byte("w"), 400_000),
+	}
+	adapterBody := []byte("adapter-bytes-for-progress")
+	hub := &twoRepoHub{files: map[string]map[string][]byte{
+		"org/base":     base,
+		"org/adapters": {"lfm3-vl-2b/lora_sprout.safetensors": adapterBody},
+	}}
+	srv := httptest.NewServer(hub)
+	t.Cleanup(srv.Close)
+	oldBase := hfBaseURL
+	hfBaseURL = srv.URL
+	t.Cleanup(func() { hfBaseURL = oldBase })
+	oldBackoff := hfRetryBackoff
+	hfRetryBackoff = 0
+	t.Cleanup(func() { hfRetryBackoff = oldBackoff })
+
+	dest := filepath.Join(t.TempDir(), "lfm3-vl-2b-5bit")
+	st := ModelStatus{
+		Name:   "lfm3-vl-2b",
+		Dir:    dest,
+		HFRepo: "org/base",
+		Adapter: &catalog.AdapterSource{
+			HFRepo: "org/adapters",
+			File:   "lfm3-vl-2b/lora_sprout.safetensors",
+			SHA256: shaHex(adapterBody),
+		},
+	}
+
+	var mu sync.Mutex
+	var calls [][2]int64
+	if _, err := EnsureModel(context.Background(), st, func(d, total int64) {
+		mu.Lock()
+		calls = append(calls, [2]int64{d, total})
+		mu.Unlock()
+	}); err != nil {
+		t.Fatalf("EnsureModel: %v", err)
+	}
+
+	var baseTotal int64
+	for _, b := range base {
+		baseTotal += int64(len(b))
+	}
+	want := baseTotal + int64(len(adapterBody))
+	if len(calls) == 0 {
+		t.Fatal("no progress reported")
+	}
+	last := calls[len(calls)-1]
+	if last[0] != want || last[1] != want {
+		t.Errorf("final progress = %v, want (%d, %d)", last, want, want)
+	}
+	for i, c := range calls {
+		if i > 0 {
+			if c[0] < calls[i-1][0] {
+				t.Errorf("downloaded bytes went backwards at call %d: %v", i, calls)
+			}
+			if c[1] < calls[i-1][1] {
+				t.Errorf("total went backwards at call %d: %v", i, calls)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dest, ".adapter-download")); !os.IsNotExist(err) {
+		t.Errorf("staging dir left behind; stat err=%v", err)
 	}
 }

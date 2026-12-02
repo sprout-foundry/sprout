@@ -288,20 +288,22 @@ func fileSize(path string) (int64, bool) {
 // to their final names once every file is complete, so the catalog's
 // weight-file detection never sees a partially downloaded model and an
 // interrupted run leaves resumable .part files behind.
-func downloadHFRepo(ctx context.Context, repo, include, localDir string, progressFn ProgressCallback) error {
+// Returns the final (downloaded, total) byte counts so a caller can chain
+// another phase (the adapter) onto the same progress stream.
+func downloadHFRepo(ctx context.Context, repo, include, localDir string, progressFn ProgressCallback) (int64, int64, error) {
 	all, err := listHFFiles(ctx, repo)
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	files, err := filterHFFiles(all, include)
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	if len(files) == 0 {
 		if include != "" {
-			return fmt.Errorf("no files in %s match %q", repo, include)
+			return 0, 0, fmt.Errorf("no files in %s match %q", repo, include)
 		}
-		return fmt.Errorf("%s has no files", repo)
+		return 0, 0, fmt.Errorf("%s has no files", repo)
 	}
 
 	tracker := &progressTracker{fn: progressFn, interval: hfProgressInterval}
@@ -317,7 +319,7 @@ func downloadHFRepo(ctx context.Context, repo, include, localDir string, progres
 			// A wrong-size final file is stale or truncated; drop it so
 			// it can't pass weight detection while the fresh copy downloads.
 			if err := os.Remove(final); err != nil {
-				return fmt.Errorf("remove stale %s: %w", f.Path, err)
+				return 0, 0, fmt.Errorf("remove stale %s: %w", f.Path, err)
 			}
 		}
 		if sz, ok := fileSize(final + partSuffix); ok && sz <= f.Size {
@@ -329,7 +331,7 @@ func downloadHFRepo(ctx context.Context, repo, include, localDir string, progres
 
 	for _, f := range pending {
 		if err := downloadHFFileWithRetry(ctx, repo, f, localDir, tracker); err != nil {
-			return err
+			return tracker.done, tracker.total, err
 		}
 	}
 
@@ -341,11 +343,11 @@ func downloadHFRepo(ctx context.Context, repo, include, localDir string, progres
 	for _, f := range pending {
 		final := filepath.Join(localDir, filepath.FromSlash(f.Path))
 		if err := os.Rename(final+partSuffix, final); err != nil {
-			return fmt.Errorf("finalize %s: %w", f.Path, err)
+			return tracker.done, tracker.total, fmt.Errorf("finalize %s: %w", f.Path, err)
 		}
 	}
 	tracker.flush()
-	return nil
+	return tracker.done, tracker.total, nil
 }
 
 func renameRank(p string) int {

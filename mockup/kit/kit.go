@@ -782,13 +782,24 @@ func catalog(o Offer) string {
 		}
 	}
 	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
-	for _, t := range surfaces {
-		if !offering || used[t.ID] {
+	if offering {
+		plainPage := false
+		offered := map[string]bool{}
+		for _, l := range o.Looks {
+			if l.Surface == "" {
+				plainPage = true
+			} else if !offered[l.Surface] {
+				offered[l.Surface] = true
+				fmt.Fprintf(&b, "- %s: %s\n", l.Surface, surfaceBy[l.Surface].About)
+			}
+		}
+		if plainPage {
+			b.WriteString("- none: a plain page, no texture\n")
+		}
+	} else {
+		for _, t := range surfaces {
 			fmt.Fprintf(&b, "- %s: %s\n", t.ID, t.About)
 		}
-	}
-	if offering {
-		b.WriteString("- none: a plain page, no texture\n")
 	}
 	b.WriteString("\nPage options on <html>, each optional; use the ones that suit the idea:\n")
 	for _, o := range options {

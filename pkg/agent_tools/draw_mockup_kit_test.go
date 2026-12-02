@@ -80,3 +80,28 @@ func TestDrawMockup_ChangeIsMadeToTheSource(t *testing.T) {
 		t.Fatalf("changed document must be assembled once with the change, got %.200q", saved)
 	}
 }
+
+func TestDrawMockup_UnknownIconsNoteInOutput(t *testing.T) {
+	root := mockupProject(t, true, "")
+	page := `<!doctype html><html lang="en" data-kit="studio" data-palette="deep-sea-dark"><head><title>X</title></head><body><section data-screen="home"><h1 class="display">X</h1><svg class="i"><use href="#i-not-a-real-icon"/></svg></section></body></html>`
+	model := &stubMockupModel{wholeReply: page, wholeChunks: 2}
+	res := runDrawMockup(t, root, model, map[string]any{})
+	if res.IsError {
+		t.Fatalf("draw failed: %s", res.Output)
+	}
+	if !strings.Contains(res.Output, `"not-a-real-icon"`) {
+		t.Errorf("expected the unknown-icons note in the output, got %q", res.Output)
+	}
+}
+
+func TestDrawMockup_KnownIconsOutputHasNoNote(t *testing.T) {
+	root := mockupProject(t, true, "")
+	model := &stubMockupModel{wholeReply: kitMockupPage, wholeChunks: 5}
+	res := runDrawMockup(t, root, model, map[string]any{})
+	if res.IsError {
+		t.Fatalf("draw failed: %s", res.Output)
+	}
+	if strings.Contains(res.Output, "draw nothing") {
+		t.Errorf("output must not mention unknown icons, got %q", res.Output)
+	}
+}

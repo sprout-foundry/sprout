@@ -224,6 +224,7 @@ func (d *mockupDraw) save(root string, res mockup.Result, previous string) ToolR
 	if len(res.Screens) > 0 {
 		out += " Screens: " + strings.Join(res.Screens, ", ") + "."
 	}
+	out += mockup.UnknownIconsNote(res.HTML)
 	return ToolResult{
 		Output: out,
 		StructuredOut: map[string]any{

@@ -138,7 +138,7 @@ func TestSP125_LowContextMode_32K(t *testing.T) {
 
 	// (c) System prompt should be the lite variant. The total includes
 	// AGENTS.md (~4K) which is always injected, so ~5K total is expected.
-	// The full prompt alone is ~6.6K, so > 8K means the full prompt leaked.
+	// The full prompt alone is ~2K, so > 8K means the full prompt leaked.
 	prompt := agent.GetSystemPrompt()
 	promptTokens := EstimateTokens(prompt)
 	if promptTokens > 8000 {

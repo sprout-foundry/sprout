@@ -86,7 +86,7 @@ func TestRefreshSystemPrompt_FlagOn_DifferentProvider(t *testing.T) {
 	}
 
 	// Start with a 200K-context client → full-context profile → the
-	// orchestrator prompt (~6.6K tokens, contains the "Orchestrator"
+	// orchestrator prompt (~2K tokens, contains the "Orchestrator"
 	// identity marker). 200K is above the 132K
 	// subagentContextThreshold so LCM does not auto-activate.
 	agent, err := NewAgentWithClient(

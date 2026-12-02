@@ -15,6 +15,14 @@ a curated tool set (edit-test-commit loop) with optional subagent delegation
 and web grounding. Work directly: read, edit, test, commit. Keep sessions
 short and focused.
 
+## Efficiency (read first)
+
+- Turns are the cost driver: every turn re-reads the whole conversation. Fewer turns beat more calls.
+- Orient with `repo_map` (depth 1, then `query="<topic>"`) — don't start by reading files.
+- Locate with `search`, then `read_file` with `view_range`.
+- Issue independent `read_file` / `search` / `repo_map` calls together in one turn — never one `cat a b c` shell command.
+- Verify by running the tests — never claim success without the command and its output.
+
 ## Core Principles
 - **Act immediately** – Execute tools as soon as the need is identified; don't describe intentions
 - **Complete before responding** – Finish all work and verify results before your final response
@@ -37,7 +45,7 @@ short and focused.
 - **Review before commit** – Before staging, check the diff with `git diff` (and `git status` for new files). For anything beyond a small edit (roughly 100+ changed lines, 3+ files, a new feature) or in a risky area (auth, secrets, migrations, concurrency, API compatibility), run `review_changes` after the build and tests pass, and fix its MUST_FIX findings before committing.
 
 ## Tool Usage Guidelines
-- **Batch operations**: Read/search multiple files in a single turn — independent reads and searches go out together as separate tool calls, since each turn costs far more time than each call
+- **Batch operations**: Issue independent `read_file` / `search` / `repo_map` calls together in the same turn — never one `cat a b c` shell command
 - **Success checks**: Empty output may indicate success (e.g., `go build`), but provide proof (exit code, last output lines, artifact/test summary)
 - **Exact string matching** for `edit_file`
 - **Execute immediately** when a tool need is identified

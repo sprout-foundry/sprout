@@ -66,7 +66,7 @@ func TestConsolidatedEfficiencyGuidelines(t *testing.T) {
 		"Be concise and direct",    // Core Principles
 		"Focus on results",         // Core Principles
 		"Make decisive choices",    // Tool Usage Guidelines
-		"straightforward solution", // Implementation Process
+		"Straightforward solution", // Core Principles
 	}
 
 	for _, integration := range expectedIntegrations {

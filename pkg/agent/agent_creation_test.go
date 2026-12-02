@@ -646,7 +646,7 @@ func cliPathTestEnv(t *testing.T, defaultContextLimit int) (manager *configurati
 }
 
 // TestCLIPath_LCM_AutoActivatesAt32K is the regression test for the SP-125
-// bug: the CLI path used to load the 6.6K full prompt for a 32K model
+// bug: the CLI path used to load the full prompt for a 32K model
 // instead of the 1.5K lite prompt. After the fix, the CLI path shares
 // the profile-aware loader with NewAgentWithClient, so a 32K context
 // model in the CLI path now produces the lite prompt and an LCM profile.

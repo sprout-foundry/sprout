@@ -61,6 +61,7 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	// tool-calling and commit-message generation.
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
+	cfg.MaxThinkingTokens = localMaxThinkingTokens
 
 	logMLXMemory("chat-start")
 	start := time.Now()
@@ -83,7 +84,7 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	p.recordTPS(completionTokens, elapsed)
 	logLocalTiming("chat", promptTokens, completionTokens, elapsed)
 
-	finishReason := localFinishReason(completionTokens, cfg.MaxTokens, toolCalls)
+	finishReason := budgetFinishReason(model, completionTokens, cfg.MaxTokens, toolCalls)
 
 	resp := &api.ChatResponse{
 		ID:     "chatcmpl-local",
@@ -134,6 +135,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	// loop's stop handling).
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
+	cfg.MaxThinkingTokens = localMaxThinkingTokens
 
 	// Thinking-trace capture: preserve-thinking families emit a
 	// <think>...</think> block before the answer when thinking is enabled.
@@ -184,7 +186,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		completionTokens := len(model.TokenizerEncode(outputBuf.String()))
 		p.recordTPS(completionTokens, elapsed)
 		logLocalTiming("stream", promptTokens, completionTokens, elapsed)
-		finishReason := localFinishReason(generatedTokens, cfg.MaxTokens, toolCalls)
+		finishReason := budgetFinishReason(model, generatedTokens, cfg.MaxTokens, toolCalls)
 		resp := &api.ChatResponse{
 			ID:     "chatcmpl-local",
 			Object: "chat.completion",
@@ -207,7 +209,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		Model:  p.modelID,
 		Choices: []api.Choice{{
 			Index:        0,
-			FinishReason: localFinishReason(generatedTokens, cfg.MaxTokens, nil),
+			FinishReason: budgetFinishReason(model, generatedTokens, cfg.MaxTokens, nil),
 			Message: api.Message{
 				Role:             "assistant",
 				Content:          outputBuf.String(),
@@ -230,4 +232,15 @@ func localFinishReason(generated, maxTokens int, toolCalls []api.ToolCall) strin
 		return "length"
 	}
 	return "stop"
+}
+
+// budgetFinishReason reports "length" when the engine cut the generation at
+// its thinking budget: every token went into a reasoning block that never
+// closed, so the visible-token count understates what the run consumed and
+// would otherwise read as a clean "stop" with an empty answer.
+func budgetFinishReason(model thinkingBudgetReporter, generated, maxTokens int, toolCalls []api.ToolCall) string {
+	if model.ThinkingBudgetExhausted() {
+		return "length"
+	}
+	return localFinishReason(generated, maxTokens, toolCalls)
 }

@@ -44,6 +44,7 @@ func TestLiveInklingMemory(t *testing.T) {
 		if err != nil {
 			t.Fatalf("n=%d: %v", n, err)
 		}
-		t.Logf("n=%d prompt=%d completion=%d answer=%q", n, resp.Usage.PromptTokens, resp.Usage.CompletionTokens, resp.Choices[0].Message.Content)
+		c := resp.Choices[0]
+		t.Logf("n=%d prompt=%d completion=%d finish=%s tool_calls=%d answer=%q", n, resp.Usage.PromptTokens, resp.Usage.CompletionTokens, c.FinishReason, len(c.Message.ToolCalls), c.Message.Content)
 	}
 }

@@ -209,6 +209,14 @@ type localBudgetModel interface {
 // under this; hitting it is reported as finish_reason "length".
 const localMaxOutputCap = 16384
 
+// localMaxThinkingTokens bounds what a single generation may spend inside
+// its thinking block. A thinking model that degenerates into a repetition
+// loop never emits its close marker, so without a bound it decodes the
+// whole output budget in silence (a 16K-token runaway took 11 minutes on a
+// degenerate prompt). Legitimate traces observed on real agent turns run a
+// few hundred tokens; this leaves them an order of magnitude of headroom.
+const localMaxThinkingTokens = 4096
+
 // localMaxOutputTokens computes the MaxTokens budget for a generation.
 //
 // sinter's DefaultGenerateConfig caps MaxTokens at 512 — a test-scale
@@ -433,3 +441,9 @@ func (p *LocalProvider) Close() error {
 }
 
 // --- prompt building and tool-call parsing ---
+
+// thinkingBudgetReporter is the engine surface budgetFinishReason needs;
+// *llm.Model satisfies it and tests use a fake.
+type thinkingBudgetReporter interface {
+	ThinkingBudgetExhausted() bool
+}

@@ -69,15 +69,17 @@ func withOfferedComposition(text string) string {
 }
 
 // withOfferedKits rewrites the charter's "Kits by kind of idea" list so
-// that, when looks are offered, it names only the offered kits — a list
-// of kits the offer forbids would contradict the catalogue.
+// that, when looks are offered, it names only the offered kits, each by
+// what it is for — a list of kits the offer forbids would contradict the
+// catalogue.
 func withOfferedKits(text string, looks []kit.LookOption) string {
 	old := "Kits by kind of idea, as a\n  start: parties, kids and family apps `playful`; bars, gigs and late\n  nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and\n  bespoke services `luxe`; wellness, gardens and therapists `organic`;\n  tutors, lessons and courses `academic`; record shops, barbers and diners\n  `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and\n  local services `bold`, `clean` or `soft`; apps and tools `clean` or\n  `studio`."
 	var b strings.Builder
 	b.WriteString("Kits by kind of idea, as a start:")
 	for _, l := range looks {
-		b.WriteString(" " + l.Kit + ".")
+		b.WriteString(" " + l.Kit + " (" + kit.KitKinds(l.Kit) + ")")
 	}
+	b.WriteString(".")
 	return strings.Replace(text, old, b.String(), 1)
 }
 

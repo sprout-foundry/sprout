@@ -43,15 +43,21 @@ func KitShortlist(tokens, look []string, avoid map[string]bool, rng *rand.Rand, 
 	return pool
 }
 
+// KitKinds is the "for …" part of one kit's description: the words that
+// name what the kit is for. The charter names a kit by it.
+func KitKinds(name string) string {
+	about := strings.ToLower(kits[name].About)
+	if i := strings.LastIndex(about, " for "); i >= 0 {
+		about = about[i+len(" for "):]
+	}
+	return strings.TrimSuffix(strings.TrimSpace(about), ".")
+}
+
 // kitMatch counts the brief's words that name what a kit is for (the "for
 // florists, family apps, …" end of its description), compared by stem so
 // "family" matches "families".
 func kitMatch(name string, tokens []string) int {
-	about := strings.ToLower(kits[name].About)
-	if i := strings.LastIndex(about, " for "); i >= 0 {
-		about = about[i:]
-	}
-	return matches(stems(about), tokens)
+	return matches(stems(KitKinds(name)), tokens)
 }
 
 // lookMatch counts the words of the asked-for look ("cosy and warm") that

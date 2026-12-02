@@ -46,3 +46,26 @@ func TestCatalogOf_CompositionsSectionNeverEmpty(t *testing.T) {
 		t.Errorf("compositions section is empty:\n%s", section)
 	}
 }
+
+func TestKitKindsForOffer(t *testing.T) {
+	cases := map[string]string{
+		"editorial": "writers",
+		"luxe":      "salons",
+		"retro":     "record shops",
+		"craft":     "bakeries",
+		"playful":   "kids",
+		"night":     "bars",
+		"sport":     "gyms",
+		"organic":   "wellness",
+		"academic":  "tutors",
+	}
+	for kitName, want := range cases {
+		got := KitKinds(kitName)
+		if !strings.Contains(got, want) {
+			t.Errorf("KitKinds(%q) = %q, want it to name %q", kitName, got, want)
+		}
+		if strings.HasSuffix(got, ".") {
+			t.Errorf("KitKinds(%q) = %q should not end with a period", kitName, got)
+		}
+	}
+}

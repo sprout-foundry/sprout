@@ -69,3 +69,27 @@ func TestKitKindsForOffer(t *testing.T) {
 		}
 	}
 }
+
+// Every offered look names a composition and a font, even when the kit's
+// compositions are all recent.
+func TestLookOptions_AllCompositionsRecent(t *testing.T) {
+	for _, k := range []string{"bold", "studio"} {
+		comps := kits[k].Compositions
+		rng := rand.New(rand.NewPCG(2, 2))
+		for _, l := range LookOptions([]string{k}, map[string]bool{
+			comps[0]: true,
+			comps[1]: true,
+			comps[2]: true,
+		}, rng) {
+			if l.Composition == "" {
+				t.Errorf("kit %q: composition is empty when every composition is recent", k)
+			}
+			if l.Composition == "art" {
+				t.Errorf("kit %q: composition is the art panel", k)
+			}
+			if l.Font == "" {
+				t.Errorf("kit %q: font is empty", k)
+			}
+		}
+	}
+}

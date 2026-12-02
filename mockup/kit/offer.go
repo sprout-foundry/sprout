@@ -136,23 +136,23 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 	// skip is sticky unless it would empty the pool, in which case the
 	// item is offered anyway. The art panel is the one exception: it is
 	// never offered, even as a fallback, so compositions fall back to the
-	// kit's items minus art, never to a skipped look.
+	// kit's items minus art rather than an empty composition.
 	pick := func(kind string, items []string, skip map[string]bool) string {
 		var pool []string
 		for _, v := range items {
+			if kind == "c:" && v == "art" {
+				continue
+			}
 			if !skip[v] {
 				pool = append(pool, v)
 			}
 		}
 		if len(pool) == 0 {
-			if kind == "c:" {
-				for _, v := range items {
-					if v != "art" {
-						pool = append(pool, v)
-					}
+			for _, v := range items {
+				if kind == "c:" && v == "art" {
+					continue
 				}
-			} else {
-				pool = items
+				pool = append(pool, v)
 			}
 		}
 		if len(pool) == 0 {

@@ -116,7 +116,7 @@ func modelsVolumeLabel() string {
 // FormatBytes renders a byte count for people (B, KB, MB, GB). The one
 // formatter for download sizes, progress and disk figures so the UI and
 // the CLI never disagree about what "GB" means.
-func FormatBytes(n int64) string {
+func FormatBytes(n uint64) string {
 	const unit = 1024
 	switch {
 	case n < unit:
@@ -130,4 +130,4 @@ func FormatBytes(n int64) string {
 	}
 }
 
-func formatGB(b uint64) string { return FormatBytes(int64(b)) }
+func formatGB(b uint64) string { return FormatBytes(b) }

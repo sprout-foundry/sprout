@@ -49,7 +49,7 @@ func ensureLocalModelDownloaded(out *outputSink, modelID string) error {
 	}
 	out.println()
 	if status.DownloadBytes > 0 {
-		out.printf("Downloading %s (%s on disk) from %s...\n", status.Name, formatDownloadBytes(int64(status.DownloadBytes)), status.HFRepo)
+		out.printf("Downloading %s (%s on disk) from %s...\n", status.Name, localmodel.FormatBytes(status.DownloadBytes), status.HFRepo)
 	} else {
 		out.printf("Downloading %s from %s...\n", status.Name, status.HFRepo)
 	}
@@ -104,4 +104,9 @@ func ensureLocalRuntime(ctx context.Context, out *outputSink) error {
 	return nil
 }
 
-func formatDownloadBytes(n int64) string { return localmodel.FormatBytes(n) }
+func formatDownloadBytes(n int64) string {
+	if n < 0 {
+		n = 0
+	}
+	return localmodel.FormatBytes(uint64(n))
+}

@@ -51,10 +51,20 @@ func withKitCatalog(text string, offer kit.Offer) string {
 			"A colour the person named in their words always wins.\n"
 	}
 	if len(offer.Looks) > 0 {
+		text = withOfferedComposition(text)
 		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
 			"do not name others. Of those, pick what suits this idea best.\n"
 	}
 	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
+}
+
+// withOfferedComposition rewrites the charter's composition/font guidance
+// for a draw offered whole looks: the composition and font are the ones
+// the look names, not "any of the kit's".
+func withOfferedComposition(text string) string {
+	old := "The composition is one of the kit's: `content` when the offer\n  itself is the draw (a menu, a timetable, prices), `product` for an app,\n  otherwise whichever of the kit's makes this idea's first screen\n  striking. The font is one of the kit's or any other that fits."
+	with := "The composition and font are the ones the look on offer names for this kit — do not name another composition or font."
+	return strings.Replace(text, old, with, 1)
 }
 
 func stripCharterVersion(text string) string {

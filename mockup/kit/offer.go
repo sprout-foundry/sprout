@@ -93,6 +93,16 @@ func stem(w string) string {
 	return w
 }
 
+// noArtFor is the composition skip set: the art panel is never offered,
+// and recent picks are left out when the kit has others.
+func noArtFor(recent map[string]bool) map[string]bool {
+	skip := map[string]bool{"art": true}
+	for v := range recent {
+		skip[v] = true
+	}
+	return skip
+}
+
 // LookOption is one whole look a new design may take: a kit with a
 // first-screen composition, heading font and page surface of its own
 // ("" is a plain page).
@@ -117,6 +127,9 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 			shared["s:"+v]++
 		}
 	}
+	// skip is sticky unless it would empty the pool, in which case the
+	// item is offered anyway: the art panel is the one exception — it is
+	// never offered, even as a fallback.
 	pick := func(kind string, items []string, skip map[string]bool) string {
 		var pool []string
 		for _, v := range items {
@@ -124,7 +137,7 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 				pool = append(pool, v)
 			}
 		}
-		if len(pool) == 0 {
+		if len(pool) == 0 && kind != "c:" {
 			pool = items
 		}
 		if len(pool) == 0 {
@@ -142,15 +155,11 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		}
 		return pool[len(pool)-1]
 	}
-	noArt := map[string]bool{"art": true}
-	for v := range recent {
-		noArt[v] = true
-	}
 	out := make([]LookOption, 0, len(kitIDs))
 	for _, k := range kitIDs {
 		o := LookOption{
 			Kit:         k,
-			Composition: pick("c:", kits[k].Compositions, noArt),
+			Composition: pick("c:", kits[k].Compositions, noArtFor(recent)),
 			Font:        pick("f:", kits[k].Fonts, recent),
 		}
 		if rng.IntN(3) > 0 {

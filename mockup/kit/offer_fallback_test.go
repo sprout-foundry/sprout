@@ -1,0 +1,48 @@
+package kit
+
+import (
+	"math/rand/v2"
+	"strings"
+	"testing"
+)
+
+// A kit whose recent compositions equal its full set still yields a
+// composition (the art panel is not reintroduced), never an empty one.
+func TestLookOptions_EmptyCompositionFallback(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 1))
+	for _, kit := range []string{"bold", "studio"} {
+		comps := kits[kit].Compositions
+		recent := map[string]bool{}
+		for _, c := range comps {
+			recent[c] = true
+		}
+		for _, l := range LookOptions([]string{kit}, recent, rng) {
+			if l.Composition == "" {
+				t.Fatalf("%s: empty composition in %+v", kit, l)
+			}
+			if l.Composition == "art" {
+				t.Errorf("%s: art panel offered in %+v", kit, l)
+			}
+			if l.Font == "" {
+				t.Errorf("%s: empty font in %+v", kit, l)
+			}
+		}
+	}
+}
+
+// Every offered look is shown with a kit, composition, font and the
+// surfaces that come with it — the catalogue's compositions section is
+// never empty when looks are offered.
+func TestCatalogOf_CompositionsSectionNeverEmpty(t *testing.T) {
+	looks := []LookOption{{Kit: "bold", Composition: "band", Font: "archivo-black"}}
+	cat := CatalogOf(Offer{Looks: looks})
+	start := strings.Index(cat, "First-screen compositions")
+	end := strings.Index(cat, "\nSurfaces:")
+	if start < 0 || end < 0 || end < start {
+		t.Fatal("no compositions section")
+	}
+	section := cat[start:end]
+	if strings.Count(section, "\n- ") == 0 {
+		t.Errorf("compositions section is empty:\n%s", section)
+	}
+}

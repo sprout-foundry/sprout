@@ -128,8 +128,9 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		}
 	}
 	// skip is sticky unless it would empty the pool, in which case the
-	// item is offered anyway: the art panel is the one exception — it is
-	// never offered, even as a fallback.
+	// item is offered anyway. The art panel is the one exception: it is
+	// never offered, even as a fallback, so compositions fall back to the
+	// kit's items minus art, never to a skipped look.
 	pick := func(kind string, items []string, skip map[string]bool) string {
 		var pool []string
 		for _, v := range items {
@@ -137,8 +138,16 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 				pool = append(pool, v)
 			}
 		}
-		if len(pool) == 0 && kind != "c:" {
-			pool = items
+		if len(pool) == 0 {
+			if kind == "c:" {
+				for _, v := range items {
+					if v != "art" {
+						pool = append(pool, v)
+					}
+				}
+			} else {
+				pool = items
+			}
 		}
 		if len(pool) == 0 {
 			return ""
@@ -155,12 +164,20 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		}
 		return pool[len(pool)-1]
 	}
+	if recent == nil {
+		recent = map[string]bool{}
+	}
 	out := make([]LookOption, 0, len(kitIDs))
 	for _, k := range kitIDs {
 		o := LookOption{
 			Kit:         k,
 			Composition: pick("c:", kits[k].Compositions, noArtFor(recent)),
 			Font:        pick("f:", kits[k].Fonts, recent),
+		}
+		// A kit whose composition cannot be filled is dropped from the
+		// offer rather than emitted with one.
+		if o.Composition == "" || o.Font == "" {
+			continue
 		}
 		if rng.IntN(3) > 0 {
 			o.Surface = pick("s:", kits[k].Surfaces, recent)

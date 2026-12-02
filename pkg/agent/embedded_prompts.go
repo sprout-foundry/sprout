@@ -21,7 +21,7 @@ const agentsMdLargeTokenThreshold = 4000
 //go:embed prompts/system_prompt.md
 var systemPromptContent string
 
-// Lite prompt for Low-Context Mode (8K–64K context windows). ~1K tokens vs the full prompt's ~6.6K.
+// Lite prompt for Low-Context Mode (8K–64K context windows). ~1.5K tokens vs the full prompt's ~2K.
 //
 //go:embed prompts/system_prompt.lite.md
 var systemPromptLiteContent string

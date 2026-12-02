@@ -35,8 +35,10 @@ func TestDrawMockup_KitIsStreamedAndSaved(t *testing.T) {
 		t.Fatalf("draw failed: %v %s", err, res.Output)
 	}
 
-	if !strings.Contains(system, "## The kit's catalogue") || !strings.Contains(system, "- studio:") || !strings.Contains(system, "- craft:") {
-		t.Errorf("the charter must carry the kit's catalogue with every kit's brief")
+	// A project with no styling yet is a new design: the charter carries the
+	// kit's catalogue of the looks it is offered.
+	if !strings.Contains(system, "## The kit's catalogue") || !strings.Contains(system, "Kits (data-kit)") || !strings.Contains(system, "## On offer for this design") {
+		t.Errorf("the charter must carry the kit's catalogue and the looks on offer")
 	}
 	saved := surfaceAttrRe.ReplaceAllString(readMockup(t, root), "")
 	if saved != mockupkit.Assemble(kitMockupPage) || strings.Count(saved, kitStart) != 1 {

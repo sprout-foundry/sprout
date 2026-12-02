@@ -1,6 +1,6 @@
 {
  "clean": {
-  "about": "A modern product: a calm, credible layout that lets the content lead.",
+  "about": "A modern product: a calm, credible layout that lets the content lead, for apps, tools, booking pages and small businesses.",
   "vars": {
    "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
    "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
@@ -34,7 +34,7 @@
   ]
  },
  "soft": {
-  "about": "Warm and friendly: rounded, approachable, for local services, families, wellness and community.",
+  "about": "Warm and friendly: rounded, approachable, for local services, plumbers, cleaners, pet care, families, wellness, yoga and community.",
   "vars": {
    "--font-head": "ui-rounded,'SF Pro Rounded','Nunito','Segoe UI',system-ui,sans-serif",
    "--font-body": "ui-rounded,'SF Pro Rounded','Nunito','Segoe UI',system-ui,sans-serif",
@@ -72,7 +72,7 @@
   ]
  },
  "editorial": {
-  "about": "Magazine-like: serif headlines, long measure, white space, for writers, studios, restaurants and portfolios.",
+  "about": "Magazine-like: serif headlines, long measure, white space, for writers, blogs, studios, restaurants, photographers and portfolios.",
   "vars": {
    "--font-head": "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif",
    "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
@@ -182,7 +182,7 @@
   ]
  },
  "studio": {
-  "about": "A sharp tech product or startup: gradients, glass and a product shot, the look of a modern software launch.",
+  "about": "A sharp tech product or startup: gradients, glass and a product shot, the look of a modern software launch, for software, startups and online tools.",
   "vars": {
    "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
    "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
@@ -216,7 +216,7 @@
   ]
  },
  "craft": {
-  "about": "Handmade and local: warm serif headings and menu-board details, for bakeries, cafes, makers, farms and small shops.",
+  "about": "Handmade and local: warm serif headings and menu-board details, for bakeries, cafes, makers, potters, farms, markets and small shops.",
   "vars": {
    "--font-head": "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif",
    "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
@@ -293,7 +293,7 @@
   "css": ".card,.btn{border-color:var(--text)}.btn-secondary{background:var(--accent);color:var(--on-accent)}.icon-badge{border:2px solid var(--text);border-radius:50%}.chip{border:2px solid var(--text)}"
  },
  "luxe": {
-  "about": "Luxurious and still: high-contrast serif headings, generous space and fine lines, for salons, fine dining, jewellery, hotels and bespoke services.",
+  "about": "Luxurious and still: high-contrast serif headings, generous space and fine lines, for salons, weddings, fine dining, jewellery, hotels and bespoke services.",
   "brief": "Wide letter-spaced small labels, hairline `rule`s, `menu-item` price lists, a single `quote`, and an appointment form with few fields. Dark palettes or cream with one deep colour; the primary colour as a fine accent only. Avoid: icon badges, bright colours, chunky buttons, more than one call to action per screen.",
   "compositions": [
    "poster",
@@ -332,7 +332,7 @@
   "css": ".eyebrow{letter-spacing:.32em;color:var(--muted);font-weight:500}.btn{text-transform:uppercase;letter-spacing:.18em;font-size:.8rem}.card{border-color:var(--border);box-shadow:none}"
  },
  "organic": {
-  "about": "Natural and calm: soft organic shapes and earthy colour, for wellness, gardening, farms, florists, therapists and eco products.",
+  "about": "Natural and calm: soft organic shapes and earthy colour, for wellness, yoga, gardening, farms, florists, flowers, therapists and eco products.",
   "brief": "Blob-shaped panels (`media-blob`), leafy greens, sand and clay tones, `check-list`s, a `story` section about the person, an `area-list` for where they work, gentle `faq`. Copy speaks plainly and kindly. Avoid: hard edges, neon, dense grids, dark sections.",
   "compositions": [
    "content",
@@ -478,7 +478,7 @@
   "css": ".text-accent{text-shadow:0 0 18px color-mix(in srgb,var(--primary) 55%,transparent)}.card{background:color-mix(in srgb,var(--surface) 80%,transparent)}"
  },
  "academic": {
-  "about": "Scholarly and organised: serif headings, clear structure and quiet colour, for tutors, schools, courses, research groups and libraries.",
+  "about": "Scholarly and organised: serif headings, clear structure and quiet colour, for tutors, music teachers, lessons, schools, courses, research groups and libraries.",
   "brief": "A clear `timetable` or course list, `steps` for how it works, `faq`, a `story` about the teacher, small `badge`s for levels, tables where things compare. Navy, forest, burgundy or ink palettes with cream. Copy is precise and reassuring. Avoid: neon, playful shapes, heavy shadows.",
   "compositions": [
    "content",

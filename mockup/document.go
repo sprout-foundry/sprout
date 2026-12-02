@@ -38,24 +38,54 @@ var (
 	screenRe = regexp.MustCompile(`data-screen\s*=\s*["']([^"']+)["']`)
 )
 
-// charter and editCharter are the prompts without their version
-// line, followed by the design kit's catalogue. A shortlist, when given,
-// is listed instead of the full catalogue, so the model names a palette
-// from it.
-func charter(shortlist []kit.Palette) string { return withKitCatalog(charterFile, shortlist) }
-func editCharter() string                    { return withKitCatalog(editFile, nil) }
+// charter and editCharter are the prompts without their version line,
+// followed by the design kit's catalogue: for a new design, only what it is
+// offered, so the model names a palette, kit and composition from that.
+func charter(offer kit.Offer) string { return withKitCatalog(charterFile, offer) }
+func editCharter() string            { return withKitCatalog(editFile, kit.Offer{}) }
 
-// withKitCatalog returns the prompt with the kit's catalogue appended; when
-// a shortlist is given, the palette section lists only those palettes, so
-// the model names one from the shortlist rather than from the whole kit.
-func withKitCatalog(text string, shortlist []kit.Palette) string {
-	cat := kit.Catalog()
-	if shortlist != nil {
-		cat = kit.CatalogFor(shortlist)
+func withKitCatalog(text string, offer kit.Offer) string {
+	cat := kit.CatalogOf(offer)
+	if offer.Palettes != nil {
 		cat += "\n\n## Palette shortlist\n\nPick the palette from the shortlist above — do not name a palette that is not in it. " +
 			"A colour the person named in their words always wins.\n"
 	}
+	if len(offer.Looks) > 0 {
+		text = withOfferedComposition(text)
+		text = withOfferedKits(text, offer.Looks)
+		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
+			"do not name others. Of those, pick what suits this idea best.\n"
+	}
 	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
+}
+
+// withOfferedComposition rewrites the charter's composition/font guidance
+// for a draw offered whole looks: the composition and font are the ones
+// the look names, not "any of the kit's".
+func withOfferedComposition(text string) string {
+	old := "The composition is one of the kit's: `content` when the offer\n  itself is the draw (a menu, a timetable, prices), `product` for an app,\n  otherwise whichever of the kit's makes this idea's first screen\n  striking. The font is one of the kit's or any other that fits."
+	with := "The composition and font are the ones the look on offer names for this kit — do not name another composition or font."
+	return strings.Replace(text, old, with, 1)
+}
+
+// withOfferedKits rewrites the charter's "Kits by kind of idea" list so
+// that, when looks are offered, it names only the offered kits, each by
+// what it is for — a list of kits the offer forbids would contradict the
+// catalogue.
+func withOfferedKits(text string, looks []kit.LookOption) string {
+	old := "Kits by kind of idea, as a\n  start: parties, kids and family apps `playful`; bars, gigs and late\n  nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and\n  bespoke services `luxe`; wellness, gardens and therapists `organic`;\n  tutors, lessons and courses `academic`; record shops, barbers and diners\n  `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and\n  local services `bold`, `clean` or `soft`; apps and tools `clean` or\n  `studio`."
+	var b strings.Builder
+	b.WriteString("Kits by kind of idea, as a start:")
+	for i, l := range looks {
+		if i > 0 {
+			b.WriteString("; ")
+		} else {
+			b.WriteString(" ")
+		}
+		b.WriteString(l.Kit + " (" + kit.KitKinds(l.Kit) + ")")
+	}
+	b.WriteString(".")
+	return strings.Replace(text, old, b.String(), 1)
 }
 
 func stripCharterVersion(text string) string {

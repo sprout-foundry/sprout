@@ -42,9 +42,11 @@ const (
 	mockupRole = "mockup"
 	// mockupTimeout bounds one draw.
 	mockupTimeout = mockup.Timeout
-	// maxMockupChange and maxMockupPart bound what a change may say.
-	maxMockupChange = 2000
-	maxMockupPart   = 500
+	// maxMockupChange, maxMockupPart and maxMockupDirection bound what a
+	// change, its part or a look direction may say.
+	maxMockupChange    = 2000
+	maxMockupPart      = 500
+	maxMockupDirection = 300
 )
 
 var mockupDrawSeq atomic.Int64
@@ -70,6 +72,11 @@ func (h *drawMockupHandler) Definition() ToolDefinition {
 				Type:        "string",
 				Description: "Optional, with change. The part of a screen the change is about, as they pointed at it (e.g. \"the button “Order a cake” on the home screen\").",
 			},
+			{
+				Name:        "direction",
+				Type:        "string",
+				Description: "Optional. The look the person asked for or showed you, in a few words (\"cosy and warm\", \"sleek and dark, like the screenshot\"). Leave out to let the look be chosen.",
+			},
 		},
 	}
 }
@@ -77,6 +84,10 @@ func (h *drawMockupHandler) Definition() ToolDefinition {
 func (h *drawMockupHandler) Validate(args map[string]any) error {
 	change := extractStringOrEmpty(args, "change")
 	part := extractStringOrEmpty(args, "part")
+	direction := extractStringOrEmpty(args, "direction")
+	if len(direction) > maxMockupDirection {
+		return agenterrors.NewValidation(fmt.Sprintf("draw_mockup: direction is longer than %d characters", maxMockupDirection), nil)
+	}
 	if len(change) > maxMockupChange {
 		return agenterrors.NewValidation(fmt.Sprintf("draw_mockup: change is longer than %d characters", maxMockupChange), nil)
 	}
@@ -127,10 +138,11 @@ func (h *drawMockupHandler) Execute(ctx context.Context, env ToolEnv, args map[s
 		return funcs.StreamModelText(ctx, mockupRole, system, user, onChunk)
 	}
 	res, err := mockup.Draw(ctx, stream, mockup.Request{
-		Plan:   planJSON,
-		Saved:  saved,
-		Change: extractStringOrEmpty(args, "change"),
-		Part:   extractStringOrEmpty(args, "part"),
+		Plan:      planJSON,
+		Saved:     saved,
+		Change:    extractStringOrEmpty(args, "change"),
+		Part:      extractStringOrEmpty(args, "part"),
+		Direction: extractStringOrEmpty(args, "direction"),
 		// The project's own look: read from .sprout/look.json, recorded first
 		// when the project has none (or its styling has changed since), so a
 		// change to an existing product is drawn in its colours rather than a

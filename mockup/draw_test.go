@@ -68,9 +68,8 @@ func TestDraw_InTheProductsOwnLook(t *testing.T) {
 		t.Fatal("the finished page carries the product's look")
 	}
 	// The variety steering is for new ideas: a product's screen gets no
-	// direction or composition suggestion, and is told to keep its own type
-	// and layout.
-	if strings.Contains((*asked)[0], "lean toward") || strings.Contains((*asked)[0], "Consider a `") {
+	// direction or kit offer, and is told to keep its own type and layout.
+	if strings.Contains((*asked)[0], "lean toward") || strings.Contains((*asked)[0], "take one of these looks") {
 		t.Fatalf("a product's screen was steered like a new idea: %s", (*asked)[0])
 	}
 	if !strings.Contains((*asked)[0], "Name no data-font") || !strings.Contains((*asked)[0], "the way the product's existing screens are") {
@@ -92,8 +91,8 @@ func TestDraw_InTheProductsOwnLook(t *testing.T) {
 	if strings.Contains((*asked)[0], "existing product") {
 		t.Fatal("no product look for a new idea")
 	}
-	if !strings.Contains((*asked)[0], "lean toward") {
-		t.Fatal("a new idea gets a direction")
+	if !strings.Contains((*asked)[0], "take one of these looks") {
+		t.Fatal("a new idea is not offered its kits")
 	}
 }
 
@@ -171,18 +170,6 @@ func TestDraw_FreshAndAvoid(t *testing.T) {
 func TestSteerRequestIsEmptyWithNothingToAvoid(t *testing.T) {
 	if s := steerRequest(nil, false, "", nil); s != "" {
 		t.Errorf("steer = %q", s)
-	}
-}
-
-func TestNudgeCompositions_NeverTheArtPanel(t *testing.T) {
-	comps := nudgeCompositions()
-	if len(comps) == 0 {
-		t.Fatal("no compositions to nudge toward")
-	}
-	for _, c := range comps {
-		if c == "art" {
-			t.Fatal("the art panel is a nudge")
-		}
 	}
 }
 
@@ -265,4 +252,64 @@ func TestDraw_InABrand(t *testing.T) {
 	if !strings.Contains(res.HTML, "--primary:#4f6f52;") {
 		t.Fatal("the finished page carries the brand's colours")
 	}
+}
+
+// A new design is offered a few kits and first screens, not the whole kit.
+func TestDraw_NewDesignIsOfferedAShortlistOfKits(t *testing.T) {
+	var system string
+	stream := func(_ context.Context, s, _ string, _ func(string)) (string, error) {
+		system = s
+		return page, nil
+	}
+	plan := []byte(`{"goal":"A florist's stall with this week's bouquets"}`)
+	if _, err := Draw(context.Background(), stream, Request{Plan: plan, Seed: 7}, nil); err != nil {
+		t.Fatal(err)
+	}
+	kits := system[strings.Index(system, "Kits (data-kit)"):strings.Index(system, "First-screen compositions")]
+	if n := strings.Count(kits, "\n- "); n != KitShortlistSize {
+		t.Errorf("offered %d kits, want %d:\n%s", n, KitShortlistSize, kits)
+	}
+	if !strings.Contains(system, "do not name others") {
+		t.Error("the charter does not hold the model to the kits on offer")
+	}
+}
+
+// A draw in a product's or brand's own look keeps the whole kit to choose
+// from and is offered no looks; a project with no styling of its own yet is
+// a new design and is offered them.
+func TestDraw_OnlyANewDesignIsOfferedLooks(t *testing.T) {
+	look := &kit.Look{Colors: map[string]string{"primary": "#7c3aed", "bg": "#0b0d12"}, Dark: true}
+	root := t.TempDir()
+	for name, c := range map[string]struct {
+		req     Request
+		offered bool
+	}{
+		"product":          {Request{Plan: []byte(`{"brief":"archive cards"}`), Look: look}, false},
+		"brand":            {Request{Plan: []byte(`{"brief":"a bakery"}`), Look: look, LookIsBrand: true}, false},
+		"unstyled project": {Request{Plan: []byte(`{"brief":"a bakery"}`), Root: root, Files: dirFiles{root}}, true},
+		"new idea":         {Request{Plan: []byte(`{"brief":"a bakery"}`)}, true},
+	} {
+		var system, user string
+		stream := func(_ context.Context, s, u string, _ func(string)) (string, error) {
+			system, user = s, u
+			return page, nil
+		}
+		if _, err := Draw(context.Background(), stream, c.req, nil); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		want := kitsListed(kit.Catalog())
+		if c.offered {
+			want = KitShortlistSize
+		}
+		if n := kitsListed(system); n != want {
+			t.Errorf("%s: the catalogue lists %d kits, want %d", name, n, want)
+		}
+		if got := strings.Contains(system, "do not name others") && strings.Contains(user, "take one of these looks"); got != c.offered {
+			t.Errorf("%s: offered looks = %v, want %v", name, got, c.offered)
+		}
+	}
+}
+
+func kitsListed(catalogue string) int {
+	return strings.Count(catalogue[strings.Index(catalogue, "Kits (data-kit)"):strings.Index(catalogue, "First-screen compositions")], "\n- ")
 }

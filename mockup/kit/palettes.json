@@ -9,7 +9,7 @@
 "border": "#e2dccc",
 "text": "#393221",
 "muted": "#726b58",
-"primary": "#537d5c",
+"primary": "#4d7456",
 "on_primary": "#ffffff",
 "accent": "#c87e64",
 "on_accent": "#111111"
@@ -25,7 +25,7 @@
 "border": "#ddd2b5",
 "text": "#342d1c",
 "muted": "#6d6653",
-"primary": "#4d7756",
+"primary": "#476e50",
 "on_primary": "#ffffff",
 "accent": "#c1785e",
 "on_accent": "#111111"
@@ -40,8 +40,8 @@
 "soft": "#1d2a1f",
 "border": "#39352b",
 "text": "#f4f2ea",
-"muted": "#837e72",
-"primary": "#5d8866",
+"muted": "#948f84",
+"primary": "#6c9a75",
 "on_primary": "#111111",
 "accent": "#944f36",
 "on_accent": "#ffffff"
@@ -57,7 +57,7 @@
 "border": "#e8d9ce",
 "text": "#3e2f23",
 "muted": "#79685b",
-"primary": "#b45735",
+"primary": "#a75131",
 "on_primary": "#ffffff",
 "accent": "#4a9ca1",
 "on_accent": "#111111"
@@ -73,7 +73,7 @@
 "border": "#e7cdb9",
 "text": "#392a1e",
 "muted": "#736255",
-"primary": "#ad512f",
+"primary": "#a04b2c",
 "on_primary": "#ffffff",
 "accent": "#44969b",
 "on_accent": "#111111"
@@ -88,8 +88,8 @@
 "soft": "#352119",
 "border": "#3d332c",
 "text": "#f7f0eb",
-"muted": "#887c73",
-"primary": "#c16341",
+"muted": "#978c84",
+"primary": "#ca7a5d",
 "on_primary": "#111111",
 "accent": "#0e6e72",
 "on_accent": "#ffffff"
@@ -105,7 +105,7 @@
 "border": "#cde0e7",
 "text": "#21373d",
 "muted": "#597078",
-"primary": "#007e9c",
+"primary": "#007490",
 "on_primary": "#ffffff",
 "accent": "#d57768",
 "on_accent": "#111111"
@@ -121,7 +121,7 @@
 "border": "#b7d9e5",
 "text": "#1b3037",
 "muted": "#536a72",
-"primary": "#007694",
+"primary": "#006e8a",
 "on_primary": "#ffffff",
 "accent": "#ce7162",
 "on_accent": "#111111"
@@ -136,8 +136,8 @@
 "soft": "#102a32",
 "border": "#2b383c",
 "text": "#ebf3f6",
-"muted": "#718086",
-"primary": "#0089a7",
+"muted": "#839197",
+"primary": "#009dbf",
 "on_primary": "#111111",
 "accent": "#9f473b",
 "on_accent": "#ffffff"
@@ -153,7 +153,7 @@
 "border": "#d5ddec",
 "text": "#2b3342",
 "muted": "#636c7e",
-"primary": "#5671ae",
+"primary": "#4f69a5",
 "on_primary": "#ffffff",
 "accent": "#b58913",
 "on_accent": "#111111"
@@ -169,7 +169,7 @@
 "border": "#c6d3ee",
 "text": "#252c3c",
 "muted": "#5e6678",
-"primary": "#506ba7",
+"primary": "#4b649c",
 "on_primary": "#ffffff",
 "accent": "#af8301",
 "on_accent": "#111111"
@@ -184,8 +184,8 @@
 "soft": "#1e2638",
 "border": "#31353f",
 "text": "#eef2f9",
-"muted": "#797f8b",
-"primary": "#617dbb",
+"muted": "#898f99",
+"primary": "#768fc4",
 "on_primary": "#111111",
 "accent": "#855b00",
 "on_accent": "#ffffff"
@@ -201,7 +201,7 @@
 "border": "#ebd7d6",
 "text": "#412d2c",
 "muted": "#7c6565",
-"primary": "#b74d85",
+"primary": "#ab457b",
 "on_primary": "#ffffff",
 "accent": "#749a6b",
 "on_accent": "#111111"
@@ -217,7 +217,7 @@
 "border": "#ecc9c8",
 "text": "#3a2726",
 "muted": "#755e5e",
-"primary": "#af467e",
+"primary": "#a24175",
 "on_primary": "#ffffff",
 "accent": "#6c9264",
 "on_accent": "#111111"
@@ -232,8 +232,8 @@
 "soft": "#341f29",
 "border": "#3e3231",
 "text": "#f8efef",
-"muted": "#8a7a7a",
-"primary": "#c35890",
+"muted": "#988a8a",
+"primary": "#cc70a0",
 "on_primary": "#111111",
 "accent": "#476c3f",
 "on_accent": "#ffffff"
@@ -249,7 +249,7 @@
 "border": "#dadfcf",
 "text": "#313524",
 "muted": "#686d5a",
-"primary": "#487f4a",
+"primary": "#447745",
 "on_primary": "#ffffff",
 "accent": "#c28536",
 "on_accent": "#111111"
@@ -265,7 +265,7 @@
 "border": "#cfd7ba",
 "text": "#2a2f1e",
 "muted": "#646956",
-"primary": "#427945",
+"primary": "#3d7040",
 "on_primary": "#ffffff",
 "accent": "#ba7e2d",
 "on_accent": "#111111"
@@ -280,8 +280,8 @@
 "soft": "#1b2b1c",
 "border": "#34372d",
 "text": "#f1f3eb",
-"muted": "#7d8174",
-"primary": "#548b56",
+"muted": "#8d9185",
+"primary": "#5f9d61",
 "on_primary": "#111111",
 "accent": "#8f5600",
 "on_accent": "#ffffff"
@@ -297,7 +297,7 @@
 "border": "#e4dbcd",
 "text": "#3b3121",
 "muted": "#756a58",
-"primary": "#a96200",
+"primary": "#9d5b00",
 "on_primary": "#ffffff",
 "accent": "#a37fde",
 "on_accent": "#111111"
@@ -313,7 +313,7 @@
 "border": "#e1d0b6",
 "text": "#342b1b",
 "muted": "#6f6453",
-"primary": "#a15a00",
+"primary": "#975400",
 "on_primary": "#ffffff",
 "accent": "#9b78d5",
 "on_accent": "#111111"
@@ -328,8 +328,8 @@
 "soft": "#302412",
 "border": "#3a352b",
 "text": "#f5f1ea",
-"muted": "#857e72",
-"primary": "#b66e00",
+"muted": "#948d82",
+"primary": "#cc7c00",
 "on_primary": "#111111",
 "accent": "#734fa9",
 "on_accent": "#ffffff"
@@ -345,7 +345,7 @@
 "border": "#d2deeb",
 "text": "#273442",
 "muted": "#5f6d7d",
-"primary": "#4675a4",
+"primary": "#426e9a",
 "on_primary": "#ffffff",
 "accent": "#3e9f9a",
 "on_accent": "#111111"
@@ -361,7 +361,7 @@
 "border": "#bfd5ed",
 "text": "#212e3b",
 "muted": "#596877",
-"primary": "#416f9e",
+"primary": "#3d6894",
 "on_primary": "#ffffff",
 "accent": "#359792",
 "on_accent": "#111111"
@@ -376,8 +376,8 @@
 "soft": "#192837",
 "border": "#2f363e",
 "text": "#edf2f8",
-"muted": "#76808b",
-"primary": "#5281b1",
+"muted": "#88909a",
+"primary": "#6a92bc",
 "on_primary": "#111111",
 "accent": "#006f6a",
 "on_accent": "#ffffff"
@@ -393,7 +393,7 @@
 "border": "#ebd7d4",
 "text": "#412d2a",
 "muted": "#7c6662",
-"primary": "#a45f65",
+"primary": "#99575d",
 "on_primary": "#ffffff",
 "accent": "#bf8350",
 "on_accent": "#111111"
@@ -409,7 +409,7 @@
 "border": "#eccac3",
 "text": "#3a2724",
 "muted": "#76605c",
-"primary": "#9c585e",
+"primary": "#905157",
 "on_primary": "#ffffff",
 "accent": "#b77b49",
 "on_accent": "#111111"
@@ -424,8 +424,8 @@
 "soft": "#361f21",
 "border": "#3e3230",
 "text": "#f8efee",
-"muted": "#8a7b78",
-"primary": "#b16b70",
+"muted": "#988b88",
+"primary": "#bb7e82",
 "on_primary": "#111111",
 "accent": "#8e5520",
 "on_accent": "#ffffff"
@@ -441,7 +441,7 @@
 "border": "#ded9e9",
 "text": "#352f40",
 "muted": "#6e687b",
-"primary": "#7a69aa",
+"primary": "#715fa4",
 "on_primary": "#ffffff",
 "accent": "#749a6b",
 "on_accent": "#111111"
@@ -457,7 +457,7 @@
 "border": "#d6cdea",
 "text": "#302a3b",
 "muted": "#686275",
-"primary": "#7362a3",
+"primary": "#6b5a9a",
 "on_primary": "#ffffff",
 "accent": "#6c9264",
 "on_accent": "#111111"
@@ -472,8 +472,8 @@
 "soft": "#282336",
 "border": "#37333d",
 "text": "#f3f0f8",
-"muted": "#807c89",
-"primary": "#8574b6",
+"muted": "#908c98",
+"primary": "#9485bf",
 "on_primary": "#111111",
 "accent": "#476c3f",
 "on_accent": "#ffffff"
@@ -489,7 +489,7 @@
 "border": "#e9d9cf",
 "text": "#3f2f24",
 "muted": "#7a685c",
-"primary": "#96684f",
+"primary": "#8b6149",
 "on_primary": "#ffffff",
 "accent": "#d37667",
 "on_accent": "#111111"
@@ -505,7 +505,7 @@
 "border": "#e8ccba",
 "text": "#38291e",
 "muted": "#746256",
-"primary": "#8e6148",
+"primary": "#855b43",
 "on_primary": "#ffffff",
 "accent": "#cc6f61",
 "on_accent": "#111111"
@@ -520,8 +520,8 @@
 "soft": "#32221a",
 "border": "#3d332d",
 "text": "#f7f0ec",
-"muted": "#897c74",
-"primary": "#a17359",
+"muted": "#978c84",
+"primary": "#af856e",
 "on_primary": "#111111",
 "accent": "#9f473b",
 "on_accent": "#ffffff"
@@ -537,7 +537,7 @@
 "border": "#cde1df",
 "text": "#203836",
 "muted": "#57706e",
-"primary": "#00827d",
+"primary": "#007873",
 "on_primary": "#ffffff",
 "accent": "#e0716a",
 "on_accent": "#111111"
@@ -553,7 +553,7 @@
 "border": "#b6dcd8",
 "text": "#1a3130",
 "muted": "#516a68",
-"primary": "#007b76",
+"primary": "#00716c",
 "on_primary": "#ffffff",
 "accent": "#d96a64",
 "on_accent": "#111111"
@@ -568,8 +568,8 @@
 "soft": "#0f2c2a",
 "border": "#2b3837",
 "text": "#ebf4f3",
-"muted": "#728381",
-"primary": "#018d87",
+"muted": "#839391",
+"primary": "#01a19a",
 "on_primary": "#111111",
 "accent": "#a93f3c",
 "on_accent": "#ffffff"
@@ -584,8 +584,8 @@
 "soft": "#f8e8fb",
 "border": "#e3d8e6",
 "text": "#3b2f3e",
-"muted": "#756878",
-"primary": "#965ea3",
+"muted": "#736676",
+"primary": "#8a5697",
 "on_primary": "#ffffff",
 "accent": "#b8892d",
 "on_accent": "#111111"
@@ -601,7 +601,7 @@
 "border": "#dfcbe3",
 "text": "#332836",
 "muted": "#6e6171",
-"primary": "#8e579b",
+"primary": "#845191",
 "on_primary": "#ffffff",
 "accent": "#b08122",
 "on_accent": "#111111"
@@ -616,8 +616,8 @@
 "soft": "#2e2131",
 "border": "#3a323b",
 "text": "#f5f0f6",
-"muted": "#847b86",
-"primary": "#a168ae",
+"muted": "#938b95",
+"primary": "#ad7cb9",
 "on_primary": "#111111",
 "accent": "#865900",
 "on_accent": "#ffffff"
@@ -633,7 +633,7 @@
 "border": "#d0e1d9",
 "text": "#24382f",
 "muted": "#5b7066",
-"primary": "#338163",
+"primary": "#30785c",
 "on_primary": "#ffffff",
 "accent": "#ca7b87",
 "on_accent": "#111111"
@@ -649,7 +649,7 @@
 "border": "#bbdbcc",
 "text": "#1e3129",
 "muted": "#566c62",
-"primary": "#2c7b5d",
+"primary": "#297256",
 "on_primary": "#ffffff",
 "accent": "#c47581",
 "on_accent": "#111111"
@@ -664,8 +664,8 @@
 "soft": "#152c22",
 "border": "#2d3833",
 "text": "#ecf4f0",
-"muted": "#73817a",
-"primary": "#408d6e",
+"muted": "#86938c",
+"primary": "#489f7c",
 "on_primary": "#111111",
 "accent": "#964c59",
 "on_accent": "#ffffff"
@@ -681,7 +681,7 @@
 "border": "#d4ddeb",
 "text": "#2a3342",
 "muted": "#626c7e",
-"primary": "#697485",
+"primary": "#616b7b",
 "on_primary": "#ffffff",
 "accent": "#769e00",
 "on_accent": "#111111"
@@ -697,7 +697,7 @@
 "border": "#c4d4ee",
 "text": "#242d3c",
 "muted": "#5c6778",
-"primary": "#636e7f",
+"primary": "#5b6575",
 "on_primary": "#ffffff",
 "accent": "#6f9600",
 "on_accent": "#111111"
@@ -712,8 +712,8 @@
 "soft": "#23272c",
 "border": "#30363f",
 "text": "#eef2f9",
-"muted": "#767e8a",
-"primary": "#747f91",
+"muted": "#888f99",
+"primary": "#86909f",
 "on_primary": "#111111",
 "accent": "#496d00",
 "on_accent": "#ffffff"
@@ -729,7 +729,7 @@
 "border": "#e8d9ce",
 "text": "#3e2f23",
 "muted": "#79685b",
-"primary": "#ab6025",
+"primary": "#9e5822",
 "on_primary": "#ffffff",
 "accent": "#dd6d79",
 "on_accent": "#111111"
@@ -745,7 +745,7 @@
 "border": "#e7cdb9",
 "text": "#392a1e",
 "muted": "#736255",
-"primary": "#a45a1e",
+"primary": "#96521b",
 "on_primary": "#ffffff",
 "accent": "#d66773",
 "on_accent": "#111111"
@@ -760,8 +760,8 @@
 "soft": "#342215",
 "border": "#3d332c",
 "text": "#f7f0eb",
-"muted": "#887c73",
-"primary": "#b66b31",
+"muted": "#978c84",
+"primary": "#cb7b3d",
 "on_primary": "#111111",
 "accent": "#a83e4d",
 "on_accent": "#ffffff"
@@ -777,7 +777,7 @@
 "border": "#cedfe8",
 "text": "#23363f",
 "muted": "#5a6f7a",
-"primary": "#4b788e",
+"primary": "#477186",
 "on_primary": "#ffffff",
 "accent": "#579ca0",
 "on_accent": "#111111"
@@ -793,7 +793,7 @@
 "border": "#b9d8e8",
 "text": "#1c2f39",
 "muted": "#556a74",
-"primary": "#457388",
+"primary": "#406b7f",
 "on_primary": "#ffffff",
 "accent": "#51969a",
 "on_accent": "#111111"
@@ -808,8 +808,8 @@
 "soft": "#1a2930",
 "border": "#2c373d",
 "text": "#ebf3f7",
-"muted": "#728087",
-"primary": "#57849a",
+"muted": "#849197",
+"primary": "#6995aa",
 "on_primary": "#111111",
 "accent": "#246c70",
 "on_accent": "#ffffff"
@@ -825,7 +825,7 @@
 "border": "#e9d7de",
 "text": "#402e36",
 "muted": "#7b6670",
-"primary": "#a35c79",
+"primary": "#975570",
 "on_primary": "#ffffff",
 "accent": "#6f9a77",
 "on_accent": "#111111"
@@ -841,7 +841,7 @@
 "border": "#e8c8d6",
 "text": "#38262f",
 "muted": "#745f68",
-"primary": "#9d5673",
+"primary": "#91506a",
 "on_primary": "#ffffff",
 "accent": "#679270",
 "on_accent": "#111111"
@@ -856,8 +856,8 @@
 "soft": "#341f27",
 "border": "#3d3237",
 "text": "#f7eff3",
-"muted": "#897a80",
-"primary": "#b06785",
+"muted": "#978a8f",
+"primary": "#ba7b95",
 "on_primary": "#111111",
 "accent": "#426c4b",
 "on_accent": "#ffffff"
@@ -873,7 +873,7 @@
 "border": "#dfddcd",
 "text": "#363321",
 "muted": "#706c59",
-"primary": "#74763c",
+"primary": "#6c6e38",
 "on_primary": "#ffffff",
 "accent": "#cd7b5f",
 "on_accent": "#111111"
@@ -889,7 +889,7 @@
 "border": "#d8d4b6",
 "text": "#302d1b",
 "muted": "#6a6753",
-"primary": "#6f7036",
+"primary": "#676832",
 "on_primary": "#ffffff",
 "accent": "#c67559",
 "on_accent": "#111111"
@@ -904,8 +904,8 @@
 "soft": "#272815",
 "border": "#37362b",
 "text": "#f3f2eb",
-"muted": "#807e70",
-"primary": "#808247",
+"muted": "#918f81",
+"primary": "#919350",
 "on_primary": "#111111",
 "accent": "#9a4d32",
 "on_accent": "#ffffff"
@@ -921,7 +921,7 @@
 "border": "#d8dceb",
 "text": "#2e3242",
 "muted": "#666b7e",
-"primary": "#5c68d8",
+"primary": "#505dd5",
 "on_primary": "#ffffff",
 "accent": "#00a38f",
 "on_accent": "#111111"
@@ -937,7 +937,7 @@
 "border": "#cad1ee",
 "text": "#282b3c",
 "muted": "#616578",
-"primary": "#5661d1",
+"primary": "#4c58ce",
 "on_primary": "#ffffff",
 "accent": "#009b87",
 "on_accent": "#111111"
@@ -952,8 +952,8 @@
 "soft": "#212538",
 "border": "#32353f",
 "text": "#f0f1f9",
-"muted": "#797d8a",
-"primary": "#6674e5",
+"muted": "#8a8e99",
+"primary": "#7b87e9",
 "on_primary": "#111111",
 "accent": "#006f5d",
 "on_accent": "#ffffff"
@@ -969,7 +969,7 @@
 "border": "#d1deea",
 "text": "#263541",
 "muted": "#5e6e7c",
-"primary": "#3a78aa",
+"primary": "#366f9e",
 "on_primary": "#ffffff",
 "accent": "#d47932",
 "on_accent": "#111111"
@@ -985,7 +985,7 @@
 "border": "#bed6ec",
 "text": "#202e3b",
 "muted": "#586876",
-"primary": "#3472a3",
+"primary": "#306997",
 "on_primary": "#ffffff",
 "accent": "#cd732b",
 "on_accent": "#111111"
@@ -1000,8 +1000,8 @@
 "soft": "#172836",
 "border": "#2e373e",
 "text": "#ecf3f8",
-"muted": "#747f89",
-"primary": "#4583b5",
+"muted": "#879099",
+"primary": "#5c94c1",
 "on_primary": "#111111",
 "accent": "#9f4900",
 "on_accent": "#ffffff"
@@ -1017,7 +1017,7 @@
 "border": "#e9d9d0",
 "text": "#402e25",
 "muted": "#7b675d",
-"primary": "#aa5f3b",
+"primary": "#9c5736",
 "on_primary": "#ffffff",
 "accent": "#b77db1",
 "on_accent": "#111111"
@@ -1033,7 +1033,7 @@
 "border": "#e9ccbc",
 "text": "#39281f",
 "muted": "#756157",
-"primary": "#a25834",
+"primary": "#975231",
 "on_primary": "#ffffff",
 "accent": "#af75a9",
 "on_accent": "#111111"
@@ -1048,8 +1048,8 @@
 "soft": "#352118",
 "border": "#3d332d",
 "text": "#f8f0ec",
-"muted": "#897c74",
-"primary": "#b66946",
+"muted": "#978c84",
+"primary": "#c17d5e",
 "on_primary": "#111111",
 "accent": "#865081",
 "on_accent": "#ffffff"
@@ -1065,7 +1065,7 @@
 "border": "#e1ddcc",
 "text": "#383321",
 "muted": "#716c58",
-"primary": "#098356",
+"primary": "#087b51",
 "on_primary": "#ffffff",
 "accent": "#b18c39",
 "on_accent": "#111111"
@@ -1081,7 +1081,7 @@
 "border": "#dbd3b6",
 "text": "#312d1b",
 "muted": "#6b6653",
-"primary": "#007d50",
+"primary": "#007349",
 "on_primary": "#ffffff",
 "accent": "#a98530",
 "on_accent": "#111111"
@@ -1096,8 +1096,8 @@
 "soft": "#162c20",
 "border": "#38352b",
 "text": "#f4f2ea",
-"muted": "#827f72",
-"primary": "#228f61",
+"muted": "#939084",
+"primary": "#27a36e",
 "on_primary": "#111111",
 "accent": "#805d00",
 "on_accent": "#ffffff"
@@ -1113,7 +1113,7 @@
 "border": "#e4dbcd",
 "text": "#3b3121",
 "muted": "#756a58",
-"primary": "#65748b",
+"primary": "#5e6c82",
 "on_primary": "#ffffff",
 "accent": "#e46d66",
 "on_accent": "#111111"
@@ -1129,7 +1129,7 @@
 "border": "#e1d0b6",
 "text": "#342b1b",
 "muted": "#6f6453",
-"primary": "#606e85",
+"primary": "#58657a",
 "on_primary": "#ffffff",
 "accent": "#dc655f",
 "on_accent": "#111111"
@@ -1144,8 +1144,8 @@
 "soft": "#22272e",
 "border": "#3a352b",
 "text": "#f5f1ea",
-"muted": "#857e72",
-"primary": "#707e96",
+"muted": "#958e83",
+"primary": "#838fa4",
 "on_primary": "#111111",
 "accent": "#ad3b39",
 "on_accent": "#ffffff"
@@ -1161,7 +1161,7 @@
 "border": "#ead8d1",
 "text": "#412f27",
 "muted": "#7b675e",
-"primary": "#ad5c48",
+"primary": "#a05543",
 "on_primary": "#ffffff",
 "accent": "#6198b2",
 "on_accent": "#111111"
@@ -1177,7 +1177,7 @@
 "border": "#eacbbd",
 "text": "#392820",
 "muted": "#756158",
-"primary": "#a45541",
+"primary": "#984f3c",
 "on_primary": "#ffffff",
 "accent": "#5990aa",
 "on_accent": "#111111"
@@ -1192,8 +1192,8 @@
 "soft": "#36201b",
 "border": "#3e332e",
 "text": "#f8f0ec",
-"muted": "#8a7b75",
-"primary": "#ba6853",
+"muted": "#988b86",
+"primary": "#c37b69",
 "on_primary": "#111111",
 "accent": "#316881",
 "on_accent": "#ffffff"
@@ -1209,7 +1209,7 @@
 "border": "#cde1e4",
 "text": "#20373b",
 "muted": "#587175",
-"primary": "#0e8085",
+"primary": "#0d777c",
 "on_primary": "#ffffff",
 "accent": "#7293ca",
 "on_accent": "#111111"
@@ -1225,7 +1225,7 @@
 "border": "#b5dae1",
 "text": "#1a3135",
 "muted": "#526b70",
-"primary": "#007a7f",
+"primary": "#007075",
 "on_primary": "#ffffff",
 "accent": "#6a8bc1",
 "on_accent": "#111111"
@@ -1240,8 +1240,8 @@
 "soft": "#0e2c2d",
 "border": "#2b383a",
 "text": "#ebf4f5",
-"muted": "#708184",
-"primary": "#248c91",
+"muted": "#839396",
+"primary": "#299fa5",
 "on_primary": "#111111",
 "accent": "#436295",
 "on_accent": "#ffffff"
@@ -1257,7 +1257,7 @@
 "border": "#e3dccc",
 "text": "#3a3221",
 "muted": "#746b58",
-"primary": "#9a6b00",
+"primary": "#8e6200",
 "on_primary": "#ffffff",
 "accent": "#6891d4",
 "on_accent": "#111111"
@@ -1273,7 +1273,7 @@
 "border": "#dfd1b5",
 "text": "#332c1b",
 "muted": "#6e6553",
-"primary": "#926400",
+"primary": "#885d00",
 "on_primary": "#ffffff",
 "accent": "#638bcd",
 "on_accent": "#111111"
@@ -1288,8 +1288,8 @@
 "soft": "#2e2511",
 "border": "#3a352b",
 "text": "#f5f1ea",
-"muted": "#837d70",
-"primary": "#a57600",
+"muted": "#948e82",
+"primary": "#b98500",
 "on_primary": "#111111",
 "accent": "#3b61a0",
 "on_accent": "#ffffff"
@@ -1305,7 +1305,7 @@
 "border": "#ebd7d8",
 "text": "#412d2e",
 "muted": "#7c6566",
-"primary": "#b25667",
+"primary": "#a74c5d",
 "on_primary": "#ffffff",
 "accent": "#87955d",
 "on_accent": "#111111"
@@ -1321,7 +1321,7 @@
 "border": "#ecc9ca",
 "text": "#3a2628",
 "muted": "#765f60",
-"primary": "#a94f60",
+"primary": "#9c4959",
 "on_primary": "#ffffff",
 "accent": "#818f57",
 "on_accent": "#111111"
@@ -1336,8 +1336,8 @@
 "soft": "#351f22",
 "border": "#3e3232",
 "text": "#f8efef",
-"muted": "#8a7a7b",
-"primary": "#bf6273",
+"muted": "#988a8b",
+"primary": "#c77584",
 "on_primary": "#111111",
 "accent": "#5b6730",
 "on_accent": "#ffffff"
@@ -1353,7 +1353,7 @@
 "border": "#e5dbcd",
 "text": "#3c3122",
 "muted": "#766a59",
-"primary": "#3273c3",
+"primary": "#2f6bb6",
 "on_primary": "#ffffff",
 "accent": "#b68852",
 "on_accent": "#111111"
@@ -1369,7 +1369,7 @@
 "border": "#e2cfb6",
 "text": "#352b1b",
 "muted": "#706453",
-"primary": "#2c6dbc",
+"primary": "#2965af",
 "on_primary": "#ffffff",
 "accent": "#af824c",
 "on_accent": "#111111"
@@ -1384,8 +1384,8 @@
 "soft": "#1b2737",
 "border": "#3b342b",
 "text": "#f6f1eb",
-"muted": "#867d72",
-"primary": "#3e80d0",
+"muted": "#968d83",
+"primary": "#5891d6",
 "on_primary": "#111111",
 "accent": "#845922",
 "on_accent": "#ffffff"
@@ -1401,7 +1401,7 @@
 "border": "#dddece",
 "text": "#343422",
 "muted": "#6c6e5a",
-"primary": "#627b48",
+"primary": "#5b7243",
 "on_primary": "#ffffff",
 "accent": "#c18361",
 "on_accent": "#111111"
@@ -1417,7 +1417,7 @@
 "border": "#d4d5b8",
 "text": "#2d2e1c",
 "muted": "#676854",
-"primary": "#5c7542",
+"primary": "#556c3d",
 "on_primary": "#ffffff",
 "accent": "#b87c59",
 "on_accent": "#111111"
@@ -1432,8 +1432,8 @@
 "soft": "#212a19",
 "border": "#36362c",
 "text": "#f2f2eb",
-"muted": "#7f8072",
-"primary": "#6c8552",
+"muted": "#909184",
+"primary": "#7b985e",
 "on_primary": "#111111",
 "accent": "#8d5433",
 "on_accent": "#ffffff"
@@ -1449,7 +1449,7 @@
 "border": "#ead7dc",
 "text": "#402d32",
 "muted": "#7b656b",
-"primary": "#bc4c75",
+"primary": "#b1426b",
 "on_primary": "#ffffff",
 "accent": "#3c9ea3",
 "on_accent": "#111111"
@@ -1465,7 +1465,7 @@
 "border": "#eac8d1",
 "text": "#39262c",
 "muted": "#755f65",
-"primary": "#b4446e",
+"primary": "#a73f66",
 "on_primary": "#ffffff",
 "accent": "#33969b",
 "on_accent": "#111111"
@@ -1480,8 +1480,8 @@
 "soft": "#351f26",
 "border": "#3e3235",
 "text": "#f8eff1",
-"muted": "#8a7a7e",
-"primary": "#c8577f",
+"muted": "#988a8e",
+"primary": "#d07092",
 "on_primary": "#111111",
 "accent": "#006e73",
 "on_accent": "#ffffff"
@@ -1497,7 +1497,7 @@
 "border": "#d0dfea",
 "text": "#253541",
 "muted": "#5c6e7c",
-"primary": "#5d7587",
+"primary": "#576e7f",
 "on_primary": "#ffffff",
 "accent": "#d97464",
 "on_accent": "#111111"
@@ -1513,7 +1513,7 @@
 "border": "#bcd7eb",
 "text": "#1f2f3a",
 "muted": "#556774",
-"primary": "#576f81",
+"primary": "#516878",
 "on_primary": "#ffffff",
 "accent": "#d26e5e",
 "on_accent": "#111111"
@@ -1528,8 +1528,8 @@
 "soft": "#1f282e",
 "border": "#2d373e",
 "text": "#ecf3f8",
-"muted": "#74818a",
-"primary": "#688193",
+"muted": "#869199",
+"primary": "#7c92a2",
 "on_primary": "#111111",
 "accent": "#a54538",
 "on_accent": "#ffffff"
@@ -1545,7 +1545,7 @@
 "border": "#e3dccc",
 "text": "#3a3221",
 "muted": "#746b58",
-"primary": "#9c6a00",
+"primary": "#906200",
 "on_primary": "#ffffff",
 "accent": "#d77755",
 "on_accent": "#111111"
@@ -1561,7 +1561,7 @@
 "border": "#dfd1b5",
 "text": "#332c1b",
 "muted": "#6e6553",
-"primary": "#946200",
+"primary": "#8a5b00",
 "on_primary": "#ffffff",
 "accent": "#cf6f4d",
 "on_accent": "#111111"
@@ -1576,8 +1576,8 @@
 "soft": "#2f2512",
 "border": "#3a352b",
 "text": "#f5f1ea",
-"muted": "#837d70",
-"primary": "#a77400",
+"muted": "#948e82",
+"primary": "#bd8400",
 "on_primary": "#111111",
 "accent": "#a24725",
 "on_accent": "#ffffff"
@@ -1593,7 +1593,7 @@
 "border": "#cee0e7",
 "text": "#22363e",
 "muted": "#5a7079",
-"primary": "#007da4",
+"primary": "#007498",
 "on_primary": "#ffffff",
 "accent": "#05a388",
 "on_accent": "#111111"
@@ -1609,7 +1609,7 @@
 "border": "#b8d9e7",
 "text": "#1b3038",
 "muted": "#546a73",
-"primary": "#00769c",
+"primary": "#006d90",
 "on_primary": "#ffffff",
 "accent": "#009d82",
 "on_accent": "#111111"
@@ -1624,8 +1624,8 @@
 "soft": "#112a33",
 "border": "#2c383c",
 "text": "#ebf3f7",
-"muted": "#718086",
-"primary": "#0088af",
+"muted": "#839197",
+"primary": "#009bc7",
 "on_primary": "#111111",
 "accent": "#007158",
 "on_accent": "#ffffff"
@@ -1641,7 +1641,7 @@
 "border": "#ead8d2",
 "text": "#402e27",
 "muted": "#7c665f",
-"primary": "#bc5243",
+"primary": "#ad4b3e",
 "on_primary": "#ffffff",
 "accent": "#749a6b",
 "on_accent": "#111111"
@@ -1657,7 +1657,7 @@
 "border": "#ebcabf",
 "text": "#3a2821",
 "muted": "#745f58",
-"primary": "#b34a3c",
+"primary": "#a74538",
 "on_primary": "#ffffff",
 "accent": "#6c9264",
 "on_accent": "#111111"
@@ -1672,8 +1672,8 @@
 "soft": "#36201c",
 "border": "#3e322e",
 "text": "#f8f0ed",
-"muted": "#8a7b76",
-"primary": "#c95e4e",
+"muted": "#988b87",
+"primary": "#d17567",
 "on_primary": "#111111",
 "accent": "#476c3f",
 "on_accent": "#ffffff"
@@ -1689,7 +1689,7 @@
 "border": "#dbdece",
 "text": "#323523",
 "muted": "#6b6e5a",
-"primary": "#637a34",
+"primary": "#5d7331",
 "on_primary": "#ffffff",
 "accent": "#b37fae",
 "on_accent": "#111111"
@@ -1705,7 +1705,7 @@
 "border": "#d1d6b9",
 "text": "#2c2e1d",
 "muted": "#656855",
-"primary": "#5d742e",
+"primary": "#566b2b",
 "on_primary": "#ffffff",
 "accent": "#ad79a8",
 "on_accent": "#111111"
@@ -1720,8 +1720,8 @@
 "soft": "#222916",
 "border": "#35372c",
 "text": "#f1f3eb",
-"muted": "#7d7f72",
-"primary": "#6e8640",
+"muted": "#8e9084",
+"primary": "#7d9849",
 "on_primary": "#111111",
 "accent": "#81517d",
 "on_accent": "#ffffff"
@@ -1737,7 +1737,7 @@
 "border": "#e1d9e8",
 "text": "#382f3e",
 "muted": "#716779",
-"primary": "#945dab",
+"primary": "#8b54a2",
 "on_primary": "#ffffff",
 "accent": "#49a08a",
 "on_accent": "#111111"
@@ -1753,7 +1753,7 @@
 "border": "#dbcce7",
 "text": "#312838",
 "muted": "#6b6273",
-"primary": "#8c56a3",
+"primary": "#835098",
 "on_primary": "#ffffff",
 "accent": "#419883",
 "on_accent": "#111111"
@@ -1768,8 +1768,8 @@
 "soft": "#2d2132",
 "border": "#38333c",
 "text": "#f4f0f7",
-"muted": "#827c88",
-"primary": "#9f68b7",
+"muted": "#918c97",
+"primary": "#ab7bc0",
 "on_primary": "#111111",
 "accent": "#066f5c",
 "on_accent": "#ffffff"
@@ -1785,7 +1785,7 @@
 "border": "#ebd7d4",
 "text": "#412d2a",
 "muted": "#7c6662",
-"primary": "#7e6f6c",
+"primary": "#766865",
 "on_primary": "#ffffff",
 "accent": "#eb6553",
 "on_accent": "#111111"
@@ -1801,7 +1801,7 @@
 "border": "#eccac3",
 "text": "#3a2724",
 "muted": "#76605c",
-"primary": "#776865",
+"primary": "#6f615e",
 "on_primary": "#ffffff",
 "accent": "#e45e4d",
 "on_accent": "#111111"
@@ -1816,8 +1816,8 @@
 "soft": "#2a2524",
 "border": "#3e3230",
 "text": "#f8efee",
-"muted": "#8a7b78",
-"primary": "#8a7b78",
+"muted": "#998c89",
+"primary": "#998c89",
 "on_primary": "#111111",
 "accent": "#b53223",
 "on_accent": "#ffffff"
@@ -1833,7 +1833,7 @@
 "border": "#cde0e5",
 "text": "#20373c",
 "muted": "#576f75",
-"primary": "#3b7c8b",
+"primary": "#377381",
 "on_primary": "#ffffff",
 "accent": "#6b9d75",
 "on_accent": "#111111"
@@ -1848,8 +1848,8 @@
 "soft": "#d3e9ef",
 "border": "#b6dae3",
 "text": "#1a3036",
-"muted": "#536b71",
-"primary": "#357685",
+"muted": "#51696f",
+"primary": "#316d7b",
 "on_primary": "#ffffff",
 "accent": "#64966e",
 "on_accent": "#111111"
@@ -1864,8 +1864,8 @@
 "soft": "#152a2f",
 "border": "#2b383b",
 "text": "#ebf4f6",
-"muted": "#708185",
-"primary": "#468796",
+"muted": "#829296",
+"primary": "#4f99a9",
 "on_primary": "#111111",
 "accent": "#3b6c46",
 "on_accent": "#ffffff"
@@ -1881,7 +1881,7 @@
 "border": "#e9d9cf",
 "text": "#3f2f24",
 "muted": "#7a685c",
-"primary": "#b3592d",
+"primary": "#a6532a",
 "on_primary": "#ffffff",
 "accent": "#9d85c8",
 "on_accent": "#111111"
@@ -1897,7 +1897,7 @@
 "border": "#e8ccba",
 "text": "#38291e",
 "muted": "#746256",
-"primary": "#ac5326",
+"primary": "#a04d23",
 "on_primary": "#ffffff",
 "accent": "#957ec0",
 "on_accent": "#111111"
@@ -1912,8 +1912,8 @@
 "soft": "#352118",
 "border": "#3d332d",
 "text": "#f7f0ec",
-"muted": "#897c74",
-"primary": "#c06539",
+"muted": "#978c84",
+"primary": "#cc7a52",
 "on_primary": "#111111",
 "accent": "#6e5695",
 "on_accent": "#ffffff"
@@ -1929,7 +1929,7 @@
 "border": "#d3e1d5",
 "text": "#28372b",
 "muted": "#607163",
-"primary": "#2f8353",
+"primary": "#2b784c",
 "on_primary": "#ffffff",
 "accent": "#d5766f",
 "on_accent": "#111111"
@@ -1945,7 +1945,7 @@
 "border": "#c1dac5",
 "text": "#223125",
 "muted": "#5a6b5d",
-"primary": "#287d4d",
+"primary": "#257246",
 "on_primary": "#ffffff",
 "accent": "#ce7069",
 "on_accent": "#111111"
@@ -1960,8 +1960,8 @@
 "soft": "#182c1f",
 "border": "#2f3831",
 "text": "#edf4ee",
-"muted": "#758177",
-"primary": "#3b8d5d",
+"muted": "#88938a",
+"primary": "#43a16a",
 "on_primary": "#111111",
 "accent": "#9f4642",
 "on_accent": "#ffffff"
@@ -1977,7 +1977,7 @@
 "border": "#d1deea",
 "text": "#263541",
 "muted": "#5e6e7c",
-"primary": "#2b76bb",
+"primary": "#286eae",
 "on_primary": "#ffffff",
 "accent": "#cd7e35",
 "on_accent": "#111111"
@@ -1993,7 +1993,7 @@
 "border": "#bed6ec",
 "text": "#202e3b",
 "muted": "#586876",
-"primary": "#2470b5",
+"primary": "#2168a7",
 "on_primary": "#ffffff",
 "accent": "#c6782e",
 "on_accent": "#111111"
@@ -2008,8 +2008,8 @@
 "soft": "#192837",
 "border": "#2e373e",
 "text": "#ecf3f8",
-"muted": "#747f89",
-"primary": "#3781c7",
+"muted": "#879099",
+"primary": "#5393d0",
 "on_primary": "#111111",
 "accent": "#984e00",
 "on_accent": "#ffffff"
@@ -2025,7 +2025,7 @@
 "border": "#e5d7e3",
 "text": "#3c2d3a",
 "muted": "#766674",
-"primary": "#9b5e96",
+"primary": "#8e568a",
 "on_primary": "#ffffff",
 "accent": "#369cb8",
 "on_accent": "#111111"
@@ -2041,7 +2041,7 @@
 "border": "#e2cadf",
 "text": "#352734",
 "muted": "#70606e",
-"primary": "#93578e",
+"primary": "#875083",
 "on_primary": "#ffffff",
 "accent": "#2e95b1",
 "on_accent": "#111111"
@@ -2056,8 +2056,8 @@
 "soft": "#30202f",
 "border": "#3b323a",
 "text": "#f6eff5",
-"muted": "#867b84",
-"primary": "#a668a1",
+"muted": "#958b93",
+"primary": "#b27dae",
 "on_primary": "#111111",
 "accent": "#006b86",
 "on_accent": "#ffffff"
@@ -2073,7 +2073,7 @@
 "border": "#e7dace",
 "text": "#3e3023",
 "muted": "#78695a",
-"primary": "#996937",
+"primary": "#8d6133",
 "on_primary": "#ffffff",
 "accent": "#529bb1",
 "on_accent": "#111111"
@@ -2089,7 +2089,7 @@
 "border": "#e6ceb8",
 "text": "#382b1e",
 "muted": "#736354",
-"primary": "#926331",
+"primary": "#865b2d",
 "on_primary": "#ffffff",
 "accent": "#4a93a9",
 "on_accent": "#111111"
@@ -2104,8 +2104,8 @@
 "soft": "#322314",
 "border": "#3c342c",
 "text": "#f7f1eb",
-"muted": "#877d73",
-"primary": "#a57543",
+"muted": "#968d84",
+"primary": "#b8844f",
 "on_primary": "#111111",
 "accent": "#1b6b80",
 "on_accent": "#ffffff"
@@ -2121,7 +2121,7 @@
 "border": "#cde1de",
 "text": "#213835",
 "muted": "#57706d",
-"primary": "#008175",
+"primary": "#00796e",
 "on_primary": "#ffffff",
 "accent": "#c778ae",
 "on_accent": "#111111"
@@ -2137,7 +2137,7 @@
 "border": "#b6dcd6",
 "text": "#1a322e",
 "muted": "#536c68",
-"primary": "#007b6f",
+"primary": "#007368",
 "on_primary": "#ffffff",
 "accent": "#bf71a6",
 "on_accent": "#111111"
@@ -2152,8 +2152,8 @@
 "soft": "#102c29",
 "border": "#2b3936",
 "text": "#ebf4f3",
-"muted": "#71817f",
-"primary": "#008f82",
+"muted": "#849391",
+"primary": "#00a193",
 "on_primary": "#111111",
 "accent": "#93497d",
 "on_accent": "#ffffff"
@@ -2169,7 +2169,7 @@
 "border": "#ded9e9",
 "text": "#352f40",
 "muted": "#6e687b",
-"primary": "#7b6b98",
+"primary": "#72638e",
 "on_primary": "#ffffff",
 "accent": "#bf8350",
 "on_accent": "#111111"
@@ -2185,7 +2185,7 @@
 "border": "#d6cdea",
 "text": "#302a3b",
 "muted": "#686275",
-"primary": "#756592",
+"primary": "#6c5d87",
 "on_primary": "#ffffff",
 "accent": "#b77b49",
 "on_accent": "#111111"
@@ -2200,8 +2200,8 @@
 "soft": "#282332",
 "border": "#37333d",
 "text": "#f3f0f8",
-"muted": "#807c89",
-"primary": "#8677a4",
+"muted": "#908c98",
+"primary": "#9487af",
 "on_primary": "#111111",
 "accent": "#8e5520",
 "on_accent": "#ffffff"
@@ -2217,7 +2217,7 @@
 "border": "#ebd7d4",
 "text": "#412d2a",
 "muted": "#7c6662",
-"primary": "#b25651",
+"primary": "#a74f4a",
 "on_primary": "#ffffff",
 "accent": "#6493c4",
 "on_accent": "#111111"
@@ -2233,7 +2233,7 @@
 "border": "#eccac3",
 "text": "#3a2724",
 "muted": "#76605c",
-"primary": "#ab504b",
+"primary": "#9e4a45",
 "on_primary": "#ffffff",
 "accent": "#5c8cbc",
 "on_accent": "#111111"
@@ -2248,8 +2248,8 @@
 "soft": "#36201e",
 "border": "#3e3230",
 "text": "#f8efee",
-"muted": "#8a7b78",
-"primary": "#bf625c",
+"muted": "#988b88",
+"primary": "#c87973",
 "on_primary": "#111111",
 "accent": "#376593",
 "on_accent": "#ffffff"
@@ -2265,7 +2265,7 @@
 "border": "#e1ddcc",
 "text": "#383321",
 "muted": "#716c58",
-"primary": "#827338",
+"primary": "#786a34",
 "on_primary": "#ffffff",
 "accent": "#878cc9",
 "on_accent": "#111111"
@@ -2281,7 +2281,7 @@
 "border": "#dbd3b6",
 "text": "#312d1b",
 "muted": "#6b6653",
-"primary": "#7a6b31",
+"primary": "#71632d",
 "on_primary": "#ffffff",
 "accent": "#8186c2",
 "on_accent": "#111111"
@@ -2296,8 +2296,8 @@
 "soft": "#2b2614",
 "border": "#38352b",
 "text": "#f4f2ea",
-"muted": "#827f72",
-"primary": "#8c7d43",
+"muted": "#918e82",
+"primary": "#9f8e4c",
 "on_primary": "#111111",
 "accent": "#595d96",
 "on_accent": "#ffffff"
@@ -2313,7 +2313,7 @@
 "border": "#cce1e2",
 "text": "#1e3638",
 "muted": "#587173",
-"primary": "#008464",
+"primary": "#007a5c",
 "on_primary": "#ffffff",
 "accent": "#9584e5",
 "on_accent": "#111111"
@@ -2328,8 +2328,8 @@
 "soft": "#d2ebe1",
 "border": "#b5dbdd",
 "text": "#1b3234",
-"muted": "#526c6d",
-"primary": "#007d5d",
+"muted": "#506a6b",
+"primary": "#007355",
 "on_primary": "#ffffff",
 "accent": "#8f7ede",
 "on_accent": "#111111"
@@ -2344,8 +2344,8 @@
 "soft": "#132c24",
 "border": "#2b3839",
 "text": "#ebf4f4",
-"muted": "#708182",
-"primary": "#008f6e",
+"muted": "#839394",
+"primary": "#00a37e",
 "on_primary": "#111111",
 "accent": "#6754af",
 "on_accent": "#ffffff"
@@ -2361,7 +2361,7 @@
 "border": "#d4ddeb",
 "text": "#2a3342",
 "muted": "#626c7e",
-"primary": "#6c737f",
+"primary": "#646b76",
 "on_primary": "#ffffff",
 "accent": "#7f92b0",
 "on_accent": "#111111"
@@ -2377,7 +2377,7 @@
 "border": "#c4d4ee",
 "text": "#242d3c",
 "muted": "#5c6778",
-"primary": "#656c78",
+"primary": "#5e6570",
 "on_primary": "#ffffff",
 "accent": "#788aa8",
 "on_accent": "#111111"
@@ -2392,8 +2392,8 @@
 "soft": "#24272a",
 "border": "#30363f",
 "text": "#eef2f9",
-"muted": "#767e8a",
-"primary": "#767e8a",
+"muted": "#888f99",
+"primary": "#888f99",
 "on_primary": "#111111",
 "accent": "#51637f",
 "on_accent": "#ffffff"
@@ -2409,7 +2409,7 @@
 "border": "#e6dacd",
 "text": "#3d3022",
 "muted": "#776959",
-"primary": "#127d9d",
+"primary": "#117492",
 "on_primary": "#ffffff",
 "accent": "#c18452",
 "on_accent": "#111111"
@@ -2425,7 +2425,7 @@
 "border": "#e4cfb7",
 "text": "#362a1c",
 "muted": "#726354",
-"primary": "#007696",
+"primary": "#006e8c",
 "on_primary": "#ffffff",
 "accent": "#b97d4a",
 "on_accent": "#111111"
@@ -2440,8 +2440,8 @@
 "soft": "#112a33",
 "border": "#3c342b",
 "text": "#f6f1eb",
-"muted": "#877d72",
-"primary": "#2488a8",
+"muted": "#978e84",
+"primary": "#299abe",
 "on_primary": "#111111",
 "accent": "#8e5520",
 "on_accent": "#ffffff"

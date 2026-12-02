@@ -347,3 +347,23 @@ func TestDrawMockup_Registered(t *testing.T) {
 		t.Fatal("draw_mockup must be in the shared tool registry")
 	}
 }
+
+func TestDrawMockup_DirectionPassedThrough(t *testing.T) {
+	root := mockupProject(t, true, "")
+	model := &stubMockupModel{wholeReply: sampleMockupPage}
+	if res := runDrawMockup(t, root, model, map[string]any{"direction": "cosy and warm"}); res.IsError {
+		t.Fatalf("draw failed: %s", res.Output)
+	}
+	if !strings.Contains(model.lastUser, "cosy and warm") {
+		t.Errorf("the request must carry the direction, got %.200q", model.lastUser)
+	}
+}
+
+func TestDrawMockup_ValidationDirectionTooLong(t *testing.T) {
+	if err := (&drawMockupHandler{}).Validate(map[string]any{"direction": strings.Repeat("x", 301)}); err == nil {
+		t.Fatal("an over-long direction must be refused")
+	}
+	if err := (&drawMockupHandler{}).Validate(map[string]any{"direction": strings.Repeat("x", 300)}); err != nil {
+		t.Fatalf("a 300-character direction must be accepted: %v", err)
+	}
+}

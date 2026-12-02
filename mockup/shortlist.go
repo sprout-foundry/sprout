@@ -14,6 +14,9 @@ import (
 // ShortlistSize is how many base palettes a draw offers the model.
 const ShortlistSize = 6
 
+// KitShortlistSize is how many kits a new design is offered.
+const KitShortlistSize = 4
+
 // namedColours maps a person's word to the palette family it names. A
 // named colour always wins over avoidance and mood matching.
 var namedColours = map[string]string{
@@ -126,4 +129,28 @@ func avoidedFamilies(avoid []kit.Choice, fresh bool, current string, named []str
 		}
 	}
 	return fams
+}
+
+// recentOf is what the person's recent looks (and, for a fresh look, the
+// current design) chose for one part of the look: the kits, say, so a new
+// design is offered others.
+func recentOf(avoid []kit.Choice, fresh bool, current string, part func(kit.Choice) string) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range avoid {
+		if v := part(c); v != "" {
+			out[v] = true
+		}
+	}
+	if fresh && current != "" {
+		if v := part(kit.ChoiceOf(current)); v != "" {
+			out[v] = true
+		}
+	}
+	return out
+}
+
+// briefTokens are the words of a short phrase, such as the look the person
+// asked for.
+func briefTokens(phrase string) []string {
+	return wordRe.FindAllString(strings.ToLower(phrase), -1)
 }

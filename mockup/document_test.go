@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sprout-foundry/sprout/mockup/kit"
 )
 
 func TestApplyEdits(t *testing.T) {
@@ -103,7 +105,7 @@ func TestChangeNote(t *testing.T) {
 }
 
 func TestMockupChartersAreEmbedded(t *testing.T) {
-	if c := charter(nil); !strings.Contains(c, "data-screen") || !strings.Contains(c, "data-go") || strings.HasPrefix(c, "charter-version:") {
+	if c := charter(kit.Offer{}); !strings.Contains(c, "data-screen") || !strings.Contains(c, "data-go") || strings.HasPrefix(c, "charter-version:") {
 		t.Errorf("mockup charter = %.80q", c)
 	}
 	if c := editCharter(); !strings.Contains(c, "<<<FIND") || strings.HasPrefix(c, "charter-version:") {

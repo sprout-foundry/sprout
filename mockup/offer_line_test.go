@@ -47,7 +47,7 @@ func TestDraw_OfferedCharterNamesOnlyOfferedKitsByKind(t *testing.T) {
 	}
 	for _, kit := range []string{"clean", "soft", "editorial", "bold", "minimal", "studio", "craft", "playful", "luxe", "organic", "retro", "sport", "night", "academic"} {
 		if !offered[kit] {
-			if regexp.MustCompile(`\b`+kit+`\b`).MatchString(line) {
+			if regexp.MustCompile(`\b` + kit + `\b`).MatchString(line) {
 				t.Errorf("offered line names kit %q which is not on offer:\n%s", kit, line)
 			}
 		}

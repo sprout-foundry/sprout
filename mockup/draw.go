@@ -88,8 +88,11 @@ type Request struct {
 	// with Saved set and Fresh unset keeps Saved's own choice, so an update
 	// keeps its design; only Fresh picks anew.
 	Keep *kit.Choice
-	// Direction is the look the person asked for, in their words; the kits
-	// a new design is offered lead with ones that match it.
+	// Direction is the look the person asked for, in their words. It leads
+	// the kits of a new design towards their ask and, when the brief is
+	// silent, steers the draw toward that look. A draw in the person's own
+	// look (product, project or brand) is offered no looks and keeps a
+	// full catalogue, so the direction is unused there.
 	Direction string
 	// Seed makes the palette shortlist reproducible (tests, replays);
 	// zero draws one at random.
@@ -251,9 +254,8 @@ type draw struct {
 	// shortlist is the palette shortlist offered in the charter (nil when
 	// the current design is kept exactly).
 	shortlist []kit.Palette
-	// kits and looks are what a new design is offered (nil when the
-	// current design is kept).
-	kits  []string
+	// looks are what a new design is offered (nil when the current
+	// design is kept).
 	looks []kit.LookOption
 	// named is the colour families the person named in their words.
 	named  []string
@@ -447,7 +449,7 @@ func lookLine(l kit.LookOption) string {
 // product's, project's or brand's own look is not offered any: it keeps the
 // full catalogue to match that look.
 func (d *draw) offerLooks(req Request, tokens []string, current string) {
-	d.kits = kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
+	kits := kit.KitShortlist(tokens, briefTokens(req.Direction), recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Kit }), d.rng, KitShortlistSize)
 	recent := recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Composition })
 	for v := range recentOf(req.Avoid, req.Fresh, current, func(c kit.Choice) string { return c.Font }) {
 		recent[v] = true
@@ -455,5 +457,5 @@ func (d *draw) offerLooks(req Request, tokens []string, current string) {
 	for _, v := range d.recentSurfaces {
 		recent[v] = true
 	}
-	d.looks = kit.LookOptions(d.kits, recent, d.rng)
+	d.looks = kit.LookOptions(kits, recent, d.rng)
 }

@@ -240,11 +240,11 @@ func TestIsProbeInteractive_ForceInteractive_DoesNotOverrideHardGates(t *testing
 }
 
 // TestResolveBackend_NonInteractive_PersistedKeyring — a persisted "keyring"
-// choice in a non-interactive session is honoured when the bounded probe
-// answers (the earlier interactive run succeeded, so no unlock prompt is
-// expected); otherwise the run falls back to the file backend. The persisted
-// choice is never rewritten either way.
-func TestResolveBackend_NonInteractive_PersistedKeyring_HealthyProbe(t *testing.T) {
+// choice in a non-interactive session must not touch the keyring at all (the
+// exact locked-keyring unlock-prompt hang). The probe never starts and the
+// file backend is used; the persisted choice is left untouched for interactive
+// use.
+func TestResolveBackend_NonInteractive_PersistedKeyring(t *testing.T) {
 	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "")
 	t.Setenv("SPROUT_CREDENTIALS_TEST_ALLOW_AUTODETECT", "1")
 
@@ -254,43 +254,22 @@ func TestResolveBackend_NonInteractive_PersistedKeyring_HealthyProbe(t *testing.
 	require.NoError(t, SetStorageMode("keyring"))
 
 	stubProbeInteractive(t, false)
-	stubProbeTimeout(t, func() bool { return true }, time.Second)
 
-	ResetStorageBackend()
-
-	backend, err := GetStorageBackend()
-	require.NoError(t, err)
-	_, ok := backend.(*OSKeyringBackend)
-	assert.True(t, ok, "expected OSKeyringBackend after a healthy bounded probe, got %T", backend)
-
-	mode, err := GetStorageMode()
-	require.NoError(t, err)
-	assert.Equal(t, "keyring", mode, "persisted keyring choice must be left untouched")
-}
-
-// TestResolveBackend_NonInteractive_PersistedKeyring_ProbeTimeout — when the
-// bounded probe times out, the run falls back to the file backend and the
-// persisted "keyring" choice is left untouched for interactive use.
-func TestResolveBackend_NonInteractive_PersistedKeyring_ProbeTimeout(t *testing.T) {
-	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "")
-	t.Setenv("SPROUT_CREDENTIALS_TEST_ALLOW_AUTODETECT", "1")
-
-	tmpDir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG", tmpDir)
-
-	require.NoError(t, SetStorageMode("keyring"))
-
-	stubProbeInteractive(t, false)
-	stubProbeTimeout(t, func() bool {
-		select {} // never returns — simulates a locked keyring unlock prompt
-	}, 150*time.Millisecond)
+	probeStarted := false
+	origProbe := keyringProbe
+	keyringProbe = func() bool {
+		probeStarted = true
+		return true
+	}
+	t.Cleanup(func() { keyringProbe = origProbe })
 
 	ResetStorageBackend()
 
 	backend, err := GetStorageBackend()
 	require.NoError(t, err)
 	_, ok := backend.(*FileBackend)
-	assert.True(t, ok, "expected FileBackend after probe timeout, got %T", backend)
+	assert.True(t, ok, "expected FileBackend for non-interactive session, got %T", backend)
+	assert.False(t, probeStarted, "probe must never be started in a non-interactive session")
 
 	mode, err := GetStorageMode()
 	require.NoError(t, err)

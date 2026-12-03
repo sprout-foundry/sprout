@@ -126,6 +126,14 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 		}
 	}
 
+	// Providers still inline in the global layer reach their files before
+	// anything can save that layer (a save drops the inline list).
+	if globalPath != "" {
+		if err := migrateInlineCustomProvidersInDir(filepath.Dir(globalPath)); err != nil {
+			log.Printf("[config] warning: %v", err)
+		}
+	}
+
 	// 4. Load custom providers from individual files.
 	// Custom providers are never persisted to config.json (CustomProviders is set
 	// to nil before saving), so they must be loaded from the provider directory.

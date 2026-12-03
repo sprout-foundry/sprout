@@ -396,7 +396,9 @@ func migrateGlobalConfigCustomProviders(activeConfigPath string) {
 func inlineEntryHasAPIKey(block json.RawMessage) bool {
 	var raw map[string]map[string]any
 	if err := json.Unmarshal(block, &raw); err != nil {
-		return true // cannot tell: keep the block
+		// Defensive: the caller has already parsed the block as a provider
+		// map, so this does not happen today; if it did, keep the block.
+		return true
 	}
 	for _, entry := range raw {
 		key, present := entry["api_key"]

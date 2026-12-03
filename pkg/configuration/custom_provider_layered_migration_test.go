@@ -321,7 +321,6 @@ func TestInlineEntryHasAPIKey(t *testing.T) {
 	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": "sk-x"}}`)))
 	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": "  "}}`)))
 	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p"}}`)))
-	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`[1, 2]`)), "an unreadable block is kept")
 	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": 12345}}`)), "a non-string api_key is kept")
 	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": {"ref": "vault"}}}`)), "an object api_key is kept")
 	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": null}}`)))
@@ -347,4 +346,32 @@ func TestNonStringAPIKeyKeepsTheInlineBlock(t *testing.T) {
 	raw, err := os.ReadFile(cfgPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "12345", "a non-string api_key was discarded")
+}
+
+// With no isolated config file yet (a fresh project folder), Load still moves
+// the global config's inline providers, so a later delete sticks.
+func TestLoadMigratesTheGlobalConfigBeforeTheIsolatedOneExists(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	repoConfig := filepath.Join(home, "repo", ".sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG", repoConfig)
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	globalCfg := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+
+	_, err := Load()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(globalCfg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "custom_providers", "the global config was not migrated while the isolated one is missing")
+
+	require.NoError(t, DeleteCustomProvider("llm-bridge"))
+	again, err := Load()
+	require.NoError(t, err)
+	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a deleted provider came back")
 }

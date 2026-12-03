@@ -103,17 +103,46 @@ func getScopedProvidersDir() (string, error) {
 // provider" error when trying to switch to one (via LoadCustomProviders,
 // which would otherwise only see the SPROUT_CONFIG-resolved dir).
 func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
+	merged, globalDir, err := loadCustomProviderFiles()
+	if err != nil {
+		return nil, err
+	}
+
+	// A provider may also be defined inline in the global config.json
+	// (custom_providers). Sprout never writes that key itself — Save strips
+	// it — but a seeded or hand-written config carries it, and a run whose
+	// active config directory is elsewhere (an isolated project folder layer)
+	// has no other way to see the definition: the provider files live under
+	// the global dir, and the isolated config never holds the key. Lowest
+	// priority, so a provider file still wins on a name conflict.
+	if inline, inlineErr := loadInlineCustomProviders(globalDir); inlineErr != nil {
+		log.Printf("[config] warning: failed to read inline custom providers from %s: %v", globalDir, inlineErr)
+	} else {
+		for name, provider := range inline {
+			if _, exists := merged[name]; !exists {
+				merged[name] = provider
+			}
+		}
+	}
+
+	return merged, nil
+}
+
+// loadCustomProviderFiles loads the custom providers that have files: the
+// global home dir's, then the SPROUT_CONFIG-resolved dir's, which win on a
+// name conflict. It also answers the global config dir.
+func loadCustomProviderFiles() (map[string]CustomProviderConfig, string, error) {
 	// Read from both the global home dir and the SPROUT_CONFIG-resolved
 	// dir. Custom providers are always saved to the global dir; a file in
 	// the scoped dir is a deliberate project-scoped override and wins.
 	scopedDir, err := GetConfigDir()
 	if err != nil {
-		return nil, fmt.Errorf("get scoped config directory: %w", err)
+		return nil, "", fmt.Errorf("get scoped config directory: %w", err)
 	}
 	scopedProvidersDir := filepath.Join(scopedDir, ProvidersDirName)
 	globalDir, err := getDefaultConfigDir()
 	if err != nil {
-		return nil, fmt.Errorf("get default config directory: %w", err)
+		return nil, "", fmt.Errorf("get default config directory: %w", err)
 	}
 	globalProvidersDir := filepath.Join(globalDir, ProvidersDirName)
 
@@ -140,24 +169,7 @@ func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
 		merged[name] = provider
 	}
 
-	// A provider may also be defined inline in the global config.json
-	// (custom_providers). Sprout never writes that key itself — Save strips
-	// it — but a seeded or hand-written config carries it, and a run whose
-	// active config directory is elsewhere (an isolated project folder layer)
-	// has no other way to see the definition: the provider files live under
-	// the global dir, and the isolated config never holds the key. Lowest
-	// priority, so a provider file still wins on a name conflict.
-	if inline, inlineErr := loadInlineCustomProviders(globalDir); inlineErr != nil {
-		log.Printf("[config] warning: failed to read inline custom providers from %s: %v", globalDir, inlineErr)
-	} else {
-		for name, provider := range inline {
-			if _, exists := merged[name]; !exists {
-				merged[name] = provider
-			}
-		}
-	}
-
-	return merged, nil
+	return merged, globalDir, nil
 }
 
 // loadInlineCustomProviders reads the custom_providers block out of
@@ -251,15 +263,27 @@ func loadCustomProviderFile(path string) (CustomProviderConfig, error) {
 }
 
 func SaveCustomProvider(cfg CustomProviderConfig) error {
+	providersDir, err := GetGlobalProvidersDir()
+	if err != nil {
+		return fmt.Errorf("failed to get providers directory: %w", err)
+	}
+	return saveCustomProviderToDir(providersDir, cfg)
+}
+
+// saveCustomProviderToDir writes one provider's file into providersDir.
+func saveCustomProviderToDir(providersDir string, cfg CustomProviderConfig) error {
 	normalized, err := NormalizeCustomProviderConfig(cfg)
 	if err != nil {
 		return fmt.Errorf("normalize custom provider config: %w", err)
 	}
-
-	path, err := GetCustomProviderPath(normalized.Name)
+	fileName, err := CanonicalizeCustomProviderName(normalized.Name)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to normalize provider name: %w", err)
 	}
+	if err := os.MkdirAll(providersDir, 0700); err != nil {
+		return fmt.Errorf("failed to create providers directory: %w", err)
+	}
+	path := filepath.Join(providersDir, fileName+".json")
 
 	data, err := json.MarshalIndent(normalized, "", "  ")
 	if err != nil {

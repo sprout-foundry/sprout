@@ -8,14 +8,15 @@ package capture
 
 import (
 	"context"
+	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/proto"
-	mockupcapture "github.com/sprout-foundry/sprout/mockup/capture"
 	"github.com/sprout-foundry/sprout/pkg/webcontent"
 )
 
@@ -29,6 +30,11 @@ const (
 	phoneHeight      = 844
 	phoneDeviceScale = 3
 )
+
+// serializerJS is the embedded page-side serializer.
+//
+//go:embed serializer.js
+var serializerJS string
 
 // Viewports holds the two captured viewports.
 type viewport struct {
@@ -70,6 +76,15 @@ type Result struct {
 	Trimmed             bool   `json:"trimmed"`
 	ScreenshotPNGBase64 string `json:"screenshot_png_base64"`
 	DurationMs          int64  `json:"duration_ms"`
+}
+
+// serializerResult is the JSON the page-side serializer returns.
+type serializerResult struct {
+	HTML     string `json:"html"`
+	Trimmed  bool   `json:"trimmed"`
+	Title    string `json:"title"`
+	FinalURL string `json:"finalUrl"`
+	Error    string `json:"error"`
 }
 
 // Run captures the page at opts.URL and returns the result. The caller owns
@@ -167,24 +182,42 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 // serializePage runs the embedded serializer in the page. The level is lifted
 // by the serializer's built-in escalation loop (fonts dropped, then images
 // downscaled, then trimmed to the largest visible section).
-func serializePage(ctx context.Context, page *rod.Page, opts Options, vp viewport) (*mockupcapture.Result, error) {
-	script, err := mockupcapture.Script(mockupcapture.Options{
-		Selector:       opts.Selector,
-		MaxBytes:       opts.MaxBytes,
-		Level:          0,
-		ViewportWidth:  vp.W,
-		ViewportHeight: vp.H,
+func serializePage(ctx context.Context, page *rod.Page, opts Options, vp viewport) (*serializerResult, error) {
+	optsJSON, err := json.Marshal(map[string]any{
+		"selector":       opts.Selector,
+		"maxBytes":       opts.MaxBytes,
+		"level":          0,
+		"viewportWidth":  vp.W,
+		"viewportHeight": vp.H,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("marshal serializer options: %w", err)
 	}
+	script := strings.Replace(serializerJS, "__OPTS__", string(optsJSON), 1)
 
 	res, err := page.Eval(webcontent.EvalStatement(script))
 	if err != nil {
 		return nil, fmt.Errorf("run serializer: %w", err)
 	}
 	raw := res.Value.JSON("", "")
-	return mockupcapture.Parse(raw)
+	var parsed serializerResult
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		// res.Value.JSON for a string produces "..." (quoted). Unwrap it.
+		var inner string
+		if err2 := json.Unmarshal([]byte(raw), &inner); err2 != nil {
+			return nil, fmt.Errorf("parse serializer result: %w (raw: %.200s)", err, raw)
+		}
+		if err3 := json.Unmarshal([]byte(inner), &parsed); err3 != nil {
+			return nil, fmt.Errorf("parse serializer result: %w (raw: %.200s)", err3, raw)
+		}
+	}
+	if parsed.Error != "" {
+		return nil, fmt.Errorf("%s", parsed.Error)
+	}
+	if parsed.HTML == "" {
+		return nil, fmt.Errorf("serializer returned no html")
+	}
+	return &parsed, nil
 }
 
 func headerPairs(headers []string) []string {

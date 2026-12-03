@@ -59,6 +59,15 @@ func LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir 
 func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir, projectFolderDir string) (*Config, error) {
 	var result *Config
 
+	// Providers still inline in the global layer reach their files before
+	// the layer is read (a save drops the inline list).
+	if globalPath != "" {
+		if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
+			log.Printf("[config] warning: custom provider migration failed: %v", err)
+		}
+		migrateGlobalConfigCustomProviders(globalPath)
+	}
+
 	// 1. Load global config (base)
 	if globalPath != "" {
 		if data, err := os.ReadFile(globalPath); err == nil {
@@ -123,14 +132,6 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 			} else {
 				result = MergeConfig(result, &sessionCfg)
 			}
-		}
-	}
-
-	// Providers still inline in the global layer reach their files before
-	// anything can save that layer (a save drops the inline list).
-	if globalPath != "" {
-		if err := migrateInlineCustomProvidersInDir(filepath.Dir(globalPath)); err != nil {
-			log.Printf("[config] warning: %v", err)
 		}
 	}
 

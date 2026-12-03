@@ -337,17 +337,15 @@ func TestLoad_MigratesConfigFileAPIKeys(t *testing.T) {
 	data, err := os.ReadFile(configPath)
 	require.NoError(t, err)
 
-	var rawConfig map[string]interface{}
-	require.NoError(t, json.Unmarshal(data, &rawConfig))
+	assert.NotContains(t, string(data), "sk-test-old-key-12345", "api_key should be removed from config.json after Load()")
 
-	customProviders, ok := rawConfig["custom_providers"].(map[string]interface{})
-	require.True(t, ok)
-
-	myGateway, ok := customProviders["my-gateway"].(map[string]interface{})
-	require.True(t, ok)
-
-	_, hasAPIKey := myGateway["api_key"]
-	assert.False(t, hasAPIKey, "api_key should be removed from config.json after Load()")
+	// The provider itself moved to its file, without the key.
+	providersDir, err := GetGlobalProvidersDir()
+	require.NoError(t, err)
+	file, err := os.ReadFile(filepath.Join(providersDir, "my-gateway.json"))
+	require.NoError(t, err, "the inline provider did not reach its file")
+	assert.NotContains(t, string(file), "sk-test-old-key-12345", "the api_key reached the provider file")
+	assert.Contains(t, cfg.CustomProviders, "my-gateway")
 }
 
 func TestMigrateConfigFileAPIKeys_NonStringAPIKey(t *testing.T) {

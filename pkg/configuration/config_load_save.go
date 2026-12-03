@@ -20,15 +20,20 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("get config path for default: %w", err)
 	}
 
+	// The global config's inline providers move to their files even when the
+	// active config (an isolated project folder's) does not exist yet.
+	migrateGlobalConfigCustomProviders(configPath)
+
 	// If config doesn't exist, return new default config
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		return NewConfig(), nil
 	}
 
-	// Migrate any api_key values from config.json custom_providers to the credential store
-	// before the Config struct unmarshal (which would silently discard api_key fields).
-	if err := MigrateConfigFileAPIKeys(configPath); err != nil {
-		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	// Move the inline custom providers (their api_keys to the credential
+	// store first) before the Config struct unmarshal, which would silently
+	// discard api_key fields.
+	if err := MigrateConfigFileCustomProviders(configPath); err != nil {
+		log.Printf("[config] warning: custom provider migration failed: %v", err)
 	}
 
 	data, err := os.ReadFile(configPath)

@@ -48,6 +48,14 @@ var rootCmd = &cobra.Command{
   sprout agent "your intent"  run one task non-interactively and exit`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		loadServiceEnvForDaemon(os.Stderr)
+		// Mark non-interactive invocations before configuration is loaded.
+		// The credential store auto-detect probe (pkg/credentials) must never
+		// raise an OS unlock prompt when nobody can answer it; this env var is
+		// the one signal it can read. -y/--skip-prompt and --daemon both mean
+		// "no interactive session".
+		if agentSkipPrompt || daemonMode {
+			_ = os.Setenv("SPROUT_NON_INTERACTIVE", "1")
+		}
 		console.MakeStdioPollable()
 		routeGoLogForTerminal()
 		if noColorFlag {

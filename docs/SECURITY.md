@@ -254,7 +254,8 @@ mental models, easy to forget the wrapper on new handlers).
 | Path | Contents | Sensitivity |
 |---|---|---|
 | `~/.config/sprout/config.json` | Provider settings, preferences | Low |
-| `~/.config/sprout/api_keys.json` | API keys (encrypted at rest via OS keyring when available) | **High** |
+| `~/.config/sprout/api_keys.json` | API keys (encrypted at rest via OS keyring when available; otherwise encrypted JSON file) | **High** |
+| `~/.config/sprout/credentials/backend.mode` | Active storage backend (`keyring` or `file`) | Low |
 | `~/.local/state/sprout/service.env` | API keys and settings captured by `sprout service install` (0600); never copied into the launchd plist or systemd unit | **High** |
 | `~/.local/state/sprout/logs/` | Daemon logs, rotated (10MB, 5 backups) | Medium |
 | `~/Library/Logs/sprout/daemon.log` | macOS: launchd startup and crash output (0600) | Medium |

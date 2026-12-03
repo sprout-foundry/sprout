@@ -4,7 +4,7 @@
 
 ## API Keys
 
-API keys for services like DeepInfra, OpenAI, Ollama, etc., are stored securely in `~/.config/sprout/api_keys.json`. If a key is not found, `sprout` will prompt you to enter it. Set environment variables like `DEEPINFRA_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY` for convenience.
+API keys for services like DeepInfra, OpenAI, Ollama, etc., are stored securely in `~/.config/sprout/api_keys.json`, encrypted at rest. Storage goes to the OS keyring when it is available; if the keyring is unavailable, sprout falls back to the encrypted file store and persists that choice. In non-interactive sessions (no TTY, `-y`/`--daemon`, CI) the keyring is never touched — a locked-keyring unlock prompt could never be answered — and the file backend is used without overwriting the persisted choice. The backend can be forced with `SPROUT_CREDENTIAL_BACKEND=keyring` or `SPROUT_CREDENTIAL_BACKEND=file`. If a key is not found, `sprout` will prompt you to enter it. Set environment variables like `DEEPINFRA_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY` for convenience.
 
 For GLM Coding Plan support, set `ZAI_API_KEY` and select the provider/model:
 
@@ -27,6 +27,7 @@ sprout agent --provider zai --model GLM-4.6 "implement feature X"
 | `SPROUT_TRACE_DATASET_DIR=<dir>` | Enable dataset tracing | `SPROUT_TRACE_DATASET_DIR=traces` |
 | `SPROUT_CONFIG=<dir>` | Custom config directory | `SPROUT_CONFIG=/my/config` |
 | `CI=1` or `GITHUB_ACTIONS=1` | CI environment mode | `CI=1 sprout agent "task"` |
+| `SPROUT_CREDENTIAL_BACKEND=<mode>` | Force credential storage backend: `keyring` (OS keyring) or `file` (encrypted file). `file` is recommended for headless/automated runs — it never touches the OS keyring and cannot hang on a locked-keyring prompt | `SPROUT_CREDENTIAL_BACKEND=file sprout agent "task"` |
 | `GITHUB_PERSONAL_ACCESS_TOKEN` | GitHub token for MCP | Auto-starts a local `npx -y @modelcontextprotocol/server-github` server when present (see `pkg/agent/mcp.go`) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, etc. | API keys for providers | Set directly or in `api_keys.json` |
 
@@ -293,6 +294,10 @@ If the input is not clearly a command, it will be passed to the AI as normal. Th
 ```bash
 # Basic CI usage
 CI=1 sprout agent "Review changes and generate commit message"
+
+# Headless runs: force the file credential backend so startup never probes
+# the OS keyring (which can raise a locked-keyring prompt and hang):
+CI=1 SPROUT_CREDENTIAL_BACKEND=file sprout agent "Review changes and generate commit message"
 
 # With specific provider/model
 sprout agent --provider deepinfra --model "deepseek-ai/DeepSeek-V3.1-Terminus" "task"

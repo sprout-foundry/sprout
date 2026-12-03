@@ -3,7 +3,7 @@ package credentials
 import (
 	"encoding/json"
 	"fmt"
-
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,10 +236,23 @@ func resolveBackend() (Backend, error) {
 		return NewFileBackend(), nil
 	}
 
-	// Check persisted mode
+	// Check persisted mode. In a non-interactive session the OS keyring is
+	// never used, even with a persisted "keyring" choice: the probe (or the
+	// first keyring access) can raise a locked-keyring unlock prompt that
+	// nobody can answer. The persisted choice is left untouched so an
+	// interactive run still picks the keyring.
 	persistedMode, err := GetStorageMode()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get storage mode: %w", err)
+	}
+
+	if !probeInteractive() {
+		if persistedMode == "keyring" {
+			log.Printf("[credentials] Ignoring persisted keyring mode: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
+		} else {
+			log.Printf("[credentials] Keyring probe skipped: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
+		}
+		return NewFileBackend(), nil
 	}
 
 	if persistedMode == "keyring" {
@@ -252,9 +265,8 @@ func resolveBackend() (Backend, error) {
 	}
 
 	// Auto-detect: try to use keyring, fall back to file.
-
 	debugLogf("[credentials] Auto-detecting storage backend...")
-	if IsKeyringAvailable() {
+	if isKeyringAvailableBounded() {
 		debugLogf("[credentials] OS keyring available, using keyring backend")
 		if err := SetStorageMode("keyring"); err != nil {
 			debugLogf("[credentials] Warning: failed to persist keyring mode: %v", err)
@@ -262,7 +274,7 @@ func resolveBackend() (Backend, error) {
 		return NewOSKeyringBackend(), nil
 	}
 
-	debugLogf("[credentials] OS keyring not available, using file backend")
+	log.Printf("[credentials] OS keyring unavailable or probe timed out: using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
 	if err := SetStorageMode("file"); err != nil {
 		debugLogf("[credentials] Warning: failed to persist file mode: %v", err)
 	}

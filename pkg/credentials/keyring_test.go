@@ -155,6 +155,12 @@ func TestGetStorageBackend_AutoDetect(t *testing.T) {
 	// resolveBackend() in backend.go for the rationale.
 	t.Setenv("SPROUT_CREDENTIALS_TEST_ALLOW_AUTODETECT", "1")
 
+	// Treat the test context as interactive so the probe runs.  Tests run
+	// without a TTY, which would skip the probe entirely.
+	origInteractive := probeInteractive
+	probeInteractive = func() bool { return true }
+	defer func() { probeInteractive = origInteractive }()
+
 	backend, err := GetStorageBackend()
 	require.NoError(t, err)
 

@@ -10,6 +10,7 @@
  */
 
 import { Bug } from 'lucide-react';
+import { resolveCopy } from '../copy/resolve';
 import { useHost } from '../host/useHost';
 import { openPlatformPage } from '../services/homeView';
 import { collectBugReportEnvironment } from '../services/reportBug';
@@ -29,6 +30,9 @@ export function ReportBugButton({
   testId = 'report-bug-button',
 }: ReportBugButtonProps): JSX.Element {
   const host = useHost();
+  // The safety label comes from the host's copy pack (it cannot be hidden —
+  // only reworded); the shipped default is this button's own wording.
+  const label = resolveCopy('safety.linkLabel');
 
   const handleClick = () => {
     // The layered layout shows a host's outward pages inside the editor's Home
@@ -47,12 +51,12 @@ export function ReportBugButton({
       type="button"
       className={className}
       data-testid={testId}
-      title="Report a bug"
-      aria-label="Report a bug"
+      title={label}
+      aria-label={label}
       onClick={handleClick}
     >
       <Bug size={12} aria-hidden="true" />
-      {!iconOnly && <span className="report-bug-label">Report a bug</span>}
+      {!iconOnly && <span className="report-bug-label">{label}</span>}
     </button>
   );
 }

@@ -10,6 +10,7 @@ import type {
 } from '@sprout/events';
 import { getWebUIClientId } from '../../services/clientSession';
 import { notifyIfHidden } from '../../services/desktopNotify';
+import { resolveCopy } from '../../copy/resolve';
 import { LSPClientService } from '../../services/lspClientService';
 import { notificationBus } from '../../services/notificationBus';
 import { debugLog } from '../../utils/log';
@@ -181,7 +182,7 @@ export const handleRateLimited = (ctx: EventHandlerContext): void => {
     `${data.provider || 'Provider'} rate limit hit (attempt ${data.attempt ?? '?'}/${data.max_attempts ?? '?'}) — retrying in ~${retrySecs}s.`,
     Math.min(10000, retrySecs * 1000 + 2000),
   );
-  notifyIfHidden('Sprout', 'Rate limited — retrying');
+  notifyIfHidden(resolveCopy('agent.name'), 'Rate limited — retrying');
 };
 
 // Handle compact lifecycle events. Compaction rewrites the middle of the

@@ -1,6 +1,7 @@
 import type { PlatformNavItem } from '@sprout/ui';
 import type { ReactNode } from 'react';
 import type { BugReportEnvironment } from './reportBugURL';
+import type { CopyPack } from '../copy/defaults';
 
 /**
  * The host account, when one exists. Absent (or `null`) means the host has
@@ -529,6 +530,15 @@ export interface SproutHost {
    * means Sprout's own name (see `productName()`).
    */
   branding?: HostBranding;
+
+  /**
+   * Host-provided wording for the copy keys (SP-160b). A host that embeds
+   * Sprout under its own brand supplies its own wording here; Sprout renders
+   * each key through `resolveCopy` and falls back to the built-in default
+   * for keys it does not carry. The abuse-report surface's presence is never
+   * overridable — only its wording and link are.
+   */
+  copy?: CopyPack;
 
   /** A generic usage summary and out-of-usage behavior. */
   entitlements?: HostEntitlements;

@@ -248,10 +248,19 @@ func resolveBackend() (Backend, error) {
 
 	if !probeInteractive() {
 		if persistedMode == "keyring" {
-			log.Printf("[credentials] Ignoring persisted keyring mode: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
-		} else {
-			log.Printf("[credentials] Keyring probe skipped: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
+			// A persisted keyring choice means an earlier interactive run
+			// already succeeded: the keyring should be unlocked and
+			// answering without an unlock prompt. Attempt the bounded probe
+			// and use the keyring if it answers; on timeout/unavailable,
+			// fall back to the file backend with a visible hint.
+			if isKeyringAvailableBounded() {
+				debugLogf("[credentials] Using persisted keyring backend (non-interactive session)")
+				return NewOSKeyringBackend(), nil
+			}
+			log.Printf("[credentials] Ignoring persisted keyring mode: keyring did not answer in a bounded probe. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
+			return NewFileBackend(), nil
 		}
+		log.Printf("[credentials] Keyring probe skipped: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
 		return NewFileBackend(), nil
 	}
 

@@ -235,3 +235,32 @@ func TestLoadRemovesAnEarlierMigratedCopyInIsolatedMode(t *testing.T) {
 	_, err = os.Stat(scoped)
 	assert.True(t, os.IsNotExist(err), "the earlier migrated copy survived the plain Load path")
 }
+
+// In isolated-config mode the person's global config.json is migrated too, so
+// a provider deleted from an isolated session does not come back from the
+// global file's inline block.
+func TestIsolatedModeMigratesTheGlobalConfigSoADeleteSticks(t *testing.T) {
+	home, repoConfig := isolatedProviderFixture(t)
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	globalCfg := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
+  "theme": "dark",
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+
+	_, err := Load()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(globalCfg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "custom_providers", "the global config's inline block was not moved")
+	assert.Contains(t, string(raw), `"theme"`)
+
+	require.NoError(t, DeleteCustomProvider("llm-bridge"))
+	again, err := Load()
+	require.NoError(t, err)
+	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a provider deleted in isolated mode came back")
+	mgr, err := NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	assert.NotContains(t, mgr.GetConfig().CustomProviders, "llm-bridge", "the layered manager read the deleted provider back")
+}

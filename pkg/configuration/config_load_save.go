@@ -33,6 +33,7 @@ func Load() (*Config, error) {
 	if err := MigrateConfigFileCustomProviders(configPath); err != nil {
 		log.Printf("[config] warning: custom provider migration failed: %v", err)
 	}
+	migrateGlobalConfigCustomProviders(configPath)
 
 	data, err := os.ReadFile(configPath)
 	if err != nil {

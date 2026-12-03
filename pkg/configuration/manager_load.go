@@ -65,6 +65,7 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 		if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
 			log.Printf("[config] warning: custom provider migration failed: %v", err)
 		}
+		migrateGlobalConfigCustomProviders(globalPath)
 	}
 
 	// 1. Load global config (base)

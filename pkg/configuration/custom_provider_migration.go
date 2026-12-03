@@ -350,7 +350,10 @@ func removeMigratedScopedCopies(dir, globalProvidersDir string, inline map[strin
 }
 
 // sameDir reports whether two paths name the same directory.
-func sameDir(a, b string) bool {
+func sameDir(a, b string) bool { return samePath(a, b) }
+
+// samePath reports whether two paths name the same file or directory.
+func samePath(a, b string) bool {
 	if ra, err := filepath.EvalSymlinks(a); err == nil {
 		a = ra
 	}
@@ -358,6 +361,24 @@ func sameDir(a, b string) bool {
 		b = rb
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// migrateGlobalConfigCustomProviders also moves the inline providers of the
+// global config.json when the active config is another file (isolated-config
+// mode). The inline fallback reads the global file, so a provider left inline
+// there could never be deleted: it would be read back on the next load.
+func migrateGlobalConfigCustomProviders(activeConfigPath string) {
+	dir, err := getDefaultConfigDir()
+	if err != nil {
+		return
+	}
+	globalPath := filepath.Join(dir, ConfigFileName)
+	if samePath(globalPath, activeConfigPath) {
+		return
+	}
+	if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
+		log.Printf("[config] warning: custom provider migration failed for %s: %v", globalPath, err)
+	}
 }
 
 // validCustomProviderFile reports whether providersDir holds a provider file

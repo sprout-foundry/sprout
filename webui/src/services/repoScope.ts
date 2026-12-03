@@ -39,6 +39,14 @@ export function setHostProjectScope(project: string, beforeChange?: () => void):
   scope = next;
 }
 
+/** Clears the host scope when the project unmounts, unless another
+ * project's mount has already replaced it. */
+export function releaseHostProjectScope(project: string, beforeChange?: () => void): void {
+  if (urlScope || !project.trim() || scope !== normalize(project)) return;
+  beforeChange?.();
+  scope = '';
+}
+
 /** The normalized repo this page was opened for ("host/owner/name"), or ''. */
 export function repoScope(): string {
   return scope;

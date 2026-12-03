@@ -1,5 +1,5 @@
 import type { ChatProps } from '@sprout/ui';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { THEME_VARIABLE_KEYS } from '../themes/themePacks';
@@ -8,7 +8,7 @@ import type { SproutHost } from '../host';
 import { backendURLs } from '../host/agentBackend';
 import { SproutProviders } from '../providers';
 import { flush as flushLayout } from '../services/layoutPersistence';
-import { setHostProjectScope } from '../services/repoScope';
+import { releaseHostProjectScope, setHostProjectScope } from '../services/repoScope';
 import { applyHostThemeOverrides, clearHostThemeOverrides, resolveHostThemeOverrides } from '../themes/hostTheme';
 import type { AppState } from '../types/app';
 import { resolveSpace } from '../spaces/registry';
@@ -322,9 +322,15 @@ export function SproutSpaces({
   className,
   children,
 }: SproutSpacesProps): JSX.Element {
-  // Saved tabs, layout and chats belong to this project: a hosted project
-  // (no local folder) scopes them before anything below reads them.
-  if (!project.root) setHostProjectScope(project.repoUrl || project.id, flushLayout);
+  // Saved tabs, layout and chats belong to this project when a host embeds the
+  // spaces for one; the app itself (ambient) and local folders keep the
+  // unscoped keys its root already read. Set before anything below reads them.
+  const storageScope = providers !== 'ambient' && !project.root ? project.repoUrl || project.id : '';
+  setHostProjectScope(storageScope, flushLayout);
+  useLayoutEffect(() => {
+    setHostProjectScope(storageScope, flushLayout);
+    return () => releaseHostProjectScope(storageScope, flushLayout);
+  }, [storageScope]);
   const ctx: SpaceContext = useMemo(() => ({ hasMockup: !!hasMockup }), [hasMockup]);
   const resolved = useMemo(() => resolveSpace(space, ctx), [space, ctx]);
 

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __setRepoScopeForTests, repoScope, repoScopedKey, setHostProjectScope } from './repoScope';
+import {
+  __setRepoScopeForTests,
+  releaseHostProjectScope,
+  repoScope,
+  repoScopedKey,
+  setHostProjectScope,
+} from './repoScope';
 
 afterEach(() => __setRepoScopeForTests(null));
 
@@ -23,5 +29,17 @@ describe('setHostProjectScope', () => {
     setHostProjectScope('https://github.com/acme/web', before);
     expect(seen).toEqual(['github.com/acme/api']);
     expect(repoScope()).toBe('github.com/acme/web');
+  });
+});
+
+describe('releaseHostProjectScope', () => {
+  it('clears only the scope it set', () => {
+    setHostProjectScope('https://github.com/acme/web');
+    releaseHostProjectScope('https://github.com/acme/api');
+    expect(repoScope()).toBe('github.com/acme/web');
+    const before = vi.fn();
+    releaseHostProjectScope('https://github.com/acme/web', before);
+    expect(before).toHaveBeenCalledOnce();
+    expect(repoScope()).toBe('');
   });
 });

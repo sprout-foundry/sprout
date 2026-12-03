@@ -1,6 +1,7 @@
 /**
  * The spaces keep each hosted project's saved editor layout apart: a host
- * that mounts them for a project (no local folder) scopes storage to it.
+ * that embeds them for a project (no local folder) scopes storage to it; the
+ * app's own ambient mount keeps the unscoped keys.
  */
 import { render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,9 +43,10 @@ vi.mock('../services/api', () => {
   return { ApiService: MockApiService };
 });
 
-import { headlessHost } from '../host/HostProvider';
+import { HostProvider, headlessHost } from '../host/HostProvider';
+import { SproutProviders } from '../providers';
 import { getLayoutStorageKey } from '../services/layoutPersistence';
-import { __setRepoScopeForTests } from '../services/repoScope';
+import { __setRepoScopeForTests, repoScope } from '../services/repoScope';
 import { SproutSpaces } from './SproutSpaces';
 
 beforeAll(() => {
@@ -80,4 +82,70 @@ describe('SproutSpaces scopes saved state to its project', () => {
     );
     expect(getLayoutStorageKey()).not.toContain('@');
   });
+
+  it("leaves the app's own ambient mount on its unscoped keys, even after a hosted one", () => {
+    const hosted = render(
+      <SproutSpaces
+        project={{ id: 'p1', repoUrl: 'https://github.com/acme/api' }}
+        space="code"
+        host={headlessHost()}
+      />,
+    );
+    hosted.unmount();
+    render(
+      <HostProvider host={headlessHost()}>
+        <SproutProviders eventsProvider={makeEvents()} isConnected>
+          <SproutSpaces providers="ambient" project={{ id: '/workspace/project' }} space="code" />
+        </SproutProviders>
+      </HostProvider>,
+    );
+    expect(repoScope()).toBe('');
+    expect(getLayoutStorageKey()).not.toContain('@');
+  });
+
+  it('clears the scope on unmount, but not one a newer mount set', () => {
+    const api = render(
+      <SproutSpaces
+        project={{ id: 'p1', repoUrl: 'https://github.com/acme/api' }}
+        space="code"
+        host={headlessHost()}
+      />,
+    );
+    api.unmount();
+    expect(repoScope()).toBe('');
+
+    const { rerender } = render(
+      <SproutSpaces
+        key="api"
+        project={{ id: 'p1', repoUrl: 'https://github.com/acme/api' }}
+        space="code"
+        host={headlessHost()}
+      />,
+    );
+    rerender(
+      <SproutSpaces
+        key="web"
+        project={{ id: 'p2', repoUrl: 'https://github.com/acme/web' }}
+        space="code"
+        host={headlessHost()}
+      />,
+    );
+    expect(repoScope()).toBe('github.com/acme/web');
+  });
 });
+
+function makeEvents() {
+  return {
+    connect: () => undefined,
+    disconnect: () => undefined,
+    onEvent: () => undefined,
+    removeEvent: () => undefined,
+    sendEvent: () => undefined,
+    isConnected: () => true,
+    onReconnect: () => undefined,
+    freeze: () => undefined,
+    resume: () => undefined,
+    resetAndReconnect: () => undefined,
+    getQueuedMessageCount: () => 0,
+  } as unknown as Parameters<typeof SproutProviders>[0]['eventsProvider'];
+}

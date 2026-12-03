@@ -3,6 +3,7 @@ package configuration
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -231,33 +232,84 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 	return nil
 }
 
-// migrateInlineCustomProvidersInDir writes the custom providers still inline
-// in <dir>/config.json to the global providers dir, where every provider
-// write goes, skipping any that already have a file there. Every save drops
-// the inline list, so a layered manager that loads a legacy layer must move
-// it to files before it can save that layer; otherwise the first save loses
-// the providers. Writing to the global dir, not beside the layer, keeps an
-// isolated project folder's copy of the global config from turning a global
-// provider into a project-scoped override.
-func migrateInlineCustomProvidersInDir(dir string) error {
-	inline, err := loadInlineCustomProviders(dir)
-	if err != nil || len(inline) == 0 {
-		return err
+// MigrateConfigFileCustomProviders moves the custom providers still inline in
+// the config file at configPath to the global providers dir, where every
+// provider write goes, then removes the inline block from that file. Every
+// save drops the inline list, so leaving it would lose a provider that never
+// reached its file; and a block left behind after its files exist would
+// bring back a provider deleted later. The block is removed only when every
+// entry has a valid file: a provider file that is there but unreadable is
+// neither overwritten nor left without its inline copy. Copies an earlier
+// migration made beside a non-global layer are cleaned up on the way.
+//
+// It runs before a loader reads the file (as MigrateConfigFileAPIKeys does),
+// so the rewrite never trips the loaded-file conflict check.
+func MigrateConfigFileCustomProviders(configPath string) error {
+	data, err := os.ReadFile(configPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	providersDir, err := GetGlobalProvidersDir()
+	if err != nil {
+		return fmt.Errorf("read %s: %w", configPath, err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil // the loader reports a config that does not parse
+	}
+	block, ok := raw["custom_providers"]
+	if !ok {
+		return nil
+	}
+	var entries map[string]CustomProviderConfig
+	if err := json.Unmarshal(block, &entries); err != nil {
+		return fmt.Errorf("%s: custom_providers is not a provider map: %w", configPath, err)
+	}
+	globalDir, err := GetGlobalProvidersDir()
 	if err != nil {
 		return err
 	}
-	for name, provider := range inline {
-		if customProviderFileExists(providersDir, name) {
+
+	inline := make(map[string]CustomProviderConfig, len(entries))
+	allMoved := true
+	for name, provider := range entries {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			log.Printf("[config] warning: inline custom provider %q in %s is kept: %v", name, configPath, err)
+			allMoved = false
 			continue
 		}
-		if err := saveCustomProviderToDir(providersDir, provider); err != nil {
-			return fmt.Errorf("failed to migrate custom provider %s: %w", name, err)
+		inline[normalized.Name] = normalized
+		switch {
+		case validCustomProviderFile(globalDir, normalized.Name):
+		case customProviderFileExists(globalDir, normalized.Name):
+			// Present but unreadable: the person's to repair; keep the
+			// inline copy too.
+			allMoved = false
+		default:
+			if err := saveCustomProviderToDir(globalDir, normalized); err != nil {
+				log.Printf("[config] warning: migrate custom provider %s: %v", normalized.Name, err)
+				allMoved = false
+			}
 		}
 	}
-	removeMigratedScopedCopies(dir, providersDir, inline)
-	return nil
+	removeMigratedScopedCopies(filepath.Dir(configPath), globalDir, inline)
+	if !allMoved {
+		return nil
+	}
+
+	delete(raw, "custom_providers")
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	perm := os.FileMode(0o600)
+	if info, err := os.Stat(configPath); err == nil {
+		perm = info.Mode().Perm()
+	}
+	return writeFileAtomic(configPath, out, perm)
 }
 
 // removeMigratedScopedCopies removes the project-scoped provider files an
@@ -306,6 +358,17 @@ func sameDir(a, b string) bool {
 		b = rb
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// validCustomProviderFile reports whether providersDir holds a provider file
+// for name that loads.
+func validCustomProviderFile(providersDir, name string) bool {
+	fileName, err := CanonicalizeCustomProviderName(name)
+	if err != nil {
+		return false
+	}
+	_, err = loadCustomProviderFile(filepath.Join(providersDir, fileName+".json"))
+	return err == nil
 }
 
 // customProviderFileExists reports whether a provider's file is present in

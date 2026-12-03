@@ -30,6 +30,9 @@ func Load() (*Config, error) {
 	if err := MigrateConfigFileAPIKeys(configPath); err != nil {
 		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
 	}
+	if err := MigrateConfigFileCustomProviders(configPath); err != nil {
+		log.Printf("[config] warning: custom provider migration failed: %v", err)
+	}
 
 	data, err := os.ReadFile(configPath)
 	if err != nil {

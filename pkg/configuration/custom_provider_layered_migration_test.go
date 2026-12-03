@@ -91,10 +91,13 @@ func TestMigrationNeverOverwritesAnUnreadableProviderFile(t *testing.T) {
 
 	_, err := Load()
 	require.NoError(t, err)
-	require.NoError(t, migrateInlineCustomProvidersInDir(globalDir))
+	require.NoError(t, MigrateConfigFileCustomProviders(filepath.Join(globalDir, ConfigFileName)))
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, string(truncated), string(got), "the unreadable file was overwritten")
+	cfgBytes, err := os.ReadFile(filepath.Join(globalDir, ConfigFileName))
+	require.NoError(t, err)
+	assert.Contains(t, string(cfgBytes), "custom_providers", "the inline copy was removed while its file is unreadable")
 }
 
 // An isolated project folder carries a copy of the global config, inline
@@ -180,4 +183,55 @@ func TestLayeredMigrationKeepsADeliberateScopedOverride(t *testing.T) {
 
 func TestProjectFolderGitignoreCoversProviders(t *testing.T) {
 	assert.Contains(t, projectFolderGitignoreContent, "\nproviders/\n")
+}
+
+// Once every inline provider has its file, the inline block leaves the config
+// (the rest of it kept), a save after the load does not trip the conflict
+// check, and a provider deleted later does not come back.
+func TestLoadMovesInlineProvidersOutAndADeletedOneStaysDeleted(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", "")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	cfgPath := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{
+  "last_used_provider": "llm-bridge",
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Contains(t, cfg.CustomProviders, "llm-bridge")
+	assert.Equal(t, "llm-bridge", cfg.LastUsedProvider)
+	raw, err := os.ReadFile(cfgPath)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "custom_providers", "the inline block stayed after its provider reached a file")
+	assert.Contains(t, string(raw), `"last_used_provider"`, "the rest of the config was lost")
+	require.NoError(t, cfg.Save(), "a save right after the load tripped the conflict check")
+
+	require.NoError(t, DeleteCustomProvider("llm-bridge"))
+	again, err := Load()
+	require.NoError(t, err)
+	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a deleted provider came back")
+}
+
+// The plain Load path (no layered manager) also removes the copy an earlier
+// migration left in an isolated project folder.
+func TestLoadRemovesAnEarlierMigratedCopyInIsolatedMode(t *testing.T) {
+	_, repoConfig := isolatedProviderFixture(t)
+	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
+	require.NoError(t, err)
+	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
+	require.NoError(t, err)
+	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
+	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Contains(t, cfg.CustomProviders, "llm-bridge")
+	_, err = os.Stat(scoped)
+	assert.True(t, os.IsNotExist(err), "the earlier migrated copy survived the plain Load path")
 }

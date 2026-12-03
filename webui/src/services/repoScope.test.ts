@@ -7,7 +7,9 @@ describe('setHostProjectScope', () => {
   it('scopes storage to the project a host mounts', () => {
     setHostProjectScope('https://github.com/acme/api.git');
     expect(repoScope()).toBe('github.com/acme/api');
-    expect(repoScopedKey('sprout.editor.layoutState:_default')).toBe('sprout.editor.layoutState:_default@github.com/acme/api');
+    expect(repoScopedKey('sprout.editor.layoutState:_default')).toBe(
+      'sprout.editor.layoutState:_default@github.com/acme/api',
+    );
     setHostProjectScope('workspace-wsp-1');
     expect(repoScope()).toBe('workspace-wsp-1');
   });

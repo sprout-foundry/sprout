@@ -56,7 +56,11 @@ afterEach(() => __setRepoScopeForTests(null));
 describe('SproutSpaces scopes saved state to its project', () => {
   it('keys a hosted project by its repository, and another project apart', () => {
     const { unmount } = render(
-      <SproutSpaces project={{ id: 'p1', name: 'api', repoUrl: 'https://github.com/acme/api' }} space="code" host={headlessHost()} />,
+      <SproutSpaces
+        project={{ id: 'p1', name: 'api', repoUrl: 'https://github.com/acme/api' }}
+        space="code"
+        host={headlessHost()}
+      />,
     );
     const api = getLayoutStorageKey();
     expect(api).toContain('@github.com/acme/api');
@@ -67,7 +71,13 @@ describe('SproutSpaces scopes saved state to its project', () => {
   });
 
   it('leaves a local project folder on its own keys', () => {
-    render(<SproutSpaces project={{ id: '/Users/dev/project', name: 'project', root: '/Users/dev/project' }} space="code" host={headlessHost()} />);
+    render(
+      <SproutSpaces
+        project={{ id: '/Users/dev/project', name: 'project', root: '/Users/dev/project' }}
+        space="code"
+        host={headlessHost()}
+      />,
+    );
     expect(getLayoutStorageKey()).not.toContain('@');
   });
 });

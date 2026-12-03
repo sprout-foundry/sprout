@@ -47,8 +47,14 @@ func MigrateLegacyCustomProviders(cfg *Config) (map[string]CustomProviderConfig,
 		fileProviders = make(map[string]CustomProviderConfig)
 	}
 
+	globalProvidersDir, dirErr := GetGlobalProvidersDir()
 	for name, provider := range cfg.CustomProviders {
 		if _, exists := fileProviders[name]; exists {
+			continue
+		}
+		// A file that is there but unreadable (truncated, being repaired)
+		// is the person's: never overwrite it with the inline definition.
+		if dirErr == nil && customProviderFileExists(globalProvidersDir, name) {
 			continue
 		}
 		legacy := provider
@@ -235,9 +241,8 @@ func migrateInlineCustomProvidersInDir(dir string) error {
 		return err
 	}
 	providersDir := filepath.Join(dir, ProvidersDirName)
-	existing, _ := LoadCustomProvidersFromDir(providersDir)
 	for name, provider := range inline {
-		if _, ok := existing[name]; ok {
+		if customProviderFileExists(providersDir, name) {
 			continue
 		}
 		if err := saveCustomProviderToDir(providersDir, provider); err != nil {
@@ -245,4 +250,16 @@ func migrateInlineCustomProvidersInDir(dir string) error {
 		}
 	}
 	return nil
+}
+
+// customProviderFileExists reports whether a provider's file is present in
+// providersDir, whether or not it parses: a file that exists is never
+// overwritten by a migration.
+func customProviderFileExists(providersDir, name string) bool {
+	fileName, err := CanonicalizeCustomProviderName(name)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(providersDir, fileName+".json"))
+	return err == nil
 }

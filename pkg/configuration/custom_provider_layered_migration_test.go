@@ -69,3 +69,33 @@ func TestLoadMigratesAnInlineProviderTheFallbackAlreadyLists(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, again.CustomProviders, "llm-bridge", "the provider was lost by the save")
 }
+
+// A provider file that is present but does not parse is the person's to
+// repair: neither migration overwrites it with the inline definition.
+func TestMigrationNeverOverwritesAnUnreadableProviderFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", "")
+	providersDir := filepath.Join(globalDir, ProvidersDirName)
+	require.NoError(t, os.MkdirAll(providersDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(globalDir, ConfigFileName), []byte(`{
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+	truncated := []byte(`{"name": "llm-bridge", "endpo`)
+	path := filepath.Join(providersDir, "llm-bridge.json")
+	require.NoError(t, os.WriteFile(path, truncated, 0o600))
+
+	_, err := Load()
+	require.NoError(t, err)
+	require.NoError(t, migrateInlineCustomProvidersInDir(globalDir))
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, string(truncated), string(got), "the unreadable file was overwritten")
+}
+
+func TestProjectFolderGitignoreCoversProviders(t *testing.T) {
+	assert.Contains(t, projectFolderGitignoreContent, "\nproviders/\n")
+}

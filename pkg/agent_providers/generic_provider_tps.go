@@ -112,12 +112,16 @@ type ReasoningHistoryReplayer interface {
 
 // ReplaysReasoningHistory reports whether converted assistant messages
 // carry historical reasoning content on requests. False when the provider
-// config neither sets a reasoning_content_field nor preserves structured
-// reasoning_details.
+// config sets neither a reasoning_content_field nor structured
+// reasoning_details replay, and the family (e.g. Inkling) does not
+// supply one.
 func (p *GenericProvider) ReplaysReasoningHistory() bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return p.config.Conversion.ReasoningContentField != "" || p.config.Conversion.PreserveReasoningDetails
+	if p.config.Conversion.PreserveReasoningDetails {
+		return true
+	}
+	return p.reasoningContentFieldFor(p.model) != ""
 }
 
 // SetMaxTokensHint sets a pre-computed max_tokens override (0 to clear).

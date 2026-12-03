@@ -123,6 +123,7 @@ project.json
 workspace.json
 # Machine state
 credentials/
+providers/
 instances.json
 instances.json.lock
 .config_api_keys_migrated

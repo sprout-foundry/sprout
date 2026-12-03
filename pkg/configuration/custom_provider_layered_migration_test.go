@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -118,4 +119,65 @@ func TestLayeredMigrationWritesToTheGlobalProvidersDir(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "a providers dir was created inside the project folder")
 	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
 	assert.NoError(t, err, "the provider did not reach the global providers dir")
+}
+
+func isolatedProviderFixture(t *testing.T) (home, repoConfig string) {
+	t.Helper()
+	home = t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	repoConfig = filepath.Join(home, "repo", ".sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG", repoConfig)
+	require.NoError(t, os.MkdirAll(filepath.Join(repoConfig, ProvidersDirName), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+	return home, repoConfig
+}
+
+// The copy an earlier migration left in an isolated project folder (exactly
+// the inline entry) is removed, so an edit to the global provider applies.
+func TestLayeredMigrationRemovesAnEarlierMigratedCopy(t *testing.T) {
+	home, repoConfig := isolatedProviderFixture(t)
+	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
+	require.NoError(t, err)
+	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
+	require.NoError(t, err)
+	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
+	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
+
+	_, err = NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	_, err = os.Stat(scoped)
+	assert.True(t, os.IsNotExist(err), "the earlier migrated copy is still shadowing the global provider")
+
+	edited := normalized
+	edited.ModelName = "m2"
+	require.NoError(t, SaveCustomProvider(edited))
+	mgr, err := NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	assert.Equal(t, "m2", mgr.GetConfig().CustomProviders["llm-bridge"].ModelName, "the global edit did not apply")
+	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
+	assert.NoError(t, err)
+}
+
+// A scoped provider file that differs from the inline entry is a deliberate
+// project override: it is kept.
+func TestLayeredMigrationKeepsADeliberateScopedOverride(t *testing.T) {
+	_, repoConfig := isolatedProviderFixture(t)
+	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
+	override := []byte(`{"name": "llm-bridge", "endpoint": "http://10.0.0.5:8080/v1", "model_name": "project-model"}`)
+	require.NoError(t, os.WriteFile(scoped, override, 0o600))
+
+	mgr, err := NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	got, err := os.ReadFile(scoped)
+	require.NoError(t, err)
+	assert.Equal(t, string(override), string(got), "a deliberate project override was removed or rewritten")
+	assert.Equal(t, "project-model", mgr.GetConfig().CustomProviders["llm-bridge"].ModelName)
+}
+
+func TestProjectFolderGitignoreCoversProviders(t *testing.T) {
+	assert.Contains(t, projectFolderGitignoreContent, "\nproviders/\n")
 }

@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -255,7 +256,56 @@ func migrateInlineCustomProvidersInDir(dir string) error {
 			return fmt.Errorf("failed to migrate custom provider %s: %w", name, err)
 		}
 	}
+	removeMigratedScopedCopies(dir, providersDir, inline)
 	return nil
+}
+
+// removeMigratedScopedCopies removes the project-scoped provider files an
+// earlier migration wrote beside a layer that is not the global one: a file
+// in <dir>/providers that is exactly the normalised inline entry of
+// <dir>/config.json is that copy, and left in place it would shadow later
+// edits to the global provider. A scoped file that differs is a deliberate
+// override and is kept, as is any copy whose provider has no global file.
+func removeMigratedScopedCopies(dir, globalProvidersDir string, inline map[string]CustomProviderConfig) {
+	scopedDir := filepath.Join(dir, ProvidersDirName)
+	if sameDir(scopedDir, globalProvidersDir) {
+		return
+	}
+	for name, provider := range inline {
+		fileName, err := CanonicalizeCustomProviderName(name)
+		if err != nil || !customProviderFileExists(globalProvidersDir, name) {
+			continue
+		}
+		path := filepath.Join(scopedDir, fileName+".json")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			continue
+		}
+		migrated, err := json.MarshalIndent(normalized, "", "  ")
+		if err != nil || !bytes.Equal(data, migrated) {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			log.Printf("[config] warning: remove migrated copy of custom provider %s: %v", name, err)
+		}
+	}
+	// The directory goes too once nothing is left in it.
+	_ = os.Remove(scopedDir)
+}
+
+// sameDir reports whether two paths name the same directory.
+func sameDir(a, b string) bool {
+	if ra, err := filepath.EvalSymlinks(a); err == nil {
+		a = ra
+	}
+	if rb, err := filepath.EvalSymlinks(b); err == nil {
+		b = rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 // customProviderFileExists reports whether a provider's file is present in

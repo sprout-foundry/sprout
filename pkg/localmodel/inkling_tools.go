@@ -66,11 +66,22 @@ func parseInklingToolCalls(text string) (string, []api.ToolCall) {
 			break
 		}
 		rest = rest[i+len(inklingMessageModel):]
+		// A segment ends at <|end_message|>, or at the next segment's
+		// <|message_model|> header when the model omits the closer (the
+		// engine emits EOS once per turn, so back-to-back calls arrive
+		// with no end marker between them).
 		end := strings.Index(rest, inklingEndMessage)
+		if next := strings.Index(rest, inklingMessageModel); next >= 0 && (end < 0 || next < end) {
+			end = next
+		}
 		seg := rest
 		if end >= 0 {
 			seg = rest[:end]
-			rest = rest[end+len(inklingEndMessage):]
+			if strings.HasPrefix(rest[end:], inklingEndMessage) {
+				rest = rest[end+len(inklingEndMessage):]
+			} else {
+				rest = rest[end:]
+			}
 		} else {
 			rest = ""
 		}
@@ -92,9 +103,9 @@ func parseInklingToolCalls(text string) (string, []api.ToolCall) {
 		// Nothing usable: surface the raw turn rather than an empty reply.
 		return text, nil
 	}
-	for _, p := range partial {
-		prose.WriteString(p)
-	}
+	// When some calls parsed, a partial is a call the output budget cut off
+	// mid-JSON. Its special tokens must not reach the user as prose; the
+	// agent re-requests whatever the model still needed on the next turn.
 	return strings.TrimSpace(prose.String()), calls
 }
 

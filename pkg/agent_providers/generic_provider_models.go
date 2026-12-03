@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,7 +21,9 @@ import (
 const modelregistryFetchTimeout = 2 * time.Second
 
 // ListModels returns available models, dispatching to a backend-specific fetcher (openai, vllm, llamacpp, or auto).
-// Results are cached; subsequent calls return the cached list without re-fetching.
+// Results are cached per provider, and the endpoint list is shared across all
+// GenericProvider instances in this process so session, subagents, and
+// context-size/capability lookups pay one fetch per endpoint.
 func (p *GenericProvider) ListModels(ctx context.Context) ([]api.ModelInfo, error) {
 	p.mu.RLock()
 	if p.modelsCached && len(p.models) > 0 {
@@ -34,6 +37,21 @@ func (p *GenericProvider) ListModels(ctx context.Context) ([]api.ModelInfo, erro
 		return p.fallbackToConfigOrCurrent()
 	}
 
+	// Shared per-endpoint cache: reused by every provider instance, with
+	// concurrent fetches collapsed into one in-flight request.
+	if models, ok := sharedModels(p.config.Endpoint, func() ([]api.ModelInfo, error) {
+		return p.fetchEndpointModels(ctx)
+	}); ok {
+		p.setCachedModels(models, true)
+		return models, nil
+	}
+
+	return p.fallbackToConfigOrCurrent()
+}
+
+// fetchEndpointModels fetches the model list from the provider's own endpoint
+// (without caching), dispatching to the configured backend.
+func (p *GenericProvider) fetchEndpointModels(ctx context.Context) ([]api.ModelInfo, error) {
 	backend := p.effectiveBackend()
 	if backend == BackendAuto {
 		backend = p.detectAndCacheBackend(ctx)
@@ -92,7 +110,7 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 	modelsEndpoint := strings.TrimSuffix(p.config.Endpoint, "/chat/completions") + "/models"
 	req, err := http.NewRequestWithContext(ctx, "GET", modelsEndpoint, nil)
 	if err != nil {
-		return p.fallbackToConfigOrCurrent()
+		return nil, err
 	}
 
 	token, err := p.config.GetAuthToken()
@@ -100,7 +118,7 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 		if strings.Contains(p.config.Endpoint, "127.0.0.1") || strings.Contains(p.config.Endpoint, "localhost") {
 			// No auth needed for local instances
 		} else {
-			return p.fallbackToConfigOrCurrent()
+			return nil, err
 		}
 	} else {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -117,12 +135,12 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return p.fallbackToConfigOrCurrent()
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork(fmt.Sprintf("list models: HTTP %d", resp.StatusCode), nil)
 	}
 
 	var modelsResponse struct {
@@ -197,10 +215,9 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models, true)
 	return models, nil
 }
 
@@ -221,7 +238,7 @@ func (p *GenericProvider) listModelsVLLM(ctx context.Context) ([]api.ModelInfo, 
 	rawModels, hasModels := fetchRawModelList(ctx, client, endpoint, token)
 
 	if !hasVLLMCtx && !hasModels {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork("vLLM endpoints unreachable", nil)
 	}
 
 	var models []api.ModelInfo
@@ -258,10 +275,9 @@ func (p *GenericProvider) listModelsVLLM(ctx context.Context) ([]api.ModelInfo, 
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models, true)
 	return models, nil
 }
 
@@ -282,7 +298,7 @@ func (p *GenericProvider) listModelsLlamaCPP(ctx context.Context) ([]api.ModelIn
 	rawModels, hasModels := fetchRawModelList(ctx, client, endpoint, token)
 
 	if !hasLlamaCtx && !hasModels {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork("llama.cpp endpoints unreachable", nil)
 	}
 
 	var models []api.ModelInfo
@@ -318,10 +334,9 @@ func (p *GenericProvider) listModelsLlamaCPP(ctx context.Context) ([]api.ModelIn
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models, true)
 	return models, nil
 }
 

@@ -3,6 +3,7 @@ package credentials
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,10 +83,10 @@ func TestResolveBackend_NonInteractive_SkipsProbe(t *testing.T) {
 
 	stubProbeInteractive(t, false)
 
-	probeStarted := false
+	var probeStarted atomic.Bool
 	origProbe := keyringProbe
 	keyringProbe = func() bool {
-		probeStarted = true
+		probeStarted.Store(true)
 		return true
 	}
 	t.Cleanup(func() { keyringProbe = origProbe })
@@ -96,7 +97,7 @@ func TestResolveBackend_NonInteractive_SkipsProbe(t *testing.T) {
 	require.NoError(t, err)
 	_, ok := backend.(*FileBackend)
 	assert.True(t, ok, "expected FileBackend for non-interactive session, got %T", backend)
-	assert.False(t, probeStarted, "probe must never be started in a non-interactive session")
+	assert.False(t, probeStarted.Load(), "probe must never be started in a non-interactive session")
 
 	// Non-interactive runs must not permanently lock the config dir into the
 	// file backend: no mode file is written, so a later interactive run still
@@ -255,10 +256,10 @@ func TestResolveBackend_NonInteractive_PersistedKeyring(t *testing.T) {
 
 	stubProbeInteractive(t, false)
 
-	probeStarted := false
+	var probeStarted atomic.Bool
 	origProbe := keyringProbe
 	keyringProbe = func() bool {
-		probeStarted = true
+		probeStarted.Store(true)
 		return true
 	}
 	t.Cleanup(func() { keyringProbe = origProbe })
@@ -269,7 +270,7 @@ func TestResolveBackend_NonInteractive_PersistedKeyring(t *testing.T) {
 	require.NoError(t, err)
 	_, ok := backend.(*FileBackend)
 	assert.True(t, ok, "expected FileBackend for non-interactive session, got %T", backend)
-	assert.False(t, probeStarted, "probe must never be started in a non-interactive session")
+	assert.False(t, probeStarted.Load(), "probe must never be started in a non-interactive session")
 
 	mode, err := GetStorageMode()
 	require.NoError(t, err)

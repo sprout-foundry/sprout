@@ -27,7 +27,7 @@ func TestLayerCanDisableFlatBooleans(t *testing.T) {
 	cfg, err := LoadConfigWithLayers(
 		filepath.Join(globalDir, ConfigFileName),
 		filepath.Join(projectFolderDir, ProjectFolderConfigFileName),
-		"", globalDir)
+		"")
 	require.NoError(t, err)
 
 	assert.False(t, cfg.SkipPrompt, "project folder skip_prompt:false must win")
@@ -52,7 +52,7 @@ func TestSilentLayerDoesNotClearFlatBooleans(t *testing.T) {
 	cfg, err := LoadConfigWithLayers(
 		filepath.Join(globalDir, ConfigFileName),
 		filepath.Join(projectFolderDir, ProjectFolderConfigFileName),
-		"", globalDir)
+		"")
 	require.NoError(t, err)
 
 	assert.True(t, cfg.SkipPrompt)

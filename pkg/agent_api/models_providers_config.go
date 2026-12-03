@@ -4,8 +4,8 @@ package api
 // the genericConfigListModelsWrapper + its config types (configModelInfo,
 // configModels, config, configAuth, customProviderFile), the built-in /
 // custom-provider model loaders (loadBuiltInProviderModels,
-// loadCustomProviderModels), the custom-provider path resolvers
-// (customProviderFilePath, globalCustomProviderFilePath), and the
+// loadCustomProviderModels), the custom-provider path resolver
+// (customProviderFilePath), and the
 // OpenAI-compatible model fetch (fetchOpenAICompatibleModels). Split out of
 // models_providers.go.
 
@@ -127,25 +127,13 @@ func (w *genericConfigListModelsWrapper) loadBuiltInProviderModels() ([]ModelInf
 }
 
 func (w *genericConfigListModelsWrapper) loadCustomProviderModels(ctx context.Context) ([]ModelInfo, error) {
-	// Try the scoped config dir first (e.g. project folder .sprout/ when isolated
-	// config is active). If the provider file isn't there, fall back to the
-	// global home dir. This mirrors LoadCustomProviders' merge behavior —
-	// without it, /model select fails for providers registered globally when
-	// running inside a project folder with isolated config.
-	data, scopedErr := os.ReadFile(customProviderFilePath(w.providerName))
-	if scopedErr != nil {
-		// Try the global home dir as fallback
-		globalPath := globalCustomProviderFilePath(w.providerName)
-		if globalPath != "" {
-			globalData, globalErr := os.ReadFile(globalPath)
-			if globalErr == nil {
-				data = globalData
-				scopedErr = nil
-			}
-		}
+	path, err := customProviderFilePath(w.providerName)
+	if err != nil {
+		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to locate %s provider config", w.providerName), err)
 	}
-	if scopedErr != nil {
-		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to load %s provider config", w.providerName), scopedErr)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to load %s provider config", w.providerName), err)
 	}
 
 	var providerConfig customProviderFile
@@ -185,32 +173,20 @@ func (w *genericConfigListModelsWrapper) loadCustomProviderModels(ctx context.Co
 		w.providerName))
 }
 
-func customProviderFilePath(providerName string) string {
-	configDir, err := envutil.GetConfigDir()
-	if err != nil {
-		// Fallback to env-based resolution if GetConfigDir fails
-		configRoot := strings.TrimSpace(envutil.GetEnvSimple("CONFIG"))
-		if configRoot == "" {
-			if homeDir, homeErr := envutil.HomeDir(); homeErr == nil {
-				configRoot = filepath.Join(homeDir, ".config", "sprout")
-			}
+// customProviderFilePath returns the provider's file in the global providers
+// dir ($XDG_CONFIG_HOME/sprout or ~/.config/sprout), whatever SPROUT_CONFIG says.
+func customProviderFilePath(providerName string) (string, error) {
+	configRoot := ""
+	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+		configRoot = filepath.Join(xdg, "sprout")
+	} else {
+		homeDir, err := envutil.HomeDir()
+		if err != nil {
+			return "", err
 		}
-		return filepath.Join(configRoot, "providers", providerName+".json")
+		configRoot = filepath.Join(homeDir, ".config", "sprout")
 	}
-	return filepath.Join(configDir, "providers", providerName+".json")
-}
-
-// globalCustomProviderFilePath returns the provider config path under the
-// user's home ~/.config/sprout/providers/ directory, ignoring SPROUT_CONFIG
-// overrides. Used as a fallback when customProviderFilePath (which honors
-// SPROUT_CONFIG) doesn't find the file — e.g. when running inside a
-// project folder with isolated config but the provider was registered globally.
-func globalCustomProviderFilePath(providerName string) string {
-	homeDir, err := envutil.HomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(homeDir, ".config", "sprout", "providers", providerName+".json")
+	return filepath.Join(configRoot, "providers", providerName+".json"), nil
 }
 
 func fetchOpenAICompatibleModels(ctx context.Context, providerName, endpoint string) ([]ModelInfo, error) {

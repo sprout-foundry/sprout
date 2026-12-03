@@ -776,98 +776,8 @@ func TestLoadCustomProviders_FallsBackToGlobalHomeDir(t *testing.T) {
 	assert.Equal(t, "qwen3.6-27b", got["ai-worker"].ModelName)
 }
 
-// TestLoadCustomProviders_MergesScopedAndGlobal verifies the merge
-// semantics: providers from both the SPROUT_CONFIG-scoped dir and the
-// global home dir are returned. Without the merge, the factory's
-// switch path would silently miss whichever side the listing path
-// showed, depending on which manager construction the chat agent used.
-func TestLoadCustomProviders_MergesScopedAndGlobal(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", fakeHome)
-	t.Setenv("HOME", fakeHome)
-
-	// "global" provider
-	globalProviders := filepath.Join(fakeHome, "sprout", "providers")
-	require.NoError(t, os.MkdirAll(globalProviders, 0o700))
-	require.NoError(t, os.WriteFile(
-		filepath.Join(globalProviders, "alan-box.json"),
-		[]byte(`{
-  "name": "alan-box",
-  "endpoint": "https://example.com/v1/chat/completions",
-  "model_name": "qwen3.6-27b"
-}`),
-		0o600,
-	))
-
-	// SPROUT_CONFIG points at a project dir that has its OWN provider.
-	projDir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG", projDir)
-	require.NoError(t, os.MkdirAll(filepath.Join(projDir, "providers"), 0o700))
-	require.NoError(t, os.WriteFile(
-		filepath.Join(projDir, "providers", "local.json"),
-		[]byte(`{
-  "name": "local",
-  "endpoint": "http://127.0.0.1:11434/v1/chat/completions",
-  "model_name": "qwen3-coder"
-}`),
-		0o600,
-	))
-
-	got, err := LoadCustomProviders()
-	require.NoError(t, err)
-	assert.Contains(t, got, "alan-box", "global provider should be present")
-	assert.Contains(t, got, "local", "scoped provider should be present")
-}
-
-// TestLoadCustomProviders_ScopedOverridesGlobal verifies that when the same
-// provider name exists in both dirs, the SPROUT_CONFIG-scoped dir wins —
-// the project-scoped override the layered manager documents ("global-first
-// with optional project-scoped overrides"). Both paths must agree on the
-// winner, or the endpoint the listing shows and the endpoint the factory
-// creates can silently differ.
-func TestLoadCustomProviders_ScopedOverridesGlobal(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", fakeHome)
-	t.Setenv("HOME", fakeHome)
-
-	globalProviders := filepath.Join(fakeHome, "sprout", "providers")
-	require.NoError(t, os.MkdirAll(globalProviders, 0o700))
-	require.NoError(t, os.WriteFile(
-		filepath.Join(globalProviders, "shared.json"),
-		[]byte(`{
-  "name": "shared",
-  "endpoint": "https://global.example.com/v1/chat/completions",
-  "model_name": "global-model"
-}`),
-		0o600,
-	))
-
-	projDir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG", projDir)
-	require.NoError(t, os.MkdirAll(filepath.Join(projDir, "providers"), 0o700))
-	require.NoError(t, os.WriteFile(
-		filepath.Join(projDir, "providers", "shared.json"),
-		[]byte(`{
-  "name": "shared",
-  "endpoint": "https://scoped.example.com/v1/chat/completions",
-  "model_name": "scoped-model"
-}`),
-		0o600,
-	))
-
-	got, err := LoadCustomProviders()
-	require.NoError(t, err)
-	require.Contains(t, got, "shared")
-	assert.Equal(t, "scoped-model", got["shared"].ModelName,
-		"the scoped dir is the project override and must win name conflicts, matching the layered manager")
-}
-
-// TestDeleteCustomProvider_GlobalScopedSplitBrain is the regression test
-// for the exact bug the user hit: a provider saved to the global dir
-// (~/.config/sprout/providers/) could not be deleted when SPROUT_CONFIG
-// pointed at a different dir, because DeleteCustomProvider resolved the
-// path via SPROUT_CONFIG. After the fix, DeleteCustomProvider always
-// deletes from the global dir (plus cleans up any stale scoped copy).
+// A provider saved from a session whose SPROUT_CONFIG points elsewhere is
+// deleted from the global dir.
 func TestDeleteCustomProvider_GlobalScopedSplitBrain(t *testing.T) {
 	globalHome := t.TempDir()
 	scopedDir := t.TempDir()
@@ -892,8 +802,6 @@ func TestDeleteCustomProvider_GlobalScopedSplitBrain(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, providers, "ai-worker")
 
-	// Delete it — this used to silently no-op because it tried to delete
-	// from the scoped dir, leaving the global file in place.
 	require.NoError(t, DeleteCustomProvider("ai-worker"))
 
 	// File must be gone from global dir.
@@ -903,35 +811,6 @@ func TestDeleteCustomProvider_GlobalScopedSplitBrain(t *testing.T) {
 	providers, err = LoadCustomProviders()
 	require.NoError(t, err)
 	assert.NotContains(t, providers, "ai-worker")
-}
-
-// TestDeleteCustomProvider_CleansScopedStaleCopy verifies that
-// DeleteCustomProvider also removes a stale copy from the scoped dir
-// when one exists (backward compat for providers saved before the
-// global-only fix).
-func TestDeleteCustomProvider_CleansScopedStaleCopy(t *testing.T) {
-	globalHome := t.TempDir()
-	scopedDir := t.TempDir()
-	t.Setenv("HOME", globalHome)
-	t.Setenv("SPROUT_CONFIG", scopedDir)
-	t.Setenv("XDG_CONFIG_HOME", "")
-
-	staleJSON := `{"name":"stale-prov","endpoint":"https://example.com/v1/chat/completions","requires_api_key":false}`
-
-	// Place stale copies in both dirs (simulating pre-fix state).
-	globalProvidersDir := filepath.Join(globalHome, ".config", "sprout", "providers")
-	require.NoError(t, os.MkdirAll(globalProvidersDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(globalProvidersDir, "stale-prov.json"), []byte(staleJSON), 0o600))
-
-	scopedProvidersDir := filepath.Join(scopedDir, "providers")
-	require.NoError(t, os.MkdirAll(scopedProvidersDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(scopedProvidersDir, "stale-prov.json"), []byte(staleJSON), 0o600))
-
-	// Delete must remove from BOTH dirs.
-	require.NoError(t, DeleteCustomProvider("stale-prov"))
-
-	require.NoFileExists(t, filepath.Join(globalProvidersDir, "stale-prov.json"))
-	require.NoFileExists(t, filepath.Join(scopedProvidersDir, "stale-prov.json"))
 }
 
 // A custom provider can bound a stalled stream without shortening its whole

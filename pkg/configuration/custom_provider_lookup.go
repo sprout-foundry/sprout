@@ -183,12 +183,8 @@ func LookupKnownProvider(name string) (info KnownProviderInfo, ok bool) {
 
 	// User's custom provider config takes precedence — it overrides
 	// any embedded config the user may have customized.
-	// LoadCustomProviders reads directly from the providers/ directory
-	// (both SPROUT_CONFIG-scoped and global), which is where custom
-	// provider JSON files live. LoadOrInitConfig/Load() only reads
-	// config.json and does NOT populate CustomProviders from the
-	// providers/ directory — that merge happens in the layered manager
-	// path (LoadConfigWithLayers).
+	// Load() does not populate CustomProviders from the global providers
+	// dir; only the layered manager path does, so read them directly.
 	customProviders, err := LoadCustomProviders()
 	if err != nil {
 		log.Printf("[config] warning: custom providers partially loaded: %v", err)

@@ -377,8 +377,8 @@ func TestHandlePutProjectFolderSettings(t *testing.T) {
 func TestHandlePutGlobalSettings(t *testing.T) {
 	isolatedHome := t.TempDir()
 	setTestHome(t, isolatedHome)
-	os.Unsetenv("XDG_CONFIG_HOME") // Ensure no leftover from other tests
-	os.Unsetenv("SPROUT_CONFIG")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("SPROUT_CONFIG", "")
 	t.Setenv("USERPROFILE", isolatedHome)
 
 	ws, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
@@ -545,8 +545,8 @@ func TestHandlePutProjectFolderSettings_ProviderModel(t *testing.T) {
 func TestHandlePutGlobalSettings_ProviderModel(t *testing.T) {
 	isolatedHome := t.TempDir()
 	setTestHome(t, isolatedHome)
-	os.Unsetenv("XDG_CONFIG_HOME")
-	os.Unsetenv("SPROUT_CONFIG")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("SPROUT_CONFIG", "")
 	t.Setenv("USERPROFILE", isolatedHome)
 
 	ws, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")

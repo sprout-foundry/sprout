@@ -166,7 +166,7 @@ func TestLoadConfigWithLayers_DisableLanguageGuard(t *testing.T) {
 	projectFolderPath := filepath.Join(projectFolderDir, ProjectFolderConfigFileName)
 
 	load := func() *Config {
-		cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+		cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 		require.NoError(t, err)
 		return cfg
 	}

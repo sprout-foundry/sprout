@@ -1,12 +1,8 @@
 (async () => {
   // Capture a rendered page as one standalone HTML document.
-  // opts: { selector: string, maxBytes: number, level: number, viewportWidth: number, viewportHeight: number, keepImageURLs?: boolean }
+  // opts: { selector: string, maxBytes: number, level: number, viewportWidth: number, viewportHeight: number }
   // Returns a JSON string: { html, trimmed, title, finalUrl, viewportWidth, viewportHeight } or { error }.
   const opts = __OPTS__;
-  const keepImageURLs = !!opts.keepImageURLs;
-  const absURL = (u) => {
-    try { return new URL(u, document.baseURI).href; } catch (_e) { return u; }
-  };
   const FONT_MAX_BYTES = 300 * 1024;
   const ENC = new TextEncoder();
   const bytesOf = (s) => ENC.encode(s).length;
@@ -150,7 +146,6 @@
       for (const m of urls) {
         const u = m.replace(/^url\(/i, '').replace(/\)\s*$/, '').replace(/^['"]|['"]$/g, '').trim();
         if (/^data:/.test(u)) { parts.push("url('" + u + "')"); continue; }
-        if (keepImageURLs) { parts.push("url('" + absURL(u) + "')"); continue; }
         const du = await getBgImageDataUrl(u);
         parts.push("url('" + (du || u) + "')");
       }
@@ -197,10 +192,6 @@
       const live = liveImgs[i];
       const srcLive = live ? (live.currentSrc || live.src || '') : (cloneImgs[i].getAttribute('src') || '');
       if (!srcLive || /^data:/.test(srcLive) || /^blob:/.test(srcLive)) continue;
-      if (keepImageURLs) {
-        cloneImgs[i].setAttribute('src', absURL(srcLive));
-        continue;
-      }
       if (level >= 2) {
         const full = await getImageDataUrl(srcLive);
         if (full) {
@@ -214,40 +205,7 @@
         if (dataUrl) { cloneImgs[i].setAttribute('src', dataUrl); continue; }
       }
     }
-    if (keepImageURLs) {
-      // Keep srcset, with each URL resolved to absolute. Leave self-contained
-      // srcsets (data:/blob:) untouched.
-      const splitSrcset = (ss) => {
-        const parts = [];
-        let cur = '', depth = 0, quote = null;
-        for (const ch of ss) {
-          if (quote) { cur += ch; if (ch === quote) quote = null; continue; }
-          if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
-          if (ch === '(') depth++;
-          if (ch === ')') depth--;
-          if (ch === ',' && depth === 0) { if (cur.trim()) parts.push(cur.trim()); cur = ''; continue; }
-          cur += ch;
-        }
-        if (cur.trim()) parts.push(cur.trim());
-        return parts;
-      };
-      clone.querySelectorAll('img').forEach((img) => {
-        const ss = img.getAttribute('srcset');
-        if (!ss || /data:|blob:/.test(ss)) return;
-        const parts = splitSrcset(ss).map((part) => {
-          const bits = part.split(/\s+/).filter(Boolean);
-          if (!bits[0]) return '';
-          const q = /^["']$/.test(bits[0][0] || '');
-          const url = bits[0].replace(/^["']|["']$/g, '');
-          bits[0] = q ? '"' + absURL(url) + '"' : absURL(url);
-          return bits.join(' ');
-        }).filter(Boolean);
-        if (parts.length) img.setAttribute('srcset', parts.join(', '));
-        else img.removeAttribute('srcset');
-      });
-    } else {
-      clone.querySelectorAll('img').forEach((img) => img.removeAttribute('srcset'));
-    }
+    clone.querySelectorAll('img').forEach((img) => img.removeAttribute('srcset'));
 
     // 3. Background images.
     const liveDesc = liveElsFor(liveRoot);
@@ -264,7 +222,6 @@
       for (const m of matches) {
         const u = m.replace(/^url\(/i, '').replace(/\)\s*$/, '').replace(/^['"]|['"]$/g, '').trim();
         if (/^data:/.test(u)) { dataUrls.push(u); continue; }
-        if (keepImageURLs) { dataUrls.push(absURL(u)); continue; }
         const du = await getBgImageDataUrl(u);
         dataUrls.push(du || u);
       }

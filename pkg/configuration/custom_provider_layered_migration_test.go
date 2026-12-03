@@ -375,3 +375,35 @@ func TestLoadMigratesTheGlobalConfigBeforeTheIsolatedOneExists(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a deleted provider came back")
 }
+
+// Migrating the global config from an isolated session leaves its api_keys in
+// the global file (this session's credential store is the project folder's),
+// and keeps that provider's block, so a non-isolated session still has the
+// key; providers without a key still move to their files.
+func TestIsolatedSessionLeavesTheGlobalConfigsAPIKeys(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	repoConfig := filepath.Join(home, "repo", ".sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG", repoConfig)
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	globalCfg := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
+  "custom_providers": {
+    "keyed": {"name": "keyed", "endpoint": "https://example.com/v1/chat/completions", "env_var": "KEYED_KEY", "api_key": "sk-global-only"},
+    "plain": {"name": "plain", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}
+  }
+}`), 0o600))
+
+	_, err := Load()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(globalCfg)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "sk-global-only", "the global config's api_key was taken by an isolated session")
+	_, err = os.Stat(filepath.Join(globalDir, ProvidersDirName, "plain.json"))
+	assert.NoError(t, err, "a provider without a key did not reach its file")
+	_, err = os.Stat(filepath.Join(globalDir, configApiKeysMigratedMarker))
+	assert.True(t, os.IsNotExist(err), "the global key migration was marked done from an isolated session")
+}

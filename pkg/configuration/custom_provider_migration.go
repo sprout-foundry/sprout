@@ -245,10 +245,21 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 // It runs before a loader reads the file (as MigrateConfigFileAPIKeys does),
 // so the rewrite never trips the loaded-file conflict check.
 func MigrateConfigFileCustomProviders(configPath string) error {
+	return migrateConfigFileCustomProviders(configPath, true)
+}
+
+// migrateConfigFileCustomProviders is MigrateConfigFileCustomProviders; with
+// migrateKeys false the file's api_keys are left where they are (and a block
+// holding one stays), for a file that belongs to another credential scope
+// than the running session's: the global config migrated from an isolated
+// session, whose credential store is the project folder's.
+func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error {
 	// Keys first: a provider's api_key goes to the credential store before
 	// its entry can leave the file (the provider file has no key field).
-	if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	if migrateKeys {
+		if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+		}
 	}
 	data, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -385,7 +396,9 @@ func migrateGlobalConfigCustomProviders(activeConfigPath string) {
 	if samePath(globalPath, activeConfigPath) {
 		return
 	}
-	if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
+	// Its api_keys stay: this session's credential store is not the global
+	// one, so a key moved here would be lost to a non-isolated session.
+	if err := migrateConfigFileCustomProviders(globalPath, false); err != nil {
 		log.Printf("[config] warning: custom provider migration failed for %s: %v", globalPath, err)
 	}
 }

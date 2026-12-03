@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sprout-foundry/sprout/pkg/credentials"
 )
 
 // A config whose custom provider is still inline (the legacy shape) keeps it
@@ -286,4 +288,38 @@ func TestEarlierCopyIsKeptWhileTheGlobalFileIsUnreadable(t *testing.T) {
 	got, err := os.ReadFile(scoped)
 	require.NoError(t, err, "the only loadable copy was deleted")
 	assert.Equal(t, string(copyBytes), string(got))
+}
+
+// The layered loader moves an inline provider's api_key to the credential
+// store before the entry leaves the file, as Load() does.
+func TestLayeredMigrationKeepsAnInlineAPIKey(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", globalDir)
+	t.Setenv("SPROUT_CONFIG", globalDir)
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	cfgPath := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{
+  "custom_providers": {"key-gateway": {"name": "key-gateway", "endpoint": "https://example.com/v1/chat/completions", "env_var": "KEY_GATEWAY_KEY", "api_key": "sk-layered-test-key"}}
+}`), 0o600))
+
+	mgr, err := NewManagerWithLayers(globalDir, "")
+	require.NoError(t, err)
+	assert.Contains(t, mgr.GetConfig().CustomProviders, "key-gateway")
+	stored, _, err := credentials.GetFromActiveBackend("key-gateway")
+	require.NoError(t, err)
+	assert.Equal(t, "sk-layered-test-key", stored, "the layered path lost the inline api_key")
+	raw, err := os.ReadFile(cfgPath)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "sk-layered-test-key")
+}
+
+// A block whose entry still carries an api_key is kept.
+func TestInlineEntryHasAPIKey(t *testing.T) {
+	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": "sk-x"}}`)))
+	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": "  "}}`)))
+	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p"}}`)))
+	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`[1, 2]`)), "an unreadable block is kept")
 }

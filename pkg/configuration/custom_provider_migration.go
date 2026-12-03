@@ -245,6 +245,11 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 // It runs before a loader reads the file (as MigrateConfigFileAPIKeys does),
 // so the rewrite never trips the loaded-file conflict check.
 func MigrateConfigFileCustomProviders(configPath string) error {
+	// Keys first: a provider's api_key goes to the credential store before
+	// its entry can leave the file (the provider file has no key field).
+	if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	}
 	data, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -264,6 +269,9 @@ func MigrateConfigFileCustomProviders(configPath string) error {
 	if err := json.Unmarshal(block, &entries); err != nil {
 		return fmt.Errorf("%s: custom_providers is not a provider map: %w", configPath, err)
 	}
+	// An entry still carrying an api_key (its migration failed or was
+	// skipped) keeps the block: removing it would lose the credential.
+	keyLeft := inlineEntryHasAPIKey(block)
 	globalDir, err := GetGlobalProvidersDir()
 	if err != nil {
 		return err
@@ -296,7 +304,7 @@ func MigrateConfigFileCustomProviders(configPath string) error {
 		}
 	}
 	removeMigratedScopedCopies(filepath.Dir(configPath), globalDir, inline)
-	if !allMoved {
+	if !allMoved || keyLeft {
 		return nil
 	}
 
@@ -380,6 +388,21 @@ func migrateGlobalConfigCustomProviders(activeConfigPath string) {
 	if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
 		log.Printf("[config] warning: custom provider migration failed for %s: %v", globalPath, err)
 	}
+}
+
+// inlineEntryHasAPIKey reports whether any entry of a custom_providers block
+// still carries a non-empty api_key.
+func inlineEntryHasAPIKey(block json.RawMessage) bool {
+	var raw map[string]map[string]any
+	if err := json.Unmarshal(block, &raw); err != nil {
+		return true // cannot tell: keep the block
+	}
+	for _, entry := range raw {
+		if key, ok := entry["api_key"].(string); ok && strings.TrimSpace(key) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // validCustomProviderFile reports whether providersDir holds a provider file

@@ -307,3 +307,119 @@ func keysOf(m map[string]interface{}) []string {
 	}
 	return out
 }
+
+func TestDecodeChatResponseCapturesReasoningField(t *testing.T) {
+	// vLLM 0.25+ and other OpenAI-compatible servers return the newer
+	// top-level `reasoning` field instead of `reasoning_content`. The
+	// non-streaming path must capture it the same way the streaming
+	// builder does (reasoning_content > reasoning).
+	body := `{"choices":[{"message":{"role":"assistant","content":"answer","reasoning":"vLLM thinking"}}],"usage":{"prompt_tokens":1,"completion_tokens":2}}`
+	resp, err := decodeChatResponseWithCost(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := resp.Choices[0].Message.ReasoningContent; got != "vLLM thinking" {
+		t.Fatalf("ReasoningContent = %q, want %q", got, "vLLM thinking")
+	}
+}
+
+func TestDecodeChatResponseReasoningContentWins(t *testing.T) {
+	body := `{"choices":[{"message":{"role":"assistant","content":"answer","reasoning":"vLLM thinking","reasoning_content":"typed thinking"}}],"usage":{"prompt_tokens":1,"completion_tokens":2}}`
+	resp, err := decodeChatResponseWithCost(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := resp.Choices[0].Message.ReasoningContent; got != "typed thinking" {
+		t.Fatalf("ReasoningContent = %q, want %q (reasoning_content wins)", got, "typed thinking")
+	}
+}
+
+// A self-hosted/custom endpoint serving an Inkling-family model with no
+// configured reasoning_content_field replays reasoning_content by default
+// (the same precedent as the family reasoning_effort spec).
+func TestConvertMessagesReplaysInklingFamilyByDefault(t *testing.T) {
+	p, err := NewGenericProvider(&ProviderConfig{
+		Name:     "self-hosted",
+		Endpoint: "https://inference.example/v1/chat/completions",
+		Auth:     AuthConfig{Type: "bearer", EnvVar: "SELF_HOSTED_API_KEY"},
+		Defaults: RequestDefaults{Model: "inkling-2-mini"},
+		Models:   ModelConfig{DefaultContextLimit: 262144, DefaultModel: "inkling-2-mini"},
+	})
+	if err != nil {
+		t.Fatalf("provider: %v", err)
+	}
+	if !p.ReplaysReasoningHistory() {
+		t.Fatal("Inkling-family self-hosted provider must report ReplaysReasoningHistory() = true")
+	}
+	msgs := []api.Message{
+		{Role: "user", Content: "question"},
+		{Role: "assistant", Content: "answer", ReasoningContent: "think about the question"},
+	}
+	converted := p.convertMessages(msgs, "")
+	var assistant map[string]interface{}
+	for _, e := range converted {
+		if e["role"] == "assistant" {
+			assistant = e
+		}
+	}
+	if assistant == nil {
+		t.Fatal("no assistant entry")
+	}
+	if got := assistant["reasoning_content"]; got != "think about the question" {
+		t.Fatalf("expected reasoning_content replay, got %#v (keys: %v)", got, keysOf(assistant))
+	}
+}
+
+// A configured reasoning_content_field still wins over the family default.
+func TestConvertMessagesConfiguredFieldWinsOverFamilyDefault(t *testing.T) {
+	p, err := NewGenericProvider(&ProviderConfig{
+		Name:     "self-hosted",
+		Endpoint: "https://inference.example/v1/chat/completions",
+		Auth:     AuthConfig{Type: "bearer", EnvVar: "SELF_HOSTED_API_KEY"},
+		Conversion: MessageConversion{
+			ReasoningContentField: "reasoning",
+		},
+		Defaults: RequestDefaults{Model: "inkling-2-mini"},
+		Models:   ModelConfig{DefaultContextLimit: 262144, DefaultModel: "inkling-2-mini"},
+	})
+	if err != nil {
+		t.Fatalf("provider: %v", err)
+	}
+	msgs := []api.Message{
+		{Role: "user", Content: "question"},
+		{Role: "assistant", Content: "answer", ReasoningContent: "think about the question"},
+	}
+	converted := p.convertMessages(msgs, "")
+	var assistant map[string]interface{}
+	for _, e := range converted {
+		if e["role"] == "assistant" {
+			assistant = e
+		}
+	}
+	if got := assistant["reasoning"]; got != "think about the question" {
+		t.Fatalf("expected configured field replay, got %#v", got)
+	}
+	if _, has := assistant["reasoning_content"]; has {
+		t.Fatal("family default must not override the configured field")
+	}
+}
+
+// A minimax-named provider with no configured field keeps its deliberate
+// flat-string suppression even for an Inkling-family model.
+func TestFamilyDefaultExcludedForOptOutProviders(t *testing.T) {
+	for _, name := range []string{"minimax", "zai", "zai-coding"} {
+		p, err := NewGenericProvider(&ProviderConfig{
+			Name:     name,
+			Endpoint: "https://inference.example/v1/chat/completions",
+			Auth:     AuthConfig{Type: "bearer", EnvVar: "SELF_HOSTED_API_KEY"},
+			Defaults: RequestDefaults{Model: "inkling-2-mini"},
+			Models:   ModelConfig{DefaultContextLimit: 262144, DefaultModel: "inkling-2-mini"},
+		})
+		if err != nil {
+			t.Fatalf("provider: %v", err)
+		}
+		if p.ReplaysReasoningHistory() {
+			t.Errorf("%s must not replay reasoning_content by default", name)
+		}
+	}
+}

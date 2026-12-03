@@ -332,16 +332,45 @@ func (p *GenericProvider) attachReasoningReplay(entry map[string]interface{}, ro
 			}
 		}
 	}
-	if !p.shouldSkipReasoningContentHistory() && reasoningContent != "" && p.config.Conversion.ReasoningContentField != "" {
-		entry[p.config.Conversion.ReasoningContentField] = reasoningContent
+	if field := p.effectiveReasoningContentField(); !p.shouldSkipReasoningContentHistory(field) && reasoningContent != "" && field != "" {
+		entry[field] = reasoningContent
 	}
 }
 
-func (p *GenericProvider) shouldSkipReasoningContentHistory() bool {
+// reasoningContentFieldFor reports the flat reasoning replay field used for
+// the current model: the configured one wins; for a self-hosted/custom
+// endpoint serving an Inkling-family model with no configured field, the
+// family's own replay (reasoning_content — what Inkling's chat template
+// reads) applies, mirroring the family reasoning_effort spec. Providers that
+// deliberately suppress flat-string replay (zai, minimax) are excluded —
+// their opt-out is a deliberate choice, not a missing config.
+func (p *GenericProvider) reasoningContentFieldFor(model string) string {
+	if field := p.config.Conversion.ReasoningContentField; field != "" {
+		return field
+	}
+	name := strings.ToLower(strings.TrimSpace(p.config.Name))
+	if name == "zai" || name == "zai-coding" || name == "minimax" {
+		return ""
+	}
+	if strings.Contains(strings.ToLower(model), "inkling") {
+		return "reasoning_content"
+	}
+	return ""
+}
+
+// effectiveReasoningContentField resolves the replay field for the current
+// model under lock.
+func (p *GenericProvider) effectiveReasoningContentField() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.reasoningContentFieldFor(p.model)
+}
+
+func (p *GenericProvider) shouldSkipReasoningContentHistory(field string) bool {
 	// MiniMax expects reasoning_details to be a structured array, not a plain string.
 	// Replaying historical ReasoningContent verbatim causes type mismatch 400s.
 	if strings.EqualFold(p.config.Name, "minimax") &&
-		strings.EqualFold(p.config.Conversion.ReasoningContentField, "reasoning_details") {
+		strings.EqualFold(field, "reasoning_details") {
 		return true
 	}
 
@@ -349,7 +378,7 @@ func (p *GenericProvider) shouldSkipReasoningContentHistory() bool {
 	// the current request doesn't explicitly enable thinking, causing 400 errors.
 	// Applies to both the general API ("zai") and the GLM Coding Plan ("zai-coding").
 	if (strings.EqualFold(p.config.Name, "zai") || strings.EqualFold(p.config.Name, "zai-coding")) &&
-		p.config.Conversion.ReasoningContentField != "" {
+		field != "" {
 		return true
 	}
 

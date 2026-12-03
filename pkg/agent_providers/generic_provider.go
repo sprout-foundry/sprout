@@ -312,21 +312,37 @@ func decodeChatResponseWithCost(r io.Reader) (*api.ChatResponse, error) {
 	}
 	// Structured reasoning blocks (OpenRouter reasoning_details) live outside
 	// the typed core.Message — probe the raw body and stash on Meta.
+	// vLLM 0.25+ and other OpenAI-compatible servers return reasoning as the
+	// newer `reasoning` field (not `reasoning_content`); capture it too,
+	// matching the streaming builder's priority (reasoning_content > reasoning).
 	if len(response.Choices) > 0 {
 		var raw struct {
 			Choices []struct {
 				Message struct {
 					ReasoningDetails []map[string]interface{} `json:"reasoning_details"`
+					Reasoning        string                   `json:"reasoning"`
+					ReasoningContent string                   `json:"reasoning_content"`
 				} `json:"message"`
 			} `json:"choices"`
 		}
-		if json.Unmarshal(body, &raw) == nil && len(raw.Choices) > 0 && len(raw.Choices[0].Message.ReasoningDetails) > 0 {
-			if encoded, err := json.Marshal(raw.Choices[0].Message.ReasoningDetails); err == nil {
-				msg := &response.Choices[0].Message
-				if msg.Meta == nil {
-					msg.Meta = make(map[string]string)
+		if json.Unmarshal(body, &raw) == nil && len(raw.Choices) > 0 {
+			msg := raw.Choices[0].Message
+			// Priority: reasoning_content > reasoning (same as the streaming builder).
+			rc := msg.ReasoningContent
+			if rc == "" {
+				rc = msg.Reasoning
+			}
+			if rc != "" && response.Choices[0].Message.ReasoningContent == "" {
+				response.Choices[0].Message.ReasoningContent = rc
+			}
+			if len(msg.ReasoningDetails) > 0 {
+				if encoded, err := json.Marshal(msg.ReasoningDetails); err == nil {
+					m := &response.Choices[0].Message
+					if m.Meta == nil {
+						m.Meta = make(map[string]string)
+					}
+					m.Meta[api.ReasoningDetailsMetaKey] = string(encoded)
 				}
-				msg.Meta[api.ReasoningDetailsMetaKey] = string(encoded)
 			}
 		}
 	}

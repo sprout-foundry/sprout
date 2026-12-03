@@ -166,6 +166,22 @@ type providerRetryHooks struct {
 	stopped func(reason string)
 }
 
+// retriesSpentError is a retryable failure that retrying gave up on: it says
+// how many attempts were made, over how long and why they stopped, so a run
+// that ends on it shows it was not a single dropped call.
+type retriesSpentError struct {
+	err      error
+	attempts int
+	over     time.Duration
+	reason   string
+}
+
+func (e *retriesSpentError) Error() string {
+	return fmt.Sprintf("%v (tried %d times over %s; %s)", e.err, e.attempts, e.over.Round(time.Second), e.reason)
+}
+
+func (e *retriesSpentError) Unwrap() error { return e.err }
+
 // runWithProviderRetry drives the model-call loop: attempts run until one
 // succeeds (nil error), the error is not retryable, or the retry budget or a
 // deadline ends the call. The attempt func decides the content of each
@@ -201,7 +217,7 @@ func runWithProviderRetry(ctx context.Context, clock providerRetryClock, attempt
 			if hooks.stopped != nil {
 				hooks.stopped(reason)
 			}
-			return err
+			return &retriesSpentError{err: err, attempts: failures, over: clock.now().Sub(firstFailure), reason: reason}
 		}
 		if hooks.wait != nil {
 			hooks.wait(providerRetryWaitNotice(wait))

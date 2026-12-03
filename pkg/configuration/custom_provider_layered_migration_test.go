@@ -264,3 +264,26 @@ func TestIsolatedModeMigratesTheGlobalConfigSoADeleteSticks(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, mgr.GetConfig().CustomProviders, "llm-bridge", "the layered manager read the deleted provider back")
 }
+
+// A migrated-looking scoped copy is kept when the global file for its
+// provider does not load: the copy may be the only one left.
+func TestEarlierCopyIsKeptWhileTheGlobalFileIsUnreadable(t *testing.T) {
+	home, repoConfig := isolatedProviderFixture(t)
+	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
+	require.NoError(t, err)
+	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
+	require.NoError(t, err)
+	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
+	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
+	globalProviders := filepath.Join(home, "cfg", "sprout", ProvidersDirName)
+	require.NoError(t, os.MkdirAll(globalProviders, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(globalProviders, "llm-bridge.json"), []byte(`{"name": "llm-bri`), 0o600))
+
+	_, err = NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	_, err = Load()
+	require.NoError(t, err)
+	got, err := os.ReadFile(scoped)
+	require.NoError(t, err, "the only loadable copy was deleted")
+	assert.Equal(t, string(copyBytes), string(got))
+}

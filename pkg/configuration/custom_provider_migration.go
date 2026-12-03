@@ -317,7 +317,8 @@ func MigrateConfigFileCustomProviders(configPath string) error {
 // in <dir>/providers that is exactly the normalised inline entry of
 // <dir>/config.json is that copy, and left in place it would shadow later
 // edits to the global provider. A scoped file that differs is a deliberate
-// override and is kept, as is any copy whose provider has no global file.
+// override and is kept, as is any copy whose provider has no global file that
+// loads: then the copy may be the only one left.
 func removeMigratedScopedCopies(dir, globalProvidersDir string, inline map[string]CustomProviderConfig) {
 	scopedDir := filepath.Join(dir, ProvidersDirName)
 	if sameDir(scopedDir, globalProvidersDir) {
@@ -325,7 +326,7 @@ func removeMigratedScopedCopies(dir, globalProvidersDir string, inline map[strin
 	}
 	for name, provider := range inline {
 		fileName, err := CanonicalizeCustomProviderName(name)
-		if err != nil || !customProviderFileExists(globalProvidersDir, name) {
+		if err != nil || !validCustomProviderFile(globalProvidersDir, name) {
 			continue
 		}
 		path := filepath.Join(scopedDir, fileName+".json")

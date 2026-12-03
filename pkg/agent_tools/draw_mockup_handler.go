@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -56,11 +55,11 @@ func (h *drawMockupHandler) Name() string { return "draw_mockup" }
 func (h *drawMockupHandler) Definition() ToolDefinition {
 	return ToolDefinition{
 		Name: "draw_mockup",
-		Description: "Draw the clickable mockup of the agreed plan as design/mockup.html, shown to the person " +
+		Description: "Draw the clickable mockup as design/mockup.html, shown to the person " +
 			"while it is drawn. With no change, it draws the mockup from the current plan (write the plan " +
-			"first). With a change, it changes the current mockup: pass the change in their words, and when " +
-			"they pointed at one part of a screen, name that part in part. Returns the screen ids when done, " +
-			"or why it could not be drawn.",
+			"first). With a change, it changes the current mockup — or, with no mockup yet, draws it from " +
+			"the change: pass the change in their words, and when they pointed at one part of a screen, " +
+			"name that part in part. Returns the screen ids when done, or why it could not be drawn.",
 		Parameters: []ParameterDef{
 			{
 				Name:        "change",
@@ -157,19 +156,20 @@ func (h *drawMockupHandler) Execute(ctx context.Context, env ToolEnv, args map[s
 	return d.save(root, res, saved), nil
 }
 
-// currentPlanJSON returns the stored plan as compact JSON, nil when there is
-// none, or an error when the stored plan cannot be read.
+// currentPlanJSON returns the stored plan as compact JSON, or nil when there
+// is none to draw from: a missing *or* an unreadable or invalid plan is
+// treated the same, like every other plan consumer — the draw proceeds
+// without plan context (the whole draw still carries the change and the
+// saved mockup), and Draw refuses when there is genuinely nothing to draw
+// from.
 func currentPlanJSON(root string) ([]byte, error) {
 	plan, err := planstore.New().Load(root)
-	if errors.Is(err, planstore.ErrNoPlan) {
-		return nil, nil
-	}
 	if err != nil {
-		return nil, fmt.Errorf("the plan could not be read (%v); write it again", err)
+		return nil, nil
 	}
 	data, err := json.Marshal(plan)
 	if err != nil {
-		return nil, fmt.Errorf("the plan could not be read (%v); write it again", err)
+		return nil, fmt.Errorf("the plan could not be read (%v)", err)
 	}
 	return data, nil
 }

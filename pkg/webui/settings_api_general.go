@@ -5,7 +5,6 @@ package webui
 import (
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"strings"
 
 	agentpkg "github.com/sprout-foundry/sprout/pkg/agent"
@@ -33,40 +32,23 @@ func (ws *ReactWebServer) handleAPISettings(w http.ResponseWriter, r *http.Reque
 // Shared utilities
 // ---------------------------------------------------------------------------
 
-// enrichCustomProviders loads custom provider files from the providers
-// directories into cfg. Config.json never stores custom providers (they are
-// set to nil before saving), so raw-file reads always miss them. This
-// helper bridges the gap: it reads the global home directory AND the
-// scoped directory, with the scoped directory winning on name conflicts —
-// providers are always saved globally, so a settings view under an isolated
-// config still has to see them.
+// enrichCustomProviders loads the global custom providers into cfg.
+// Config.json never stores custom providers (they are set to nil before
+// saving), so raw-file reads always miss them.
 func enrichCustomProviders(cfg *configuration.Config) {
 	if cfg == nil {
 		return
 	}
+	providers, err := configuration.LoadCustomProviders()
+	if err != nil {
+		slog.Default().Warn("custom provider files partially loaded", slog.Any("err", err))
+	}
 	if cfg.CustomProviders == nil {
 		cfg.CustomProviders = make(map[string]configuration.CustomProviderConfig)
 	}
-	merge := func(dir string) {
-		// A partial read (some files skipped) still contributes its valid
-		// providers; the error names the skipped files.
-		fileProviders, err := configuration.LoadCustomProvidersFromDir(dir)
-		if err != nil {
-			slog.Default().Warn("custom provider files partially loaded", slog.Any("err", err))
-		}
-		for name, provider := range fileProviders {
-			cfg.CustomProviders[name] = provider
-		}
+	for name, provider := range providers {
+		cfg.CustomProviders[name] = provider
 	}
-	if globalDir, err := configuration.DefaultConfigDir(); err == nil {
-		merge(filepath.Join(globalDir, configuration.ProvidersDirName))
-	}
-	configDir, err := configuration.GetConfigDir()
-	if err != nil {
-		slog.Default().Warn("failed to resolve config directory", slog.Any("err", err))
-		return
-	}
-	merge(filepath.Join(configDir, configuration.ProvidersDirName))
 }
 
 // applySystemPromptToLiveAgents distributes a system prompt update to all

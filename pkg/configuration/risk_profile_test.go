@@ -335,7 +335,7 @@ func TestPerProjectFolderRiskProfileOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestPerProjectFolderRiskProfileSameKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}

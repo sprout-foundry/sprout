@@ -33,14 +33,14 @@ func (m *Manager) GetConfigDir() string {
 // LoadConfigWithLayers loads configuration from three layers:
 // globalPath -> projectFolderPath -> sessionPath (each overrides previous)
 // Each layer is optional; missing layers are skipped.
-// globalDir is the directory for global providers (used when globalPath is empty but custom providers need loading).
+// Custom providers come from the global providers dir only.
 //
 // Local override files (config.local.json / project.local.json) are
 // automatically loaded as a higher-precedence sibling within their
 // scope: global config.json is overridden by global config.local.json,
 // project folder project.json by project.local.json. The session layer
 // (highest) remains unchanged.
-func LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir string) (*Config, error) {
+func LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath string) (*Config, error) {
 	// The project persona scope is <project folder>/.sprout/personas. Callers that
 	// know the project folder pass it explicitly (loadConfigWithLayers);
 	// this entry point infers it from the project folder config file, which is only
@@ -49,23 +49,25 @@ func LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir 
 	if projectFolderPath != "" {
 		projectFolderDir = filepath.Dir(projectFolderPath)
 	}
-	return loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir, projectFolderDir)
+	return loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, projectFolderDir)
 }
 
 // loadConfigWithLayers is LoadConfigWithLayers with the project folder config
 // directory named explicitly. A caller that stages a project folder layer in a
 // temporary file (project folder pruning, the conflict-merge reload) passes "" so
 // no project persona I/O happens at all.
-func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir, projectFolderDir string) (*Config, error) {
+func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, projectFolderDir string) (*Config, error) {
 	var result *Config
+	// baseInline is the base layer's legacy inline custom_providers block.
+	var baseInline map[string]CustomProviderConfig
 
-	// Providers still inline in the global layer reach their files before
-	// the layer is read (a save drops the inline list).
-	if globalPath != "" {
+	// Providers still inline in the session's own config reach their files
+	// before the layer is read (a save drops the inline list). A manager on
+	// another directory leaves its file as it is.
+	if globalPath != "" && isActiveConfigPath(globalPath) {
 		if err := MigrateConfigFileCustomProviders(globalPath); err != nil {
 			log.Printf("[config] warning: custom provider migration failed: %v", err)
 		}
-		migrateGlobalConfigCustomProviders(globalPath)
 	}
 
 	// 1. Load global config (base)
@@ -76,6 +78,7 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 				log.Printf("[config] warning: failed to parse global config %s: %v", globalPath, err)
 			} else {
 				result = &cfg
+				baseInline = cfg.CustomProviders
 			}
 		}
 		// 1b. Merge global-local override (config.local.json) if present
@@ -106,6 +109,7 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 			if err := unmarshalLayer(data, &projectFolderCfg); err != nil {
 				log.Printf("[config] warning: failed to parse project folder config %s: %v", projectFolderPath, err)
 			} else {
+				ignoreLayerCustomProviders(&projectFolderCfg, projectFolderPath)
 				result = MergeConfig(result, &projectFolderCfg)
 			}
 		}
@@ -117,6 +121,7 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 				if err := unmarshalLayer(data, &localWsCfg); err != nil {
 					log.Printf("[config] warning: failed to parse project-folder-local config %s: %v", localWsPath, err)
 				} else {
+					ignoreLayerCustomProviders(&localWsCfg, localWsPath)
 					result = MergeConfig(result, &localWsCfg)
 				}
 			}
@@ -130,64 +135,37 @@ func loadConfigWithLayers(globalPath, projectFolderPath, sessionPath, globalDir,
 			if err := unmarshalLayer(data, &sessionCfg); err != nil {
 				log.Printf("[config] warning: failed to parse session config %s: %v", sessionPath, err)
 			} else {
+				ignoreLayerCustomProviders(&sessionCfg, sessionPath)
 				result = MergeConfig(result, &sessionCfg)
 			}
 		}
 	}
 
-	// 4. Load custom providers from individual files.
-	// Custom providers are never persisted to config.json (CustomProviders is set
-	// to nil before saving), so they must be loaded from the provider directory.
-	// Custom providers are global-first with optional project-scoped overrides:
-	// load from both the global home dir and the scoped config dir, with the
-	// scoped dir overriding the global one on name conflicts.
-	if result.CustomProviders == nil {
-		result.CustomProviders = make(map[string]CustomProviderConfig)
+	// 4. Custom providers are global only: the files in the global providers
+	// dir, then (lowest priority) a legacy inline block still in the global
+	// config.json or in this manager's base layer. Project-folder and
+	// session layers do not define custom providers.
+	providers, err := LoadCustomProviders()
+	if err != nil {
+		log.Printf("[config] warning: %v", err)
 	}
-
-	// Determine the scoped providers dir (from globalPath or globalDir).
-	var scopedProvidersDir string
-	if globalPath != "" {
-		scopedProvidersDir = filepath.Join(filepath.Dir(globalPath), ProvidersDirName)
-	} else if globalDir != "" {
-		scopedProvidersDir = filepath.Join(globalDir, ProvidersDirName)
+	if providers == nil {
+		providers = make(map[string]CustomProviderConfig)
 	}
-
-	// Determine the true global home providers dir (always from the
-	// home/XDG path, never from SPROUT_CONFIG — that's the scoped dir).
-	globalHomeProvidersDir := ""
-	if homeDir, err := getDefaultConfigDir(); err == nil {
-		candidate := filepath.Join(homeDir, ProvidersDirName)
-		// Only treat it as a separate global dir if it differs from the
-		// scoped dir (avoids double-loading the same files).
-		if candidate != scopedProvidersDir {
-			globalHomeProvidersDir = candidate
+	for name, provider := range baseInline {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, nerr := NormalizeCustomProviderConfig(provider)
+		if nerr != nil {
+			log.Printf("[config] warning: invalid inline custom provider %q in %s: %v", name, globalPath, nerr)
+			continue
+		}
+		if _, exists := providers[normalized.Name]; !exists {
+			providers[normalized.Name] = normalized
 		}
 	}
-
-	// Load global home providers first (lowest priority). A partial read
-	// (some files skipped) still contributes its valid providers; the
-	// error names the skipped files, it does not void the rest.
-	if globalHomeProvidersDir != "" {
-		fileProviders, err := LoadCustomProvidersFromDir(globalHomeProvidersDir)
-		if err != nil {
-			log.Printf("[config] warning: %v", err)
-		}
-		for name, provider := range fileProviders {
-			result.CustomProviders[name] = provider
-		}
-	}
-
-	// Load scoped providers second (overrides global on conflict).
-	if scopedProvidersDir != "" {
-		fileProviders, err := LoadCustomProvidersFromDir(scopedProvidersDir)
-		if err != nil {
-			log.Printf("[config] warning: %v", err)
-		}
-		for name, provider := range fileProviders {
-			result.CustomProviders[name] = provider
-		}
-	}
+	result.CustomProviders = providers
 
 	// Same self-heal as Load() — a stale "test" sentinel on disk
 	// shouldn't drive the real CLI.
@@ -282,7 +260,7 @@ func (m *Manager) reloadAndMergeLocked() error {
 			fileName = ConfigFileName
 		}
 		configPath := filepath.Join(m.configDir, fileName)
-		reloaded, err = LoadConfigWithLayers(configPath, "", "", m.configDir)
+		reloaded, err = LoadConfigWithLayers(configPath, "", "")
 	} else {
 		reloaded, err = Load()
 	}
@@ -296,4 +274,19 @@ func (m *Manager) reloadAndMergeLocked() error {
 	// Swap in the merged config.
 	m.config = reloaded
 	return nil
+}
+
+// ignoreLayerCustomProviders drops a custom_providers block from a layer that
+// may not define custom providers.
+func ignoreLayerCustomProviders(cfg *Config, path string) {
+	if len(cfg.CustomProviders) == 0 {
+		return
+	}
+	log.Printf("[config] warning: ignoring custom_providers in %s; custom providers are global only", path)
+	cfg.CustomProviders = nil
+}
+
+func isActiveConfigPath(path string) bool {
+	active, err := GetConfigPath()
+	return err == nil && samePath(path, active)
 }

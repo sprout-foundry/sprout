@@ -12,12 +12,13 @@ import (
 
 func writeCustomProvider(t *testing.T, name, body string) {
 	t.Helper()
-	dir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG_DIR", dir)
-	if err := os.MkdirAll(filepath.Join(dir, "providers"), 0o700); err != nil {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	dir := filepath.Join(xdg, "sprout", "providers")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "providers", name+".json"), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -96,6 +96,26 @@ func TestMigrationNeverOverwritesAnUnreadableProviderFile(t *testing.T) {
 	assert.Equal(t, string(truncated), string(got), "the unreadable file was overwritten")
 }
 
-func TestProjectFolderGitignoreCoversProviders(t *testing.T) {
-	assert.Contains(t, projectFolderGitignoreContent, "\nproviders/\n")
+// An isolated project folder carries a copy of the global config, inline
+// providers included; the migration writes them to the global providers dir,
+// never into the project folder, so they do not become project-scoped
+// overrides that shadow later edits to the global provider.
+func TestLayeredMigrationWritesToTheGlobalProvidersDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	repoConfig := filepath.Join(home, "repo", ".sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG", repoConfig)
+	require.NoError(t, os.MkdirAll(repoConfig, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`), 0o600))
+
+	_, err := NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(repoConfig, ProvidersDirName))
+	assert.True(t, os.IsNotExist(err), "a providers dir was created inside the project folder")
+	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
+	assert.NoError(t, err, "the provider did not reach the global providers dir")
 }

@@ -231,16 +231,22 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 }
 
 // migrateInlineCustomProvidersInDir writes the custom providers still inline
-// in <dir>/config.json to <dir>/providers/, skipping any that already have a
-// file there. Every save drops the inline list, so a layered manager that
-// loads a legacy global layer must move it to files before it can save that
-// layer; otherwise the first save loses the providers.
+// in <dir>/config.json to the global providers dir, where every provider
+// write goes, skipping any that already have a file there. Every save drops
+// the inline list, so a layered manager that loads a legacy layer must move
+// it to files before it can save that layer; otherwise the first save loses
+// the providers. Writing to the global dir, not beside the layer, keeps an
+// isolated project folder's copy of the global config from turning a global
+// provider into a project-scoped override.
 func migrateInlineCustomProvidersInDir(dir string) error {
 	inline, err := loadInlineCustomProviders(dir)
 	if err != nil || len(inline) == 0 {
 		return err
 	}
-	providersDir := filepath.Join(dir, ProvidersDirName)
+	providersDir, err := GetGlobalProvidersDir()
+	if err != nil {
+		return err
+	}
 	for name, provider := range inline {
 		if customProviderFileExists(providersDir, name) {
 			continue

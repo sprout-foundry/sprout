@@ -139,3 +139,51 @@ func TestPages_HTMLAttributesAndTitleKept(t *testing.T) {
 		t.Errorf("only the first page's <title> should be kept: %q", out)
 	}
 }
+
+func TestPages_NothingFromTheSiteRuns(t *testing.T) {
+	page := Page{URL: "https://example.com/", HTML: `<!doctype html><html><head>
+<script>steal()</script><base href="https://example.org/"><meta http-equiv="refresh" content="0;url=https://example.org/">
+<meta charset="utf-8"></head><body>
+<h1 onclick="steal()">Welcome</h1>
+<a href=" JaVa&#x09;script:steal()">Go</a>
+<img src="https://example.com/a.jpg" onerror="steal()">
+<iframe src="https://example.org/"></iframe><object data="x.swf"></object>
+<svg><script>steal()</script><circle r="1"/></svg>
+<form action="javascript:steal()"><button formaction="javascript:steal()">Send</button></form>
+</body></html>`}
+	out, err := Pages([]Page{page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	low := strings.ToLower(out)
+	for _, bad := range []string{"steal()", "<iframe", "<object", "<base", "http-equiv", "onclick", "onerror", "javascript:"} {
+		if strings.Contains(low, bad) {
+			t.Errorf("the design still carries %q:\n%s", bad, out)
+		}
+	}
+	for _, kept := range []string{"Welcome", `src="https://example.com/a.jpg"`, `charset="utf-8"`, "<circle"} {
+		if !strings.Contains(out, kept) {
+			t.Errorf("the design lost %q:\n%s", kept, out)
+		}
+	}
+}
+
+func TestPages_MultiLineCommentsAreDropped(t *testing.T) {
+	page := Page{URL: "https://example.com/", HTML: `<html><head><style>/* a {
+note */ .a { color: red; }</style></head><body><p class="a">Hi</p></body></html>`}
+	out, err := Pages([]Page{page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "note") || !strings.Contains(out, ".a { color: red; }") {
+		t.Fatalf("style = %s", out)
+	}
+}
+
+func TestPages_TooBigIsAnError(t *testing.T) {
+	big := strings.Repeat("<p>"+strings.Repeat("x", 1000)+"</p>", mockup.MaxBytes/1000+10)
+	_, err := Pages([]Page{{URL: "https://example.com/", HTML: "<html><body>" + big + "</body></html>"}})
+	if err == nil || !strings.Contains(err.Error(), "KB") {
+		t.Fatalf("err = %v", err)
+	}
+}

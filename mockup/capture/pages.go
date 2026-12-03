@@ -57,6 +57,7 @@ func Pages(pages []Page) (string, error) {
 		if len(childNodes(body)) == 0 {
 			return "", fmt.Errorf("page %q: no body content", p.URL)
 		}
+		removeActive(body)
 		head := firstElement(root, "head")
 		doc := &pageDoc{page: p, root: root, body: body, head: head}
 		if head != nil {
@@ -138,15 +139,13 @@ func Pages(pages []Page) (string, error) {
 		newHead.AppendChild(t)
 	}
 
-	// The first page's head children carry over, minus styles and title,
-	// which are rebuilt below.
+	// Of the first page's head only its plain meta tags carry over: styles
+	// and title are rebuilt below, and nothing that runs or loads is kept.
 	if first.head != nil {
 		for c := first.head.FirstChild; c != nil; {
 			next := c.NextSibling
 			first.head.RemoveChild(c)
-			if c.Type == nethtml.ElementNode && (c.Data == "style" || c.Data == "title") {
-				// dropped; rebuilt below
-			} else {
+			if c.Type == nethtml.ElementNode && c.Data == "meta" && attr(c, "http-equiv") == "" {
 				newHead.AppendChild(c)
 			}
 			c = next
@@ -182,7 +181,11 @@ func Pages(pages []Page) (string, error) {
 
 	// Key the texts so they can be edited, and embed the content file.
 	keyed, content := mockup.Keyed(doc.String(), nil)
-	return mockup.WithContent(keyed, content), nil
+	out := mockup.WithContent(keyed, content)
+	if len(out) > mockup.MaxBytes {
+		return "", fmt.Errorf("the captured pages come to %d KB, over a design's %d KB: capture fewer pages or keep pictures as addresses", len(out)>>10, mockup.MaxBytes>>10)
+	}
+	return out, nil
 }
 
 // firstTitleText is the first page's <title> text.
@@ -333,7 +336,7 @@ func resolveTarget(pageURL, href string) *url.URL {
 }
 
 var (
-	commentRe = regexp.MustCompile(`/\*.*?\*/`)
+	commentRe = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	wsRe      = regexp.MustCompile(`\s+`)
 )
 
@@ -417,4 +420,53 @@ func childNodes(n *nethtml.Node) []*nethtml.Node {
 		out = append(out, c)
 	}
 	return out
+}
+
+// activeElements run or load something when the page is shown; a captured
+// page is the site's own markup, so none of it is trusted.
+var activeElements = map[string]bool{
+	"script": true, "iframe": true, "frame": true, "frameset": true, "object": true,
+	"embed": true, "applet": true, "base": true, "link": true, "meta": true, "portal": true,
+}
+
+// urlAttributes hold an address that a javascript: URL could hide in.
+var urlAttributes = map[string]bool{
+	"href": true, "src": true, "action": true, "formaction": true, "xlink:href": true,
+	"poster": true, "background": true, "data": true, "srcdoc": true,
+}
+
+// removeActive strips what would run in a captured page: active elements,
+// event handlers and script addresses.
+func removeActive(n *nethtml.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == nethtml.ElementNode && activeElements[strings.ToLower(c.Data)] {
+			n.RemoveChild(c)
+		} else {
+			if c.Type == nethtml.ElementNode {
+				kept := c.Attr[:0]
+				for _, a := range c.Attr {
+					key := strings.ToLower(a.Key)
+					if strings.HasPrefix(key, "on") || key == "srcdoc" || (urlAttributes[key] && scriptURL(a.Val)) {
+						continue
+					}
+					kept = append(kept, a)
+				}
+				c.Attr = kept
+			}
+			removeActive(c)
+		}
+		c = next
+	}
+}
+
+// scriptURL reports an address that runs script rather than loads a page.
+func scriptURL(v string) bool {
+	v = strings.ToLower(strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return r
+	}, v))
+	return strings.HasPrefix(v, "javascript:") || strings.HasPrefix(v, "vbscript:") || strings.HasPrefix(v, "data:text/html")
 }

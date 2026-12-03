@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -145,6 +146,9 @@ func TestRunWithProviderRetryStopsAtBudget(t *testing.T) {
 	}
 	if stopped == "" {
 		t.Error("expected a stop notice explaining why retrying ended")
+	}
+	if msg := err.Error(); !strings.Contains(msg, "tried ") || !strings.Contains(msg, "over 5m0s") || !strings.Contains(msg, "budget") {
+		t.Errorf("err = %q, want the attempts, the time they took and why they stopped", msg)
 	}
 	if elapsed := clock.now.Sub(start); elapsed < providerRetryBudget || elapsed > providerRetryBudget+providerRetryMaxDelay {
 		t.Errorf("retried for %s, want about the %s budget", elapsed, providerRetryBudget)

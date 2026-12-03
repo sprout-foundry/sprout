@@ -102,6 +102,13 @@ import { SpacesEditorProvider } from './SpacesEditorContext';
  * repository URL on a hosted one — mirroring how the web UI already keys a
  * project. `name`, `root` and `repoUrl` are the display/details a host can add
  * when it has them.
+ *
+ * Which keys the spaces scope to is decided from this shape: an ambient mount,
+ * a mount carrying `root` (a local project folder), and a mount whose `id`
+ * (or `repoUrl`) is a filesystem path all stay on the unscoped keys; any other
+ * mount scopes to its repository. So a host cannot get `root` wrong and end
+ * up scoping — a local identification is unscoped even when `root` is
+ * omitted.
  */
 export interface SproutProject {
   /** Stable identifier for the project (a project folder path or a repo URL). */
@@ -324,8 +331,20 @@ export function SproutSpaces({
 }: SproutSpacesProps): JSX.Element {
   // Saved tabs, layout and chats belong to this project when a host embeds the
   // spaces for one; the app itself (ambient) and local folders keep the
-  // unscoped keys its root already read. Set before anything below reads them.
-  const storageScope = providers !== 'ambient' && !project.root ? project.repoUrl || project.id : '';
+  // unscoped keys its root already read.
+  //
+  // Scope is set here at render time, deliberately, not only in the layout
+  // effect: anything below this line — the layout persistence that reads and
+  // writes `repoScopedKey`, the chat session store, the space restore — reads
+  // the scope during the render, and an effect that ran after render would
+  // put the pre-render reads under a key that never matches the writes. The
+  // call is idempotent (`setHostProjectScope` early-returns when the scope is
+  // unchanged), so the ambient/local cases that resolve to '' and the
+  // StrictMode double-invoke are both no-ops. `beforeChange` (the layout
+  // flush) runs while the OLD scope is still active, so a pending snapshot
+  // written during the previous project lands under the previous project's
+  // key, never under the new one.
+  const storageScope = isHostedProject(project, providers) ? project.repoUrl || project.id : '';
   setHostProjectScope(storageScope, flushLayout);
   useLayoutEffect(() => {
     setHostProjectScope(storageScope, flushLayout);
@@ -640,6 +659,25 @@ function ResolvedSpaceShell({
 }
 
 SproutSpaces.displayName = 'SproutSpaces';
+
+/**
+ * Whether the spaces should scope storage to this project. A project is local
+ * — unscoped — when the caller is the app root (ambient, whose own root has
+ * already read the keys), when it carries a local project folder, or when the
+ * value it identifies the project by (repo URL, else id) is a filesystem
+ * path. Anything else is hosted and scopes to its repository.
+ */
+function isHostedProject(project: SproutProject, providers: 'own' | 'ambient'): boolean {
+  if (providers === 'ambient') return false;
+  if (project.root?.trim()) return false;
+  return !isFilesystemPath(project.repoUrl || project.id);
+}
+
+/** True for an absolute path, a UNC/`~`-relative path, or a Windows drive path. */
+function isFilesystemPath(source: string): boolean {
+  const s = source.trim();
+  return /^(?:[/\\]|~|[a-zA-Z]:[\\/])/.test(s);
+}
 
 /**
  * The project a host chat session store keys these spaces' chats by: the

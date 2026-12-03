@@ -72,6 +72,20 @@ describe('SproutSpaces scopes saved state to its project', () => {
     expect(getLayoutStorageKey()).not.toBe(api);
   });
 
+  it('leaves a local identification without root on its own keys', () => {
+    render(<SproutSpaces project={{ id: '/Users/dev/project', name: 'project' }} space="code" host={headlessHost()} />);
+    expect(repoScope()).toBe('');
+    expect(getLayoutStorageKey()).not.toContain('@');
+  });
+
+  it('leaves a Windows-drive id on its own keys', () => {
+    render(
+      <SproutSpaces project={{ id: 'C:\\Users\\dev\\project', name: 'project' }} space="code" host={headlessHost()} />,
+    );
+    expect(repoScope()).toBe('');
+    expect(getLayoutStorageKey()).not.toContain('@');
+  });
+
   it('leaves a local project folder on its own keys', () => {
     render(
       <SproutSpaces

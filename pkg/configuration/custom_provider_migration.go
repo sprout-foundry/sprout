@@ -391,16 +391,22 @@ func migrateGlobalConfigCustomProviders(activeConfigPath string) {
 }
 
 // inlineEntryHasAPIKey reports whether any entry of a custom_providers block
-// still carries a non-empty api_key.
+// still carries an api_key: anything but an absent key or a blank string,
+// since MigrateConfigFileAPIKeys leaves a non-string value where it is.
 func inlineEntryHasAPIKey(block json.RawMessage) bool {
 	var raw map[string]map[string]any
 	if err := json.Unmarshal(block, &raw); err != nil {
 		return true // cannot tell: keep the block
 	}
 	for _, entry := range raw {
-		if key, ok := entry["api_key"].(string); ok && strings.TrimSpace(key) != "" {
-			return true
+		key, present := entry["api_key"]
+		if !present || key == nil {
+			continue
 		}
+		if s, ok := key.(string); ok && strings.TrimSpace(s) == "" {
+			continue
+		}
+		return true
 	}
 	return false
 }

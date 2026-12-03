@@ -322,4 +322,29 @@ func TestInlineEntryHasAPIKey(t *testing.T) {
 	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": "  "}}`)))
 	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p"}}`)))
 	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`[1, 2]`)), "an unreadable block is kept")
+	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": 12345}}`)), "a non-string api_key is kept")
+	assert.True(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": {"ref": "vault"}}}`)), "an object api_key is kept")
+	assert.False(t, inlineEntryHasAPIKey(json.RawMessage(`{"p": {"name": "p", "api_key": null}}`)))
+}
+
+// A non-string api_key, which the key migration leaves in place, keeps the
+// whole block in the file: nothing of it is discarded.
+func TestNonStringAPIKeyKeepsTheInlineBlock(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	globalDir := filepath.Join(home, "cfg", "sprout")
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", "")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	cfgPath := filepath.Join(globalDir, ConfigFileName)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{
+  "custom_providers": {"num-gateway": {"name": "num-gateway", "endpoint": "https://example.com/v1/chat/completions", "api_key": 12345}}
+}`), 0o600))
+
+	_, err := Load()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(cfgPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "12345", "a non-string api_key was discarded")
 }

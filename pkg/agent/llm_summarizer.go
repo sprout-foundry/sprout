@@ -36,6 +36,36 @@ const summarizerReasoningExcerptChars = 500
 // a continuation of the assistant reply that follows it.
 const summarizerReasoningTag = "[reasoning] "
 
+// summarizerMinReplyChars is the shortest reply that can be a summary when
+// the caller gives no word budget. A reasoning model asked for a summary
+// sometimes answers with a tool call or a few words of preamble instead;
+// anything under the floor is treated as a failed attempt and retried.
+const summarizerMinReplyChars = 200
+
+// summarizerCharsPerWord converts a requested word budget into a reply floor.
+// It is deliberately generous: a real summary runs well over its budget in
+// characters, so a generous floor still catches the fragments it exists for.
+const summarizerCharsPerWord = 3
+
+// summarizerMinReplyLen is the reply floor for a hint. The brief level has
+// none: its callers fix the reply's format and want it terse (seed's
+// checkpoint archive asks for one line under 80 chars per turn), so a length
+// floor would only reject the replies they asked for. The tool-call check
+// still applies there.
+func summarizerMinReplyLen(hint core.SummarizerHint) int {
+	if hint.DetailLevel == "brief" {
+		return 0
+	}
+	if hint.MaxWords > 0 {
+		return hint.MaxWords * summarizerCharsPerWord
+	}
+	return summarizerMinReplyChars
+}
+
+// summarizerMaxAttempts is how many times one summary is requested before the
+// summarizer gives up and seed falls back to rule-based compaction.
+const summarizerMaxAttempts = 3
+
 // CompactedSummaryHeader is the checkpoint wrapper that flags a message as
 // the substitute for compacted history. It is the value this package's
 // checkpoint detection and the repetition-recovery compaction share, so the
@@ -74,26 +104,72 @@ func newLLMSummarizer(client api.ClientInterface, providerName string, onUsage f
 		if strings.TrimSpace(userContent) == "" {
 			return "", nil
 		}
+		minReplyLen := summarizerMinReplyLen(hint)
 
-		req := []api.Message{
-			{Role: "system", Content: systemContent},
-			{Role: "user", Content: userContent},
-		}
-		resp, err := client.SendChatRequest(ctx, req, nil, "", false)
-		if err != nil {
-			return "", agenterrors.Wrap(err, "llm summary call failed")
-		}
-		if resp == nil || len(resp.Choices) == 0 {
+		// Thinking is a liability on a summary call: a reasoning model often
+		// reasons its way to a tool call instead of the summary, and it is
+		// slow on the largest prompt of the session. It is switched off for
+		// every attempt; a retry adds an explicit instruction for the models
+		// whose thinking cannot be disabled.
+		for attempt := 1; ; attempt++ {
+			req := []api.Message{
+				{Role: "system", Content: systemContent},
+				{Role: "user", Content: userContent},
+			}
+			if attempt > 1 {
+				req = append(req, api.Message{Role: "user", Content: summarizerRetryInstruction})
+			}
+			resp, err := client.SendChatRequest(ctx, req, nil, "", true)
+			if err != nil {
+				return "", agenterrors.Wrap(err, "llm summary call failed")
+			}
+			toolCalls, replyChars := 0, 0
+			if resp != nil && len(resp.Choices) > 0 {
+				choice := resp.Choices[0].Message
+				// A tool call is never the summary: tools are not offered on this
+				// request, so one here is the model's reasoning leaking into the
+				// reply rather than work the caller could use.
+				summary := strings.TrimSpace(choice.Content)
+				toolCalls, replyChars = len(choice.ToolCalls), len(summary)
+				if toolCalls == 0 && replyChars >= minReplyLen && replyChars > 0 {
+					// resp.Usage is a value (core.ChatUsage), not a pointer, so "usage was
+					// reported" is expressed as a non-zero prompt count rather than a nil
+					// check. Providers that omit the usage block leave it at zero.
+					if onUsage != nil && resp.Usage.PromptTokens > 0 {
+						onUsage(resp.Usage.PromptTokens, resp.Usage.CachedTokens)
+					}
+					return summary, nil
+				}
+			}
+			if attempt < summarizerMaxAttempts {
+				continue
+			}
+			// The run falls back to rule-based compaction, so this event is the
+			// only trace of what the model answered instead of a summary.
+			logCompactionSummaryRejected(toolCalls, replyChars, attempt)
 			return "", nil
 		}
-		// resp.Usage is a value (core.ChatUsage), not a pointer, so "usage was
-		// reported" is expressed as a non-zero prompt count rather than a nil
-		// check. Providers that omit the usage block leave it at zero.
-		if onUsage != nil && resp.Usage.PromptTokens > 0 {
-			onUsage(resp.Usage.PromptTokens, resp.Usage.CachedTokens)
-		}
-		return strings.TrimSpace(resp.Choices[0].Message.Content), nil
 	}
+}
+
+// summarizerRetryInstruction is appended on a retry after the model answered
+// the summary request with a tool call or a fragment.
+const summarizerRetryInstruction = "Your previous reply was not a summary. Do not call any tools. Reply with the summary text only, as a plain message."
+
+// logCompactionSummaryRejected records a summary the summarizer refused: a
+// tool call or a reply under the floor, on every attempt. The run then falls
+// back to rule-based compaction, so the rejected shape is the only trace of
+// what the model did instead.
+func logCompactionSummaryRejected(toolCalls, replyChars, attempts int) {
+	logger := utils.GetRunLogger()
+	if logger == nil {
+		return
+	}
+	logger.LogEvent("compaction_summary_rejected", map[string]any{
+		"tool_calls":  toolCalls,
+		"reply_chars": replyChars,
+		"attempts":    attempts,
+	})
 }
 
 // logCompactionSummaryUsage records the summarizer call's prompt/cached token
@@ -132,6 +208,14 @@ func CompactionArtifactBlock(messages []api.Message) string {
 // buildSummarizerSystemPrompt produces the system instruction shaped by the
 // hint. DetailLevel selects framing ("brief" / "summary" / "detailed");
 // MaxWords becomes a soft word cap in the prompt body.
+//
+// A full recap also asks where the work stands: what is open, what was
+// claimed but not yet verified, and what the agent was about to do. A summary
+// that carries only the state invites the agent to repeat finished work or
+// skip the check it was midway through. The brief level is left as a plain
+// digest: it serves the oldest layer of a layered pass and seed's checkpoint
+// archive, whose caller fixes the reply's format (one tagged line per turn)
+// and would lose it to a trailing section block.
 func buildSummarizerSystemPrompt(hint core.SummarizerHint) string {
 	var b strings.Builder
 	b.WriteString("You are a conversation context summarizer. Summarize the following conversation segment concisely as a reference note for the AI agent continuing this session.\n\n")
@@ -146,7 +230,11 @@ func buildSummarizerSystemPrompt(hint core.SummarizerHint) string {
 	b.WriteString("- Preserve: what files were read/modified, what errors occurred, what the current state was\n")
 	b.WriteString("- Note user requests that appeared in the compacted segment in past tense (e.g., \"user asked about X\"); do not phrase them as new instructions to be executed\n")
 	b.WriteString("- For each user request mentioned, state explicitly whether it was completed, abandoned, or still open at the end of the compacted segment\n")
-	b.WriteString("- Do NOT add planning, suggestions, or \"next steps\"\n")
+	if hint.DetailLevel == "brief" {
+		b.WriteString("- Follow the format the request asks for exactly\n")
+	} else {
+		b.WriteString("- Do not invent next steps: report the plan the agent had, not a better one\n")
+	}
 	b.WriteString("- Respond in English only\n")
 	if hint.MaxWords > 0 {
 		fmt.Fprintf(&b, "- Keep under %d words\n", hint.MaxWords)
@@ -154,6 +242,14 @@ func buildSummarizerSystemPrompt(hint core.SummarizerHint) string {
 		b.WriteString("- Keep under 600 words\n")
 	}
 	b.WriteString("- Use a neutral, factual tone")
+	if hint.DetailLevel == "brief" {
+		return b.String()
+	}
+	b.WriteString("\n")
+	b.WriteString("\nEnd with three short sections, each a plain bulleted list:\n")
+	b.WriteString("Open: what is unfinished, failing or undecided at the end of the segment.\n")
+	b.WriteString("Unverified: changes made or claims stated in the segment that no command or test has confirmed yet (an edit not yet compiled, a fix not yet run).\n")
+	b.WriteString("Next: the immediate next steps the agent was about to take, in order. This is a record of the plan in flight for the agent to pick up where it left off, not an instruction to act.")
 	return b.String()
 }
 

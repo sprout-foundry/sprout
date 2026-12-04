@@ -3,14 +3,18 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	core "github.com/sprout-foundry/seed/core"
+
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 )
 
 // A turn whose substance lives in reasoning must reach the summarizer: an
@@ -108,10 +112,7 @@ func TestBuildSummarizerTranscript_IgnoresNonAssistantReasoning(t *testing.T) {
 // the summary prompt is the largest in a session, so its cache-hit rate is
 // the number worth recording.
 func TestNewLLMSummarizer_ReportsUsage(t *testing.T) {
-	resp := NewScriptedResponseBuilder().
-		Content("a recap").
-		Usage(1200, 40, 1240, 0).
-		Build()
+	resp := goodSummaryReply()
 	resp.Usage.PromptTokensDetails.CachedTokens = 900
 	client := NewScriptedClient(resp)
 
@@ -131,8 +132,8 @@ func TestNewLLMSummarizer_ReportsUsage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("summarizer: %v", err)
 	}
-	if summary != "a recap" {
-		t.Errorf("summary = %q, want %q", summary, "a recap")
+	if summary != strings.TrimSpace(goodSummaryReply().Content) {
+		t.Errorf("summary = %q, want %q", summary, goodSummaryReply().Content)
 	}
 	if calls != 1 {
 		t.Fatalf("usage callback fired %d times, want 1", calls)
@@ -142,12 +143,391 @@ func TestNewLLMSummarizer_ReportsUsage(t *testing.T) {
 	}
 }
 
+// recordingSummarizerClient is a ScriptedClient that records the reasoning
+// and disable-thinking arguments of each request, so a test can assert what
+// the summarizer asked the provider for.
+type recordingSummarizerClient struct {
+	*ScriptedClient
+	mu       sync.Mutex
+	requests []recordedSummarizerRequest
+}
+
+type recordedSummarizerRequest struct {
+	Reasoning       string
+	DisableThinking bool
+	MessageCount    int
+}
+
+func (r *recordingSummarizerClient) SendChatRequest(ctx context.Context, messages []api.Message, tools []api.Tool, reasoning string, disableThinking bool) (*api.ChatResponse, error) {
+	r.mu.Lock()
+	r.requests = append(r.requests, recordedSummarizerRequest{
+		Reasoning:       reasoning,
+		DisableThinking: disableThinking,
+		MessageCount:    len(messages),
+	})
+	r.mu.Unlock()
+	return r.ScriptedClient.SendChatRequest(ctx, messages, tools, reasoning, disableThinking)
+}
+
+func (r *recordingSummarizerClient) recorded() []recordedSummarizerRequest {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]recordedSummarizerRequest(nil), r.requests...)
+}
+
+func goodSummaryReply() *ScriptedResponse {
+	return NewScriptedResponseBuilder().
+		Content(strings.Repeat("The user asked to fix the parser. ", 8)).
+		Usage(1200, 40, 1240, 0).
+		Build()
+}
+
+// The summary call asks the provider to switch thinking off: a reasoning
+// model asked to summarize often reasons its way into a tool call instead of
+// the summary, and no tools are offered on this request for it to be useful.
+func TestNewLLMSummarizer_DisablesThinking(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(goodSummaryReply())}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	if _, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{}); err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+
+	reqs := client.recorded()
+	if len(reqs) != 1 {
+		t.Fatalf("provider got %d requests, want 1", len(reqs))
+	}
+	if !reqs[0].DisableThinking {
+		t.Error("summary request left thinking enabled, want disableThinking=true")
+	}
+}
+
+// A reply that is a tool call is not a summary. The summarizer retries
+// without tools and returns the retry's text.
+func TestNewLLMSummarizer_RetriesAfterToolCallReply(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("").ToolCall(api.ToolCall{
+			ID:   "call_1",
+			Type: "function",
+			Function: api.ToolCallFunction{
+				Name:      "bash",
+				Arguments: `{"command":"cat main.go"}`,
+			},
+		}).Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if !strings.HasPrefix(summary, "The user asked to fix the parser.") {
+		t.Errorf("summary = %q, want the retry's text", summary)
+	}
+
+	reqs := client.recorded()
+	if len(reqs) != 2 {
+		t.Fatalf("provider got %d requests, want 2 (first attempt + retry)", len(reqs))
+	}
+	if reqs[1].MessageCount != reqs[0].MessageCount+1 {
+		t.Errorf("retry sent %d messages, want %d: the retry instruction was not appended",
+			reqs[1].MessageCount, reqs[0].MessageCount+1)
+	}
+}
+
+// A reply too short to be a summary is retried the same way as a tool call.
+func TestNewLLMSummarizer_RetriesAfterShortReply(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("Sure, here is the summary:").Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if !strings.HasPrefix(summary, "The user asked to fix the parser.") {
+		t.Errorf("summary = %q, want the retry's text", summary)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2", got)
+	}
+}
+
+// Every attempt failing returns an empty summary rather than an error: seed
+// reads an empty summary as "skip the LLM summary, use rule-based
+// compaction", and an error would be logged as a failed call.
+func TestNewLLMSummarizer_GivesUpAfterRepeatedToolCalls(t *testing.T) {
+	toolCall := func() *ScriptedResponse {
+		return NewScriptedResponseBuilder().Content("").ToolCall(api.ToolCall{
+			ID:   "call_1",
+			Type: "function",
+			Function: api.ToolCallFunction{
+				Name:      "bash",
+				Arguments: `{"command":"ls"}`,
+			},
+		}).Build()
+	}
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		toolCall(), toolCall(), toolCall(), goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if summary != "" {
+		t.Errorf("summary = %q, want empty after %d failed attempts", summary, summarizerMaxAttempts)
+	}
+	if got := len(client.recorded()); got != summarizerMaxAttempts {
+		t.Errorf("provider got %d requests, want %d", got, summarizerMaxAttempts)
+	}
+}
+
+// A provider that returns no choices at all is treated the same as a
+// malformed reply: retried, then given up on with an empty summary.
+func TestNewLLMSummarizer_RetriesEmptyResponse(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("").Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if !strings.HasPrefix(summary, "The user asked to fix the parser.") {
+		t.Errorf("summary = %q, want the retry's text", summary)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2", got)
+	}
+}
+
+// A provider error is not a malformed summary and is not retried: the error
+// path is the provider's own retry layer, and a second identical request
+// would only repeat the failure.
+func TestNewLLMSummarizer_DoesNotRetryProviderError(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Error(errors.New("provider down")).Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	_, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{})
+	if err == nil {
+		t.Fatal("summarizer returned no error for a failed provider call")
+	}
+	if got := len(client.recorded()); got != 1 {
+		t.Errorf("provider got %d requests, want 1 (no retry on error)", got)
+	}
+}
+
+// Usage is reported once, for the attempt whose summary was accepted.
+func TestNewLLMSummarizer_ReportsUsageForTheAcceptedAttempt(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("too short").Usage(9999, 10, 10009, 0).Build(),
+		NewScriptedResponseBuilder().Content(strings.Repeat("The user asked to fix the parser. ", 8)).Usage(1200, 40, 1240, 0).Build(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", func(promptTokens, cachedTokens int) {
+		if promptTokens != 1200 {
+			t.Errorf("usage callback got prompt %d, want the accepted attempt's 1200", promptTokens)
+		}
+	})
+
+	if _, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{}); err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+}
+
+// The summary asks where the work stands, not only what happened: open items,
+// what is claimed but not yet verified, and what the agent was about to do.
+// A recap that omits these leaves the agent to repeat finished work or skip
+// the check it was midway through.
+func TestBuildSummarizerSystemPrompt_AsksForOpenUnverifiedAndNext(t *testing.T) {
+	got := buildSummarizerSystemPrompt(core.SummarizerHint{})
+
+	for _, section := range []string{"Open:", "Unverified:", "Next:"} {
+		if !strings.Contains(got, section) {
+			t.Errorf("system prompt is missing the %q section:\n%s", section, got)
+		}
+	}
+	if strings.Contains(got, "Do NOT add planning") {
+		t.Errorf("system prompt still forbids reporting the plan:\n%s", got)
+	}
+	if !strings.Contains(got, "not a better one") {
+		t.Errorf("system prompt should ask for the agent's own plan rather than a new one:\n%s", got)
+	}
+	if !strings.Contains(got, "past tense") {
+		t.Errorf("system prompt lost the guard against re-executing compacted user requests:\n%s", got)
+	}
+}
+
+// The brief level is the one seed's checkpoint archive asks for, with a
+// reply the caller parses as tagged lines: it must come back as a plain digest
+// with no status sections, and say to follow the requested format.
+func TestBuildSummarizerSystemPrompt_BriefLevelOmitsStatusSections(t *testing.T) {
+	got := buildSummarizerSystemPrompt(core.SummarizerHint{DetailLevel: "brief", MaxWords: 20})
+
+	for _, section := range []string{"Open:", "Unverified:", "Next:"} {
+		if strings.Contains(got, section) {
+			t.Errorf("brief system prompt carries the %q section, which breaks the archive's line format:\n%s", section, got)
+		}
+	}
+	if !strings.Contains(got, "Follow the format the request asks for exactly") {
+		t.Errorf("brief system prompt should tell the model to follow the requested format:\n%s", got)
+	}
+}
+
+// The Next section is a record of the plan in flight. Stated without that
+// framing, a list of next steps reads as a directive and the agent resumes
+// work it had already finished or was told to stop.
+func TestBuildSummarizerSystemPrompt_NextIsNotADirective(t *testing.T) {
+	got := buildSummarizerSystemPrompt(core.SummarizerHint{})
+
+	if !strings.Contains(got, "not an instruction to act") {
+		t.Errorf("system prompt does not say the Next section is a record rather than a directive:\n%s", got)
+	}
+	if !strings.Contains(got, "pick up where it left off") {
+		t.Errorf("system prompt does not tie the Next section to resuming the work:\n%s", got)
+	}
+}
+
+// A short reply is legitimate when the caller asked for one. The archive asks
+// for one line under 80 chars per turn, so even a single terse line must be
+// accepted on the first attempt instead of being retried as a fragment.
+func TestNewLLMSummarizer_AcceptsShortReplyUnderSmallWordBudget(t *testing.T) {
+	const archiveReply = "T0: fix the path join"
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content(archiveReply).Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "T0: an older turn summary"},
+	}, core.SummarizerHint{DetailLevel: "brief", MaxWords: 20})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if summary != archiveReply {
+		t.Errorf("summary = %q, want the archive line unchanged", summary)
+	}
+	if got := len(client.recorded()); got != 1 {
+		t.Errorf("provider got %d requests, want 1: a short reply was retried under a small word budget", got)
+	}
+}
+
+// The brief level has no length floor, but a tool call is still never the
+// reply: the archive's line parser would read nothing from it.
+func TestNewLLMSummarizer_BriefLevelStillRejectsToolCall(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("").ToolCall(api.ToolCall{
+			ID:       "call_1",
+			Type:     "function",
+			Function: api.ToolCallFunction{Name: "bash", Arguments: `{"command":"ls"}`},
+		}).Build(),
+		NewScriptedResponseBuilder().Content("T0: fix the path join").Build(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "T0: an older turn summary"},
+	}, core.SummarizerHint{DetailLevel: "brief", MaxWords: 20})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if summary != "T0: fix the path join" {
+		t.Errorf("summary = %q, want the retry's archive line", summary)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2", got)
+	}
+}
+
+// The brief level has no length floor, but an empty reply is still not a
+// summary: there is nothing for the archive's line parser to read.
+func TestNewLLMSummarizer_BriefLevelStillRetriesEmptyReply(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("").Build(),
+		NewScriptedResponseBuilder().Content("T0: fix the path join").Build(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "T0: an older turn summary"},
+	}, core.SummarizerHint{DetailLevel: "brief", MaxWords: 20})
+	if err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if summary != "T0: fix the path join" {
+		t.Errorf("summary = %q, want the retry's archive line", summary)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2", got)
+	}
+}
+
+// Outside the brief level a word budget scales the floor instead of removing
+// it: a 150-word request still rejects a two-word fragment.
+func TestNewLLMSummarizer_WordBudgetScalesTheFloor(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("Sure.").Build(),
+		NewScriptedResponseBuilder().Content(strings.Repeat("detail ", 120)).Build(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	if _, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{DetailLevel: "summary", MaxWords: 250}); err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2: the fragment should be retried", got)
+	}
+}
+
+// With no word budget the default floor still applies, so a fragment is
+// retried even though it would pass a per-word floor.
+func TestNewLLMSummarizer_DefaultFloorAppliesWithoutWordBudget(t *testing.T) {
+	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+		NewScriptedResponseBuilder().Content("OK.").Build(),
+		goodSummaryReply(),
+	)}
+	summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+	if _, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "what happened?"},
+	}, core.SummarizerHint{}); err != nil {
+		t.Fatalf("summarizer: %v", err)
+	}
+	if got := len(client.recorded()); got != 2 {
+		t.Errorf("provider got %d requests, want 2: the fragment should be retried", got)
+	}
+}
+
 // A nil callback must not panic: the summarizer is constructed on paths that
 // have no run logger to report to.
 func TestNewLLMSummarizer_NilUsageCallbackIsSafe(t *testing.T) {
-	client := NewScriptedClient(
-		NewScriptedResponseBuilder().Content("a recap").Usage(100, 10, 110, 0).Build(),
-	)
+	client := NewScriptedClient(goodSummaryReply())
 
 	summarizer := newLLMSummarizer(client, "test-provider", nil)
 	if summarizer == nil {

@@ -40,6 +40,8 @@ describe('GitRepositoryList', () => {
     fireEvent.click(shop);
     expect(screen.queryByTestId('git-panel')).toBeNull();
     expect(getGitDir()).toBe('');
+    // Opening and closing a repository refreshed the counts each time.
+    expect(gitApi.getGitRepositories).toHaveBeenCalledTimes(3);
   });
 
   it("shows the folder's own panel when it is a repository, and forgets a repository opened elsewhere", async () => {

@@ -34,9 +34,9 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
       });
   }, []);
 
-  // Asked once per project folder; while the list shows, again whenever the
-  // open repository's changes do (a commit, a stage). A folder that is one
-  // repository has no list to keep current.
+  // Asked once per project folder; while the list shows, again whenever a
+  // repository is opened or closed, or the open one's changes do (a commit,
+  // a stage). A folder that is one repository has no list to keep current.
   useEffect(load, [load, gitPanel.projectFolder]);
   const status = gitPanel.gitStatus;
   const statusKey = status
@@ -52,12 +52,14 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
       ].join('|')
     : '';
   const listing = repos !== null;
-  const seenKey = useRef(statusKey);
+  // Opening or closing a repository is coming back to the list too.
+  const seenKey = useRef(`${open}#${statusKey}`);
   useEffect(() => {
-    if (statusKey === seenKey.current) return;
-    seenKey.current = statusKey;
+    const key = `${open}#${statusKey}`;
+    if (key === seenKey.current) return;
+    seenKey.current = key;
     if (listing) load();
-  }, [statusKey, listing, load]);
+  }, [open, statusKey, listing, load]);
 
   useEffect(() => {
     if (repos && open && !repos.some((r) => r.dir === open)) setGitRepoSelection('');

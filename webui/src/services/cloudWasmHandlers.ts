@@ -107,23 +107,6 @@ export function handleWasmLocal(
       case '/api/files/prettier-config':
         return jsonOk({ prettier: null });
 
-      // ── Design health (§6b) ──
-      // The scanners are pure Go, so the WASM shell serves the same
-      // /api/design/status payload the daemon does — the hosted editor's
-      // health strip reads the same truth the agent tools read.
-      case '/api/design/status': {
-        const api = (globalThis as { SproutWasm?: { designStatus?: (root?: string) => string } }).SproutWasm;
-        if (!api || typeof api.designStatus !== 'function') {
-          return jsonOk({ exists: false });
-        }
-        const raw = api.designStatus(projectFolderOf(shell));
-        try {
-          return jsonOk(JSON.parse(raw));
-        } catch {
-          return jsonOk({ exists: false });
-        }
-      }
-
       // ── Agent query (runs full agent loop in WASM) ──────────
       case '/api/query':
         // Compile-time short-circuit (R-4): in a --native-chat dist the shell

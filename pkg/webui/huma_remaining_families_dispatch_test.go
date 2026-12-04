@@ -178,7 +178,7 @@ func TestHumaRemainingFamiliesDispatch(t *testing.T) {
 		{http.MethodDelete, "/api/command/execute"},  // only POST registered
 		{http.MethodDelete, "/api/proxy/chat"},       // only POST registered
 		{http.MethodDelete, "/api/browse"},           // only GET registered
-		{http.MethodDelete, "/api/design/status"},    // only GET registered
+		{http.MethodDelete, "/api/file-index"},       // only GET registered
 		{http.MethodDelete, "/api/starters"},         // only GET registered
 	} {
 		resp = do(t, gate.method, gate.path, "")

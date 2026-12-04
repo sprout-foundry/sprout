@@ -10,10 +10,20 @@ import (
 	"os/exec"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/filesystem"
 	"github.com/sprout-foundry/sprout/pkg/utils/shellexec"
 )
+
+// shellWaitDelay bounds how long cmd.Wait returns after the shell process
+// exits when a backgrounded grandchild inherits the output pipes and holds
+// them open. Without a bound, the tool call would wait until the grandchild
+// exits — a `cmd &` would block the call for the grandchild's entire
+// lifetime. A short bound (2s) keeps the call returning in seconds while
+// still giving well-behaved commands enough time to flush before the pipe
+// closes.
+const shellWaitDelay = 2 * time.Second
 
 // syncBuffer is a bytes.Buffer guarded by a Mutex. It backs the early-output
 // snapshot in runShellCommandAdoptable, where the cmd's stdout/stderr pipe
@@ -115,17 +125,22 @@ func runShellCommand(ctx context.Context, command string, streamOutput bool) (st
 			io.Copy(io.MultiWriter(os.Stderr, &outputBuf), stderr)
 		}()
 
-		// Wait for both streams to finish
+		// Wait for the shell to exit. CommandContext's watcher kills the
+		// process on context cancellation; cmd.Wait closes the parent pipe
+		// ends when it returns, which unblocks both copy goroutines even if
+		// a backgrounded grandchild still holds the child-side ends open.
+		waitErr := cmd.Wait()
+
+		// Both copy goroutines must be done before the buffer is read;
+		// Wait's pipe close (above) guarantees they finish even when a
+		// grandchild inherited the pipes.
 		wg.Wait()
 
-		// Wait for command to complete
-		err = cmd.Wait()
-
 		// Get the exit code for status reporting
-		exitCode := extractExitCode(err)
+		exitCode := extractExitCode(waitErr)
 
 		// Build the final output with status header
-		finalOutput := buildShellOutputWithStatus(outputBuf.String(), command, exitCode, err)
+		finalOutput := buildShellOutputWithStatus(outputBuf.String(), command, exitCode, waitErr)
 
 		// Shell tool execution is always successful as long as we can run the command
 		// Non-zero exit codes are normal command outcomes, not tool failures
@@ -157,6 +172,11 @@ func runShellCommand(ctx context.Context, command string, streamOutput bool) (st
 	} else if wd, err := os.Getwd(); err == nil {
 		cmd.Dir = wd
 	}
+
+	// A backgrounded grandchild inherits the output file and could hold it
+	// open forever; WaitDelay bounds the wait so the tool call returns once
+	// the shell exits.
+	cmd.WaitDelay = shellWaitDelay
 
 	// Capture combined stdout and stderr through a bounded buffer. This path
 	// has no promotion and no timeout of its own, so a command that writes
@@ -254,6 +274,12 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 		// Non-password path: assign writers directly (original behavior).
 		cmd.Stdout = writer
 		cmd.Stderr = writer
+		// WaitDelay bounds how long cmd.Wait returns after the shell process
+		// exits when a backgrounded grandchild inherited the pipes and holds
+		// them open. The password-scanner path reads its pipes manually, so
+		// WaitDelay has no effect there; ps.Wait's EOF-or-error drain
+		// covers the same case.
+		cmd.WaitDelay = shellWaitDelay
 	}
 
 	// Start the process
@@ -286,6 +312,8 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 	select {
 	case waitErr := <-waitCh:
 		// Command completed — wait for scanner goroutines to finish draining.
+		// Wait closes the parent pipe ends, which unblocks the scanners even
+		// if a backgrounded grandchild holds the child ends open.
 		<-scannerDone
 
 		outputFile.Close()

@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 	"testing"
 )
 
@@ -119,5 +120,78 @@ func TestRunShellCommand_Streaming_ConcurrentInvocations(t *testing.T) {
 		if err != nil {
 			t.Errorf("concurrent streaming call %d failed: %v", i, err)
 		}
+	}
+}
+
+// TestBackgroundedCommand_Adoptable_Returns — a backgrounded command
+// (`echo before; sleep 30 &`) must return in seconds with the output printed
+// before the background fork: the shell exits immediately and the caller
+// must not wait for the grandchild.
+func TestBackgroundedCommand_Adoptable_Returns(t *testing.T) {
+	bpm := NewBackgroundProcessManager()
+	defer bpm.Close()
+
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(10*time.Second))
+	defer cancel()
+	ctx = WithBackgroundProcessManager(ctx, bpm)
+
+	start := time.Now()
+	output, err := runShellCommandAdoptable(ctx, "echo before; sleep 30 &", bpm)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("runShellCommandAdoptable failed: %v", err)
+	}
+	if elapsed > 5*time.Second {
+		t.Errorf("backgrounded command held the call for %v; expected under 5s", elapsed)
+	}
+	if !strings.Contains(output, "before") {
+		t.Errorf("expected earlier output to be captured, got: %s", output)
+	}
+}
+
+// TestBackgroundedCommand_Streaming_Returns — the streaming path returns with
+// the output printed before the backgrounded grandchild, not after it.
+func TestBackgroundedCommand_Streaming_Returns(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	start := time.Now()
+	output, err := runShellCommand(ctx, "echo before; sleep 30 &", true)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("runShellCommand streaming failed: %v", err)
+	}
+	if elapsed > 5*time.Second {
+		t.Errorf("backgrounded command held the call for %v; expected under 5s", elapsed)
+	}
+	if !strings.Contains(output, "before") {
+		t.Errorf("expected earlier output to be captured, got: %s", output)
+	}
+}
+
+// TestForegroundCommand_Returns — a foreground sleep must return after the
+// sleep, not immediately, with its exit status.
+func TestForegroundCommand_Returns(t *testing.T) {
+	bpm := NewBackgroundProcessManager()
+	defer bpm.Close()
+
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(20*time.Second))
+	defer cancel()
+	ctx = WithBackgroundProcessManager(ctx, bpm)
+
+	start := time.Now()
+	output, err := runShellCommandAdoptable(ctx, "sleep 3", bpm)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("runShellCommandAdoptable failed: %v", err)
+	}
+	if elapsed < 2*time.Second {
+		t.Errorf("foreground sleep returned after %v; expected ~3s", elapsed)
+	}
+	if elapsed > 6*time.Second {
+		t.Errorf("foreground sleep returned after %v; expected ~3s", elapsed)
+	}
+	if !strings.Contains(output, "SUCCESS") {
+		t.Errorf("foreground sleep should report SUCCESS: %s", output)
 	}
 }

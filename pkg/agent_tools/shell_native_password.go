@@ -386,9 +386,17 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 		streamPipeAndDetect(stderrPipe, pipeStderr)
 	}()
 
-	wg.Wait()
+	// Reap the command concurrently with the pipe drain. cmd.Wait closes
+	// the parent ends of the pipes when the process exits, which unblocks
+	// the readers even when a backgrounded grandchild inherited the child
+	// ends and keeps them open.
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
 
-	waitErr := cmd.Wait()
+	wg.Wait()
+	waitErr := <-waitCh
 	exitCode := extractExitCode(waitErr)
 
 	if ctx.Err() != nil {

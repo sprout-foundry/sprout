@@ -11,56 +11,42 @@ import (
 
 const maxSteerRows = 6
 
-// applySteerRegionOrDefer handles the activation/row-count-change path
-// shared by the steer setters: when prose is streaming, the DECSTBM
-// re-apply is deferred (it would displace in-flight prose) and only
-// the steer rows render; otherwise orphaned rows are cleared, the
-// region is re-applied, and a full draw happens — atomically under
-// outputMu, so the sequence can't interleave with prose writes.
-// Returns true when the caller's follow-up draw() should be skipped
-// (the full draw already happened here).
-func (f *StatusFooter) applySteerRegionOrDefer(wasActive bool, prevRows, newRows int) bool {
+// applySteerRegion re-applies the margins for a steer panel that opened or
+// changed height, and draws it, atomically under outputMu so the sequence
+// cannot interleave with prose writes.
+func (f *StatusFooter) applySteerRegion(wasActive bool, prevRows, newRows int) {
+	LockOutput()
+	defer UnlockOutput()
+	f.resizeSteerPanelLocked(wasActive, prevRows, newRows)
+	f.drawLocked()
+}
+
+// resizeSteerPanelLocked moves the margins for a steer panel that opened or
+// changed height, keeping the cursor on the line the spinner or streaming
+// prose owns. It is never deferred to the end of a stream: until the margins
+// move, the panel's new rows sit inside the scrolling area, where prose
+// overwrites them and scrolls them into the transcript. Caller must hold
+// outputMu.
+func (f *StatusFooter) resizeSteerPanelLocked(wasActive bool, prevRows, newRows int) {
 	f.mu.Lock()
 	streaming := f.proseStreaming
 	f.mu.Unlock()
-	// Opening the panel is never deferred, even mid-stream (the flag can
-	// still be set from before a prompt that closed the panel): the panel's
-	// rows are drawn either way, and drawn inside unmoved margins they are
-	// part of the scrolling area — the next prose line overwrites them and
-	// its line feed scrolls them into the transcript, and the turn-end clear
-	// then blanks transcript rows it takes for the panel's. Lifting the
-	// content (below) keeps a streaming line on its own row, which is what
-	// deferring protected. Only growth of an already-open panel defers.
-	if streaming && wasActive {
-		f.mu.Lock()
-		f.pendingSteerRegion = true
-		f.mu.Unlock()
-		return false
-	}
-	LockOutput()
-	defer UnlockOutput()
 	if wasActive && newRows < prevRows {
 		f.clearOrphanedSteerRows(prevRows, newRows)
 	}
 	switch {
-	case !wasActive && newRows > prevRows:
-		// Opening the panel (turn start, or resuming after a prompt that
-		// closed it) claims the region's bottom rows, which hold the newest
-		// transcript — the prompt and the user's answer — and the cursor.
-		// Lift them above the panel instead of painting over them.
+	case newRows > prevRows && (!wasActive || streaming):
+		// Opening the panel, or growing it under streaming prose, claims
+		// rows that hold the newest transcript and the cursor: lift them
+		// above the panel instead of painting over them.
 		f.liftRegionContentLocked()
 	case newRows > prevRows:
-		// Growing an open panel (typing wraps, the dropdown opens) keeps the
-		// content in place so keystrokes don't push history into
-		// scrollback. The rows it takes are not guaranteed blank: a wrapped
-		// footer row or a stale steer frame can be sitting there.
+		// Growing an open panel between writes (typing wraps, the dropdown
+		// opens) keeps the content in place so keystrokes don't push
+		// history into scrollback.
 		f.blankNewSteerRows(prevRows, newRows)
 	}
-	// These setters serve the mid-turn steer panel: the spinner or
-	// streaming prose owns a live line, so the cursor must stay on it.
 	f.applyScrollRegionKeepingCursorLocked()
-	f.drawLocked()
-	return true
 }
 
 // SetSteerLine reserves one or more pinned rows above the rule and
@@ -93,13 +79,8 @@ func (f *StatusFooter) SetSteerLine(text string) {
 		return
 	}
 	if !wasActive || newRows != prevRows {
-		// Activation OR row-count change: blank any orphaned rows from
-		// the previous size before reapplying the region. Without this,
-		// shrinking from 3 rows to 1 would leave the top two rows
-		// stranded above the new scroll region.
-		if f.applySteerRegionOrDefer(wasActive, prevRows, newRows) {
-			return
-		}
+		f.applySteerRegion(wasActive, prevRows, newRows)
+		return
 	}
 	f.draw()
 }
@@ -129,9 +110,8 @@ func (f *StatusFooter) SetSteerLineWithCursor(text string, cursorByteOffset int)
 		return
 	}
 	if !wasActive || newRows != prevRows {
-		if f.applySteerRegionOrDefer(wasActive, prevRows, newRows) {
-			return
-		}
+		f.applySteerRegion(wasActive, prevRows, newRows)
+		return
 	}
 	f.draw()
 }
@@ -169,15 +149,8 @@ func (f *StatusFooter) SetSteerLineWrapped(text string, cursorRow, cursorCol int
 		return
 	}
 	if !wasActive || newRows != prevRows {
-		// Defer the scroll-region change to segment end while prose
-		// streams: DECSTBM homes the cursor and re-clamps the region,
-		// which races with in-flight prose writes inside the region.
-		// The extra row is rendered by drawLocked regardless, and
-		// SetProseStreaming(false) re-applies the region once prose
-		// is done.
-		if f.applySteerRegionOrDefer(wasActive, prevRows, newRows) {
-			return
-		}
+		f.applySteerRegion(wasActive, prevRows, newRows)
+		return
 	}
 	f.draw()
 }
@@ -208,21 +181,15 @@ func (f *StatusFooter) SetSteerLineWrappedLocked(text string, cursorRow, cursorC
 		return
 	}
 	if !wasActive || newRows != prevRows {
-		if wasActive && newRows < prevRows {
-			f.clearOrphanedSteerRows(prevRows, newRows)
-		}
-		// Defer the DECSTBM re-apply while prose streams — same
-		// rationale as applySteerRegionOrDefer. This Locked variant's
-		// caller already holds outputMu, so the catch-up runs via the
-		// pendingSteerRegion goroutine at SetProseStreaming(false).
-		// Opening is never deferred (see applySteerRegionOrDefer).
 		f.mu.Lock()
-		deferApply := f.proseStreaming && wasActive
-		if deferApply {
-			f.pendingSteerRegion = true
-		}
+		streaming := f.proseStreaming
 		f.mu.Unlock()
-		if !deferApply {
+		if streaming {
+			f.resizeSteerPanelLocked(wasActive, prevRows, newRows)
+		} else {
+			if wasActive && newRows < prevRows {
+				f.clearOrphanedSteerRows(prevRows, newRows)
+			}
 			f.shiftScrollRegionLocked()
 			f.applyScrollRegionLocked()
 		}

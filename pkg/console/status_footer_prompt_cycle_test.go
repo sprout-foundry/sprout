@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/testutil/vtscreen"
 	"github.com/stretchr/testify/require"
@@ -99,4 +100,37 @@ func TestSteerPanel_PromptCycleWhileStreaming(t *testing.T) {
 		require.Contains(t, joined, fmt.Sprintf("p%d", i), "line p%d lost:\n%s", i, scr.Dump())
 	}
 	require.NotContains(t, joined, "─", "no panel rule scrolled into the transcript:\n%s", scr.Dump())
+}
+
+// Typing a steer that wraps while the model streams, then sending it, must
+// not move the transcript's cursor: the panel's rows never land in the
+// scrolling area, every prose line stays in order, and a line still being
+// written when the stream ends is not overwritten from its first column.
+func TestSteerPanel_RowChangesWhileStreaming(t *testing.T) {
+	f, scr := newPromptCycleFooter(t, 14)
+	f.SetSteerLineWrapped("» ", 0, 2)
+	f.SetProseStreaming(true)
+	write := func(s string) {
+		LockOutput()
+		_, _ = fmt.Fprint(scr, s)
+		UnlockOutput()
+	}
+
+	write("p1\n")
+	f.SetSteerLineWrapped("» first row of the steer\n» second row", 1, 12)
+	write("p2\n")
+	write("p3\n")
+	require.True(t, scr.CursorInRegion(), "growing mid-stream left the cursor below the margins:\n%s", scr.Dump())
+	f.SetSteerLineWrapped("» ", 0, 2) // sent: the panel shrinks back
+	write("p4\n")
+	write("p5 still writing")
+	f.SetProseStreaming(false)
+	time.Sleep(50 * time.Millisecond)
+	write(", done\n")
+
+	region := scr.RegionLines()
+	joined := strings.Join(region, "\n")
+	require.Contains(t, joined, "p1\np2\np3\np4\np5 still writing, done", "prose lost or out of order:\n%s", scr.Dump())
+	require.NotContains(t, joined, "second row", "a steer row landed in the transcript:\n%s", scr.Dump())
+	require.True(t, scr.CursorInRegion(), "the cursor left the scroll margins:\n%s", scr.Dump())
 }

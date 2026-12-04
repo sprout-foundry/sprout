@@ -48,60 +48,23 @@ func TestDrawLocked_RendersSteerRowsDuringProseStreaming(t *testing.T) {
 	}
 }
 
-// TestSetSteerLineWrapped_DefersRegionChangeDuringStreaming verifies that
-// a steer row-count change while prose is streaming pends the DECSTBM
-// re-apply instead of mutating the scroll region mid-stream, and that
-// SetProseStreaming(false) consumes the pending flag.
-func TestSetSteerLineWrapped_DefersRegionChangeDuringStreaming(t *testing.T) {
-	f := NewStatusFooter(&nonTTYWriter{}, &stubSource{model: "test"})
-	f.isTTY = true
-	f.active = true
-
-	// Opening the panel applies at once, even mid-stream: drawn inside
-	// unmoved margins its rows would scroll into the transcript (see
-	// applySteerRegionOrDefer).
-	f.SetProseStreaming(true)
-	f.SetSteerLineWrapped("» one row", 0, 9)
-	f.mu.Lock()
-	pended := f.pendingSteerRegion
-	f.mu.Unlock()
-	if pended {
-		t.Fatal("opening the panel must not be deferred")
-	}
-
-	// Growing an open panel while prose streams is what defers.
-	f.SetSteerLineWrapped("» one row\n» two rows", 1, 10)
-	f.mu.Lock()
-	pended = f.pendingSteerRegion
-	f.mu.Unlock()
-	if !pended {
-		t.Fatal("growth during streaming should pend the scroll-region change, not apply it")
-	}
-
-	// Segment end consumes the flag.
-	f.SetProseStreaming(false)
-	f.mu.Lock()
-	pended = f.pendingSteerRegion
-	f.mu.Unlock()
-	if pended {
-		t.Fatal("SetProseStreaming(false) did not consume pendingSteerRegion")
-	}
-}
-
-// TestSetSteerLineWrapped_AppliesRegionWhenNotStreaming verifies the
-// non-streaming path is unchanged: a row-count change still applies the
-// scroll region eagerly (no pending flag left behind).
-func TestSetSteerLineWrapped_AppliesRegionWhenNotStreaming(t *testing.T) {
-	f := NewStatusFooter(&nonTTYWriter{}, &stubSource{model: "test"})
-	f.isTTY = true
-	f.active = true
-
-	f.SetSteerLineWrapped("» one row", 0, 9)
-
-	f.mu.Lock()
-	pended := f.pendingSteerRegion
-	f.mu.Unlock()
-	if pended {
-		t.Fatal("SetSteerLineWrapped outside streaming must not pend a region change")
+// A steer row-count change applies the margins at once, streaming or not:
+// the margins always match the panel being drawn.
+func TestSetSteerLineWrapped_AppliesRegionChangeAtOnce(t *testing.T) {
+	for _, streaming := range []bool{true, false} {
+		f := NewStatusFooter(&nonTTYWriter{}, &stubSource{model: "test"})
+		f.isTTY = true
+		f.active = true
+		f.sizeOverride = &terminalSizeOverride{cols: 80, rows: 24}
+		f.SetProseStreaming(streaming)
+		for _, text := range []string{"» one row", "» one row\n» two rows", "» one row"} {
+			f.SetSteerLineWrapped(text, 0, 2)
+			f.mu.Lock()
+			applied, want := f.appliedReserved, f.reservedRowsLocked()
+			f.mu.Unlock()
+			if applied != want {
+				t.Fatalf("streaming=%v, %q: margins reserve %d rows, the panel needs %d", streaming, text, applied, want)
+			}
+		}
 	}
 }

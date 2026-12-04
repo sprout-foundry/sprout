@@ -94,6 +94,9 @@ func (f *StatusFooter) drawSteerRowsLocked() {
 	fmt.Fprint(f.w, "\0337")
 	f.drawComposerLocked(steerLine, steerCursor, steerWrapped, steerRows, hintRows, rows, cols, mode)
 	fmt.Fprint(f.w, "\0338")
+	f.mu.Lock()
+	f.lastSteerRows = steerRows
+	f.mu.Unlock()
 }
 
 // steerVisualLines computes the visual steer rows and cursor placement

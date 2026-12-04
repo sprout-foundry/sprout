@@ -36,28 +36,23 @@ const summarizerReasoningExcerptChars = 500
 // a continuation of the assistant reply that follows it.
 const summarizerReasoningTag = "[reasoning] "
 
-// summarizerMinReplyChars is the shortest reply that can be a summary when
-// the caller gives no word budget. A reasoning model asked for a summary
-// sometimes answers with a tool call or a few words of preamble instead;
-// anything under the floor is treated as a failed attempt and retried.
+// summarizerMinReplyChars is the shortest reply that can be a summary. A
+// reasoning model asked for a summary sometimes answers with a tool call or a
+// few words of preamble instead; anything under the floor is treated as a
+// failed attempt and retried. It is a fragment-catcher and nothing more: a
+// word budget is an upper bound, so the floor is not scaled from it. /compact
+// asks for at most 1500 words and may be summarizing a six-message middle,
+// which a correct summary covers in a few hundred characters.
 const summarizerMinReplyChars = 200
-
-// summarizerCharsPerWord converts a requested word budget into a reply floor.
-// It is deliberately generous: a real summary runs well over its budget in
-// characters, so a generous floor still catches the fragments it exists for.
-const summarizerCharsPerWord = 3
 
 // summarizerMinReplyLen is the reply floor for a hint. The brief level has
 // none: its callers fix the reply's format and want it terse (seed's
 // checkpoint archive asks for one line under 80 chars per turn), so a length
-// floor would only reject the replies they asked for. The tool-call check
-// still applies there.
+// floor would only reject the replies they asked for. The tool-call and
+// empty-reply checks still apply there.
 func summarizerMinReplyLen(hint core.SummarizerHint) int {
 	if hint.DetailLevel == "brief" {
 		return 0
-	}
-	if hint.MaxWords > 0 {
-		return hint.MaxWords * summarizerCharsPerWord
 	}
 	return summarizerMinReplyChars
 }
@@ -153,8 +148,10 @@ func newLLMSummarizer(client api.ClientInterface, providerName string, onUsage f
 }
 
 // summarizerRetryInstruction is appended on a retry after the model answered
-// the summary request with a tool call or a fragment.
-const summarizerRetryInstruction = "Your previous reply was not a summary. Do not call any tools. Reply with the summary text only, as a plain message."
+// the summary request with a tool call or a fragment. The failed reply is
+// deliberately not echoed back: when it was a tool call, repeating it would
+// resurface the very shape the retry is steering away from.
+const summarizerRetryInstruction = "That was not a summary. Do not call any tools and do not ask for any. Reply now with the summary text only, as a plain message."
 
 // logCompactionSummaryRejected records a summary the summarizer refused: a
 // tool call or a reply under the floor, on every attempt. The run then falls

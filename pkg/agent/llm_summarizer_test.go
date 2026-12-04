@@ -486,22 +486,73 @@ func TestNewLLMSummarizer_BriefLevelStillRetriesEmptyReply(t *testing.T) {
 	}
 }
 
-// Outside the brief level a word budget scales the floor instead of removing
-// it: a 150-word request still rejects a two-word fragment.
-func TestNewLLMSummarizer_WordBudgetScalesTheFloor(t *testing.T) {
+// A word budget is an upper bound and must not become a lower one. /compact
+// asks for at most 1500 words and can be summarizing a six-message middle,
+// which a correct summary covers in a few hundred characters: scaling the
+// floor from the budget rejected that reply three times and failed the
+// command outright.
+func TestNewLLMSummarizer_LargeWordBudgetDoesNotRaiseTheFloor(t *testing.T) {
+	// ~250 words: a legitimate /compact summary of a short middle, far under
+	// the 4500 chars a budget-scaled floor would have demanded.
+	shortSummary := strings.Repeat("The parser was updated and its tests pass. ", 10)
+	if len(shortSummary) >= 3*1500 {
+		t.Fatalf("fixture is %d chars; it must stay under the old scaled floor to be a regression test", len(shortSummary))
+	}
 	client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
-		NewScriptedResponseBuilder().Content("Sure.").Build(),
-		NewScriptedResponseBuilder().Content(strings.Repeat("detail ", 120)).Build(),
+		NewScriptedResponseBuilder().Content(shortSummary).Build(),
 	)}
 	summarizer := newLLMSummarizer(client, "test-provider", nil)
 
-	if _, err := summarizer(context.Background(), []core.Message{
-		{Role: "user", Content: "what happened?"},
-	}, core.SummarizerHint{DetailLevel: "summary", MaxWords: 250}); err != nil {
+	summary, err := summarizer(context.Background(), []core.Message{
+		{Role: "user", Content: "compact this"},
+	}, core.SummarizerHint{DetailLevel: "detailed", MaxWords: 1500})
+	if err != nil {
 		t.Fatalf("summarizer: %v", err)
 	}
-	if got := len(client.recorded()); got != 2 {
-		t.Errorf("provider got %d requests, want 2: the fragment should be retried", got)
+	if summary != strings.TrimSpace(shortSummary) {
+		t.Errorf("summary = %q, want the reply accepted unchanged", summary)
+	}
+	if got := len(client.recorded()); got != 1 {
+		t.Errorf("provider got %d requests, want 1: a valid summary under a large word budget was retried", got)
+	}
+}
+
+// The floor still catches fragments at every level outside brief, whatever
+// the word budget.
+func TestNewLLMSummarizer_FragmentRetriedAtEveryWordBudget(t *testing.T) {
+	for _, hint := range []core.SummarizerHint{
+		{},
+		{DetailLevel: "summary", MaxWords: 250},
+		{DetailLevel: "detailed", MaxWords: 1500},
+	} {
+		client := &recordingSummarizerClient{ScriptedClient: NewScriptedClient(
+			NewScriptedResponseBuilder().Content("Sure.").Build(),
+			goodSummaryReply(),
+		)}
+		summarizer := newLLMSummarizer(client, "test-provider", nil)
+
+		if _, err := summarizer(context.Background(), []core.Message{
+			{Role: "user", Content: "what happened?"},
+		}, hint); err != nil {
+			t.Fatalf("summarizer (hint %+v): %v", hint, err)
+		}
+		if got := len(client.recorded()); got != 2 {
+			t.Errorf("hint %+v: provider got %d requests, want 2: the fragment should be retried", hint, got)
+		}
+	}
+}
+
+// The retry tells the model what to do without referring to a reply it
+// cannot see: the failed reply is never sent back, so an instruction that
+// mentions "your previous reply" describes something absent from the request.
+func TestSummarizerRetryInstruction_IsSelfContained(t *testing.T) {
+	for _, absent := range []string{"previous reply", "your reply", "you said"} {
+		if strings.Contains(strings.ToLower(summarizerRetryInstruction), absent) {
+			t.Errorf("retry instruction %q refers to %q, but the failed reply is not in the request", summarizerRetryInstruction, absent)
+		}
+	}
+	if !strings.Contains(summarizerRetryInstruction, "Do not call any tools") {
+		t.Errorf("retry instruction should forbid tool calls outright: %q", summarizerRetryInstruction)
 	}
 }
 

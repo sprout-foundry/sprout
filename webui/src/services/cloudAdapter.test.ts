@@ -1306,11 +1306,6 @@ describe('CloudAdapter', () => {
       expect(await response.json()).toEqual({ path: '/workspace/.sprout/images/paste.png', filename: 'paste.png' });
     });
 
-    it('serves design status from the browser runtime, not the platform', async () => {
-      await adapter.fetch('/api/design/status', { method: 'GET' });
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
     it('should handle /api/query with URL query parameters (stripped before routing)', async () => {
       // The CloudAdapter strips query params from the pathname before classifying
       // the endpoint. So /api/query?chat_id=abc is still routed to WASM runAgent.

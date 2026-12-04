@@ -186,7 +186,6 @@ Never leave the page — a self-host backend does not need to implement these. L
 | `/api/browse` | GET | Directory browsing (WASM handles locally) |
 | `/api/create` | POST | File creation (WASM handles locally) |
 | `/api/delete` | DELETE, POST | File deletion (WASM handles locally) |
-| `/api/design/status` | GET | Design tree health and drift (WASM designStatus) |
 | `/api/file` | GET, POST | Read/write file content (WASM handles locally) |
 | `/api/file-index` | GET | Whole-project quick-open index (WASM bulk walk) |
 | `/api/file/check-modified` | GET, POST | Check if file modified (WASM handles locally) |

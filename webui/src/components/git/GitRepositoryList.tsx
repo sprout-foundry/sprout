@@ -34,8 +34,22 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
       });
   }, []);
 
-  // The counts follow the open repository's changes (a commit, a stage).
-  useEffect(load, [load, gitPanel.gitStatus]);
+  // The counts follow the open repository's changes (a commit, a stage); a
+  // status reload that changed nothing lists nothing again.
+  const status = gitPanel.gitStatus;
+  const statusKey = status
+    ? [
+        status.branch,
+        status.ahead,
+        status.behind,
+        status.staged.length,
+        status.modified.length,
+        status.untracked.length,
+        status.deleted.length,
+        status.renamed.length,
+      ].join('|')
+    : '';
+  useEffect(load, [load, statusKey]);
 
   useEffect(() => {
     if (repos && open && !repos.some((r) => r.dir === open)) setGitRepoSelection('');

@@ -4,6 +4,7 @@ package webui
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -166,5 +167,22 @@ func TestReviewRepoFolderFollowsDir(t *testing.T) {
 	}
 	if _, ok, code := pick(`{"review_output":"x","dir":"../out"}`); ok || code != http.StatusBadRequest {
 		t.Errorf("dir outside = %v, %d", ok, code)
+	}
+}
+
+// Reading dir must leave the whole body for the handler, however large.
+func TestGitDirMiddlewareKeepsTheWholeBody(t *testing.T) {
+	big := strings.Repeat("x", 3<<20)
+	body := `{"dir":"shop","review_output":"` + big + `"}`
+	var got string
+	var dir string
+	handler := gitDirMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		got = string(raw)
+		dir = requestGitDir(r)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/git/deep-review/fix", strings.NewReader(body)))
+	if len(got) != len(body) || dir != "shop" {
+		t.Fatalf("handler read %d of %d bytes, dir %q", len(got), len(body), dir)
 	}
 }

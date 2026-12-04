@@ -46,7 +46,8 @@ func requestGitDir(r *http.Request) string {
 	if r.Method == http.MethodGet || r.Body == nil {
 		return ""
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxQueryBodyBytes))
+	// The handler reads the body after this, so it gets all of it back.
+	raw, err := io.ReadAll(r.Body)
 	r.Body = io.NopCloser(bytes.NewReader(raw))
 	if err != nil {
 		return ""

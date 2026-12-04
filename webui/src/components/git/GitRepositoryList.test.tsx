@@ -60,4 +60,32 @@ describe('GitRepositoryList', () => {
     render(<GitRepositoryList gitPanel={gitPanel} />);
     expect(await screen.findByTestId('git-panel')).toBeInTheDocument();
   });
+
+  it('lists the repositories again only when the open one changed', async () => {
+    const list = vi.spyOn(gitApi, 'getGitRepositories').mockResolvedValue({
+      message: 'success',
+      root_is_repo: false,
+      repositories: [{ dir: 'shop', name: 'shop', branch: 'main', changes: 1, ahead: 0, behind: 0 }],
+    });
+    const status = (modified: number) =>
+      ({
+        gitStatus: {
+          branch: 'main',
+          ahead: 0,
+          behind: 0,
+          staged: [],
+          modified: Array.from({ length: modified }, (_, i) => ({ path: `f${i}`, status: 'M' })),
+          untracked: [],
+          deleted: [],
+          renamed: [],
+        },
+      }) as unknown as SidebarGitPanelProps;
+    const { rerender } = render(<GitRepositoryList gitPanel={status(1)} />);
+    await screen.findByRole('button', { name: /shop/ });
+    expect(list).toHaveBeenCalledTimes(1);
+    rerender(<GitRepositoryList gitPanel={status(1)} />);
+    expect(list).toHaveBeenCalledTimes(1);
+    rerender(<GitRepositoryList gitPanel={status(2)} />);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
 });

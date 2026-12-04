@@ -7,6 +7,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { debugLog } from '../utils/log';
 import { copyToClipboard } from '../utils/clipboard';
+import { terminalClipboardAddon } from '../utils/terminalClipboard';
 import { FONT_SIZE_DEFAULT } from './terminalConstants';
 
 /** Minimal theme info needed for terminal colors */
@@ -86,6 +87,8 @@ function TerminalPane({
       cursorBlink: true,
       convertEol: true,
       scrollback: 10000,
+      // Option-drag selects even while a full-screen program takes the mouse.
+      macOptionClickForcesSelection: true,
       // Characters that delimit words for double-click selection.
       // Default matches xterm.js upstream: space, parens, brackets, braces,
       // quotes, comma, and backtick. Triple-click selects the entire line.
@@ -100,6 +103,7 @@ function TerminalPane({
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
+    term.loadAddon(terminalClipboardAddon());
     term.open(containerRef.current);
 
     try { fitAddon.fit(); } catch { /* ignore */ }

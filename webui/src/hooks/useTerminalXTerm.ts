@@ -17,6 +17,7 @@ import '@xterm/xterm/css/xterm.css';
 import { FONT_SIZE_DEFAULT } from '../components/terminalConstants';
 import { registerTerminalFilePathLinks } from '../extensions/terminalFilePaths';
 import { copyToClipboard } from '../utils/clipboard';
+import { terminalClipboardAddon } from '@sprout/ui';
 import { debugLog } from '../utils/log';
 
 export interface UseTerminalXTermOptions {
@@ -163,6 +164,8 @@ export function useTerminalXTerm(options: UseTerminalXTermOptions): UseTerminalX
       lineHeight: 1.2,
       letterSpacing: 0,
       scrollback: 5000,
+      // Option-drag selects even while a full-screen program takes the mouse.
+      macOptionClickForcesSelection: true,
       wordSeparator: ' ()[]{}\',"`',
       theme: TERMINAL_THEME,
     });
@@ -170,6 +173,7 @@ export function useTerminalXTerm(options: UseTerminalXTermOptions): UseTerminalX
     const searchAddon = new SearchAddon();
     term.loadAddon(fitAddon);
     term.loadAddon(searchAddon);
+    term.loadAddon(terminalClipboardAddon());
     term.open(xtermContainerRef.current);
 
     linkProviderRef.current = registerTerminalFilePathLinks(term);

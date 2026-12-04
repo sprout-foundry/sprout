@@ -32,8 +32,9 @@ is asserted in `resolve.test.ts`, so a drifting edit fails loudly.
   passes exactly one host object.
 - Safety-adjacent semantics. The abuse-report surface's presence is **never**
   overridable — a host cannot hide it or reword it into a non-report,
-  off-topic or deceptive message. It can only change the footer's wording and
-  the link's label; the surface is always rendered.
+  off-topic or deceptive message. It can only change the link's label; the
+  surface is always rendered, in both places it appears (the status-bar button
+  and the account menu), from the same key.
 
 ## Resolution
 

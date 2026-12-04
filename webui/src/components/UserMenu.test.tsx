@@ -193,6 +193,21 @@ describe('UserMenu (SP-016 P0.5)', () => {
     expect(container.querySelector('.user-menu-list')).toBeNull();
   });
 
+  it('rewords the report-bug item from the host copy pack', () => {
+    // The menu item is a second abuse-report affordance; a host that rewords
+    // the key must see it reworded here too, not only on the status-bar
+    // button.
+    const { host } = cloudNavHost();
+    const reworded: SproutHost = {
+      ...host,
+      copy: { 'safety.linkLabel': 'Report a problem' },
+    };
+    render(reworded);
+    openMenu();
+    const reportBug = container.querySelector('[data-testid="user-menu-report-bug"]') as HTMLButtonElement;
+    expect(reportBug.textContent).toBe('Report a problem');
+  });
+
   it('offers Admin to platform administrators', () => {
     userState.user = { id: 'user-1', email: 'a@b.com', tier: 'pro', admin: true };
     render(cloudNavHost().host);

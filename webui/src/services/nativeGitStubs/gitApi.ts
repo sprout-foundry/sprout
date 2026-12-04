@@ -44,8 +44,14 @@ import type {
   GitCommitDetailResponse,
   GitCommitFileDiffResponse,
   GitDiffResponse,
+  GitRepositoriesResponse,
   PullRequestResponse,
 } from '../api/types';
+
+/** Track R: the shell's git shows one repository; the webui lists none. */
+export async function getGitRepositories(_fetchFn: typeof fetch): Promise<GitRepositoriesResponse> {
+  return { message: 'Git provided by the native shell', root_is_repo: true, repositories: [] };
+}
 
 /**
  * Track R: git is provided natively by the shell, so the webui never calls

@@ -14,7 +14,10 @@ import (
 
 // handleAPIGitStage handles staging a file
 func (ws *ReactWebServer) handleAPIGitStage(w http.ResponseWriter, r *http.Request) {
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -76,7 +79,10 @@ func (ws *ReactWebServer) handleAPIGitStage(w http.ResponseWriter, r *http.Reque
 
 // handleAPIGitUnstage handles unstaging a file
 func (ws *ReactWebServer) handleAPIGitUnstage(w http.ResponseWriter, r *http.Request) {
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -138,7 +144,10 @@ func (ws *ReactWebServer) handleAPIGitUnstage(w http.ResponseWriter, r *http.Req
 
 // handleAPIGitDiscard handles discarding changes to a file
 func (ws *ReactWebServer) handleAPIGitDiscard(w http.ResponseWriter, r *http.Request) {
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -222,7 +231,10 @@ func (ws *ReactWebServer) handleAPIGitStageAll(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Reject requests when not in a git repository.
 	if checkCmd := ws.gitCommandForProjectFolder(projectFolder, "rev-parse", "--git-dir"); checkCmd.Run() != nil {
@@ -252,7 +264,10 @@ func (ws *ReactWebServer) handleAPIGitUnstageAll(w http.ResponseWriter, r *http.
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Reject requests when not in a git repository.
 	if checkCmd := ws.gitCommandForProjectFolder(projectFolder, "rev-parse", "--git-dir"); checkCmd.Run() != nil {

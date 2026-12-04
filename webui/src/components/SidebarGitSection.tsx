@@ -3,9 +3,9 @@ import { useState, useEffect, useCallback } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { type SectionTab } from '../hooks/useSidebarState';
 import { useHostCapabilities } from '../host';
-import GitHistoryPanel from './GitHistoryPanel';
-import GitSidebarPanel from './GitSidebarPanel';
 import type { SidebarGitPanelProps } from './git/gitPanelProps';
+import GitRepositoryList from './git/GitRepositoryList';
+import GitHistoryPanel from './GitHistoryPanel';
 import WorktreePanel from './WorktreePanel';
 
 type GitSubTab = 'changes' | 'history' | 'worktrees';
@@ -114,7 +114,7 @@ export default function SidebarGitSection({
           aria-labelledby="git-tab-current-changes"
           className="git-subtab-panel"
         >
-          <GitSidebarPanel {...gitPanel} />
+          <GitRepositoryList gitPanel={gitPanel} />
         </div>
       )}
 

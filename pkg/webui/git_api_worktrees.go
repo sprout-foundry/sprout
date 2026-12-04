@@ -29,7 +29,10 @@ func (ws *ReactWebServer) handleAPIGitWorktrees(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Return an empty success response when the project folder isn't a git repository
 	checkCmd := ws.gitCommandForProjectFolder(projectFolder, "rev-parse", "--git-dir")
@@ -180,7 +183,10 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCreate(w http.ResponseWriter, r *h
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Resolve path relative to the WORKSPACE ROOT (the UI documents
 	// "../feature-x" as sibling-of-repo). filepathAbsEval resolved against
@@ -265,7 +271,10 @@ func (ws *ReactWebServer) handleAPIGitWorktreeRemove(w http.ResponseWriter, r *h
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Resolve relative to the project folder (see the create handler).
 	absPath, err := filepathAbsEvalFrom(req.Path, projectFolder)
@@ -333,7 +342,10 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCheckout(w http.ResponseWriter, r 
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Resolve relative to the project folder (see the create handler).
 	absPath, err := filepathAbsEvalFrom(req.Path, projectFolder)

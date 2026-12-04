@@ -22,6 +22,10 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFix(w http.ResponseWriter, r *ht
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
+	repoFolder, ok := ws.reviewRepoFolder(w, r)
+	if !ok {
+		return
+	}
 
 	var req struct {
 		ReviewOutput  string   `json:"review_output"`
@@ -38,7 +42,7 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFix(w http.ResponseWriter, r *ht
 		return
 	}
 
-	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems)
+	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems, repoFolder)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_start_fix_workflow", fmt.Sprintf("Failed to start fix workflow: %v", err))
 		return
@@ -67,6 +71,10 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStart(w http.ResponseWriter, 
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
+	repoFolder, ok := ws.reviewRepoFolder(w, r)
+	if !ok {
+		return
+	}
 
 	var req struct {
 		ReviewOutput  string   `json:"review_output"`
@@ -83,7 +91,7 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStart(w http.ResponseWriter, 
 		return
 	}
 
-	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems)
+	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems, repoFolder)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_start_fix_workflow", fmt.Sprintf("Failed to start fix workflow: %v", err))
 		return
@@ -147,7 +155,17 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStatus(w http.ResponseWriter,
 	})
 }
 
-func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt string, selectedItems []string) (*gitFixReviewJob, string, error) {
+// reviewRepoFolder is the repository a fix request names with dir, or "" to
+// fix in the agent's project folder.
+func (ws *ReactWebServer) reviewRepoFolder(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if requestGitDir(r) == "" {
+		return "", true
+	}
+	return ws.gitFolderForRequest(w, r)
+}
+
+// startFixReviewJob runs the fix in repoFolder when set, else the agent's project folder.
+func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt string, selectedItems []string, repoFolder string) (*gitFixReviewJob, string, error) {
 	var prompt string
 	if len(selectedItems) > 0 {
 		selectedSection := strings.Join(selectedItems, "\n\n")
@@ -171,6 +189,9 @@ func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt st
 		provider = strings.TrimSpace(agentInst.GetProvider())
 		model = strings.TrimSpace(agentInst.GetModel())
 		projectFolder = agentInst.GetProjectFolder()
+	}
+	if repoFolder != "" {
+		projectFolder = repoFolder
 	}
 	// Fallback: if getClientAgent failed or returned empty project folder,
 	// resolve from the client context directly.

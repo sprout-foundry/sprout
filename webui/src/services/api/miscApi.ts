@@ -68,17 +68,27 @@ export async function getProviderModels(fetchFn: typeof fetch, provider: string)
 
 // ── Review ─────────────────────────────────────────────────────────
 
-export async function generateDeepReview(fetchFn: typeof fetch): Promise<DeepReviewResponse> {
-  const response = await fetchFn('/api/git/deep-review', { method: 'POST' });
+/** `dir`: the repository to review and fix (services/gitRepoSelection.ts); omitted, the project folder. */
+export async function generateDeepReview(fetchFn: typeof fetch, dir?: string): Promise<DeepReviewResponse> {
+  const response = await fetchFn(
+    '/api/git/deep-review',
+    dir
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dir }) }
+      : { method: 'POST' },
+  );
   if (!response.ok) throw new Error('Failed to generate review');
   return response.json();
 }
 
-export async function fixFromDeepReview(fetchFn: typeof fetch, reviewOutput: string): Promise<DeepReviewFixResponse> {
+export async function fixFromDeepReview(
+  fetchFn: typeof fetch,
+  reviewOutput: string,
+  dir?: string,
+): Promise<DeepReviewFixResponse> {
   const response = await fetchFn('/api/git/deep-review/fix', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ review_output: reviewOutput }),
+    body: JSON.stringify({ review_output: reviewOutput, ...(dir ? { dir } : {}) }),
   });
   if (!response.ok) throw new Error('Failed to fix from review');
   return response.json();
@@ -87,7 +97,7 @@ export async function fixFromDeepReview(fetchFn: typeof fetch, reviewOutput: str
 export async function startFixFromDeepReview(
   fetchFn: typeof fetch,
   reviewOutput: string,
-  options?: { fixPrompt?: string; selectedItems?: string[] },
+  options?: { fixPrompt?: string; selectedItems?: string[]; dir?: string },
 ): Promise<DeepReviewFixStartResponse> {
   const response = await fetchFn('/api/git/deep-review/fix/start', {
     method: 'POST',
@@ -96,6 +106,7 @@ export async function startFixFromDeepReview(
       review_output: reviewOutput,
       fix_prompt: options?.fixPrompt,
       selected_items: options?.selectedItems,
+      ...(options?.dir ? { dir: options.dir } : {}),
     }),
   });
   if (!response.ok) throw new Error('Failed to start async fix');

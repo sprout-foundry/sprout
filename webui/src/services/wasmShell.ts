@@ -124,8 +124,6 @@ export interface WasmShell {
   respondToEditDecision?(requestId: string, approved: boolean, acceptedHunks: string[]): { delivered: boolean };
   /** Deliver a shell approval decision to a pending shell approval request. */
   respondToShellApproval?(requestId: string, decisions: Record<string, boolean>): { delivered: boolean };
-  /** The §6b design status JSON for the project folder (GET /api/design/status). */
-  designStatus?(): string;
   /** Build identity of the running binary (version/commit/date). Null on binaries built before the export existed. */
   getBuildInfo(): { version: string; commit: string; date: string } | null;
   /** Get the fully initialized Go global. */
@@ -373,9 +371,6 @@ export interface SproutWasmAPI {
   parseFile?(filePath: string, content: Uint8Array | ArrayBuffer): string;
   extractSymbols?(filePath: string, content: Uint8Array | ArrayBuffer): string;
   supportedLanguages?(): string;
-  // ── Design health (cmd/wasm/design_funcs.go) ──
-  /** The §6b design status JSON for the project folder. Absent in binaries built before the export existed. */
-  designStatus?(root?: string): string;
   // ── Build identity (cmd/wasm/main.go getBuildInfoFunc) ──
   /** Version/commit/date of the running binary. Absent in binaries built before the export existed. */
   getBuildInfo?(): string;

@@ -7,14 +7,17 @@
  * can reword the surfaces it cares about without forking Sprout.
  *
  * One module, on purpose: every built-in default lives here and nowhere
- * else, so the shipped voice is auditable in one place. Components never
- * hold literal wording for a key on this list.
+ * else, so the shipped voice is auditable in one place. A component that
+ * renders a surface on this list reads its wording through `resolveCopy`
+ * rather than a literal — including a second affordance for the same
+ * surface, which must read the same key.
  *
  * This is the host-contract seam, distinct from the `installCopy` registry
  * in `config/copy.ts` (the embedding seam): the host contract is the one
  * documented channel, and every host passes exactly one host object, so
- * its wording resolves through the host. A key is added here when a host
- * plausibly needs to reword it, not for coverage.
+ * its wording resolves through the host. A key is added here when a
+ * component reads it through the resolver — the union is the set of live
+ * channels, not a list of surfaces we might wire later.
  *
  * Resolution is literal: `resolveCopy(key)` is called where a string is
  * needed, so the value is read off the live host at render time, not

@@ -76,8 +76,9 @@ func loopbackHost(host string) bool {
 }
 
 // writeGatewayProviderFile registers the gateway as the dev space's custom
-// provider in the dev space's scoped config dir (SPROUT_CONFIG_DIR, never
-// the runner user's global config): endpoint + key env var. No default model
+// provider in the dev space's config home (SPROUT_CONFIG_DIR, which its
+// sprout reads as its global config; never the runner user's own): endpoint
+// + key env var. No default model
 // is pinned — the daemon's model picker lists the models the account may use
 // from the endpoint's /v1/models. The file lives and dies with the dev space.
 func writeGatewayProviderFile(configDir, gatewayURL, platformAPIURL string) error {

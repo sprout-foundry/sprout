@@ -122,10 +122,29 @@ func TestDraw_EditsThatDoNotApplyDrawItWhole(t *testing.T) {
 	}
 }
 
-func TestDraw_NeedsAPlanOrAMockupToChange(t *testing.T) {
-	stream, _ := replies(t)
-	if _, err := Draw(context.Background(), stream, Request{Change: "bigger"}, nil); !errors.Is(err, ErrNothingToDraw) {
+func TestDraw_ABareRequestNeedsAPlanOrAChange(t *testing.T) {
+	stream, asked := replies(t, page)
+	if _, err := Draw(context.Background(), stream, Request{}, nil); !errors.Is(err, ErrNothingToDraw) {
 		t.Fatalf("err = %v", err)
+	}
+	if len(*asked) != 0 {
+		t.Fatalf("the model must not be called when there is nothing to draw from: %v", *asked)
+	}
+}
+
+func TestDraw_ChangeWithoutPlanDrawsAWholeDocument(t *testing.T) {
+	// The thin request: no plan and no saved mockup, just a change in the
+	// person's words. The whole document is drawn from the change.
+	stream, asked := replies(t, page)
+	res, err := Draw(context.Background(), stream, Request{Change: "an agent using an MCP for SQL"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Mode != "whole" || !strings.Contains(res.HTML, "Crumb") {
+		t.Fatalf("result = %+v", res)
+	}
+	if !strings.Contains((*asked)[0], "an agent using an MCP for SQL") {
+		t.Fatalf("the request must carry the change: %q", (*asked)[0])
 	}
 }
 

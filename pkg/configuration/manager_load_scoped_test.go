@@ -48,7 +48,7 @@ func TestLoadConfigWithLayers_GlobalCustomProviderVisibleFromScopedSession(t *te
 	t.Setenv("SPROUT_CONFIG", scopedDir)
 
 	// Load through the layered path (this is what the config manager uses).
-	cfg, err := LoadConfigWithLayers(scopedConfigPath, "", "", scopedDir)
+	cfg, err := LoadConfigWithLayers(scopedConfigPath, "", "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}
@@ -69,9 +69,9 @@ func TestLoadConfigWithLayers_GlobalCustomProviderVisibleFromScopedSession(t *te
 	}
 }
 
-// TestLoadConfigWithLayers_ScopedOverridesGlobal proves that a scoped
-// custom provider overrides a global one with the same name.
-func TestLoadConfigWithLayers_ScopedOverridesGlobal(t *testing.T) {
+// A providers dir beside the scoped config is not read: the global provider
+// of the same name is the one loaded.
+func TestLoadConfigWithLayers_IgnoresScopedProvidersDir(t *testing.T) {
 	globalHome := t.TempDir()
 	globalProvidersDir := filepath.Join(globalHome, ".config", "sprout", "providers")
 	os.MkdirAll(globalProvidersDir, 0700)
@@ -94,7 +94,7 @@ func TestLoadConfigWithLayers_ScopedOverridesGlobal(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("SPROUT_CONFIG", scopedDir)
 
-	cfg, err := LoadConfigWithLayers(scopedConfigPath, "", "", scopedDir)
+	cfg, err := LoadConfigWithLayers(scopedConfigPath, "", "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}
@@ -103,8 +103,7 @@ func TestLoadConfigWithLayers_ScopedOverridesGlobal(t *testing.T) {
 	if !ok {
 		t.Fatal("provider 'shared' not found")
 	}
-	// The scoped override must win.
-	if provider.Endpoint != "https://endpoint-b.example.com/v1/chat/completions" {
-		t.Fatalf("expected scoped endpoint (endpoint-b), got %q", provider.Endpoint)
+	if provider.Endpoint != "https://endpoint-a.example.com/v1/chat/completions" {
+		t.Fatalf("expected the global endpoint (endpoint-a), got %q", provider.Endpoint)
 	}
 }

@@ -67,14 +67,20 @@ func isProbeInteractive() bool {
 // leak if the underlying library never returns (nothing can interrupt it),
 // but the caller always returns and the process can exit.
 func isKeyringAvailableBounded() bool {
+	// Capture the probe and timeout in locals before launching the goroutine:
+	// a leaked goroutine then holds no reference to the package seam variables,
+	// so a test cleanup writing them back cannot race the in-flight probe.
+	probe := keyringProbe
+	timeout := keyringProbeTimeout
+
 	type result struct{ available bool }
 	results := make(chan result, 1)
-	go func() { results <- result{keyringProbe()} }()
+	go func() { results <- result{probe()} }()
 
 	select {
 	case r := <-results:
 		return r.available
-	case <-time.After(keyringProbeTimeout):
+	case <-time.After(timeout):
 		return false
 	}
 }

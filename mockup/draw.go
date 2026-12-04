@@ -110,7 +110,8 @@ type Result struct {
 	Content Content
 }
 
-// ErrNothingToDraw is a draw with no plan and no change to a current mockup.
+// ErrNothingToDraw is a draw with nothing to draw from: no plan, no saved
+// mockup and no change to a current one.
 var ErrNothingToDraw = errors.New("there is no plan yet: write the plan first, the mockup is drawn from it")
 
 // Draw draws the mockup. publish (may be nil) receives the draw's events;
@@ -199,7 +200,7 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 	if req.Fresh && current != "" && note == "" && keep == nil {
 		note = freshNote
 	}
-	if req.Plan == nil && (current == "" || note == "") {
+	if req.Plan == nil && current == "" && note == "" {
 		return Result{}, ErrNothingToDraw
 	}
 	ctx, cancel := context.WithTimeout(ctx, Timeout)

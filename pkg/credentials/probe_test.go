@@ -3,6 +3,7 @@ package credentials
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,10 +83,10 @@ func TestResolveBackend_NonInteractive_SkipsProbe(t *testing.T) {
 
 	stubProbeInteractive(t, false)
 
-	probeStarted := false
+	var probeStarted atomic.Bool
 	origProbe := keyringProbe
 	keyringProbe = func() bool {
-		probeStarted = true
+		probeStarted.Store(true)
 		return true
 	}
 	t.Cleanup(func() { keyringProbe = origProbe })
@@ -96,7 +97,7 @@ func TestResolveBackend_NonInteractive_SkipsProbe(t *testing.T) {
 	require.NoError(t, err)
 	_, ok := backend.(*FileBackend)
 	assert.True(t, ok, "expected FileBackend for non-interactive session, got %T", backend)
-	assert.False(t, probeStarted, "probe must never be started in a non-interactive session")
+	assert.False(t, probeStarted.Load(), "probe must never be started in a non-interactive session")
 
 	// Non-interactive runs must not permanently lock the config dir into the
 	// file backend: no mode file is written, so a later interactive run still
@@ -239,21 +240,29 @@ func TestIsProbeInteractive_ForceInteractive_DoesNotOverrideHardGates(t *testing
 	assert.False(t, isProbeInteractive())
 }
 
-// TestResolveBackend_NonInteractive_IgnoresPersistedKeyring — a persisted
-// "keyring" choice must not send a non-interactive run into the OS keyring
-// (the exact locked-keyring unlock-prompt hang). The file backend is used and
-// the persisted choice is left untouched for interactive use.
-func TestResolveBackend_NonInteractive_IgnoresPersistedKeyring(t *testing.T) {
+// TestResolveBackend_NonInteractive_PersistedKeyring — a persisted "keyring"
+// choice in a non-interactive session must not touch the keyring at all (the
+// exact locked-keyring unlock-prompt hang). The probe never starts and the
+// file backend is used; the persisted choice is left untouched for interactive
+// use.
+func TestResolveBackend_NonInteractive_PersistedKeyring(t *testing.T) {
 	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "")
 	t.Setenv("SPROUT_CREDENTIALS_TEST_ALLOW_AUTODETECT", "1")
 
 	tmpDir := t.TempDir()
 	t.Setenv("SPROUT_CONFIG", tmpDir)
 
-	// Pre-persist keyring mode as an earlier interactive run would have.
 	require.NoError(t, SetStorageMode("keyring"))
 
 	stubProbeInteractive(t, false)
+
+	var probeStarted atomic.Bool
+	origProbe := keyringProbe
+	keyringProbe = func() bool {
+		probeStarted.Store(true)
+		return true
+	}
+	t.Cleanup(func() { keyringProbe = origProbe })
 
 	ResetStorageBackend()
 
@@ -261,6 +270,7 @@ func TestResolveBackend_NonInteractive_IgnoresPersistedKeyring(t *testing.T) {
 	require.NoError(t, err)
 	_, ok := backend.(*FileBackend)
 	assert.True(t, ok, "expected FileBackend for non-interactive session, got %T", backend)
+	assert.False(t, probeStarted.Load(), "probe must never be started in a non-interactive session")
 
 	mode, err := GetStorageMode()
 	require.NoError(t, err)

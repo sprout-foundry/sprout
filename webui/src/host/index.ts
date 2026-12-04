@@ -42,6 +42,7 @@ export type {
   HostBranding,
   SproutHost,
 } from './types';
+export type { CopyKey, CopyPack } from '../copy/defaults';
 export { HostContext, HostProvider, headlessHost };
 export type { HostProviderProps } from './HostProvider';
 export { useHost } from './useHost';

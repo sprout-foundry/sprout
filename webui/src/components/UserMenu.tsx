@@ -22,6 +22,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { getBootstrapUser } from '../bootstrapAdapter';
+import { resolveCopy } from '../copy/resolve';
 import { isLayeredLayout } from '../config/layout';
 import type { HostNavItem, HostNavigationIntent } from '../host/types';
 import { useHost } from '../host/useHost';
@@ -199,7 +200,7 @@ export function UserMenu({ label }: UserMenuProps = {}): JSX.Element | null {
                 } satisfies HostNavigationIntent);
               }}
             >
-              Report a bug
+              {resolveCopy('safety.linkLabel')}
             </button>
             <button
               type="button"

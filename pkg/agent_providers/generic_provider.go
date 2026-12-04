@@ -119,6 +119,12 @@ func (p *GenericProvider) warmModelsCache() {
 	if cached || p.config.Models.DisableDiscovery {
 		return
 	}
+	// Another provider instance in this process may already have the list
+	// warm; reuse it instead of firing a per-instance goroutine.
+	if models, ok := sharedModelsPeek(p.config.Endpoint); ok {
+		p.setCachedModels(models, true)
+		return
+	}
 	// Deduplicate: prevent goroutine accumulation under rapid SetModel calls.
 	if !p.warmPending.CompareAndSwap(false, true) {
 		return // Another warm-up is already in flight
@@ -170,6 +176,13 @@ func (p *GenericProvider) sendChatRequestImpl(ctx context.Context, messages []ap
 	)
 	defer func() {
 		p.emitCallAudit(ctx, messages, currentModel, auditSentBody, auditRespBody, chatResp, err, auditFailover, false)
+	}()
+	// A rejected model means the cached list is likely stale; drop it so the
+	// next listing refreshes.
+	defer func() {
+		if isUnknownModelError(err) {
+			InvalidateSharedModels(p.config.Endpoint)
+		}
 	}()
 
 	requestBody, err := p.buildChatRequest(messages, tools, reasoning, disableThinking, false)
@@ -549,15 +562,24 @@ func (p *GenericProvider) GetModelContextLimit() (int, error) {
 	// 1. Check the cached model list from ListModels()
 	p.mu.RLock()
 	modelName := p.model
-	if p.modelsCached {
-		for _, model := range p.models {
+	models := p.models
+	modelsCached := p.modelsCached
+	p.mu.RUnlock()
+	if modelsCached {
+		for _, model := range models {
 			if model.ID == modelName && model.ContextLength > 0 {
-				p.mu.RUnlock()
 				return model.ContextLength, nil
 			}
 		}
 	}
-	p.mu.RUnlock()
+	// Another instance in this process may have warmed the shared list.
+	if shared, ok := sharedModelsPeek(p.config.Endpoint); ok {
+		for _, model := range shared {
+			if model.ID == modelName && model.ContextLength > 0 {
+				return model.ContextLength, nil
+			}
+		}
+	}
 
 	// 2. Consult the published model registry (best-effort; falls through on failure)
 	if modelName != "" && !p.config.Models.DisableDiscovery {

@@ -342,6 +342,66 @@ func TestDrawMockup_ChangeWithoutPlanUsesCurrentMockup(t *testing.T) {
 	}
 }
 
+const mockupInvalidPlan = `{
+  "version": 1, "revision": 1,
+  "created": "2026-10-03T12:00:00Z", "updated": "2026-10-03T12:00:00Z",
+  "goal": "Muddy Paws: a site where people book a dog wash.",
+  "scope": [{"id": "book", "title": "Booking form"}],
+  "steps": [{"scope": "book", "description": "Add the booking form"}],
+  "acceptance": [],
+  "out_of_scope": []
+}`
+
+// mockupProjectWithInvalidPlan writes the plan's directory with a plan that
+// fails plancontract.Validate: the scope item has no acceptance item.
+func mockupProjectWithInvalidPlan(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".sprout"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".sprout", "plan.json"), []byte(mockupInvalidPlan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// An invalid plan is a broken document, not a usable plan: it must degrade
+// the same way a missing one does. A change to a current mockup still draws
+// (a change needs a mockup to change, not a plan), and a bare request refuses
+// asking for a plan.
+func TestDrawMockup_InvalidPlanDegrades(t *testing.T) {
+	t.Run("change still draws", func(t *testing.T) {
+		current := "<!doctype html><html><body><section data-screen=\"home\"><h1>Agent</h1></section></body></html>"
+		root := mockupProjectWithInvalidPlan(t)
+		if err := os.MkdirAll(filepath.Join(root, "design"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, mockupRelPath), []byte(current), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res := runDrawMockup(t, root, &stubMockupModel{editReply: "<<<FIND\n<h1>Agent</h1>\n===\n<h1>Agent with SQL</h1>\n>>>"}, map[string]any{"change": "call it Agent with SQL"})
+		if res.IsError {
+			t.Fatalf("change failed: %s", res.Output)
+		}
+		if !strings.Contains(readMockup(t, root), "Agent with SQL") {
+			t.Fatal("the change must be applied")
+		}
+	})
+
+	t.Run("bare request refuses", func(t *testing.T) {
+		root := mockupProjectWithInvalidPlan(t)
+		model := &stubMockupModel{wholeReply: sampleMockupPage}
+		res := runDrawMockup(t, root, model, map[string]any{})
+		if !res.IsError || !strings.Contains(res.Output, "write the plan first") {
+			t.Fatalf("res = %q", res.Output)
+		}
+		if model.wholes != 0 {
+			t.Errorf("the model must not be called when there is nothing to draw from")
+		}
+	})
+}
+
 func TestDrawMockup_Registered(t *testing.T) {
 	if _, ok := GetNewToolRegistry().Lookup("draw_mockup"); !ok {
 		t.Fatal("draw_mockup must be in the shared tool registry")

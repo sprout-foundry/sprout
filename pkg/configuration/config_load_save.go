@@ -25,10 +25,11 @@ func Load() (*Config, error) {
 		return NewConfig(), nil
 	}
 
-	// Migrate any api_key values from config.json custom_providers to the credential store
-	// before the Config struct unmarshal (which would silently discard api_key fields).
-	if err := MigrateConfigFileAPIKeys(configPath); err != nil {
-		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	// Move the inline custom providers (their api_keys to the credential
+	// store first) before the Config struct unmarshal, which would silently
+	// discard api_key fields.
+	if err := MigrateConfigFileCustomProviders(configPath); err != nil {
+		log.Printf("[config] warning: custom provider migration failed: %v", err)
 	}
 
 	data, err := os.ReadFile(configPath)

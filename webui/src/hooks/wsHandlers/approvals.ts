@@ -7,6 +7,7 @@ import type {
   ShellApprovalRequestData,
 } from '@sprout/events';
 import { notifyIfHidden } from '../../services/desktopNotify';
+import { resolveCopy } from '../../copy/resolve';
 import { debugLog } from '../../utils/log';
 import { appendCappedLog } from '../../utils/logCap';
 import { parseSecurityAnalysis } from '../../utils/parseSecurityAnalysis';
@@ -211,7 +212,7 @@ export const handleInputRequired = (ctx: EventHandlerContext): void => {
   logEntry.level = 'info';
 
   // SP-070-4: desktop notification when tab is backgrounded
-  notifyIfHidden('Sprout', 'Input required');
+  notifyIfHidden(resolveCopy('agent.name'), 'Input required');
 
   setState((prev) => ({
     logs: appendCappedLog(prev.logs, logEntry),
@@ -242,7 +243,7 @@ export const handlePasswordRequest = (ctx: EventHandlerContext): void => {
     logs: appendCappedLog(prev.logs, logEntry),
   }));
   notifyIfHidden(
-    'Sprout',
+    resolveCopy('agent.name'),
     data.secret === false
       ? `Input required: ${data.command || 'shell command'}`
       : `Password required: ${data.command || 'shell command'}`,

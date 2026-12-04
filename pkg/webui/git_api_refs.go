@@ -36,7 +36,10 @@ func (ws *ReactWebServer) handleAPIGitCommit(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Check if there are staged changes
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	cmd := ws.gitCommandForProjectFolder(projectFolder, "diff", "--cached", "--quiet")
 	if err := cmd.Run(); err != nil {
 		// Exit code 1 means there ARE differences (staged changes)
@@ -93,7 +96,10 @@ func (ws *ReactWebServer) handleAPIGitCommitMessage(w http.ResponseWriter, r *ht
 	}
 
 	// Verify staged changes exist (exit code 1 means there are staged changes).
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	checkCmd := ws.gitCommandForProjectFolder(projectFolder, "diff", "--cached", "--quiet", "--exit-code")
 	if err := checkCmd.Run(); err == nil {
 		writeJSONErr(w, http.StatusBadRequest, "no_staged_changes", "No staged changes to generate commit message")
@@ -213,7 +219,11 @@ func (ws *ReactWebServer) handleAPIGitRevert(w http.ResponseWriter, r *http.Requ
 		writeJSONErr(w, http.StatusBadRequest, "invalid_commit_hash", "Invalid commit hash")
 		return
 	}
-	if _, err := gitOutputStringForProjectFolder(ws, ws.getProjectFolderForRequest(r), "revert", "--no-edit", req.Commit); err != nil {
+	folder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
+	if _, err := gitOutputStringForProjectFolder(ws, folder, "revert", "--no-edit", req.Commit); err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_revert_commit", fmt.Sprintf("Failed to revert commit: %v", err))
 		return
 	}

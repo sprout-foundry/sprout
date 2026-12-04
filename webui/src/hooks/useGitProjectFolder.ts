@@ -3,12 +3,12 @@ import { showThemedConfirm } from '../components/ThemedDialog';
 import { useEvents } from '../contexts/EventsContext';
 import * as gitApi from '../services/api/gitApi';
 import * as miscApi from '../services/api/miscApi';
+import { getGitDir, subscribeGitRepoSelection } from '../services/gitRepoSelection';
 import { notificationBus } from '../services/notificationBus';
 import { GIT_REPO_CHANGED_EVENT } from '../services/projectFolderClone';
-import { getProjectFolderCwd, subscribeProjectFolderCwd } from '../services/projectFolderCwd';
+import { subscribeProjectFolderCwd } from '../services/projectFolderCwd';
 import { useProjectFolder } from '../services/projectFolderStore';
 import type { SproutEvent } from '../types/events';
-import { changesProjectFolderFiles } from './projectFolderFileEvents';
 import type {
   GitStatusData,
   FileSection,
@@ -18,6 +18,7 @@ import type {
 } from '../types/git-types';
 import { selectionKey, parseSelectionKey } from '../types/git-types';
 import { useLog, debugLog, warn } from '../utils/log';
+import { changesProjectFolderFiles } from './projectFolderFileEvents';
 
 export interface GitDiffResponse {
   message: string;
@@ -118,9 +119,8 @@ export const useGitProjectFolder = ({
 
   const loadGitStatus = useCallback(async () => {
     setIsGitLoading(true);
-    // Working directory (session cwd): when a repo is selected, git ops
-    // target that repo instead of the project folder top.
-    const cwd = getProjectFolderCwd();
+    // The open repository, or the session working directory.
+    const cwd = getGitDir();
     try {
       const [data, branchData] = await Promise.all([
         gitApi.getGitStatus(fetchFn, cwd),
@@ -129,6 +129,8 @@ export const useGitProjectFolder = ({
           return { current: '', branches: [] };
         }),
       ]);
+      // Another repository was opened while this one loaded.
+      if (getGitDir() !== cwd) return;
       if (data.message !== 'success') {
         throw new Error(data.message || 'Failed to load git status');
       }
@@ -206,6 +208,7 @@ export const useGitProjectFolder = ({
   // picked a different repo in the Files panel) so the panel reflects the
   // newly targeted repo immediately.
   useEffect(() => subscribeProjectFolderCwd(() => loadGitStatus()), [loadGitStatus]);
+  useEffect(() => subscribeGitRepoSelection(() => loadGitStatus()), [loadGitStatus]);
 
   // A clone swaps in a repository (branch, history, remote) without any file
   // event the watchers below would see.
@@ -249,7 +252,7 @@ export const useGitProjectFolder = ({
       setIsDiffLoading(true);
       setDiffError(null);
       try {
-        const response = await gitApi.getGitDiff(fetchFn, filePath, getProjectFolderCwd());
+        const response = await gitApi.getGitDiff(fetchFn, filePath, getGitDir());
         setActiveDiff(response);
         const nextMode =
           response.has_staged && !response.has_unstaged
@@ -632,7 +635,7 @@ export const useGitProjectFolder = ({
     (branch: string) => {
       if (!branch.trim() || branch === currentBranch) return;
       runGitAction(async () => {
-        await gitApi.checkoutGitBranch(fetchFn, branch, getProjectFolderCwd());
+        await gitApi.checkoutGitBranch(fetchFn, branch, getGitDir());
       }, `Failed to checkout ${branch}`);
     },
     [fetchFn, currentBranch, runGitAction],
@@ -643,7 +646,7 @@ export const useGitProjectFolder = ({
       const trimmed = name.trim();
       if (!trimmed) return;
       runGitAction(async () => {
-        await gitApi.createGitBranch(fetchFn, trimmed, getProjectFolderCwd());
+        await gitApi.createGitBranch(fetchFn, trimmed, getGitDir());
       }, `Failed to create branch ${trimmed}`);
     },
     [fetchFn, runGitAction],
@@ -651,13 +654,13 @@ export const useGitProjectFolder = ({
 
   const handlePull = useCallback(() => {
     runGitAction(async () => {
-      await gitApi.pullGit(fetchFn, getProjectFolderCwd());
+      await gitApi.pullGit(fetchFn, getGitDir());
     }, 'Failed to pull changes');
   }, [fetchFn, runGitAction]);
 
   const handlePush = useCallback(() => {
     runGitAction(async () => {
-      await gitApi.pushGit(fetchFn, getProjectFolderCwd());
+      await gitApi.pushGit(fetchFn, getGitDir());
     }, 'Failed to push changes');
   }, [fetchFn, runGitAction]);
 
@@ -673,7 +676,7 @@ export const useGitProjectFolder = ({
       setGitActionWarning(null);
       setIsGitActing(true);
       try {
-        const result = await gitApi.createPullRequest(fetchFn, params, getProjectFolderCwd());
+        const result = await gitApi.createPullRequest(fetchFn, params, getGitDir());
         return result;
       } catch (error) {
         warn(`[handleCreatePullRequest] failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -689,19 +692,19 @@ export const useGitProjectFolder = ({
   // Git history callbacks
   const handleLoadCommits = useCallback(
     async (limit: number, offset: number, opts?: { signal?: AbortSignal }) => {
-      const res = await gitApi.getGitLog(fetchFn, limit, offset, { ...opts, dir: getProjectFolderCwd() });
+      const res = await gitApi.getGitLog(fetchFn, limit, offset, { ...opts, dir: getGitDir() });
       return { commits: res.commits, total: res.total };
     },
     [fetchFn],
   );
 
   const handleLoadCommitDetail = useCallback(
-    (hash: string) => gitApi.getGitCommitDetail(fetchFn, hash, getProjectFolderCwd()),
+    (hash: string) => gitApi.getGitCommitDetail(fetchFn, hash, getGitDir()),
     [fetchFn],
   );
 
   const handleLoadCommitFileDiff = useCallback(
-    (hash: string, path: string) => gitApi.getGitCommitFileDiff(fetchFn, hash, path, getProjectFolderCwd()),
+    (hash: string, path: string) => gitApi.getGitCommitFileDiff(fetchFn, hash, path, getGitDir()),
     [fetchFn],
   );
 
@@ -711,7 +714,7 @@ export const useGitProjectFolder = ({
       setGitActionWarning(null);
       setIsGitActing(true);
       try {
-        const result = await gitApi.checkoutGitCommit(fetchFn, hash, getProjectFolderCwd());
+        const result = await gitApi.checkoutGitCommit(fetchFn, hash, getGitDir());
         await loadGitStatus();
         setSelectedFiles(new Set());
         return result;
@@ -732,7 +735,7 @@ export const useGitProjectFolder = ({
       setGitActionWarning(null);
       setIsGitActing(true);
       try {
-        const result = await gitApi.revertGitCommit(fetchFn, hash, getProjectFolderCwd());
+        const result = await gitApi.revertGitCommit(fetchFn, hash, getGitDir());
         await loadGitStatus();
         setSelectedFiles(new Set());
         return result;

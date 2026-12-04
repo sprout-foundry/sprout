@@ -25,7 +25,10 @@ func (ws *ReactWebServer) handleAPIGitLog(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Verify git repo
 	checkCmd := ws.gitCommandForProjectFolder(projectFolder, "rev-parse", "--git-dir")
@@ -124,7 +127,10 @@ func (ws *ReactWebServer) handleAPIGitCommitShow(w http.ResponseWriter, r *http.
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	hash := strings.TrimSpace(r.URL.Query().Get("hash"))
 	if hash == "" {
@@ -219,7 +225,10 @@ func (ws *ReactWebServer) handleAPIGitCommitFileDiff(w http.ResponseWriter, r *h
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	hash := strings.TrimSpace(r.URL.Query().Get("hash"))
 	if hash == "" {

@@ -937,6 +937,22 @@ paths:
       summary: Push the current branch to its upstream.
       tags:
         - git
+  /api/git/repositories:
+    get:
+      description: When the project folder is not in a git repository, lists the repositories one level under it, each with its branch, ahead/behind counts and number of changed files. Every other git operation takes one of them as dir.
+      operationId: gitRepositories
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorModel'
+          description: Error
+      summary: List the repositories under the project folder.
+      tags:
+        - git
   /api/git/revert:
     post:
       description: Reverts the commit at `sha`, producing a new commit that undoes it.

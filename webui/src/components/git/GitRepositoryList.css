@@ -1,0 +1,91 @@
+/* Source Control's list of repositories under a project folder that holds several. */
+.git-repo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.git-repo + .git-repo {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.git-repo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.git-repo-row:hover {
+  background: var(--bg-elevated);
+}
+
+.git-repo-row:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.git-repo-row > svg {
+  flex: 0 0 auto;
+  color: var(--text-tertiary);
+}
+
+.git-repo-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.git-repo-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.git-repo-sync {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.git-repo-changes {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--text-tertiary);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+}
+
+.git-repo-changes.has-changes {
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+}
+
+.git-repo.is-open > .git-repo-row {
+  background: var(--bg-elevated);
+}
+
+.git-repo-panel {
+  border-top: 1px solid var(--border-subtle);
+}

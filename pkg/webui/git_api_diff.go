@@ -15,7 +15,10 @@ const maxDiffBytes = 200000
 
 // handleAPIGitDiff handles git diff requests for a specific file
 func (ws *ReactWebServer) handleAPIGitDiff(w http.ResponseWriter, r *http.Request) {
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	if !requireMethod(w, r, http.MethodGet) {
 		return
 	}

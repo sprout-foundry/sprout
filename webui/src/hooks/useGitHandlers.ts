@@ -8,7 +8,7 @@
 import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { clientFetch } from '../services/clientSession';
-import { getProjectFolderCwd } from '../services/projectFolderCwd';
+import { getGitDir } from '../services/gitRepoSelection';
 import { debugLog } from '../utils/log';
 
 export interface UseGitHandlersOptions {
@@ -23,14 +23,10 @@ export interface UseGitHandlersReturn {
   handleGitDiscard: (files: string[]) => Promise<void>;
 }
 
-/**
- * Merge the session working directory into a git POST body. `dir` is a
- * workspace-relative repo directory (services/projectFolderCwd.ts); omitted
- * entirely when unset so the request stays byte-identical to today's.
- */
+/** Merge the repository git acts on (services/gitRepoSelection.ts) into a git POST body; omitted when unset. */
 function withCwdDir(body: Record<string, unknown>): Record<string, unknown> {
-  const cwd = getProjectFolderCwd();
-  return cwd ? { ...body, dir: cwd } : body;
+  const dir = getGitDir();
+  return dir ? { ...body, dir } : body;
 }
 
 export function useGitHandlers({ setGitRefreshToken }: UseGitHandlersOptions): UseGitHandlersReturn {

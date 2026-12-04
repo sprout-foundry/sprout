@@ -15,7 +15,10 @@ func (ws *ReactWebServer) handleAPIGitBranches(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	// Return an empty success response when the project folder isn't a git repository
 	// instead of a 500, to avoid spurious console errors in the client.
@@ -127,7 +130,10 @@ func (ws *ReactWebServer) handleAPIGitCheckout(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	root := ws.getProjectFolderForRequest(r)
+	root, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	// A branch that exists only on the remote (one a task pushed after this
 	// clone was made) is fetched first, so checkout creates the local
 	// branch tracking it.
@@ -167,7 +173,10 @@ func (ws *ReactWebServer) handleAPIGitCreateBranch(w http.ResponseWriter, r *htt
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	validateCmd := ws.gitCommandForProjectFolder(projectFolder, "check-ref-format", "--branch", req.Name)
 	if output, err := validateCmd.CombinedOutput(); err != nil {
 		writeJSONErr(w, http.StatusBadRequest, "invalid_branch_name", fmt.Sprintf("Invalid branch name: %s", strings.TrimSpace(string(output))))
@@ -191,7 +200,11 @@ func (ws *ReactWebServer) handleAPIGitPull(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	output, err := gitOutputStringForProjectFolder(ws, ws.getProjectFolderForRequest(r), "pull", "--ff-only")
+	folder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
+	output, err := gitOutputStringForProjectFolder(ws, folder, "pull", "--ff-only")
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_pull", fmt.Sprintf("Failed to pull: %v", err))
 		return
@@ -208,7 +221,11 @@ func (ws *ReactWebServer) handleAPIGitPush(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	output, err := gitOutputStringForProjectFolder(ws, ws.getProjectFolderForRequest(r), "push")
+	folder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
+	output, err := gitOutputStringForProjectFolder(ws, folder, "push")
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_push", fmt.Sprintf("Failed to push: %v", err))
 		return

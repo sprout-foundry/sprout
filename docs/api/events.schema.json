@@ -819,6 +819,82 @@
       ],
       "type": "object"
     },
+    "ProjectFolderChangedData": {
+      "properties": {
+        "client_id": {
+          "type": "string"
+        },
+        "daemon_root": {
+          "type": "string"
+        },
+        "previous_project_folder": {
+          "type": "string"
+        },
+        "project_folder": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ProjectFolderPatchData": {
+      "description": "File-change notification payload from ProjectFolderPatchEvent (no content — see ProjectFolderPatchEvent).",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "chat_id": {
+          "type": "string"
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "string"
+        },
+        "file_path": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "theirs_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "file_path",
+        "seq",
+        "size"
+      ],
+      "type": "object"
+    },
+    "ProjectFolderStoppingData": {
+      "description": "A warning that the hosting platform is about to stop the project folder.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "deadline_seconds": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "deadline_seconds",
+        "reason"
+      ],
+      "type": "object"
+    },
     "ProviderNoCredentialData": {
       "properties": {
         "chat_id": {
@@ -1322,87 +1398,11 @@
         "tool_name"
       ],
       "type": "object"
-    },
-    "WorkspaceChangedData": {
-      "properties": {
-        "client_id": {
-          "type": "string"
-        },
-        "daemon_root": {
-          "type": "string"
-        },
-        "previous_project_folder": {
-          "type": "string"
-        },
-        "project_folder": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "WorkspacePatchData": {
-      "description": "File-change notification payload from WorkspacePatchEvent (no content — see WorkspacePatchEvent).",
-      "properties": {
-        "action": {
-          "type": "string"
-        },
-        "chat_id": {
-          "type": "string"
-        },
-        "conflict": {
-          "type": "boolean"
-        },
-        "content": {
-          "type": "string"
-        },
-        "file_path": {
-          "type": "string"
-        },
-        "seq": {
-          "type": "number"
-        },
-        "size": {
-          "type": "number"
-        },
-        "theirs_path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "action",
-        "file_path",
-        "seq",
-        "size"
-      ],
-      "type": "object"
-    },
-    "WorkspaceStoppingData": {
-      "description": "A warning that the hosting platform is about to stop the project folder.",
-      "properties": {
-        "at": {
-          "type": "string"
-        },
-        "deadline_seconds": {
-          "type": "number"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "deadline_seconds",
-        "reason"
-      ],
-      "type": "object"
     }
   },
-  "$id": "https://github.com/sprout-foundry/sprout/docs/api/events.schema.json",
+  "$id": "https://github.com/sprout-foundry/sprout/blob/main/docs/api/events.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "The Sprout WebSocket event envelope (Go events.UIEvent / TS SproutEvent). The top-level schema is the envelope; each payload is a $def and the x-eventTypes extension maps an event-type string to its payload schema. Generated from packages/events/src/types.ts — do not edit by hand. Regenerate with: node packages/events/scripts/generate-events-schema.mjs.",
+  "description": "The Sprout WebSocket event envelope (Go events.UIEvent / TS SproutEvent). The top-level schema is the envelope; each payload is a $def and the x-eventTypes extension maps an event-type string to its payload schema. The type property carries the known event types as an enum — the fallback member of the WsEvent union means hosts must tolerate additional type strings beyond the enum. Generated from packages/events/src/types.ts — do not edit by hand. Regenerate with: node packages/events/scripts/generate-events-schema.mjs.",
   "properties": {
     "data": {},
     "id": {
@@ -1412,6 +1412,58 @@
       "type": "string"
     },
     "type": {
+      "description": "Event type. The enum lists every type literal in the WsEvent union; a host must tolerate types outside the enum (the union has a string fallback).",
+      "enum": [
+        "connection_status",
+        "query_started",
+        "query_progress",
+        "query_completed",
+        "stream_chunk",
+        "error",
+        "dev_space_stopping",
+        "tool_start",
+        "tool_end",
+        "tool_execution",
+        "command_output",
+        "command_output_dropped",
+        "subagent_activity",
+        "delegated_task_outcome",
+        "delegate_clarification_requested",
+        "delegate_clarification_responded",
+        "agent_message",
+        "provider_no_credential",
+        "todo_update",
+        "file_changed",
+        "project_folder_patch",
+        "file_content_changed",
+        "metrics_update",
+        "project_folder_changed",
+        "session_changed",
+        "rate_limited",
+        "compact_started",
+        "compact_completed",
+        "context_management_diagnostic",
+        "language_guard_replacement",
+        "progress_milestone",
+        "progress_question",
+        "progress_verification",
+        "progress_complete",
+        "security_approval_request",
+        "security_prompt_request",
+        "ask_user_request",
+        "input_required",
+        "edit_approval_request",
+        "shell_approval_request",
+        "password_request",
+        "validation",
+        "terminal_output",
+        "session_terminated",
+        "session_ready",
+        "session_restored",
+        "output",
+        "error_output",
+        "pty_exit"
+      ],
       "type": "string"
     }
   },
@@ -1452,7 +1504,7 @@
       "$ref": "#/$defs/DelegatedTaskOutcomeData"
     },
     "dev_space_stopping": {
-      "$ref": "#/$defs/WorkspaceStoppingData"
+      "$ref": "#/$defs/ProjectFolderStoppingData"
     },
     "edit_approval_request": {
       "$ref": "#/$defs/EditApprovalRequestData"
@@ -1497,10 +1549,10 @@
       "$ref": "#/$defs/ProgressVerificationData"
     },
     "project_folder_changed": {
-      "$ref": "#/$defs/WorkspaceChangedData"
+      "$ref": "#/$defs/ProjectFolderChangedData"
     },
     "project_folder_patch": {
-      "$ref": "#/$defs/WorkspacePatchData"
+      "$ref": "#/$defs/ProjectFolderPatchData"
     },
     "provider_no_credential": {
       "$ref": "#/$defs/ProviderNoCredentialData"

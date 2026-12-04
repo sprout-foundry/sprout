@@ -11,8 +11,13 @@
       "default": "./dist/index.js",
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
-    }
+    },
+    "./ws-events.schema.json": "./dist/ws-events.schema.json"
   },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "license": "Apache-2.0",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -22,8 +27,9 @@
     "react-dom": ">=18.0.0"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json && node scripts/generate-events-schema.mjs --out packages/events/dist/ws-events.schema.json",
     "type-check": "tsc --noEmit",
+    "test": "vitest run",
     "generate:schema": "node scripts/generate-events-schema.mjs"
   },
   "sideEffects": false,

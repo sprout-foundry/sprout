@@ -32,8 +32,13 @@ export function getGitDir(): string {
   return selected || getProjectFolderCwd();
 }
 
-/** A path inside the open repository, as a path inside the project folder. */
+/**
+ * A path the panel shows, as a path inside the project folder. Git reports
+ * paths from its repository's top: that is the open repository's folder, or
+ * (with none open) a repository the project folder is in, whose paths need no
+ * prefix.
+ */
 export function projectFolderPathInGitDir(path: string): string {
-  const dir = getGitDir().replace(/\/+$/, '');
+  const dir = selected.replace(/\/+$/, '');
   return dir ? `${dir}/${path.replace(/^\/+/, '')}` : path;
 }

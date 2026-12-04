@@ -147,3 +147,24 @@ func TestGitCommitActsOnTheRepositoryItsBodyNames(t *testing.T) {
 		t.Fatalf("a dir outside the folder: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// A deep-review fix runs in the repository the request names, and in the
+// agent's own folder when it names none.
+func TestReviewRepoFolderFollowsDir(t *testing.T) {
+	root := workspaceFolder(t)
+	ws := gitTestServer(t, root)
+	pick := func(body string) (string, bool, int) {
+		rec := httptest.NewRecorder()
+		folder, ok := ws.reviewRepoFolder(rec, httptest.NewRequest(http.MethodPost, "/api/git/deep-review/fix/start", strings.NewReader(body)))
+		return folder, ok, rec.Code
+	}
+	if folder, ok, _ := pick(`{"review_output":"x"}`); !ok || folder != "" {
+		t.Errorf("no dir = %q, %v", folder, ok)
+	}
+	if folder, ok, _ := pick(`{"review_output":"x","dir":"shop"}`); !ok || folder != filepath.Join(root, "shop") {
+		t.Errorf("dir shop = %q, %v", folder, ok)
+	}
+	if _, ok, code := pick(`{"review_output":"x","dir":"../out"}`); ok || code != http.StatusBadRequest {
+		t.Errorf("dir outside = %v, %d", ok, code)
+	}
+}

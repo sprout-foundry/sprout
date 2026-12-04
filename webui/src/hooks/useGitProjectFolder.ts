@@ -534,7 +534,7 @@ export const useGitProjectFolder = ({
     setReviewFixResult(null);
     setIsReviewLoading(true);
     try {
-      const response = await miscApi.generateDeepReview(fetchFn);
+      const response = await miscApi.generateDeepReview(fetchFn, getGitDir());
       setDeepReview(response);
       openProjectFolderBuffer({
         kind: 'review',
@@ -562,7 +562,10 @@ export const useGitProjectFolder = ({
       setReviewFixSessionID(null);
       setIsReviewFixing(true);
       try {
-        const started = await miscApi.startFixFromDeepReview(fetchFn, deepReview.review_output, options);
+        const started = await miscApi.startFixFromDeepReview(fetchFn, deepReview.review_output, {
+          ...options,
+          dir: getGitDir(),
+        });
         setReviewFixSessionID(started.session_id || null);
         fixPollIndexRef.current = 0;
         setReviewFixLogs((prev) => [...prev, `Started fix session: ${started.session_id}`]);

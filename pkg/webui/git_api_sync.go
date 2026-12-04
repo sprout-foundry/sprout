@@ -64,7 +64,11 @@ func (ws *ReactWebServer) handleAPISync(w http.ResponseWriter, r *http.Request) 
 		syncCtx = context.WithoutCancel(r.Context())
 	}
 
-	report, err := gitops.RunSync(syncCtx, ws.getProjectFolderForRequest(r), attemptPull)
+	folder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
+	report, err := gitops.RunSync(syncCtx, folder, attemptPull)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "sync_failed", err.Error())
 		return

@@ -26,7 +26,10 @@ func (ws *ReactWebServer) handleAPIGitDeepReview(w http.ResponseWriter, r *http.
 	}
 
 	// Exit code 1 means staged changes exist.
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 	checkCmd := ws.gitCommandForProjectFolder(projectFolder, "diff", "--cached", "--quiet", "--exit-code")
 	if err := checkCmd.Run(); err == nil {
 		writeJSONErr(w, http.StatusBadRequest, "no_staged_changes", "No staged changes found")

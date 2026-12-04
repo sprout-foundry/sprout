@@ -1,4 +1,5 @@
 import type { UseGitProjectFolderOptions, UseGitProjectFolderResult } from '../../hooks/useGitProjectFolder';
+import { projectFolderPathInGitDir } from '../../services/gitRepoSelection';
 import type { GitCommitDetail, GitCommitSummary } from '../../types/git-types';
 import type { GitSidebarPanelProps } from '../GitSidebarPanel';
 
@@ -32,6 +33,18 @@ export interface SidebarGitPanelProps extends GitSidebarPanelProps {
   }>;
   onCheckoutCommit: (commitHash: string) => Promise<{ message: string }>;
   onRevertCommit: (commitHash: string) => Promise<{ message: string }>;
+}
+
+const inGitDir = new WeakMap<(path: string) => void, (path: string) => void>();
+
+/** onOpen for the panel's paths, which are inside the repository it shows; one wrapper per callback, so the props stay stable. */
+function openInGitDir(onOpen: (path: string) => void): (path: string) => void {
+  let wrapped = inGitDir.get(onOpen);
+  if (!wrapped) {
+    wrapped = (path: string) => onOpen(projectFolderPathInGitDir(path));
+    inGitDir.set(onOpen, wrapped);
+  }
+  return wrapped;
 }
 
 export interface GitPanelPropsExtras {
@@ -83,7 +96,7 @@ export function buildGitPanelProps(
     onUnstageFile: git.handleUnstageFile,
     onDiscardFile: git.handleDiscardFile,
     onSectionAction: git.handleSectionAction,
-    onOpenFile,
+    onOpenFile: onOpenFile && openInGitDir(onOpenFile),
     onLoadCommits: git.handleLoadCommits,
     onLoadCommitDetail: git.handleLoadCommitDetail,
     onLoadCommitFileDiff: git.handleLoadCommitFileDiff,

@@ -33,7 +33,10 @@ func (ws *ReactWebServer) handleAPIGitPullRequest(w http.ResponseWriter, r *http
 		return
 	}
 
-	projectFolder := ws.getProjectFolderForRequest(r)
+	projectFolder, ok := ws.gitFolderForRequest(w, r)
+	if !ok {
+		return
+	}
 
 	result, err := gitops.CreatePullRequest(r.Context(), projectFolder, gitops.PullRequestRequest{
 		Title: req.Title,

@@ -1,4 +1,5 @@
 import { ContextMenu } from '@sprout/ui';
+import { projectFolderPathInGitDir } from '../../services/gitRepoSelection';
 import type { FileSection, GitFile } from '../../types/git-types';
 import { copyToClipboard } from '../../utils/clipboard';
 
@@ -62,7 +63,7 @@ function GitContextMenu({
           <button
             className="context-menu-item"
             onClick={() => {
-              copyToClipboard(contextMenu.file.path);
+              copyToClipboard(projectFolderPathInGitDir(contextMenu.file.path));
               onClose();
             }}
           >
@@ -72,7 +73,9 @@ function GitContextMenu({
             <button
               className="context-menu-item"
               onClick={() => {
-                copyToClipboard(`${projectFolder.replace(/\/+$/, '')}/${contextMenu.file.path}`);
+                copyToClipboard(
+                  `${projectFolder.replace(/\/+$/, '')}/${projectFolderPathInGitDir(contextMenu.file.path)}`,
+                );
                 onClose();
               }}
             >

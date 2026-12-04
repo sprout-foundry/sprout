@@ -29,6 +29,15 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 	}, ws.gitStatusHumaHandler)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "gitRepositories",
+		Method:      http.MethodGet,
+		Path:        "/api/git/repositories",
+		Summary:     "List the repositories under the project folder.",
+		Description: "When the project folder is not in a git repository, lists the repositories one level under it, each with its branch, ahead/behind counts and number of changed files. Every other git operation takes one of them as dir.",
+		Tags:        []string{"git"},
+	}, ws.gitRepositoriesHumaHandler)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "gitStage",
 		Method:      http.MethodPost,
 		Path:        "/api/git/stage",
@@ -275,6 +284,12 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 // gitStatusHumaHandler is the Huma handler for GET /api/git/status.
 func (ws *ReactWebServer) gitStatusHumaHandler(ctx context.Context, in *humaRequestInput) (*writtenResponseOutput, error) {
 	ws.handleAPIGitStatus(in.Resp, in.Req)
+	return &writtenResponseOutput{Body: noopWrittenResponse}, nil
+}
+
+// gitRepositoriesHumaHandler is the Huma handler for GET /api/git/repositories.
+func (ws *ReactWebServer) gitRepositoriesHumaHandler(ctx context.Context, in *humaRequestInput) (*writtenResponseOutput, error) {
+	ws.handleAPIGitRepositories(in.Resp, in.Req)
 	return &writtenResponseOutput{Body: noopWrittenResponse}, nil
 }
 

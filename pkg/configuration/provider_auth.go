@@ -95,6 +95,15 @@ func GetProviderAuthMetadata(provider string) (ProviderAuthMetadata, error) {
 			RequiresAPIKey: false,
 			AuthType:       "none",
 		}, nil
+	case "platform":
+		// The platform's managed models are credentialed by the CLI's
+		// sign-in (checked where the sign-in is used), never by a local key.
+		return ProviderAuthMetadata{
+			Provider:       name,
+			DisplayName:    GetProviderDisplayName(name),
+			RequiresAPIKey: false,
+			AuthType:       "none",
+		}, nil
 	case "jinaai":
 		// jinaai is used only for web content search/embeddings (not as an LLM provider).
 		// It has no provider config JSON file, so it's handled explicitly here.

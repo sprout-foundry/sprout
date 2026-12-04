@@ -322,3 +322,102 @@ func (c *Client) doRaw(ctx context.Context, method, path string, body any) (int,
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	return resp.StatusCode, data, err
 }
+
+// Credits is the signed-in account's platform credit position, as served by
+// GET /cli/credits (the same numbers the platform's web UI shows). Amounts are
+// credits, not dollars.
+type Credits struct {
+	// Ledger identifies the accounting ledger the numbers come from (v2).
+	Ledger string `json:"ledger"`
+	// Plan is the account's platform tier ("free", "pro", ...).
+	Plan string `json:"plan"`
+	// AllowanceGranted/Remaining are the monthly allowance bucket.
+	AllowanceGranted   float64 `json:"allowance_granted"`
+	AllowanceRemaining float64 `json:"allowance_remaining"`
+	// WelcomeGranted/Remaining are the welcome-credit bucket (null
+	// timestamps when the account holds no live welcome grant).
+	WelcomeGranted   float64 `json:"welcome_granted"`
+	WelcomeRemaining float64 `json:"welcome_remaining"`
+	WelcomeExpiresAt *string `json:"welcome_expires_at"`
+	// PackRemaining is credits left on purchased packs.
+	PackRemaining float64 `json:"pack_remaining"`
+	// TotalRemaining is allowance + welcome + pack.
+	TotalRemaining float64 `json:"total_remaining"`
+	// RefreshesAt is when the monthly allowance resets (null when unknown).
+	RefreshesAt *string `json:"refreshes_at"`
+	// AccountKind is "user", "team", ...
+	AccountKind string `json:"account_kind"`
+}
+
+// Credits reads the signed-in account's credit position. A platform that no
+// longer exposes /cli/credits answers an error the caller can tolerate
+// (the credits badge simply stays hidden).
+func (c *Client) Credits(ctx context.Context) (*Credits, error) {
+	var out Credits
+	status, err := c.do(ctx, http.MethodGet, "/cli/credits", nil, &out)
+	if err != nil {
+		return nil, err
+	}
+	if status == http.StatusUnauthorized {
+		return nil, ErrNotSignedIn
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("reading credits: platform returned %d", status)
+	}
+	return &out, nil
+}
+
+// Models returns the ids of the platform-managed models the signed-in account
+// is entitled to — the same list the platform's /internal/llm/v1/models
+// endpoint advertises (every tier sees the managed alias; paid tiers also
+// see the models the admin offers).
+func (c *Client) Models(ctx context.Context) ([]string, error) {
+	var out struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	status, err := c.do(ctx, http.MethodGet, "/internal/llm/v1/models", nil, &out)
+	if err != nil {
+		return nil, err
+	}
+	if status == http.StatusUnauthorized {
+		return nil, ErrNotSignedIn
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("reading the platform model list: platform returned %d", status)
+	}
+	ids := make([]string, 0, len(out.Data))
+	for _, m := range out.Data {
+		if strings.TrimSpace(m.ID) != "" {
+			ids = append(ids, m.ID)
+		}
+	}
+	return ids, nil
+}
+
+// LoadPlatformClient resolves the saved sign-in against the platform and
+// returns a client for it. The caller is responsible for any error text.
+func LoadPlatformClient() (*Client, *Login, error) {
+	login, token, ok := Load()
+	if !ok {
+		return nil, nil, ErrNotSignedIn
+	}
+	return NewClient(login.PlatformURL, token), login, nil
+}
+
+func init() {
+	// Give the configuration package the sign-in check it needs for the
+	// platform implicit default (see configuration.SetPlatformSignInChecker).
+	// login.json existing in the current config dir is the sign-in marker:
+	// scoped to the config dir, so an isolated test run never sees a real
+	// sign-in. The full token check happens where the token is used.
+	configuration.SetPlatformSignInChecker(func() bool {
+		path, err := loginPath()
+		if err != nil {
+			return false
+		}
+		_, err = os.Stat(path)
+		return err == nil
+	})
+}

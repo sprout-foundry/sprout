@@ -32,4 +32,5 @@ const (
 	BillingPayPerToken  = providers.BillingPayPerToken
 	BillingSubscription = providers.BillingSubscription
 	BillingFree         = providers.BillingFree
+	BillingPlatform     = providers.BillingPlatform
 )

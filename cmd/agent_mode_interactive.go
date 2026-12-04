@@ -8,12 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/cliui"
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/events"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
 // runInteractiveMode handles interactive REPL mode
@@ -63,6 +66,14 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 	}
 	footer.Start()
 	defer footer.Stop()
+
+	// Refresh the platform credit badge in the background. The fetch is
+	// network I/O and must never run on the footer's render path (which
+	// holds the console output lock), so it lives in its own goroutine and
+	// Credits() reads only the cached answer. `done` stops it at teardown.
+	creditsDone := make(chan struct{})
+	footerSource.startCreditsRefresh(creditsDone)
+	defer close(creditsDone)
 
 	// Compact startup chrome: a single greeting line with the active
 	// provider/model so the first impression is "who am I talking to"
@@ -234,6 +245,13 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 // footer renderer.
 type agentFooterSource struct {
 	agent *agent.Agent
+	// creditsMu guards creditsCached/creditsOK. The cache is refreshed by a
+	// background goroutine (startCreditsRefresh) so the footer's render path
+	// — which runs under the console's output lock — never does network I/O:
+	// Credits() is a pure read of the last answer.
+	creditsMu     sync.Mutex
+	creditsCached float64
+	creditsOK     bool
 }
 
 func (s *agentFooterSource) Model() string {
@@ -266,6 +284,69 @@ func (s *agentFooterSource) BillingType() string {
 		return ""
 	}
 	return s.agent.ResolveBillingType()
+}
+
+// Credits returns the last-known platform credit position. It is a pure read
+// of the cache — the network fetch happens in startCreditsRefresh's goroutine,
+// never on the footer's render path (which holds the console's output lock).
+func (s *agentFooterSource) Credits() (float64, bool) {
+	if s == nil || s.agent == nil {
+		return 0, false
+	}
+	if s.agent.GetProviderType() != api.PlatformClientType {
+		return 0, false
+	}
+	s.creditsMu.Lock()
+	defer s.creditsMu.Unlock()
+	return s.creditsCached, s.creditsOK
+}
+
+// startCreditsRefresh kicks off a background loop that re-reads the platform's
+// credit position every 15 s while the session runs on the platform provider.
+// The footer's Credits() only ever reads the cached result, so a slow or
+// unreachable platform cannot stall terminal rendering. The loop exits when
+// the agent shuts down (the done channel is closed by the caller).
+func (s *agentFooterSource) startCreditsRefresh(done <-chan struct{}) {
+	if s == nil || s.agent == nil {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			s.refreshCredits()
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+// refreshCredits performs one bounded fetch of the platform's credit position
+// and stores the result. Called only from the background goroutine.
+func (s *agentFooterSource) refreshCredits() {
+	login, token, ok := platformauth.Load()
+	if !ok {
+		s.creditsMu.Lock()
+		s.creditsOK = false
+		s.creditsCached = 0
+		s.creditsMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	credits, err := platformauth.NewClient(login.PlatformURL, token).Credits(ctx)
+	s.creditsMu.Lock()
+	defer s.creditsMu.Unlock()
+	if err != nil || credits == nil {
+		s.creditsOK = false
+		s.creditsCached = 0
+		return
+	}
+	s.creditsCached = credits.TotalRemaining
+	s.creditsOK = true
 }
 
 // TodoProgress returns (completed, total) from the agent's todo list.

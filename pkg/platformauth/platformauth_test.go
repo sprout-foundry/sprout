@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/sprout-foundry/sprout/pkg/runner"
@@ -46,6 +47,18 @@ func fakePlatform(t *testing.T, token string) *httptest.Server {
 				return
 			}
 			_, _ = w.Write([]byte(`{"runner_id":"r1","link_id":"l1","api_key":"key","account_email":"me@example.com"}`))
+		case "/cli/credits":
+			if !authed {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"ledger":"v2","plan":"pro","allowance_granted":750,"allowance_remaining":500.25,"welcome_granted":100,"welcome_remaining":90,"welcome_expires_at":"2026-12-10T00:00:00Z","pack_remaining":42,"total_remaining":632.25,"refreshes_at":"2027-01-01T00:00:00Z","account_kind":"personal"}`))
+		case "/internal/llm/v1/models":
+			if !authed {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":[{"id":"managed"},{"id":"managed-large"},{"id":""}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -127,5 +140,122 @@ func TestSaveLoadRemove(t *testing.T) {
 	}
 	if _, _, ok := Load(); ok {
 		t.Fatal("still signed in after Remove")
+	}
+}
+
+// TestCreditsReturnsParsedAllocation pins the account's credit position
+// read back from the platform's /cli/credits endpoint.
+func TestCreditsReturnsParsedAllocation(t *testing.T) {
+	srv := fakePlatform(t, "spt_tok")
+	c := NewClient(srv.URL, "spt_tok")
+	credits, err := c.Credits(context.Background())
+	if err != nil {
+		t.Fatalf("Credits: %v", err)
+	}
+	if credits.Plan != "pro" || credits.Ledger != "v2" {
+		t.Errorf("plan=%q ledger=%q, want pro/v2", credits.Plan, credits.Ledger)
+	}
+	if credits.AllowanceRemaining != 500.25 || credits.WelcomeRemaining != 90 || credits.PackRemaining != 42 {
+		t.Errorf("allowance=%v welcome=%v pack=%v", credits.AllowanceRemaining, credits.WelcomeRemaining, credits.PackRemaining)
+	}
+	if credits.TotalRemaining != 632.25 {
+		t.Errorf("total=%v, want 632.25", credits.TotalRemaining)
+	}
+	if credits.WelcomeExpiresAt == nil || *credits.WelcomeExpiresAt != "2026-12-10T00:00:00Z" {
+		t.Errorf("welcome_expires_at=%v, want the stamp", credits.WelcomeExpiresAt)
+	}
+	if credits.RefreshesAt == nil || *credits.RefreshesAt != "2027-01-01T00:00:00Z" {
+		t.Errorf("refreshes_at=%v, want the stamp", credits.RefreshesAt)
+	}
+	if credits.AccountKind != "personal" {
+		t.Errorf("account_kind=%q, want personal", credits.AccountKind)
+	}
+}
+
+// TestCreditsUnauthorized pins the 401 path: a refused token is ErrNotSignedIn
+// (the CLI then prompts for a re-login instead of a generic parse error).
+func TestCreditsUnauthorized(t *testing.T) {
+	srv := fakePlatform(t, "spt_tok")
+	c := NewClient(srv.URL, "spt_wrong")
+	_, err := c.Credits(context.Background())
+	if !errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("Credits error = %v, want ErrNotSignedIn", err)
+	}
+}
+
+// TestCreditsGenericError pins that a non-200, non-401 status surfaces a
+// message rather than a nil-value render.
+func TestCreditsGenericError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	_, err := NewClient(srv.URL, "spt_tok").Credits(context.Background())
+	if err == nil || errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("Credits error = %v, want a generic 500 error", err)
+	}
+	if !strings.Contains(err.Error(), "500") {
+		t.Errorf("error = %q, want it to name the status", err.Error())
+	}
+}
+
+// TestModelsReturnsManagedModelIDs pins the models listing and its empty-id
+// filtering (a blank entry is skipped, never rendered as a model).
+func TestModelsReturnsManagedModelIDs(t *testing.T) {
+	srv := fakePlatform(t, "spt_tok")
+	ids, err := NewClient(srv.URL, "spt_tok").Models(context.Background())
+	if err != nil {
+		t.Fatalf("Models: %v", err)
+	}
+	if len(ids) != 2 || ids[0] != "managed" || ids[1] != "managed-large" {
+		t.Errorf("ids = %v, want [managed managed-large]", ids)
+	}
+}
+
+// TestModelsUnauthorized pins the 401 path.
+func TestModelsUnauthorized(t *testing.T) {
+	srv := fakePlatform(t, "spt_tok")
+	_, err := NewClient(srv.URL, "spt_wrong").Models(context.Background())
+	if !errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("Models error = %v, want ErrNotSignedIn", err)
+	}
+}
+
+// TestLoadPlatformClientUnsigned pins that a CLI with no sign-in gets
+// ErrNotSignedIn rather than a half-built client.
+func TestLoadPlatformClientUnsigned(t *testing.T) {
+	t.Setenv("SPROUT_CONFIG_DIR", t.TempDir())
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	_, _, err := LoadPlatformClient()
+	if !errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("LoadPlatformClient error = %v, want ErrNotSignedIn", err)
+	}
+}
+
+// TestLoadPlatformClientSignedIn pins that a saved sign-in resolves to a
+// client bound to the saved URL and token.
+func TestLoadPlatformClientSignedIn(t *testing.T) {
+	t.Setenv("SPROUT_CONFIG_DIR", t.TempDir())
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	srv := fakePlatform(t, "spt_tok")
+	if _, err := Save(&Login{PlatformURL: srv.URL, Email: "me@example.com"}, "spt_tok"); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	client, login, err := LoadPlatformClient()
+	if err != nil {
+		t.Fatalf("LoadPlatformClient: %v", err)
+	}
+	if login == nil || login.PlatformURL != srv.URL {
+		t.Fatalf("login = %+v, want a login bound to %s", login, srv.URL)
+	}
+	if client == nil || client.Token != "spt_tok" {
+		t.Fatalf("client = %+v, want the saved token", client)
+	}
+	credits, err := client.Credits(context.Background())
+	if err != nil {
+		t.Fatalf("Credits through the resolved client: %v", err)
+	}
+	if credits.Plan != "pro" {
+		t.Errorf("plan = %q, want pro", credits.Plan)
 	}
 }

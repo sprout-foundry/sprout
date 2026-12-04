@@ -362,6 +362,24 @@ the credential store, only a placeholder in `mcp_config.json`), so sprout's
 agent gets the platform's tools from its next session. Signing in again
 refreshes it; `sprout logout` removes it.
 
+Signing in also makes the platform's **managed models** available as a
+provider: with no other provider or model chosen, sprout runs on the
+platform's managed models (the `platform` provider) and meters usage against
+your account's credits. You can switch to them explicitly with `/provider
+platform`, see which managed models the platform serves with `/model`, and
+pick any of them with `/provider platform:<model>`. The sign-in token is the
+provider's only credential — it is injected at creation and never written to
+a config file. `sprout logout` (or a revoked sign-in) stops the platform
+provider from being created; a session already on it keeps running until you
+switch provider. Users who never sign in see exactly the provider behavior
+they do today — the platform provider only appears after login.
+
+`/usage` shows your account's platform credit allocation alongside the
+session metrics: plan and account kind, the monthly allowance (and when it
+refreshes), any welcome credits (and when they expire), purchased packs, and
+the total remaining. The terminal footer shows the remaining credits while a
+session runs on the platform.
+
 ```bash
 sprout login [--platform <url>] [--no-browser]
 sprout whoami    # the account and plan this machine is signed in to, and the MCP server
@@ -572,6 +590,7 @@ In interactive `sprout` or `sprout agent`, use `/` for commands (tab-complete).
 |---------|-------------|
 | `/model [select\|<id>]` | List/select models (e.g., `/model select` for interactive dropdown) |
 | `/provider [select\|<name>]` | Switch providers (e.g., `/provider ollama`) |
+| `/usage` | Show the session usage dashboard, including the signed-in account's platform credit allocation (alias: `/stats`) |
 
 ### Agent Features
 

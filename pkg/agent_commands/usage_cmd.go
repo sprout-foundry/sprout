@@ -7,6 +7,7 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	"github.com/sprout-foundry/sprout/pkg/console"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
 // UsageCommand implements the /usage slash command — a visual dashboard
@@ -30,6 +31,7 @@ func (u *UsageCommand) Usage() string {
 		"",
 		"Displays context window fill, cache efficiency, token breakdown,",
 		"cost (total and per-turn), and cache savings.",
+		"Also prints the signed-in account's platform credit allocation.",
 		"Alias: /stats",
 		"",
 		"Flags:",
@@ -41,10 +43,14 @@ func (u *UsageCommand) Usage() string {
 func (u *UsageCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	if chatAgent == nil {
 		fmt.Println(console.GlyphInfo.Prefix() + "No usage data yet — start a conversation to see metrics.")
+		credits, signedIn := fetchPlatformCredits()
+		printPlatformCreditsSection(credits, signedIn, os.Stdout)
 		return nil
 	}
 	if chatAgent.GetTotalTokens() == 0 {
 		fmt.Println(console.GlyphInfo.Prefix() + "No usage data yet — start a conversation to see metrics.")
+		credits, signedIn := fetchPlatformCredits()
+		printPlatformCreditsSection(credits, signedIn, os.Stdout)
 		return nil
 	}
 
@@ -173,6 +179,11 @@ func (u *UsageCommand) Execute(args []string, chatAgent *agent.Agent) error {
 		}
 	}
 
+	// Platform credits — account-level, so it shows even when no session
+	// usage has been recorded.
+	credits, signedIn := fetchPlatformCredits()
+	printPlatformCreditsSection(credits, signedIn, os.Stdout)
+
 	fmt.Println("──────────────────────────────────────────────────────────────────")
 	fmt.Println()
 
@@ -217,14 +228,27 @@ type usageJSONPayload struct {
 	// running it on the coder model. TaskCount is 0 (no delegated work)
 	// until a subagent task completes.
 	Delegation agent.DelegationSummary `json:"delegation"`
+	// PlatformCredits is the signed-in account's platform credit allocation:
+	// plan, allowance/welcome/packs, and totals. Omitted when the user has
+	// not signed in — no credits exist for a session without an account.
+	PlatformCredits *platformauth.Credits `json:"platform_credits,omitempty"`
 }
 
 // ExecuteWithJSONOutput emits the usage dashboard data as JSON.
 func (u *UsageCommand) ExecuteWithJSONOutput(args []string, chatAgent *agent.Agent, ctx *CommandContext) error {
+	credits, _ := fetchPlatformCredits()
 	if chatAgent == nil || chatAgent.GetTotalTokens() == 0 {
-		return WriteJSONToOutput(usageJSONPayload{})
+		payload := usageJSONPayload{}
+		if credits != nil {
+			payload.PlatformCredits = credits
+		}
+		return WriteJSONToOutput(payload)
 	}
-	return WriteJSONToOutput(buildUsageJSONPayload(chatAgent))
+	payload := buildUsageJSONPayload(chatAgent)
+	if credits != nil {
+		payload.PlatformCredits = credits
+	}
+	return WriteJSONToOutput(payload)
 }
 
 // buildUsageJSONPayload assembles the /usage --json payload from the agent's

@@ -994,3 +994,50 @@ func TestStatusFooter_ComposeLine_PayPerTokenZeroCost_ShowsDollarAmount(t *testi
 		t.Errorf("pay_per_token + zero cost should show '$0.0000', got %q", line)
 	}
 }
+
+// creditsStubSource extends stubSource with the optional creditsSource
+// interface. available=false means the platform is unreachable/unavailable.
+type creditsStubSource struct {
+	stubSource
+	remaining float64
+	available bool
+}
+
+func (s *creditsStubSource) Credits() (float64, bool) { return s.remaining, s.available }
+
+// TestComposeLine_CreditsBadge pins that an available credits source appends
+// the remaining-credits badge, and that an unavailable source appends nothing
+// (badge hidden).
+func TestComposeLine_CreditsBadge(t *testing.T) {
+	f := NewStatusFooter(&nonTTYWriter{}, &creditsStubSource{
+		stubSource: stubSource{model: "managed", used: 12, limit: 100, cost: 0.42, workdir: "/tmp/w"},
+		remaining:  850,
+		available:  true,
+	})
+	line := f.composeLine(120)
+	if !strings.Contains(line, "850 cr") {
+		t.Errorf("composeLine should include the remaining credits badge; got %q", line)
+	}
+
+	f2 := NewStatusFooter(&nonTTYWriter{}, &creditsStubSource{
+		stubSource: stubSource{model: "managed", used: 12, limit: 100, cost: 0.42, workdir: "/tmp/w"},
+		available:  false,
+	})
+	line2 := f2.composeLine(120)
+	if strings.Contains(line2, "cr") {
+		t.Errorf("unavailable credits source should hide the badge; got %q", line2)
+	}
+}
+
+// TestFormatCredits pins the badge's integer/decimal split.
+func TestFormatCredits(t *testing.T) {
+	if got := formatCredits(850); got != "850 cr" {
+		t.Errorf("formatCredits(850) = %q, want %q", got, "850 cr")
+	}
+	if got := formatCredits(2.34); got != "2.3 cr" {
+		t.Errorf("formatCredits(2.34) = %q, want %q", got, "2.3 cr")
+	}
+	if got := formatCredits(-5); got != "0 cr" {
+		t.Errorf("formatCredits(-5) = %q, want clamped %q", got, "0 cr")
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/credentials"
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 	"github.com/sprout-foundry/sprout/pkg/localmodel"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 	"github.com/sprout-foundry/sprout/pkg/providerregistry"
 )
 
@@ -357,7 +358,49 @@ func CreateProviderClient(clientType api.ClientType, model string) (api.ClientIn
 			testClient.SetModel(model)
 		}
 		return testClient, nil
+	case api.PlatformClientType:
+		return CreatePlatformProvider(model)
 	default:
 		return CreateGenericProvider(string(clientType), model)
 	}
+}
+
+// CreatePlatformProvider builds the in-memory generic provider for the
+// platform-managed provider: the endpoint is derived from the sign-in's
+// platform URL, the sign-in token is injected as a bearer credential at
+// construction time (it is never written to a config file or a credential
+// store), and the model defaults to the platform's managed alias. The
+// sign-in is the only credential — a signed-out CLI gets a clear error.
+func CreatePlatformProvider(model string) (api.ClientInterface, error) {
+	login, token, ok := platformauth.Load()
+	if !ok {
+		return nil, fmt.Errorf("not signed in: run `sprout login` to use the platform's managed models")
+	}
+	if strings.TrimSpace(model) == "" {
+		model = "managed"
+	}
+	endpoint := strings.TrimRight(login.PlatformURL, "/") + "/internal/llm/v1/chat/completions"
+	config := &providers.ProviderConfig{
+		Name:        "platform",
+		BillingType: providers.BillingPlatform,
+		Endpoint:    endpoint,
+		Auth: providers.AuthConfig{
+			Type: "bearer",
+			Key:  token, // runtime-only: this config is never serialized to disk
+		},
+		Backend: "openai", // the platform endpoint always speaks OpenAI-compatible protocol
+		Models: providers.ModelConfig{
+			// Static fallback upper bound — the platform's own /models
+			// advertises the real context length once it is fetched.
+			DefaultContextLimit: 200_000,
+		},
+	}
+	client, err := providers.NewGenericProvider(config)
+	if err != nil {
+		return nil, fmt.Errorf("creating platform provider: %w", err)
+	}
+	if err := client.SetModel(model); err != nil {
+		return nil, fmt.Errorf("setting platform model: %w", err)
+	}
+	return client, nil
 }

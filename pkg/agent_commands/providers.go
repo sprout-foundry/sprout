@@ -13,6 +13,7 @@ import (
 	providers "github.com/sprout-foundry/sprout/pkg/agent_providers"
 	"github.com/sprout-foundry/sprout/pkg/configuration"
 	"github.com/sprout-foundry/sprout/pkg/console"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
 // readInput reads a line of input from stdin without conflicting with other input systems
@@ -271,6 +272,13 @@ func (p *ProvidersCommand) isProviderReady(configManager *configuration.Manager,
 		return true
 	}
 
+	// The platform's managed models are credentialed by the CLI's sign-in,
+	// not a key (the check lives with the platform auth client).
+	if provider == api.PlatformClientType {
+		_, _, ok := platformauth.Load()
+		return ok
+	}
+
 	// Built-in providers that are available without API keys
 	if api.IsProviderAvailable(provider) {
 		return true
@@ -399,6 +407,14 @@ func (p *ProvidersCommand) setProvider(providerArg string, configManager *config
 		// ending in punctuation.
 		return fmt.Errorf("unknown provider '%s'. Available: %s\nTo add an OpenAI-compatible endpoint, use /provider add",
 			providerName, strings.Join(names, ", "))
+	}
+
+	// Platform requires a sign-in: failing early here keeps the switch
+	// from landing on a provider that cannot be created.
+	if provider == api.PlatformClientType {
+		if _, _, ok := platformauth.Load(); !ok {
+			return fmt.Errorf("not signed in: run `sprout login` to use the platform's managed models")
+		}
 	}
 
 	// If an explicit model was provided, persist it before switching so

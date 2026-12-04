@@ -2,12 +2,16 @@ package commands
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/configuration"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -649,4 +653,69 @@ func containsStr(hay []string, needle string) bool {
 		}
 	}
 	return false
+}
+
+// TestSetProvider_PlatformSignedOut pins the friendly early-return for a
+// signed-out CLI: the switch must not land on a provider that cannot be
+// created (and the error names the fix, not a parse failure).
+func TestSetProvider_PlatformSignedOut(t *testing.T) {
+	t.Setenv("SPROUT_CONFIG_DIR", t.TempDir())
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	mgr, cleanup := configuration.NewTestManager(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+
+	var buf bytes.Buffer
+	p := &ProvidersCommand{}
+	p.SetOutput(&buf)
+
+	err := p.setProvider("platform", mgr, nil)
+	if err == nil {
+		t.Fatal("signed-out CLI must not switch to the platform")
+	}
+	if !strings.Contains(err.Error(), "sprout login") {
+		t.Errorf("error should name `sprout login`, got: %v", err)
+	}
+}
+
+// TestSetProvider_PlatformSignedIn pins that a signed-in CLI gets past the
+// guard and the switch to the platform provider succeeds. The platform mock
+// serves /internal/llm/v1/models so the provider can resolve its catalog;
+// the signed-in token is seeded after the manager isolates its config dir.
+func TestSetProvider_PlatformSignedIn(t *testing.T) {
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": "managed"}}})
+	}))
+	t.Cleanup(srv.Close)
+	// NewTestManager isolates into its own temp dir; the sign-in must be
+	// seeded AFTER the isolation lands so it is found by the guard.
+	mgr, cleanup := configuration.NewTestManager(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if _, err := platformauth.Save(&platformauth.Login{PlatformURL: srv.URL, Email: "me@example.com"}, "spt_test"); err != nil {
+		t.Fatalf("seeding sign-in: %v", err)
+	}
+
+	var buf bytes.Buffer
+	p := &ProvidersCommand{}
+	p.SetOutput(&buf)
+
+	client := agent.NewMockLLMProviderWithLimit(128_000)
+	chatAgent, err := agent.NewAgentWithClient(client, api.TestClientType, mgr)
+	if err != nil {
+		t.Fatalf("NewAgentWithClient: %v", err)
+	}
+	t.Cleanup(func() { chatAgent.Shutdown() })
+
+	if err := mgr.SetModelForProvider(api.PlatformClientType, "managed"); err != nil {
+		t.Fatalf("SetModelForProvider: %v", err)
+	}
+	if err := p.setProvider("platform", mgr, chatAgent); err != nil {
+		t.Fatalf("signed-in platform switch should succeed, got: %v", err)
+	}
 }

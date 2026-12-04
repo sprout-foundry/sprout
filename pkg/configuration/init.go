@@ -282,6 +282,10 @@ func GetAvailableProviders() []string {
 		"ollama-cloud",
 		"editor",
 	}
+	// The platform's managed models appear once the CLI is signed in.
+	if platformSignInCheckerHook() {
+		specialProviders = append(specialProviders, "platform")
+	}
 
 	// Combine and deduplicate
 	providerSet := make(map[string]bool)

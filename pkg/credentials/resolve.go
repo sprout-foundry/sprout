@@ -84,7 +84,7 @@ func providerRequiresAPIKey(provider string) bool {
 	switch p {
 	case "chutes":
 		return true
-	case "ollama", "ollama-local", "lmstudio", "test":
+	case "ollama", "ollama-local", "lmstudio", "test", "platform":
 		return false
 	default:
 		return true

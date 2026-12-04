@@ -15,6 +15,10 @@ const (
 	BillingPayPerToken  = "pay_per_token" // default — real USD per token
 	BillingSubscription = "subscription"  // flat-rate, quota/rate-limited
 	BillingFree         = "free"          // self-hosted, zero marginal cost
+	// BillingPlatform marks the sprout CLI's platform-managed provider: the
+	// platform serves the model and meters credits, so the client never
+	// estimates a dollar cost or applies a USD budget.
+	BillingPlatform = "platform"
 )
 
 // ProviderConfig defines the configuration for a generic provider

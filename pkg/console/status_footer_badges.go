@@ -35,6 +35,7 @@ const (
 	badgeColorSubagent = "\033[95m"   // bright magenta — persona-coded
 	badgeColorQueue    = "\033[33m"   // yellow — needs attention soon
 	badgeColorTodo     = "\033[1;96m" // bold bright-cyan — progress tracking
+	badgeColorCredits  = "\033[1;36m" // bold cyan — remaining platform credits
 )
 
 // ---------------------------------------------------------------------------
@@ -78,6 +79,8 @@ func (f *StatusFooter) composeLine(cols int) string {
 				costText = "included"
 			case "free":
 				costText = "free"
+			case "platform":
+				costText = "credits"
 			}
 		}
 	}
@@ -94,6 +97,14 @@ func (f *StatusFooter) composeLine(cols int) string {
 	if asc, ok := f.source.(activeSubagentsSource); ok {
 		if n := asc.ActiveSubagents(); n > 0 {
 			parts = append(parts, styleSegment(badgeColorSubagent, fmt.Sprintf("%d sub", n)))
+		}
+	}
+	// Platform-managed providers: append the remaining credits so a glance
+	// shows how much allowance is left (byte-for-byte like the other
+	// badges, including its color).
+	if cs, ok := f.source.(creditsSource); ok {
+		if remaining, available := cs.Credits(); available {
+			parts = append(parts, styleSegment(badgeColorCredits, formatCredits(remaining)))
 		}
 	}
 	// SP-174d: background /task agents never print to the transcript, so
@@ -178,6 +189,21 @@ func (f *StatusFooter) styleCost(cost float64, text string) string {
 	default:
 		return text
 	}
+}
+
+// formatCredits renders the platform's remaining credits for the footer.
+// A whole-ish number (e.g. 2500) prints as-is; fractional amounts keep one
+// decimal so the badge never rounds a scarce balance to "0". The compact
+// "cr" unit keeps the badge short, like the other footer badges, so it
+// never squeezes the working-directory segment on narrow terminals.
+func formatCredits(n float64) string {
+	if n <= 0 {
+		return "0 cr"
+	}
+	if n == float64(int(n)) && n >= 10 {
+		return fmt.Sprintf("%d cr", int(n))
+	}
+	return fmt.Sprintf("%.1f cr", n)
 }
 
 // activeTasksSource is an optional addition to ContentSource for sources

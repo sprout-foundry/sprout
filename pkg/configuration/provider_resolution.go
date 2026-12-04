@@ -119,6 +119,8 @@ func MapProviderStringToClientType(cfg *Config, raw string) (api.ClientType, err
 		return api.TestClientType, nil
 	case "editor":
 		return api.EditorClientType, nil
+	case "platform":
+		return api.PlatformClientType, nil
 	}
 
 	if cfg != nil && cfg.CustomProviders != nil {
@@ -186,12 +188,32 @@ func ResolveProviderModel(cfg *Config, explicitProvider, explicitModel string) (
 		providerName = strings.TrimSpace(cfg.LastUsedProvider)
 	}
 
+	// The implicit platform default: a signed-in CLI with nothing explicit
+	// and nothing persisted runs on the platform's managed models. Any
+	// explicit choice (flag, env, persisted provider) keeps the precedence
+	// above — the platform default only fills the empty case.
+	if providerName == "" && modelCandidate == "" {
+		if ct, _ := platformDefaultProvider(); ct != "" {
+			return ct, "", nil
+		}
+	}
+
 	// Never use the test provider from persisted config — it's only for
 	// process-scoped testing (isRunningUnderTest) and must not leak into
 	// real sessions. The explicitProvider == "test" path (from parent
 	// agent's GetProvider() during test) is allowed through so subagent
 	// creation works under test without the now-removed implicit fallbacks.
 	if providerName == "test" && explicitProvider != "test" {
+		providerName = ""
+	}
+
+	// A persisted "platform" (from a past /provider platform switch) must
+	// not strand a signed-out CLI: with no sign-in the platform provider
+	// cannot be created, so treat it as absent and fall through to the
+	// normal provider determination — the same failure a signed-out user
+	// sees today. The implicit-default block above only fires when nothing
+	// else resolved; this catches the persisted-provider case.
+	if providerName == string(api.PlatformClientType) && !platformSignInCheckerHook() {
 		providerName = ""
 	}
 

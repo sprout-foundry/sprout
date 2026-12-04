@@ -160,10 +160,21 @@ type ContentSource interface {
 // billingTypeSource is an optional addition to ContentSource for sources
 // that can report the current provider's billing type. When the concrete
 // source implements it AND the charged cost is zero, the footer renders
-// "included" (subscription) or "free" instead of the misleading
-// "$0.0000". SP-113.
+// "included" (subscription), "free" (self-hosted) or "credits" (platform)
+// instead of the misleading "$0.0000". SP-113.
 type billingTypeSource interface {
 	BillingType() string
+}
+
+// creditsSource is an optional addition to ContentSource for sources that
+// can report the platform's remaining credit position. When the source
+// implements it and the platform answers, the footer appends a credits
+// badge alongside the other badges.
+type creditsSource interface {
+	// Credits returns (total remaining credits, true) when the platform
+	// answered, or (0, false) when it is unavailable (not signed in,
+	// unreachable, or not asked — e.g. orphaned tests).
+	Credits() (remaining float64, available bool)
 }
 
 // activeSubagentsSource is an optional addition to ContentSource for sources

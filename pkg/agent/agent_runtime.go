@@ -124,6 +124,12 @@ func (a *Agent) resolveBillingType() string {
 	switch a.getClientType() {
 	case api.OllamaLocalClientType, api.LMStudioClientType, api.SproutLocalClientType:
 		return BillingFree
+	case api.PlatformClientType:
+		// The platform provider is built in-memory (pkg/factory) and never
+		// registered with the factory, so its config isn't reachable here.
+		// Its usage is metered against the account's credits, not a dollar
+		// estimate — resolve it explicitly so the footer shows "credits".
+		return BillingPlatform
 	}
 	if err == nil && cfg != nil {
 		return cfg.BillingTypeResolved()

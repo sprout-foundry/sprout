@@ -97,6 +97,7 @@ Notes:
 | POST | `/api/git/pull` | gitPull | daemon, browser-local |
 | POST | `/api/git/pull-request` | gitPullRequest | daemon, browser-local |
 | POST | `/api/git/push` | gitPush | daemon, browser-local |
+| GET | `/api/git/repositories` | gitRepositories | daemon, browser-local |
 | POST | `/api/git/revert` | gitRevert | daemon, browser-local |
 | POST | `/api/git/stage` | gitStage | daemon, browser-local |
 | POST | `/api/git/stage-all` | gitStageAll | daemon, browser-local |

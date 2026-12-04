@@ -12,15 +12,8 @@ import { headlessHost } from '../host/HostProvider';
 import { DEFAULT_COPY, COPY_KEYS, resolveCopy, type CopyKey } from './index';
 
 const EXPECTED: Record<CopyKey, string> = {
-  'safety.footerText': 'Report a bug',
   'safety.linkLabel': 'Report a bug',
   'agent.name': 'Sprout',
-  'error.heading': 'Something went wrong',
-  'error.body': 'An unexpected error occurred.',
-  'nav.signOut': 'Sign out',
-  'nav.account': 'Account',
-  'nav.help': 'Help',
-  'project.emptyState': 'Start a new project to get going',
 };
 
 afterEach(() => {
@@ -44,22 +37,18 @@ describe('resolveCopy', () => {
       copy: {
         'agent.name': 'Acme Agent',
         'safety.linkLabel': 'Report a problem',
-        'nav.signOut': 'Log out',
       },
     });
     expect(resolveCopy('agent.name')).toBe('Acme Agent');
     expect(resolveCopy('safety.linkLabel')).toBe('Report a problem');
-    expect(resolveCopy('nav.signOut')).toBe('Log out');
   });
 
-  it('keeps the built-in default for keys the host does not carry', () => {
+  it('keeps the built-in default for a key the host does not carry', () => {
     setActiveHost({
       ...headlessHost(),
       copy: { 'agent.name': 'Acme Agent' },
     });
-    expect(resolveCopy('error.heading')).toBe('Something went wrong');
-    expect(resolveCopy('safety.footerText')).toBe('Report a bug');
-    expect(resolveCopy('project.emptyState')).toBe('Start a new project to get going');
+    expect(resolveCopy('safety.linkLabel')).toBe('Report a bug');
   });
 
   it('falls back to the built-in default for a blank override', () => {
@@ -77,7 +66,7 @@ describe('resolveCopy', () => {
     setActiveHost(headlessHost());
     expect(getActiveHost()).toBeDefined();
     expect(resolveCopy('agent.name')).toBe('Sprout');
-    expect(resolveCopy('safety.footerText')).toBe('Report a bug');
+    expect(resolveCopy('safety.linkLabel')).toBe('Report a bug');
   });
 
   it('resolves an unknown key to the key text instead of throwing', () => {

@@ -25,15 +25,8 @@
  * Every copy key. Complete union, so a typo is a compile error.
  */
 export type CopyKey =
-  | 'safety.footerText'
   | 'safety.linkLabel'
-  | 'agent.name'
-  | 'error.heading'
-  | 'error.body'
-  | 'nav.signOut'
-  | 'nav.account'
-  | 'nav.help'
-  | 'project.emptyState';
+  | 'agent.name';
 
 /**
  * Replacements a host may install. Partial: install only what you reword.
@@ -47,21 +40,11 @@ export type CopyPack = Partial<Record<CopyKey, string>>;
  * resolve.test.ts so a future edit cannot silently change the shipped UI.
  */
 export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
-  // The abuse-report surface: the footer line and the link inside it. The
-  // presence of that surface is never overridable — only its wording.
-  'safety.footerText': 'Report a bug',
+  // The abuse-report link's wording. The presence of that surface is never
+  // overridable — only its wording.
   'safety.linkLabel': 'Report a bug',
   // The agent's display name (notification titles, etc.).
   'agent.name': 'Sprout',
-  // The generic error heading and body.
-  'error.heading': 'Something went wrong',
-  'error.body': 'An unexpected error occurred.',
-  // Navigation labels for the host's account/help exits.
-  'nav.signOut': 'Sign out',
-  'nav.account': 'Account',
-  'nav.help': 'Help',
-  // The empty-state line for a new project.
-  'project.emptyState': 'Start a new project to get going',
 });
 
 /** All keys, in declaration order. */

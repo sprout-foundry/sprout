@@ -7,15 +7,15 @@ wording.
 
 ## What it covers
 
-`CopyKey` is a complete union (so a typo is a compile error) with nine keys:
+`CopyKey` is a complete union (so a typo is a compile error) with two keys:
 
-- `safety.footerText` / `safety.linkLabel` — the abuse-report surface: the
-  footer line and the link inside it.
+- `safety.linkLabel` — the abuse-report link's wording.
 - `agent.name` — the agent's display name (notification titles).
-- `error.heading` / `error.body` — the generic error heading and body.
-- `nav.signOut` / `nav.account` / `nav.help` — the navigation labels for the
-  host's sign-out / account / help exits.
-- `project.emptyState` — the empty-state line for a new project.
+
+A key is added here when a component actually reads it through
+`resolveCopy`. Declaring a key nothing reads would promise a host a channel
+that does not exist, so the union is the set of live channels rather than a
+wish list: adding a surface means wiring it, then adding its key.
 
 The defaults live in `src/copy/defaults.ts` — one module — and every default
 is asserted in `resolve.test.ts`, so a drifting edit fails loudly.

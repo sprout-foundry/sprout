@@ -24,9 +24,7 @@
 /**
  * Every copy key. Complete union, so a typo is a compile error.
  */
-export type CopyKey =
-  | 'safety.linkLabel'
-  | 'agent.name';
+export type CopyKey = 'safety.linkLabel' | 'agent.name';
 
 /**
  * Replacements a host may install. Partial: install only what you reword.

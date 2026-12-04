@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as gitApi from '../../services/api/gitApi';
 import type { GitRepository } from '../../services/api/types';
 import { clientFetch } from '../../services/clientSession';
@@ -34,8 +34,10 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
       });
   }, []);
 
-  // The counts follow the open repository's changes (a commit, a stage); a
-  // status reload that changed nothing lists nothing again.
+  // Asked once per project folder; while the list shows, again whenever the
+  // open repository's changes do (a commit, a stage). A folder that is one
+  // repository has no list to keep current.
+  useEffect(load, [load, gitPanel.projectFolder]);
   const status = gitPanel.gitStatus;
   const statusKey = status
     ? [
@@ -49,7 +51,13 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
         status.renamed.length,
       ].join('|')
     : '';
-  useEffect(load, [load, statusKey]);
+  const listing = repos !== null;
+  const seenKey = useRef(statusKey);
+  useEffect(() => {
+    if (statusKey === seenKey.current) return;
+    seenKey.current = statusKey;
+    if (listing) load();
+  }, [statusKey, listing, load]);
 
   useEffect(() => {
     if (repos && open && !repos.some((r) => r.dir === open)) setGitRepoSelection('');

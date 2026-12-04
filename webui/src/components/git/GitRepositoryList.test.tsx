@@ -88,4 +88,18 @@ describe('GitRepositoryList', () => {
     rerender(<GitRepositoryList gitPanel={status(2)} />);
     expect(list).toHaveBeenCalledTimes(2);
   });
+
+  it('does not list again for a folder that is one repository', async () => {
+    const list = vi
+      .spyOn(gitApi, 'getGitRepositories')
+      .mockResolvedValue({ message: 'success', root_is_repo: true, repositories: [] });
+    const panel = (branch: string) =>
+      ({
+        gitStatus: { branch, ahead: 0, behind: 0, staged: [], modified: [], untracked: [], deleted: [], renamed: [] },
+      }) as unknown as SidebarGitPanelProps;
+    const { rerender } = render(<GitRepositoryList gitPanel={panel('main')} />);
+    await screen.findByTestId('git-panel');
+    rerender(<GitRepositoryList gitPanel={panel('feature')} />);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
 });

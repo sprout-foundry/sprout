@@ -266,7 +266,7 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 	// closePipeWrites closes the parent write ends of the manual pipes.
 	// It is a no-op for the non-password path, where the pipes are owned
 	// by os/exec.
-	var closePipeWrites func() = func() {}
+	var closePipeWrites = func() {}
 
 	if pp != nil {
 		// Password-aware path: use manual pipes + scanner instead of
@@ -279,8 +279,8 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 		// all output.
 		pipes, pipeErr := startManualPipes()
 		if pipeErr != nil {
-			outputFile.Close()
-			os.Remove(outputPath)
+			_ = outputFile.Close()
+			_ = os.Remove(outputPath)
 			return "", pipeErr
 		}
 		// Wire the child's stdout/stderr to the parent's manually-created
@@ -427,8 +427,8 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 		// before reading outputBuf.
 		drainScanners()
 
-		outputFile.Close()
-		os.Remove(outputPath) // clean up temp file
+		_ = outputFile.Close()
+		_ = os.Remove(outputPath) // clean up temp file
 
 		exitCode := extractExitCode(waitErr)
 

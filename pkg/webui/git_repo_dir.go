@@ -27,9 +27,8 @@ type gitDirKey struct{}
 func gitDirMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/api/git/") {
-			if dir := requestGitDir(r); dir != "" {
-				r = r.WithContext(context.WithValue(r.Context(), gitDirKey{}, dir))
-			}
+			// Kept even when empty, so the handler does not read the body again.
+			r = r.WithContext(context.WithValue(r.Context(), gitDirKey{}, requestGitDir(r)))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -37,7 +36,7 @@ func gitDirMiddleware(next http.Handler) http.Handler {
 
 // requestGitDir is the dir a git request names, or "".
 func requestGitDir(r *http.Request) string {
-	if d, _ := r.Context().Value(gitDirKey{}).(string); d != "" {
+	if d, ok := r.Context().Value(gitDirKey{}).(string); ok {
 		return d
 	}
 	if d := strings.TrimSpace(r.URL.Query().Get("dir")); d != "" {

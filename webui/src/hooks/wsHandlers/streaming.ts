@@ -8,6 +8,7 @@ import type {
 import type { Message } from '@sprout/ui';
 import type { AppStoreSetState } from '../../contexts/AppStore';
 import { notifyIfHidden } from '../../services/desktopNotify';
+import { resolveCopy } from '../../copy/resolve';
 import { toQueryProgress } from '../../types/app';
 import { ensureCompletedAssistantMessage } from '../../utils/chatCompletion';
 import { debugLog } from '../../utils/log';
@@ -386,7 +387,7 @@ export const handleQueryCompleted = (ctx: EventHandlerContext): void => {
   });
   debugLog('[OK] Query completed');
   // SP-070-4: desktop notification when tab is backgrounded
-  notifyIfHidden('Sprout', 'Task complete');
+  notifyIfHidden(resolveCopy('agent.name'), 'Task complete');
 };
 
 // Handle steer_delivered: the oldest pending steer reached the model, so the

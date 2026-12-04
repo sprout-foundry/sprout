@@ -135,13 +135,6 @@ type StatusFooter struct {
 	// segment is done.
 	pendingResize bool
 
-	// pendingSteerRegion is set when the steer panel's row count changes
-	// while prose is streaming. The DECSTBM re-apply is deferred to
-	// segment end (same rationale as pendingResize); the new row is
-	// still rendered immediately by drawLocked. Applied by
-	// SetProseStreaming(false) via the catch-up refresh.
-	pendingSteerRegion bool
-
 	// resizeInFlight prevents multiple deferred-resize goroutines from
 	// stacking when SetProseStreaming(false) fires rapidly across
 	// consecutive segments. The first goroutine to CAS from false→true
@@ -338,19 +331,9 @@ func (f *StatusFooter) SetProseStreaming(active bool) {
 	// The goroutine is safe because Resize acquires its own locks
 	// (f.mu, LockOutput) from a clean stack.
 	shouldResize := false
-	shouldSteerRegion := false
-	if !active {
-		if f.pendingResize {
-			f.pendingResize = false
-			shouldResize = true
-		}
-		if f.pendingSteerRegion {
-			f.pendingSteerRegion = false
-			// A steer row-count change pends only when the resize path
-			// is NOT already firing — Resize re-applies the scroll
-			// region anyway, which supersedes the steer-region apply.
-			shouldSteerRegion = !shouldResize
-		}
+	if !active && f.pendingResize {
+		f.pendingResize = false
+		shouldResize = true
 	}
 	f.mu.Unlock()
 
@@ -365,16 +348,5 @@ func (f *StatusFooter) SetProseStreaming(active bool) {
 				f.Resize()
 			}()
 		}
-	} else if shouldSteerRegion {
-		// Deferred steer-panel row-count change: re-apply the scroll
-		// region and redraw under outputMu, from a clean stack (this
-		// method runs inside LockOutput). Async for the same
-		// non-reentrancy reason as the resize above.
-		go func() {
-			LockOutput()
-			defer UnlockOutput()
-			f.applyScrollRegionLocked()
-			f.drawLocked()
-		}()
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"context"
 	"strings"
 	"sync"
-	"time"
 	"testing"
+	"time"
 )
 
 // TestSyncBuffer_ConcurrentWrites exercises syncBuffer under concurrent
@@ -194,4 +194,32 @@ func TestForegroundCommand_Returns(t *testing.T) {
 	if !strings.Contains(output, "SUCCESS") {
 		t.Errorf("foreground sleep should report SUCCESS: %s", output)
 	}
+}
+
+// TestStreaming_LargeOutput_NotTruncated is the regression guard for the
+// os/exec anti-pattern the review flagged: the streaming path used to call
+// cmd.Wait() while its caller-owned io.Copy goroutines were still reading
+// the pipe, so Wait closed the parent ends and discarded bytes buffered in
+// the kernel pipe (~64KB). Now the path assigns io.Writers directly so
+// os/exec owns the copy, and WaitDelay bounds the wait — the returned
+// output must contain the tail of a multi-hundred-KB stream.
+func TestStreaming_LargeOutput_NotTruncated(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	// ~1.5MB of output; the pre-fix code captured ~64KB from this command.
+	output, err := runShellCommand(ctx, "for i in $(seq 1 60000); do echo line$i; done", true)
+	if err != nil {
+		t.Fatalf("runShellCommand streaming failed: %v", err)
+	}
+	if !strings.Contains(output, "line60000") {
+		t.Errorf("expected tail of stream captured, got last 200 bytes: %s", tailOf(output, 200))
+	}
+}
+
+func tailOf(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[len(s)-n:]
 }

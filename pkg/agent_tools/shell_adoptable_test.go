@@ -277,3 +277,33 @@ func TestAdoptable_WithProjectFolder(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, output)
 }
+
+// TestAdoptable_UserCancellation_GrandchildHoldsPipes — a killed command
+// whose backgrounded grandchild inherited the pipes must still return (in
+// seconds). The shell is killed, the scanners never see EOF because the
+// grandchild keeps the child ends open, and the grace timer + ForceClose
+// bounds the drain.
+//
+// Without the fix this deadlocks in scannerDone after Process.Kill.
+func TestAdoptable_UserCancellation_GrandchildHoldsPipes(t *testing.T) {
+	t.Parallel()
+
+	bpm := NewBackgroundProcessManager()
+	defer bpm.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	ctx = WithBackgroundProcessManager(ctx, bpm)
+
+	go func() {
+		time.Sleep(300 * time.Millisecond) // let the grandchild fork
+		cancel()
+	}()
+
+	start := time.Now()
+	_, err := runShellCommandAdoptable(ctx, "echo hi; sleep 30 &", bpm)
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "context canceled")
+	assert.Less(t, elapsed, 5*time.Second, "kill path held the call for %v; expected under 5s", elapsed)
+}

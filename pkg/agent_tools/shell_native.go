@@ -25,6 +25,40 @@ import (
 // closes.
 const shellWaitDelay = 2 * time.Second
 
+// manualPipes is a pair of stdout/stderr pipes for the password-scanner
+// path. The child's write ends are wired directly as cmd.Stdout/cmd.Stderr
+// *os.File values (not os/exec-owned StdoutPipe), so the parent write ends
+// stay open until the shell exits and the parent read ends can be closed
+// later if a backgrounded grandchild holds the child ends open — the two
+// levers the password path needs to drain every byte the shell wrote
+// without the os/exec anti-pattern.
+type manualPipes struct {
+	stdoutR *os.File
+	stdoutW *os.File
+	stderrR *os.File
+	stderrW *os.File
+}
+
+// startManualPipes creates the four ends of the stdout/stderr pipes.
+func startManualPipes() (*manualPipes, error) {
+	stdoutR, stdoutW, err := os.Pipe()
+	if err != nil {
+		return nil, fmt.Errorf("create stdout pipe: %w", err)
+	}
+	stderrR, stderrW, err := os.Pipe()
+	if err != nil {
+		_ = stdoutR.Close()
+		_ = stdoutW.Close()
+		return nil, fmt.Errorf("create stderr pipe: %w", err)
+	}
+	return &manualPipes{
+		stdoutR: stdoutR,
+		stdoutW: stdoutW,
+		stderrR: stderrR,
+		stderrW: stderrW,
+	}, nil
+}
+
 // syncBuffer is a bytes.Buffer guarded by a Mutex. It backs the early-output
 // snapshot in runShellCommandAdoptable, where the cmd's stdout/stderr pipe
 // goroutines keep Write()ing concurrently with the main goroutine's String()
@@ -77,8 +111,13 @@ func extractExitCode(err error) int {
 // execution. The js/wasm variant in shell_js.go routes through wasmshell.
 func runShellCommand(ctx context.Context, command string, streamOutput bool) (string, error) {
 	if streamOutput {
-		// STREAMING MODE: Use pipes for real-time output
-		// Use exec.CommandContext to respect context cancellation
+		// STREAMING MODE: Stream output to the terminal and capture it for
+		// the return value. Assign io.Writers directly (rather than
+		// StdoutPipe + caller-owned copy goroutines) so os/exec owns the
+		// copy and can bound it on exit: Wait closes the pipes only after
+		// the copy goroutines finish or WaitDelay expires, so bytes
+		// buffered in the kernel pipe are not discarded when a shell
+		// exits while a backgrounded grandchild still holds the pipes open.
 		cmd := shellexec.CommandContext(ctx, command)
 
 		if wd := filesystem.ProjectFolderFromContext(ctx); wd != "" {
@@ -87,54 +126,20 @@ func runShellCommand(ctx context.Context, command string, streamOutput bool) (st
 			cmd.Dir = wd
 		}
 
-		// Get pipes for stdout and stderr
-		stdout, err := cmd.StdoutPipe()
-		if err != nil {
-			return "", fmt.Errorf("get stdout pipe: %w", err)
-		}
-		stderr, err := cmd.StderrPipe()
-		if err != nil {
-			return "", fmt.Errorf("get stderr pipe: %w", err)
-		}
-
-		// Start the command
-		if err := cmd.Start(); err != nil {
-			return "", fmt.Errorf("start command: %w", err)
-		}
-
 		// Buffer to capture output for return value. Must be concurrency-safe:
-		// stdout and stderr goroutines write to it simultaneously via io.MultiWriter.
-		// Bounded: a streaming command (tail -f, a build log) can produce
-		// unbounded output, and only the head and tail are ever returned.
+		// os/exec's copy goroutines write to it concurrently. Bounded: a
+		// streaming command (tail -f, a build log) can produce unbounded
+		// output, and only the head and tail are ever returned.
 		var outputBuf BoundedCapture
+		cmd.Stdout = io.MultiWriter(os.Stdout, &outputBuf)
+		cmd.Stderr = io.MultiWriter(os.Stderr, &outputBuf)
 
-		// Stream stdout and stderr in real-time
-		// Use goroutines to handle both concurrently
-		var wg sync.WaitGroup
-		wg.Add(2)
+		// A backgrounded grandchild holds the child's pipes open after the
+		// shell exits; WaitDelay bounds the wait so the call returns once
+		// the shell exits instead of blocking for the grandchild's lifetime.
+		cmd.WaitDelay = shellWaitDelay
 
-		// Copy stdout to both terminal and buffer
-		go func() {
-			defer wg.Done()
-			io.Copy(io.MultiWriter(os.Stdout, &outputBuf), stdout)
-		}()
-
-		// Copy stderr to both terminal and buffer
-		go func() {
-			defer wg.Done()
-			io.Copy(io.MultiWriter(os.Stderr, &outputBuf), stderr)
-		}()
-
-		// Wait for the shell to exit. CommandContext's watcher kills the
-		// process on context cancellation; cmd.Wait closes the parent pipe
-		// ends when it returns, which unblocks both copy goroutines even if
-		// a backgrounded grandchild still holds the child-side ends open.
-		waitErr := cmd.Wait()
-
-		// Both copy goroutines must be done before the buffer is read;
-		// Wait's pipe close (above) guarantees they finish even when a
-		// grandchild inherited the pipes.
-		wg.Wait()
+		waitErr := cmd.Run()
 
 		// Get the exit code for status reporting
 		exitCode := extractExitCode(waitErr)
@@ -258,17 +263,45 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 
 	// Variable to hold the password scanner (nil when no prompter).
 	var ps *passwordScanner
+	// closePipeWrites closes the parent write ends of the manual pipes.
+	// It is a no-op for the non-password path, where the pipes are owned
+	// by os/exec.
+	var closePipeWrites func() = func() {}
 
 	if pp != nil {
-		// Password-aware path: use pipes + scanner instead of assigning
-		// writers directly. The scanner tees output to the same MultiWriter
-		// so background adoption captures all output.
+		// Password-aware path: use manual pipes + scanner instead of
+		// assigning writers directly. Manual pipes (not os/exec-owned
+		// StdoutPipe) so the parent write ends stay open until the shell
+		// has exited — the scanner goroutines read the parent ends and
+		// drain every byte the shell wrote, without a Wait that would
+		// close the pipes and discard buffered output. The scanner tees
+		// output to the same MultiWriter so background adoption captures
+		// all output.
+		pipes, pipeErr := startManualPipes()
+		if pipeErr != nil {
+			outputFile.Close()
+			os.Remove(outputPath)
+			return "", pipeErr
+		}
+		// Wire the child's stdout/stderr to the parent's manually-created
+		// pipes: the parent write ends are closed after the shell exits,
+		// so the scanners see EOF and drain every byte the shell wrote.
+		cmd.Stdout = pipes.stdoutW
+		cmd.Stderr = pipes.stderrW
 		var psErr error
-		ps, psErr = newPasswordScanner(cmd, pp, fmt.Sprintf("%s needs your password", command), writer)
+		ps, psErr = newPasswordScanner(cmd, pp, fmt.Sprintf("%s needs your password", command), writer, pipes.stdoutR, pipes.stderrR)
 		if psErr != nil {
+			_ = pipes.stdoutW.Close()
+			_ = pipes.stderrW.Close()
+			_ = pipes.stdoutR.Close()
+			_ = pipes.stderrR.Close()
 			outputFile.Close()
 			os.Remove(outputPath)
 			return "", psErr
+		}
+		closePipeWrites = func() {
+			_ = pipes.stdoutW.Close()
+			_ = pipes.stderrW.Close()
 		}
 	} else {
 		// Non-password path: assign writers directly (original behavior).
@@ -280,25 +313,46 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 		// WaitDelay has no effect there; ps.Wait's EOF-or-error drain
 		// covers the same case.
 		cmd.WaitDelay = shellWaitDelay
+		closePipeWrites = func() {}
 	}
 
 	// Start the process
 	if err := cmd.Start(); err != nil {
+		closePipeWrites()
+		if ps != nil {
+			ps.ForceClose()
+		}
 		outputFile.Close()
 		os.Remove(outputPath)
 		return "", fmt.Errorf("start command: %w", err)
 	}
 
-	// Wait for command completion OR context cancellation
+	// Wait for command completion OR context cancellation. The shell's
+	// stdout/stderr are manual pipes (not os/exec-owned), so cmd.Wait()
+	// does not close them — this is what lets the scanner goroutines
+	// drain every byte the shell wrote before we return. The grandchild
+	// case (a backgrounded child holding the child ends open) never
+	// reaches EOF on the pipes; close the parent write ends when the
+	// shell exits and bound the wait with a grace timer so the scanners
+	// return even when the grandchild keeps the child ends open.
 	waitCh := make(chan error, 1)
 	go func() {
-		waitCh <- cmd.Wait()
+		waitErr := cmd.Wait()
+		// The child has exited — close the parent write ends so the
+		// scanners see EOF and drain the pipe buffers. Done here (not in
+		// the caller) so it also fires on the background-promotion path,
+		// where the scanners outlive the tool call.
+		closePipeWrites()
+		waitCh <- waitErr
 	}()
 
-	// When a password scanner is active, we need to wait for the pipe
-	// goroutines to finish draining before we can safely read outputBuf
-	// or close the temp file. The goroutines finish when both pipes EOF,
-	// which happens when the process exits (waitCh fires) or is killed.
+	// When a password scanner is active, wait for the pipe goroutines to
+	// finish draining before reading outputBuf or closing the temp file.
+	// The goroutines finish when both pipes EOF — after the shell exits
+	// and the parent write ends are closed, or, if a grandchild inherited
+	// the child ends, when the grace timer expires and we close the parent
+	// read ends. For the non-password path (writers owned by os/exec)
+	// there is no scanner to wait on.
 	scannerDone := make(chan struct{})
 	if ps != nil {
 		go func() {
@@ -309,12 +363,69 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 		close(scannerDone)
 	}
 
+	// drainScanners waits for the scanner goroutines to finish draining,
+	// bounded by a grace timer. The scanners finish on EOF after the shell
+	// exits and the parent write ends are closed; a backgrounded grandchild
+	// that holds the child ends open never reaches EOF, so on timeout we
+	// force-close the parent read ends to unblock the scanners. After the
+	// drain, the parent ends are closed unconditionally so no fds leak.
+	drainScanners := func() {
+		if ps == nil {
+			return
+		}
+		timer := time.NewTimer(shellWaitDelay)
+		defer timer.Stop()
+		select {
+		case <-scannerDone:
+		case <-timer.C:
+			ps.ForceClose()
+			<-scannerDone
+		}
+		ps.ForceClose()
+		ps.CloseStdin()
+	}
+
 	select {
+	case <-ctx.Done():
+		if ctx.Err() == context.DeadlineExceeded {
+			// Tool deadline hit — promote to background instead of killing.
+			// waitCh is handed to AdoptProcess so the background session
+			// reuses the same Wait.
+			sessionID, adoptErr := bpm.AdoptProcess(cmd, outputPath, command, cmd.Dir, waitCh)
+			if adoptErr == nil {
+				// The same command is now a running background session.
+				bpm.ClaimCommandPromise(promise, sessionID)
+				claimed = true
+				// Do NOT wait for scannerDone here. The process keeps
+				// running after adoption — its pipes stay open and the
+				// scanner goroutines remain blocked on reader.Read().
+				// They'll exit eventually when the BPM terminates the
+				// process. The outputBuf snapshot we have is sufficient
+				// for the promotion message.
+				return formatBackgroundPromotionMessage(sessionID, command, deadline, outputBuf.String()), nil
+			}
+			// Adoption failed — close our handle and clean up
+			_ = cmd.Process.Kill()
+			<-waitCh // reap the zombie; the waitCh goroutine closes the parent write ends
+			drainScanners()
+			outputFile.Close()
+			os.Remove(outputPath)
+			return "", fmt.Errorf("command timed out and background promotion failed: %w", adoptErr)
+		}
+
+		// Non-deadline cancellation (user Ctrl+C) — kill the process
+		_ = cmd.Process.Kill()
+		<-waitCh // reap the zombie; the waitCh goroutine closes the parent write ends
+		drainScanners()
+		outputFile.Close()
+		os.Remove(outputPath)
+		return "", ctx.Err()
 	case waitErr := <-waitCh:
-		// Command completed — wait for scanner goroutines to finish draining.
-		// Wait closes the parent pipe ends, which unblocks the scanners even
-		// if a backgrounded grandchild holds the child ends open.
-		<-scannerDone
+		// Shell exited; the waitCh goroutine already closed the parent
+		// write ends so the scanners see EOF. The scanners may still be
+		// draining, so wait for them (bounded for the grandchild case)
+		// before reading outputBuf.
+		drainScanners()
 
 		outputFile.Close()
 		os.Remove(outputPath) // clean up temp file
@@ -331,38 +442,5 @@ func runShellCommandAdoptable(ctx context.Context, command string, bpm *Backgrou
 
 		finalOutput := buildShellOutputWithStatus(output, command, exitCode, waitErr)
 		return finalOutput, nil
-
-	case <-ctx.Done():
-		if ctx.Err() == context.DeadlineExceeded {
-			// Tool deadline hit — promote to background instead of killing.
-			sessionID, adoptErr := bpm.AdoptProcess(cmd, outputPath, command, cmd.Dir, waitCh)
-			if adoptErr == nil {
-				// The same command is now a running background session.
-				bpm.ClaimCommandPromise(promise, sessionID)
-				claimed = true
-				// Do NOT wait for scannerDone here. The process keeps
-				// running after adoption — its pipes stay open and the
-				// scanner goroutines remain blocked on reader.Read().
-				// They'll exit eventually when the BPM terminates the
-				// process. The outputBuf snapshot we have is sufficient
-				// for the promotion message.
-				return formatBackgroundPromotionMessage(sessionID, command, deadline, outputBuf.String()), nil
-			}
-			// Adoption failed — close our handle and clean up
-			_ = cmd.Process.Kill()
-			<-waitCh // reap the zombie
-			<-scannerDone
-			outputFile.Close()
-			os.Remove(outputPath)
-			return "", fmt.Errorf("command timed out and background promotion failed: %w", adoptErr)
-		}
-
-		// Non-deadline cancellation (user Ctrl+C) — kill the process
-		_ = cmd.Process.Kill()
-		<-waitCh // reap the zombie
-		<-scannerDone
-		outputFile.Close()
-		os.Remove(outputPath)
-		return "", ctx.Err()
 	}
 }

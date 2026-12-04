@@ -184,3 +184,20 @@ func TestRunShellCommandWithPasswordSupport_ErrNoInteractiveSurface(t *testing.T
 		// That's fine — the important thing is the prompter was called.
 	}
 }
+
+// TestPasswordSupport_LargeOutput_NotTruncated is the regression guard for
+// the same os/exec anti-pattern in the password-support fallback path:
+// calling cmd.Wait() while the caller-owned scanner goroutines were still
+// reading the pipes closed the parent ends and discarded buffered output.
+// Now the child writes to manual pipes the caller owns, cmd.Wait runs once
+// after the shell exits, and the scanners drain every byte the shell wrote.
+func TestPasswordSupport_LargeOutput_NotTruncated(t *testing.T) {
+	ctx := context.Background()
+	output, err := runShellCommandWithPasswordSupport(ctx, "for i in $(seq 1 60000); do echo line$i; done", &countingPrompter{password: "x"})
+	if err != nil {
+		t.Fatalf("runShellCommandWithPasswordSupport failed: %v", err)
+	}
+	if !strings.Contains(output, "line60000") {
+		t.Errorf("expected tail of stream captured, got last 200 bytes: %s", tailOf(output, 200))
+	}
+}

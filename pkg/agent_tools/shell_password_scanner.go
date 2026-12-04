@@ -40,6 +40,14 @@ type passwordScanner struct {
 	// password is written (or immediately if no interactive surface).
 	stdinPipe io.WriteCloser
 
+	// stdoutPipe and stderrPipe are the parent read ends of the pipes the
+	// two scanner goroutines read from. Held here so ForceClose can close
+	// them when a backgrounded grandchild holds the pipes open — closing
+	// the read ends unblocks the readers instead of waiting for EOF that
+	// will never come.
+	stdoutPipe io.ReadCloser
+	stderrPipe io.ReadCloser
+
 	// output is where all non-prompt bytes are tee'd.
 	output io.Writer
 
@@ -53,22 +61,15 @@ type passwordScanner struct {
 }
 
 // newPasswordScanner creates a scanner wired to the given command's pipes.
-// The caller must have already created the pipes via cmd.StdinPipe(),
-// cmd.StdoutPipe(), cmd.StderrPipe(). output receives all captured bytes.
-func newPasswordScanner(cmd *exec.Cmd, prompter PasswordPrompter, promptReason string, output io.Writer) (*passwordScanner, error) {
+// The caller passes the parent read ends of stdout/stderr (the child's
+// write ends are wired directly as cmd.Stdout/cmd.Stderr *os.File values
+// so that the parent write ends can be closed after the shell exits — the
+// scanners then drain the pipe buffers and see EOF). stdin is still wired
+// through cmd.StdinPipe. output receives all captured bytes.
+func newPasswordScanner(cmd *exec.Cmd, prompter PasswordPrompter, promptReason string, output io.Writer, stdoutPipe io.ReadCloser, stderrPipe io.ReadCloser) (*passwordScanner, error) {
 	stdinPipe, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("get stdin pipe: %w", err)
-	}
-	stdoutPipe, err := cmd.StdoutPipe()
-	if err != nil {
-		_ = stdinPipe.Close()
-		return nil, fmt.Errorf("get stdout pipe: %w", err)
-	}
-	stderrPipe, err := cmd.StderrPipe()
-	if err != nil {
-		_ = stdinPipe.Close()
-		return nil, fmt.Errorf("get stderr pipe: %w", err)
 	}
 
 	ps := &passwordScanner{
@@ -76,6 +77,8 @@ func newPasswordScanner(cmd *exec.Cmd, prompter PasswordPrompter, promptReason s
 		prompter:     prompter,
 		promptReason: promptReason,
 		stdinPipe:    stdinPipe,
+		stdoutPipe:   stdoutPipe,
+		stderrPipe:   stderrPipe,
 		output:       output,
 	}
 
@@ -97,6 +100,17 @@ func newPasswordScanner(cmd *exec.Cmd, prompter PasswordPrompter, promptReason s
 // returns.
 func (ps *passwordScanner) Wait() {
 	ps.wg.Wait()
+}
+
+// ForceClose closes the parent read ends of the stdout/stderr pipes so the
+// scanner goroutines return even when a backgrounded grandchild inherited
+// the child ends and keeps them open — EOF will never arrive for those
+// pipes. The caller should use this when the shell has exited and the
+// scanners still haven't drained, then wait for Wait() to return.
+// Closing a pipe that is already closed is harmless.
+func (ps *passwordScanner) ForceClose() {
+	_ = ps.stdoutPipe.Close()
+	_ = ps.stderrPipe.Close()
 }
 
 // Password returns the captured password (for redaction). Must be called

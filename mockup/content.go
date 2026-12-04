@@ -263,6 +263,12 @@ func Keyed(doc string, saved *Content) (string, Content) {
 					top.direct.WriteString(" ")
 					top.full.WriteString(" ")
 				}
+				if !skipping() {
+					if pic, ok := pictureSlot(&tok, section(), saved); ok {
+						pictures = append(pictures, pic)
+						raw = renderTag(tok, tt == nethtml.SelfClosingTagToken)
+					}
+				}
 				pieces = append(pieces, raw)
 				continue
 			}

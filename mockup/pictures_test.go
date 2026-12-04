@@ -40,6 +40,31 @@ func TestPictures_SlotsAndThePersonsPictures(t *testing.T) {
 	}
 }
 
+// An <img> is a slot too, whether written <img> or <img/>, and keeps the
+// person's picture through a text save.
+func TestPictures_ImgSlots(t *testing.T) {
+	page := `<!doctype html><html><body><section data-screen="home"><h1>Cakes</h1>
+<img src="https://example.com/a.jpg" data-img="site-1" data-label="Wedding cake">
+<img src="https://example.com/b.jpg" data-img="site-2"/>
+<img src="https://example.com/c.jpg" alt="not a slot">
+</section></body></html>`
+	page, c := Keyed(page, nil)
+	if len(c.Pictures) != 2 || c.Pictures[0].Key != "site-1" || c.Pictures[0].Label != "Wedding cake" || c.Pictures[1].Key != "site-2" || c.Pictures[0].Section == "" {
+		t.Fatalf("pictures = %+v", c.Pictures)
+	}
+	page, c = ApplyPictures(page, c, map[string]string{"site-1": "img-1", "site-2": "img-2"})
+	if !strings.Contains(page, `data-img-id="img-1">`) || !strings.Contains(page, `data-img-id="img-2" />`) {
+		t.Fatalf("the pictures are not in their slots:\n%s", page)
+	}
+	page, c = ApplyContent(page, c, map[string]string{keyOf(t, c, "Cakes"): "Our cakes"})
+	if len(c.Pictures) != 2 || c.Pictures[0].Image != "img-1" || c.Pictures[1].Image != "img-2" || !strings.Contains(page, `data-img-id="img-2"`) {
+		t.Fatalf("a text save dropped a picture: %+v", c.Pictures)
+	}
+	if strings.Count(page, "<img") != 3 || strings.Contains(page, "</img>") {
+		t.Fatalf("the images were rewritten:\n%s", page)
+	}
+}
+
 // A redraw that renames a spot holding the person's picture gives it its old
 // key back: by its label, or as the only new spot.
 func TestPictures_RedrawKeepsRenamedSpots(t *testing.T) {

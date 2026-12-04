@@ -109,7 +109,7 @@ func TestLayeredMigrationWritesToTheGlobalProvidersDir(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
 	repoConfig := filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 	t.Setenv("SPROUT_CONFIG", repoConfig)
 	require.NoError(t, os.MkdirAll(repoConfig, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
@@ -130,7 +130,7 @@ func isolatedProviderFixture(t *testing.T) (home, repoConfig string) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
 	repoConfig = filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 	t.Setenv("SPROUT_CONFIG", repoConfig)
 	require.NoError(t, os.MkdirAll(filepath.Join(repoConfig, ProvidersDirName), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
@@ -364,4 +364,56 @@ func TestAManagerOnAnotherDirLeavesItsConfigAlone(t *testing.T) {
 	assert.Equal(t, string(original), string(raw))
 	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
 	assert.True(t, os.IsNotExist(err), "a provider file was written for another directory's config")
+}
+
+// A relocated config home (SPROUT_CONFIG_DIR, as a runner's dev space sets)
+// is the global home: its providers dir is read. SPROUT_CONFIG alone (an
+// isolated project folder) is not.
+func TestARelocatedConfigHomeHoldsTheGlobalProviders(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	devSpace := filepath.Join(home, "dev-space", "config")
+	t.Setenv("SPROUT_CONFIG_DIR", devSpace)
+	t.Setenv("SPROUT_CONFIG", "")
+	writeProviderFiles(t, filepath.Join(devSpace, ProvidersDirName), map[string]string{
+		"gateway.json": `{"name": "gateway", "endpoint": "https://example.com/v1", "env_var": "GATEWAY_KEY"}`,
+	})
+	got, err := LoadCustomProviders()
+	require.NoError(t, err)
+	assert.Contains(t, got, "gateway")
+	dir, err := GetGlobalProvidersDir()
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(devSpace, ProvidersDirName), dir, "providers are saved in the relocated home too")
+
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", devSpace)
+	got, err = LoadCustomProviders()
+	require.NoError(t, err)
+	assert.NotContains(t, got, "gateway", "an isolated project folder's providers dir is not read")
+}
+
+// An active config that keeps its inline block (an api_key the migration
+// cannot move) still sees the global providers, the global config's inline
+// ones included; a save before deleting one keeps the next save clean.
+func TestAKeptInlineBlockStillSeesTheGlobalProviders(t *testing.T) {
+	_, repoConfig := isolatedProviderFixture(t)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	globalDir := filepath.Join(filepath.Dir(filepath.Dir(repoConfig)), "cfg", "sprout")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(globalDir, ConfigFileName), []byte(`{
+  "custom_providers": {"global-gw": {"name": "global-gw", "endpoint": "https://example.com/v1"}}
+}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
+  "custom_providers": {"num-gateway": {"name": "num-gateway", "endpoint": "https://example.com/v2", "api_key": 12345}}
+}`), 0o600))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Contains(t, cfg.CustomProviders, "global-gw", "the global inline provider was dropped")
+	assert.Contains(t, cfg.CustomProviders, "num-gateway")
+
+	require.NoError(t, cfg.Save())
+	require.NoError(t, DeleteCustomProvider("num-gateway"))
+	assert.NoError(t, cfg.Save(), "a save after save-then-delete must not see a conflict")
 }

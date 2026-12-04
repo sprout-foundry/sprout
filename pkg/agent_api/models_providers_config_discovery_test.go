@@ -65,3 +65,27 @@ func TestCustomProviderModels_DiscoveryAsksTheEndpoint(t *testing.T) {
 		t.Fatalf("models = %+v after %d requests, want the listed model", models, hits.Load())
 	}
 }
+
+// A relocated config home (SPROUT_CONFIG_DIR) holds the provider files;
+// SPROUT_CONFIG (an isolated project folder) does not.
+func TestCustomProviderFilePathFollowsTheConfigHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	t.Setenv("SPROUT_CONFIG", filepath.Join(home, "repo", ".sprout"))
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	path, err := customProviderFilePath("gw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "xdg", "sprout", "providers", "gw.json"); path != want {
+		t.Fatalf("path = %s, want %s", path, want)
+	}
+	t.Setenv("SPROUT_CONFIG_DIR", filepath.Join(home, "dev-space"))
+	path, err = customProviderFilePath("gw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "dev-space", "providers", "gw.json"); path != want {
+		t.Fatalf("path = %s, want %s", path, want)
+	}
+}

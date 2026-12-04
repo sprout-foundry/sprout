@@ -17,58 +17,38 @@ const (
 	configApiKeysMigratedMarker = ".config_api_keys_migrated"
 )
 
-// MigrateLegacyCustomProviders copies any custom_providers entries that lived
-// inline in config.json into the new file-per-provider format under
-// ~/.config/sprout/providers/. Existing files win — the inline entry is only
-// promoted when no file with the same name already exists.
+// MigrateLegacyCustomProviders answers the custom providers a loaded config
+// sees: every global provider (files, then a global inline block), and the
+// config's own inline entries that are not among them. Writing inline entries
+// to files is MigrateConfigFileCustomProviders' job, run before the load.
 func MigrateLegacyCustomProviders(cfg *Config) (map[string]CustomProviderConfig, error) {
-	if cfg == nil || len(cfg.CustomProviders) == 0 {
-		// LoadCustomProviders' error reports files it skipped (a stray or
-		// invalid JSON in the providers dir), not a failed read — the valid
-		// providers came back with it. Propagating that error here would
-		// fail every Load() and make the app unusable over one bad file.
-		fileProviders, err := LoadCustomProviders()
-		if err != nil {
-			log.Printf("[config] warning: custom providers partially loaded: %v", err)
-		}
-		return fileProviders, nil
-	}
-
-	// Compare against the provider files only: LoadCustomProviders also
-	// answers the inline entries themselves, which would make every inline
-	// provider look migrated, and the next save (which drops the inline
-	// list) would lose it.
-	fileProviders, _, err := loadCustomProviderFiles()
+	// LoadCustomProviders' error reports files it skipped (a stray or invalid
+	// JSON in the providers dir), not a failed read: the valid providers came
+	// back with it, and one bad file must not fail every Load().
+	providers, err := LoadCustomProviders()
 	if err != nil {
-		// Partial load: the healthy providers are still the migration
-		// target's baseline; only the skipped files are lost.
 		log.Printf("[config] warning: custom providers partially loaded: %v", err)
 	}
-	if fileProviders == nil {
-		fileProviders = make(map[string]CustomProviderConfig)
+	if providers == nil {
+		providers = make(map[string]CustomProviderConfig)
 	}
-
-	globalProvidersDir, dirErr := GetGlobalProvidersDir()
+	if cfg == nil {
+		return providers, nil
+	}
 	for name, provider := range cfg.CustomProviders {
-		if _, exists := fileProviders[name]; exists {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			log.Printf("[config] warning: invalid inline custom provider %q: %v", name, err)
 			continue
 		}
-		// A file that is there but unreadable (truncated, being repaired)
-		// is the person's: never overwrite it with the inline definition.
-		if dirErr == nil && customProviderFileExists(globalProvidersDir, name) {
-			continue
+		if _, exists := providers[normalized.Name]; !exists {
+			providers[normalized.Name] = normalized
 		}
-		legacy := provider
-		if legacy.Name == "" {
-			legacy.Name = name
-		}
-		if err := SaveCustomProvider(legacy); err != nil {
-			return nil, fmt.Errorf("failed to migrate custom provider %s: %w", name, err)
-		}
-		fileProviders[name] = legacy
 	}
-
-	return fileProviders, nil
+	return providers, nil
 }
 
 // MigrateEmbeddedAPIKeys moves any api_key values found in custom provider JSON files

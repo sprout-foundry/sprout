@@ -26,17 +26,10 @@ type ProviderDiscoveryModel struct {
 	Tags          []string `json:"tags,omitempty"`
 }
 
-// GetGlobalProvidersDir returns the global providers directory
-// (~/.config/sprout/providers/). Custom providers are always stored here
-// regardless of SPROUT_CONFIG — they are user-global resources, not
-// project-scoped. This prevents a split-brain where a provider saved from
-// a scoped session is invisible to another scope and can't be deleted
-// from a different scope.
-//
-// Uses getDefaultConfigDir (HOME-based, ignores SPROUT_CONFIG) so the
-// location is stable across all sessions.
+// GetGlobalProvidersDir returns the providers directory in the global config
+// home (globalConfigDir), where every custom provider is read and written.
 func GetGlobalProvidersDir() (string, error) {
-	configDir, err := getDefaultConfigDir()
+	configDir, err := globalConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("failed to get global config directory: %w", err)
 	}
@@ -100,7 +93,7 @@ func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
 // live in one place, the global providers dir; it also answers the global
 // config dir.
 func loadCustomProviderFiles() (map[string]CustomProviderConfig, string, error) {
-	globalDir, err := getDefaultConfigDir()
+	globalDir, err := globalConfigDir()
 	if err != nil {
 		return nil, "", fmt.Errorf("get default config directory: %w", err)
 	}
@@ -261,7 +254,7 @@ func DeleteCustomProvider(name string) error {
 	// A legacy inline entry of the same provider would bring it back on the
 	// next load: remove it from the global config and the session's own.
 	paths := []string{}
-	if globalDir, err := getDefaultConfigDir(); err == nil {
+	if globalDir, err := globalConfigDir(); err == nil {
 		paths = append(paths, filepath.Join(globalDir, ConfigFileName))
 	}
 	if active, err := GetConfigPath(); err == nil && (len(paths) == 0 || !samePath(active, paths[0])) {

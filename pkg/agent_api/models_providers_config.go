@@ -174,10 +174,15 @@ func (w *genericConfigListModelsWrapper) loadCustomProviderModels(ctx context.Co
 }
 
 // customProviderFilePath returns the provider's file in the global providers
-// dir ($XDG_CONFIG_HOME/sprout or ~/.config/sprout), whatever SPROUT_CONFIG says.
+// dir: a relocated config home (SPROUT_CONFIG_DIR), else $XDG_CONFIG_HOME/sprout
+// or ~/.config/sprout. SPROUT_CONFIG (isolated-config mode) is never read. It
+// matches the configuration package's globalConfigDir, which this package
+// cannot import.
 func customProviderFilePath(providerName string) (string, error) {
 	configRoot := ""
-	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
+		configRoot = filepath.Clean(dir)
+	} else if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
 		configRoot = filepath.Join(xdg, "sprout")
 	} else {
 		homeDir, err := envutil.HomeDir()

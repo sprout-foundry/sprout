@@ -18,11 +18,8 @@ func GetConfigDir() (string, error) {
 	return envutil.GetConfigDir()
 }
 
-// getDefaultConfigDir returns the config directory WITHOUT respecting
-// SPROUT_CONFIG_DIR/SPROUT_CONFIG. Used internally during a layered
-// load to resolve the "true global" providers dir — the scoped dir
-// comes from the env var, and this must always return the home/XDG
-// default so the two are distinguishable.
+// getDefaultConfigDir returns the home/XDG config directory, ignoring
+// SPROUT_CONFIG_DIR and SPROUT_CONFIG.
 func getDefaultConfigDir() (string, error) {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
 		return filepath.Join(xdg, "sprout"), nil
@@ -38,6 +35,17 @@ func getDefaultConfigDir() (string, error) {
 // or ~/.config), ignoring SPROUT_CONFIG — which isolated-config mode points
 // at the project folder's own directory.
 func DefaultConfigDir() (string, error) {
+	return getDefaultConfigDir()
+}
+
+// globalConfigDir is where global things such as custom providers live: a
+// relocated config home (SPROUT_CONFIG_DIR, as a runner's dev space or a
+// task container sets) or the home/XDG default. SPROUT_CONFIG is never
+// read: isolated-config mode points it at a project folder.
+func globalConfigDir() (string, error) {
+	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
+		return filepath.Clean(dir), nil
+	}
 	return getDefaultConfigDir()
 }
 

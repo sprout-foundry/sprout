@@ -114,14 +114,13 @@ func TestSettingsProvidersGetLoadsProvidersFromDisk(t *testing.T) {
 
 // TestManagerEnrichCustomProvidersLoadsFromDisk exercises the contract that
 // Manager.EnrichCustomProviders() populates an empty in-memory
-// CustomProviders map from the manager's effective providers directory.
+// CustomProviders map from the global providers directory.
 // The handler-integration tests above already cover the layered-manager
 // path (whose CustomProviders is pre-populated by LoadConfigWithLayers);
 // this test catches regressions where Enrich stops doing the disk read
 // for managers constructed via NewManagerWithConfig.
 func TestManagerEnrichCustomProvidersLoadsFromDisk(t *testing.T) {
-	configDir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG", configDir)
+	configDir := setupProviderHandlerEnv(t)
 
 	// NewManagerWithConfig skips the layered load entirely: the
 	// returned manager's CustomProviders starts nil, so any data the
@@ -155,8 +154,7 @@ func TestManagerEnrichCustomProvidersLoadsFromDisk(t *testing.T) {
 // added between calls. This guards against future refactors that
 // (for example) replace the merge-with-loop with a wholesale reset.
 func TestManagerEnrichCustomProvidersIsIdempotent(t *testing.T) {
-	configDir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG", configDir)
+	configDir := setupProviderHandlerEnv(t)
 
 	mgr := configuration.NewManagerWithConfig(&configuration.Config{}, nil)
 	writeProviderFile(t, configDir, configuration.CustomProviderConfig{
@@ -210,6 +208,7 @@ func setupProviderHandlerEnv(t *testing.T) string {
 	t.Helper()
 	homeDir := t.TempDir()
 	setTestHome(t, homeDir)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDir, ".config"))
 	configDir := filepath.Join(homeDir, ".config", "sprout")
 	if err := os.MkdirAll(configDir, 0700); err != nil {
 		t.Fatalf("create global config directory: %v", err)

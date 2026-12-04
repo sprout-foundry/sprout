@@ -166,7 +166,7 @@ func (m *Manager) Reload() error {
 		if globalDir, globalErr := getDefaultConfigDir(); globalErr == nil {
 			globalPath = filepath.Join(globalDir, ConfigFileName)
 		}
-		cfg, err = loadConfigWithLayers(globalPath, projectFolderPath, "", globalDirFor(projectFolderDir), projectFolderDir)
+		cfg, err = loadConfigWithLayers(globalPath, projectFolderPath, "", projectFolderDir)
 	default:
 		if m.configDir != "" {
 			fileName := m.configFileName
@@ -174,7 +174,7 @@ func (m *Manager) Reload() error {
 				fileName = ConfigFileName
 			}
 			configPath := filepath.Join(m.configDir, fileName)
-			cfg, err = LoadConfigWithLayers(configPath, "", "", m.configDir)
+			cfg, err = LoadConfigWithLayers(configPath, "", "")
 		} else {
 			cfg, err = Load()
 		}
@@ -198,15 +198,4 @@ func (m *Manager) Reload() error {
 	m.apiKeys = keys
 
 	return nil
-}
-
-// globalDirFor returns the "true global" providers dir argument for
-// LoadConfigWithLayers when the global layer lives at the home/XDG default.
-// The project folder save dir is never the global dir, so passing it directly
-// would double-load project-folder-scoped providers as global ones.
-func globalDirFor(projectFolderDir string) string {
-	if globalDir, err := getDefaultConfigDir(); err == nil && globalDir != projectFolderDir {
-		return globalDir
-	}
-	return projectFolderDir
 }

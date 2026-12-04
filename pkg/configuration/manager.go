@@ -170,7 +170,7 @@ func NewManagerWithDir(configDir string) (*Manager, error) {
 	}
 
 	// Load config from explicit directory without mutating env vars
-	config, err := LoadConfigWithLayers(configPath, "", "", configDir)
+	config, err := LoadConfigWithLayers(configPath, "", "")
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config from %q: %w", configDir, err)
 	}
@@ -217,7 +217,7 @@ func NewManagerWithLayers(globalDir, projectFolderDir string) (*Manager, error) 
 	}
 
 	// Load merged config (global + project folder, no session layer)
-	config, err := loadConfigWithLayers(globalPath, projectFolderPath, "", globalDir, projectFolderDir)
+	config, err := loadConfigWithLayers(globalPath, projectFolderPath, "", projectFolderDir)
 	if err != nil {
 		return nil, fmt.Errorf("load layered config: %w", err)
 	}

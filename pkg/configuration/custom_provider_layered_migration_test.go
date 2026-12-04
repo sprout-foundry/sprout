@@ -102,16 +102,14 @@ func TestMigrationNeverOverwritesAnUnreadableProviderFile(t *testing.T) {
 	assert.Contains(t, string(cfgBytes), "custom_providers", "the inline copy was removed while its file is unreadable")
 }
 
-// An isolated project folder carries a copy of the global config, inline
-// providers included; the migration writes them to the global providers dir,
-// never into the project folder, so they do not become project-scoped
-// overrides that shadow later edits to the global provider.
+// An isolated project folder's config moves its inline providers to the
+// global providers dir, never into the project folder.
 func TestLayeredMigrationWritesToTheGlobalProvidersDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
 	repoConfig := filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 	t.Setenv("SPROUT_CONFIG", repoConfig)
 	require.NoError(t, os.MkdirAll(repoConfig, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
@@ -132,59 +130,13 @@ func isolatedProviderFixture(t *testing.T) (home, repoConfig string) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
 	repoConfig = filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 	t.Setenv("SPROUT_CONFIG", repoConfig)
 	require.NoError(t, os.MkdirAll(filepath.Join(repoConfig, ProvidersDirName), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
   "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
 }`), 0o600))
 	return home, repoConfig
-}
-
-// The copy an earlier migration left in an isolated project folder (exactly
-// the inline entry) is removed, so an edit to the global provider applies.
-func TestLayeredMigrationRemovesAnEarlierMigratedCopy(t *testing.T) {
-	home, repoConfig := isolatedProviderFixture(t)
-	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
-	require.NoError(t, err)
-	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
-	require.NoError(t, err)
-	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
-	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
-
-	_, err = NewManagerWithLayers(repoConfig, "")
-	require.NoError(t, err)
-	_, err = os.Stat(scoped)
-	assert.True(t, os.IsNotExist(err), "the earlier migrated copy is still shadowing the global provider")
-
-	edited := normalized
-	edited.ModelName = "m2"
-	require.NoError(t, SaveCustomProvider(edited))
-	mgr, err := NewManagerWithLayers(repoConfig, "")
-	require.NoError(t, err)
-	assert.Equal(t, "m2", mgr.GetConfig().CustomProviders["llm-bridge"].ModelName, "the global edit did not apply")
-	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
-	assert.NoError(t, err)
-}
-
-// A scoped provider file that differs from the inline entry is a deliberate
-// project override: it is kept.
-func TestLayeredMigrationKeepsADeliberateScopedOverride(t *testing.T) {
-	_, repoConfig := isolatedProviderFixture(t)
-	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
-	override := []byte(`{"name": "llm-bridge", "endpoint": "http://10.0.0.5:8080/v1", "model_name": "project-model"}`)
-	require.NoError(t, os.WriteFile(scoped, override, 0o600))
-
-	mgr, err := NewManagerWithLayers(repoConfig, "")
-	require.NoError(t, err)
-	got, err := os.ReadFile(scoped)
-	require.NoError(t, err)
-	assert.Equal(t, string(override), string(got), "a deliberate project override was removed or rewritten")
-	assert.Equal(t, "project-model", mgr.GetConfig().CustomProviders["llm-bridge"].ModelName)
-}
-
-func TestProjectFolderGitignoreCoversProviders(t *testing.T) {
-	assert.Contains(t, projectFolderGitignoreContent, "\nproviders/\n")
 }
 
 // Once every inline provider has its file, the inline block leaves the config
@@ -218,76 +170,6 @@ func TestLoadMovesInlineProvidersOutAndADeletedOneStaysDeleted(t *testing.T) {
 	again, err := Load()
 	require.NoError(t, err)
 	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a deleted provider came back")
-}
-
-// The plain Load path (no layered manager) also removes the copy an earlier
-// migration left in an isolated project folder.
-func TestLoadRemovesAnEarlierMigratedCopyInIsolatedMode(t *testing.T) {
-	_, repoConfig := isolatedProviderFixture(t)
-	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
-	require.NoError(t, err)
-	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
-	require.NoError(t, err)
-	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
-	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
-
-	cfg, err := Load()
-	require.NoError(t, err)
-	assert.Contains(t, cfg.CustomProviders, "llm-bridge")
-	_, err = os.Stat(scoped)
-	assert.True(t, os.IsNotExist(err), "the earlier migrated copy survived the plain Load path")
-}
-
-// In isolated-config mode the person's global config.json is migrated too, so
-// a provider deleted from an isolated session does not come back from the
-// global file's inline block.
-func TestIsolatedModeMigratesTheGlobalConfigSoADeleteSticks(t *testing.T) {
-	home, repoConfig := isolatedProviderFixture(t)
-	globalDir := filepath.Join(home, "cfg", "sprout")
-	require.NoError(t, os.MkdirAll(globalDir, 0o700))
-	globalCfg := filepath.Join(globalDir, ConfigFileName)
-	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
-  "theme": "dark",
-  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
-}`), 0o600))
-
-	_, err := Load()
-	require.NoError(t, err)
-	raw, err := os.ReadFile(globalCfg)
-	require.NoError(t, err)
-	assert.NotContains(t, string(raw), "custom_providers", "the global config's inline block was not moved")
-	assert.Contains(t, string(raw), `"theme"`)
-
-	require.NoError(t, DeleteCustomProvider("llm-bridge"))
-	again, err := Load()
-	require.NoError(t, err)
-	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a provider deleted in isolated mode came back")
-	mgr, err := NewManagerWithLayers(repoConfig, "")
-	require.NoError(t, err)
-	assert.NotContains(t, mgr.GetConfig().CustomProviders, "llm-bridge", "the layered manager read the deleted provider back")
-}
-
-// A migrated-looking scoped copy is kept when the global file for its
-// provider does not load: the copy may be the only one left.
-func TestEarlierCopyIsKeptWhileTheGlobalFileIsUnreadable(t *testing.T) {
-	home, repoConfig := isolatedProviderFixture(t)
-	normalized, err := NormalizeCustomProviderConfig(CustomProviderConfig{Name: "llm-bridge", Endpoint: "http://127.0.0.1:8080/v1", ModelName: "m1"})
-	require.NoError(t, err)
-	copyBytes, err := json.MarshalIndent(normalized, "", "  ")
-	require.NoError(t, err)
-	scoped := filepath.Join(repoConfig, ProvidersDirName, "llm-bridge.json")
-	require.NoError(t, os.WriteFile(scoped, copyBytes, 0o600))
-	globalProviders := filepath.Join(home, "cfg", "sprout", ProvidersDirName)
-	require.NoError(t, os.MkdirAll(globalProviders, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(globalProviders, "llm-bridge.json"), []byte(`{"name": "llm-bri`), 0o600))
-
-	_, err = NewManagerWithLayers(repoConfig, "")
-	require.NoError(t, err)
-	_, err = Load()
-	require.NoError(t, err)
-	got, err := os.ReadFile(scoped)
-	require.NoError(t, err, "the only loadable copy was deleted")
-	assert.Equal(t, string(copyBytes), string(got))
 }
 
 // The layered loader moves an inline provider's api_key to the credential
@@ -348,62 +230,190 @@ func TestNonStringAPIKeyKeepsTheInlineBlock(t *testing.T) {
 	assert.Contains(t, string(raw), "12345", "a non-string api_key was discarded")
 }
 
-// With no isolated config file yet (a fresh project folder), Load still moves
-// the global config's inline providers, so a later delete sticks.
-func TestLoadMigratesTheGlobalConfigBeforeTheIsolatedOneExists(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
-	repoConfig := filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
-	t.Setenv("SPROUT_CONFIG", repoConfig)
+// An isolated session reads the global config's inline providers but does
+// not rewrite that file; deleting the provider removes its inline entry, so
+// it does not come back.
+func TestDeleteFromAnIsolatedSessionRemovesTheGlobalInlineEntry(t *testing.T) {
+	home, repoConfig := isolatedProviderFixture(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{}`), 0o600))
 	globalDir := filepath.Join(home, "cfg", "sprout")
 	require.NoError(t, os.MkdirAll(globalDir, 0o700))
 	globalCfg := filepath.Join(globalDir, ConfigFileName)
-	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
-  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
-}`), 0o600))
+	original := []byte(`{
+  "theme": "dark",
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1", "api_key": "sk-global-only"}}
+}`)
+	require.NoError(t, os.WriteFile(globalCfg, original, 0o600))
 
-	_, err := Load()
+	mgr, err := NewManagerWithLayers(repoConfig, "")
 	require.NoError(t, err)
+	assert.Contains(t, mgr.GetConfig().CustomProviders, "llm-bridge")
 	raw, err := os.ReadFile(globalCfg)
 	require.NoError(t, err)
-	assert.NotContains(t, string(raw), "custom_providers", "the global config was not migrated while the isolated one is missing")
+	assert.Equal(t, string(original), string(raw), "an isolated session rewrote the global config")
 
 	require.NoError(t, DeleteCustomProvider("llm-bridge"))
+	raw, err = os.ReadFile(globalCfg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "custom_providers")
+	assert.Contains(t, string(raw), `"theme"`, "the rest of the global config was lost")
 	again, err := Load()
 	require.NoError(t, err)
 	assert.NotContains(t, again.CustomProviders, "llm-bridge", "a deleted provider came back")
+	mgr, err = NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	assert.NotContains(t, mgr.GetConfig().CustomProviders, "llm-bridge")
 }
 
-// Migrating the global config from an isolated session leaves its api_keys in
-// the global file (this session's credential store is the project folder's),
-// and keeps that provider's block, so a non-isolated session still has the
-// key; providers without a key still move to their files.
-func TestIsolatedSessionLeavesTheGlobalConfigsAPIKeys(t *testing.T) {
+// An inline entry the migration has to keep (its api_key is not a string)
+// is removed from the active config by a delete.
+func TestDeleteRemovesAKeptInlineEntryFromTheActiveConfig(t *testing.T) {
+	_, repoConfig := isolatedProviderFixture(t)
+	cfgPath := filepath.Join(repoConfig, ConfigFileName)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{
+  "theme": "dark",
+  "custom_providers": {"num-gateway": {"name": "num-gateway", "endpoint": "https://example.com/v1/chat/completions", "api_key": 12345}}
+}`), 0o600))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Contains(t, cfg.CustomProviders, "num-gateway")
+
+	require.NoError(t, DeleteCustomProvider("num-gateway"))
+	raw, err := os.ReadFile(cfgPath)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "num-gateway")
+	assert.Contains(t, string(raw), `"theme"`)
+	again, err := Load()
+	require.NoError(t, err)
+	assert.NotContains(t, again.CustomProviders, "num-gateway", "a deleted provider came back")
+}
+
+// A providers dir beside an isolated config is not read by any loader.
+func TestAProvidersDirBesideAnIsolatedConfigIsIgnored(t *testing.T) {
+	home, repoConfig := isolatedProviderFixture(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{}`), 0o600))
+	writeProviderFiles(t, filepath.Join(repoConfig, ProvidersDirName), map[string]string{
+		"project-only.json": `{"name": "project-only", "endpoint": "https://project.example.com/v1", "model_name": "p"}`,
+		"shared.json":       `{"name": "shared", "endpoint": "https://project.example.com/v1", "model_name": "project-model"}`,
+	})
+	writeProviderFiles(t, filepath.Join(home, "cfg", "sprout", ProvidersDirName), map[string]string{
+		"shared.json": `{"name": "shared", "endpoint": "https://global.example.com/v1", "model_name": "global-model"}`,
+	})
+
+	fromFiles, err := LoadCustomProviders()
+	require.NoError(t, err)
+	assert.NotContains(t, fromFiles, "project-only")
+	assert.Equal(t, "global-model", fromFiles["shared"].ModelName)
+
+	mgr, err := NewManagerWithLayers(repoConfig, "")
+	require.NoError(t, err)
+	mgr.EnrichCustomProviders()
+	assert.NotContains(t, mgr.GetConfig().CustomProviders, "project-only")
+	assert.Equal(t, "global-model", mgr.GetConfig().CustomProviders["shared"].ModelName)
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.NotContains(t, cfg.CustomProviders, "project-only")
+}
+
+// Project-folder layers do not define custom providers.
+func TestProjectFolderLayerCustomProvidersAreIgnored(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
-	repoConfig := filepath.Join(home, "repo", ".sprout")
-	t.Setenv("SPROUT_CONFIG_DIR", repoConfig)
-	t.Setenv("SPROUT_CONFIG", repoConfig)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", "")
 	globalDir := filepath.Join(home, "cfg", "sprout")
 	require.NoError(t, os.MkdirAll(globalDir, 0o700))
-	globalCfg := filepath.Join(globalDir, ConfigFileName)
-	require.NoError(t, os.WriteFile(globalCfg, []byte(`{
-  "custom_providers": {
-    "keyed": {"name": "keyed", "endpoint": "https://example.com/v1/chat/completions", "env_var": "KEYED_KEY", "api_key": "sk-global-only"},
-    "plain": {"name": "plain", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}
-  }
+	require.NoError(t, os.WriteFile(filepath.Join(globalDir, ConfigFileName), []byte(`{}`), 0o600))
+	projectFolderDir := filepath.Join(home, "proj", ".sprout")
+	require.NoError(t, os.MkdirAll(projectFolderDir, 0o700))
+	projectFile := filepath.Join(projectFolderDir, ProjectFolderConfigFileName)
+	require.NoError(t, os.WriteFile(projectFile, []byte(`{
+  "custom_providers": {"proj-gw": {"name": "proj-gw", "endpoint": "https://example.com/v1", "model_name": "m"}}
 }`), 0o600))
 
-	_, err := Load()
+	cfg, err := LoadConfigWithLayers(filepath.Join(globalDir, ConfigFileName), projectFile, "")
 	require.NoError(t, err)
-	raw, err := os.ReadFile(globalCfg)
+	assert.NotContains(t, cfg.CustomProviders, "proj-gw")
+}
+
+// A manager on a directory other than the active config's reads that
+// directory's inline providers without rewriting the file or the global
+// providers dir.
+func TestAManagerOnAnotherDirLeavesItsConfigAlone(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", "")
+	otherDir := filepath.Join(home, "other")
+	require.NoError(t, os.MkdirAll(otherDir, 0o700))
+	cfgPath := filepath.Join(otherDir, ConfigFileName)
+	original := []byte(`{
+  "custom_providers": {"llm-bridge": {"name": "llm-bridge", "endpoint": "http://127.0.0.1:8080/v1", "model_name": "m1"}}
+}`)
+	require.NoError(t, os.WriteFile(cfgPath, original, 0o600))
+
+	mgr, err := NewManagerWithLayers(otherDir, "")
 	require.NoError(t, err)
-	assert.Contains(t, string(raw), "sk-global-only", "the global config's api_key was taken by an isolated session")
-	_, err = os.Stat(filepath.Join(globalDir, ProvidersDirName, "plain.json"))
-	assert.NoError(t, err, "a provider without a key did not reach its file")
-	_, err = os.Stat(filepath.Join(globalDir, configApiKeysMigratedMarker))
-	assert.True(t, os.IsNotExist(err), "the global key migration was marked done from an isolated session")
+	assert.Contains(t, mgr.GetConfig().CustomProviders, "llm-bridge")
+	raw, err := os.ReadFile(cfgPath)
+	require.NoError(t, err)
+	assert.Equal(t, string(original), string(raw))
+	_, err = os.Stat(filepath.Join(home, "cfg", "sprout", ProvidersDirName, "llm-bridge.json"))
+	assert.True(t, os.IsNotExist(err), "a provider file was written for another directory's config")
+}
+
+// A relocated config home (SPROUT_CONFIG_DIR, as a runner's dev space sets)
+// is the global home: its providers dir is read. SPROUT_CONFIG alone (an
+// isolated project folder) is not.
+func TestARelocatedConfigHomeHoldsTheGlobalProviders(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "cfg"))
+	devSpace := filepath.Join(home, "dev-space", "config")
+	t.Setenv("SPROUT_CONFIG_DIR", devSpace)
+	t.Setenv("SPROUT_CONFIG", "")
+	writeProviderFiles(t, filepath.Join(devSpace, ProvidersDirName), map[string]string{
+		"gateway.json": `{"name": "gateway", "endpoint": "https://example.com/v1", "env_var": "GATEWAY_KEY"}`,
+	})
+	got, err := LoadCustomProviders()
+	require.NoError(t, err)
+	assert.Contains(t, got, "gateway")
+	dir, err := GetGlobalProvidersDir()
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(devSpace, ProvidersDirName), dir, "providers are saved in the relocated home too")
+
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	t.Setenv("SPROUT_CONFIG", devSpace)
+	got, err = LoadCustomProviders()
+	require.NoError(t, err)
+	assert.NotContains(t, got, "gateway", "an isolated project folder's providers dir is not read")
+}
+
+// An active config that keeps its inline block (an api_key the migration
+// cannot move) still sees the global providers, the global config's inline
+// ones included; a save before deleting one keeps the next save clean.
+func TestAKeptInlineBlockStillSeesTheGlobalProviders(t *testing.T) {
+	_, repoConfig := isolatedProviderFixture(t)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	globalDir := filepath.Join(filepath.Dir(filepath.Dir(repoConfig)), "cfg", "sprout")
+	require.NoError(t, os.MkdirAll(globalDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(globalDir, ConfigFileName), []byte(`{
+  "custom_providers": {"global-gw": {"name": "global-gw", "endpoint": "https://example.com/v1"}}
+}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repoConfig, ConfigFileName), []byte(`{
+  "custom_providers": {"num-gateway": {"name": "num-gateway", "endpoint": "https://example.com/v2", "api_key": 12345}}
+}`), 0o600))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Contains(t, cfg.CustomProviders, "global-gw", "the global inline provider was dropped")
+	assert.Contains(t, cfg.CustomProviders, "num-gateway")
+
+	require.NoError(t, cfg.Save())
+	require.NoError(t, DeleteCustomProvider("num-gateway"))
+	assert.NoError(t, cfg.Save(), "a save after save-then-delete must not see a conflict")
 }

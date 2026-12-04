@@ -4,9 +4,13 @@
  *
  * The button never holds a repository URL: the host resolves the intent (the
  * local host opens the public repository's prefilled new-issue page; a hosted
- * platform resolves it to its own support flow). It is rendered from the help
- * menu (UserMenu), the status bar and the layered/builder top bar, so it is
- * always reachable even where the menu bar is hidden.
+ * platform resolves it to its own support flow). It is rendered on the status
+ * bar and the layered/builder top bar, so it is always reachable even where
+ * the menu bar is hidden.
+ *
+ * The account menu (UserMenu) renders its own report-bug item rather than this
+ * component, because a menu item is not a button. That item reads the same
+ * copy key, so both affordances speak in the host's wording.
  */
 
 import { Bug } from 'lucide-react';

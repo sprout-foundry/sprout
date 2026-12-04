@@ -121,14 +121,20 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	if err != nil {
 		return "", fmt.Errorf("get stdin pipe: %w", err)
 	}
-	stdoutPipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return "", fmt.Errorf("get stdout pipe: %w", err)
+	// Manual pipes (not os/exec-owned StdoutPipe) so the parent write
+	// ends stay open until the shell has exited; the scanner goroutines
+	// read the parent ends and drain every byte the shell wrote, without
+	// a Wait that would close the pipes and discard buffered output.
+	// The child's stdout/stderr are wired directly to the write ends.
+	pipes, pipeErr := startManualPipes()
+	if pipeErr != nil {
+		_ = stdinPipe.Close()
+		return "", pipeErr
 	}
-	stderrPipe, err := cmd.StderrPipe()
-	if err != nil {
-		return "", fmt.Errorf("get stderr pipe: %w", err)
-	}
+	var stdoutPipe io.ReadCloser = pipes.stdoutR
+	var stderrPipe io.ReadCloser = pipes.stderrR
+	cmd.Stdout = pipes.stdoutW
+	cmd.Stderr = pipes.stderrW
 
 	// Shared buffer for captured output from both stdout and stderr.
 	var outputBuf syncBuffer
@@ -365,6 +371,11 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	}
 
 	if err := cmd.Start(); err != nil {
+		_ = pipes.stdoutW.Close()
+		_ = pipes.stderrW.Close()
+		_ = pipes.stdoutR.Close()
+		_ = pipes.stderrR.Close()
+		_ = stdinPipe.Close()
 		return "", fmt.Errorf("start command: %w", err)
 	}
 
@@ -386,9 +397,50 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 		streamPipeAndDetect(stderrPipe, pipeStderr)
 	}()
 
-	wg.Wait()
+	// Reap the command. cmd.Wait does NOT close the manual pipes above
+	// (they are not os/exec-owned), so this is safe to run concurrently
+	// with the drain — the readers see EOF only once the union of the
+	// child's write ends and the parent write ends (closed after the
+	// shell exits) closes.
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
 
-	waitErr := cmd.Wait()
+	// When the shell exits, close the parent write ends so the readers
+	// see EOF; then drain with a grace bound for the backgrounded
+	// grandchild case, which never reaches EOF.
+	waitErr := <-waitCh
+	_ = pipes.stdoutW.Close()
+	_ = pipes.stderrW.Close()
+
+	scannerDone := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(scannerDone)
+	}()
+	timer := time.NewTimer(shellWaitDelay)
+	defer timer.Stop()
+	select {
+	case <-scannerDone:
+		// Fully drained.
+	case <-timer.C:
+		// A backgrounded grandchild keeps the child ends open; EOF
+		// will never arrive. Force-close the parent read ends so the
+		// scanners return.
+		_ = pipes.stdoutR.Close()
+		_ = pipes.stderrR.Close()
+		<-scannerDone
+	}
+	// Close the read ends and stdin unconditionally so no fds leak
+	// (closing an already-closed pipe is harmless).
+	_ = pipes.stdoutR.Close()
+	_ = pipes.stderrR.Close()
+	if !stdinClosed {
+		stdinClosed = true
+		_ = stdinPipe.Close()
+	}
+
 	exitCode := extractExitCode(waitErr)
 
 	if ctx.Err() != nil {

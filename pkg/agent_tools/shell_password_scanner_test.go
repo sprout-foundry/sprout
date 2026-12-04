@@ -61,3 +61,27 @@ func TestAdoptableWithPasswordScanner_LongCommandAdoptsOnTimeout(t *testing.T) {
 		t.Errorf("prompter should not have been called for sleep, got %d calls", prompter.calls)
 	}
 }
+
+// TestAdoptableWithPasswordScanner_LargeOutput_NotTruncated is the
+// regression guard for the same os/exec anti-pattern in the adoptable
+// path: cmd.Wait() must not close the pipe ends the scanner goroutines
+// are reading, or buffered output is silently dropped. The child writes
+// to manual pipes the caller owns; cmd.Wait runs after the shell exits
+// and the scanners drain every byte the shell wrote.
+func TestAdoptableWithPasswordScanner_LargeOutput_NotTruncated(t *testing.T) {
+	prompter := &countingPrompter{password: "unused"}
+	bpm := NewBackgroundProcessManager()
+	defer bpm.Close()
+	ctx := WithPasswordPrompter(context.Background(), prompter)
+
+	output, err := runShellCommandAdoptable(ctx, "for i in $(seq 1 60000); do echo line$i; done", bpm)
+	if err != nil {
+		t.Fatalf("runShellCommandAdoptable failed: %v", err)
+	}
+	if !strings.Contains(output, "line60000") {
+		t.Errorf("expected tail of stream captured, got last 200 bytes: %s", tailOf(output, 200))
+	}
+	if prompter.calls != 0 {
+		t.Errorf("prompter should not have been called for a promptless command, got %d calls", prompter.calls)
+	}
+}

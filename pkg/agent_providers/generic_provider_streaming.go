@@ -45,6 +45,13 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 	defer func() {
 		p.emitCallAudit(ctx, messages, currentModel, auditSentBody, auditRespBody, chatResp, err, auditFailover, true)
 	}()
+	// A rejected model means the cached list is likely stale; drop it so the
+	// next listing refreshes.
+	defer func() {
+		if isUnknownModelError(err) {
+			InvalidateSharedModels(p.config.Endpoint)
+		}
+	}()
 
 	requestBody, err := p.buildChatRequest(messages, tools, reasoning, disableThinking, true)
 	if err != nil {

@@ -1786,3 +1786,35 @@ var (
 	_ func(string, string, string, string, bool) string                             = buildFallbackGHCommand
 	_ func(string) string                                                           = shellQuote
 )
+
+// TestGetDefaultBranch_StripsOriginPrefix verifies the default branch name
+// returned to callers is "main", never "origin/main" — the whole reason the
+// function exists is to feed gh pr create / --base.
+func TestGetDefaultBranch_StripsOriginPrefix(t *testing.T) {
+	dir := newTestGitRepoWithOrigin(t, "https://github.com/testorg/testrepo.git")
+	gitRunOutput(t, dir, "update-ref", "refs/remotes/origin/main", "refs/heads/main")
+	gitRunOutput(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+
+	got, err := GetDefaultBranch(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("GetDefaultBranch failed: %v", err)
+	}
+	if got != "main" {
+		t.Errorf("GetDefaultBranch = %q, want 'main'", got)
+	}
+}
+
+// TestGetDefaultBranch_FallsBackToMain verifies the graceful fallback when
+// refs/remotes/origin/HEAD does not resolve (e.g. fresh clone with no
+// origin HEAD).
+func TestGetDefaultBranch_FallsBackToMain(t *testing.T) {
+	dir := newTestGitRepoWithOrigin(t, "https://github.com/testorg/testrepo.git")
+
+	got, err := GetDefaultBranch(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("GetDefaultBranch failed: %v", err)
+	}
+	if got != "main" {
+		t.Errorf("GetDefaultBranch = %q, want 'main' (fallback)", got)
+	}
+}

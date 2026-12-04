@@ -89,7 +89,7 @@ func TestLoad_SanitizesTestProviderFromPoisonedFile(t *testing.T) {
 	configPath := filepath.Join(mgr.configDir, ConfigFileName)
 	require.NoError(t, os.WriteFile(configPath, poisonedJSON, 0600))
 
-	loaded, err := LoadConfigWithLayers(configPath, "", "", mgr.configDir)
+	loaded, err := LoadConfigWithLayers(configPath, "", "")
 	require.NoError(t, err)
 	assert.Empty(t, loaded.LastUsedProvider,
 		"Load should clear 'test' from disk-poisoned config")

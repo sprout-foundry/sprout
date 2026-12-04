@@ -12,12 +12,13 @@ import (
 
 func writeCustomProvider(t *testing.T, name, body string) {
 	t.Helper()
-	dir := t.TempDir()
-	t.Setenv("SPROUT_CONFIG_DIR", dir)
-	if err := os.MkdirAll(filepath.Join(dir, "providers"), 0o700); err != nil {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	dir := filepath.Join(xdg, "sprout", "providers")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "providers", name+".json"), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -62,5 +63,29 @@ func TestCustomProviderModels_DiscoveryAsksTheEndpoint(t *testing.T) {
 	}
 	if hits.Load() == 0 || len(models) != 1 || models[0].ID != "listed" {
 		t.Fatalf("models = %+v after %d requests, want the listed model", models, hits.Load())
+	}
+}
+
+// A relocated config home (SPROUT_CONFIG_DIR) holds the provider files;
+// SPROUT_CONFIG (an isolated project folder) does not.
+func TestCustomProviderFilePathFollowsTheConfigHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	t.Setenv("SPROUT_CONFIG", filepath.Join(home, "repo", ".sprout"))
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	path, err := customProviderFilePath("gw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "xdg", "sprout", "providers", "gw.json"); path != want {
+		t.Fatalf("path = %s, want %s", path, want)
+	}
+	t.Setenv("SPROUT_CONFIG_DIR", filepath.Join(home, "dev-space"))
+	path, err = customProviderFilePath("gw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "dev-space", "providers", "gw.json"); path != want {
+		t.Fatalf("path = %s, want %s", path, want)
 	}
 }

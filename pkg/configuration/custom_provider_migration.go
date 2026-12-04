@@ -1,7 +1,6 @@
 package configuration
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,58 +17,38 @@ const (
 	configApiKeysMigratedMarker = ".config_api_keys_migrated"
 )
 
-// MigrateLegacyCustomProviders copies any custom_providers entries that lived
-// inline in config.json into the new file-per-provider format under
-// ~/.config/sprout/providers/. Existing files win — the inline entry is only
-// promoted when no file with the same name already exists.
+// MigrateLegacyCustomProviders answers the custom providers a loaded config
+// sees: every global provider (files, then a global inline block), and the
+// config's own inline entries that are not among them. Writing inline entries
+// to files is MigrateConfigFileCustomProviders' job, run before the load.
 func MigrateLegacyCustomProviders(cfg *Config) (map[string]CustomProviderConfig, error) {
-	if cfg == nil || len(cfg.CustomProviders) == 0 {
-		// LoadCustomProviders' error reports files it skipped (a stray or
-		// invalid JSON in the providers dir), not a failed read — the valid
-		// providers came back with it. Propagating that error here would
-		// fail every Load() and make the app unusable over one bad file.
-		fileProviders, err := LoadCustomProviders()
-		if err != nil {
-			log.Printf("[config] warning: custom providers partially loaded: %v", err)
-		}
-		return fileProviders, nil
-	}
-
-	// Compare against the provider files only: LoadCustomProviders also
-	// answers the inline entries themselves, which would make every inline
-	// provider look migrated, and the next save (which drops the inline
-	// list) would lose it.
-	fileProviders, _, err := loadCustomProviderFiles()
+	// LoadCustomProviders' error reports files it skipped (a stray or invalid
+	// JSON in the providers dir), not a failed read: the valid providers came
+	// back with it, and one bad file must not fail every Load().
+	providers, err := LoadCustomProviders()
 	if err != nil {
-		// Partial load: the healthy providers are still the migration
-		// target's baseline; only the skipped files are lost.
 		log.Printf("[config] warning: custom providers partially loaded: %v", err)
 	}
-	if fileProviders == nil {
-		fileProviders = make(map[string]CustomProviderConfig)
+	if providers == nil {
+		providers = make(map[string]CustomProviderConfig)
 	}
-
-	globalProvidersDir, dirErr := GetGlobalProvidersDir()
+	if cfg == nil {
+		return providers, nil
+	}
 	for name, provider := range cfg.CustomProviders {
-		if _, exists := fileProviders[name]; exists {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			log.Printf("[config] warning: invalid inline custom provider %q: %v", name, err)
 			continue
 		}
-		// A file that is there but unreadable (truncated, being repaired)
-		// is the person's: never overwrite it with the inline definition.
-		if dirErr == nil && customProviderFileExists(globalProvidersDir, name) {
-			continue
+		if _, exists := providers[normalized.Name]; !exists {
+			providers[normalized.Name] = normalized
 		}
-		legacy := provider
-		if legacy.Name == "" {
-			legacy.Name = name
-		}
-		if err := SaveCustomProvider(legacy); err != nil {
-			return nil, fmt.Errorf("failed to migrate custom provider %s: %w", name, err)
-		}
-		fileProviders[name] = legacy
 	}
-
-	return fileProviders, nil
+	return providers, nil
 }
 
 // MigrateEmbeddedAPIKeys moves any api_key values found in custom provider JSON files
@@ -239,27 +218,15 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 // reached its file; and a block left behind after its files exist would
 // bring back a provider deleted later. The block is removed only when every
 // entry has a valid file: a provider file that is there but unreadable is
-// neither overwritten nor left without its inline copy. Copies an earlier
-// migration made beside a non-global layer are cleaned up on the way.
+// neither overwritten nor left without its inline copy.
 //
 // It runs before a loader reads the file (as MigrateConfigFileAPIKeys does),
 // so the rewrite never trips the loaded-file conflict check.
 func MigrateConfigFileCustomProviders(configPath string) error {
-	return migrateConfigFileCustomProviders(configPath, true)
-}
-
-// migrateConfigFileCustomProviders is MigrateConfigFileCustomProviders; with
-// migrateKeys false the file's api_keys are left where they are (and a block
-// holding one stays), for a file that belongs to another credential scope
-// than the running session's: the global config migrated from an isolated
-// session, whose credential store is the project folder's.
-func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error {
 	// Keys first: a provider's api_key goes to the credential store before
 	// its entry can leave the file (the provider file has no key field).
-	if migrateKeys {
-		if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			log.Printf("[config] warning: config.json api_key migration failed: %v", err)
-		}
+	if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
 	}
 	data, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -288,7 +255,6 @@ func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error
 		return err
 	}
 
-	inline := make(map[string]CustomProviderConfig, len(entries))
 	allMoved := true
 	for name, provider := range entries {
 		if strings.TrimSpace(provider.Name) == "" {
@@ -300,7 +266,6 @@ func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error
 			allMoved = false
 			continue
 		}
-		inline[normalized.Name] = normalized
 		switch {
 		case validCustomProviderFile(globalDir, normalized.Name):
 		case customProviderFileExists(globalDir, normalized.Name):
@@ -314,7 +279,6 @@ func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error
 			}
 		}
 	}
-	removeMigratedScopedCopies(filepath.Dir(configPath), globalDir, inline)
 	if !allMoved || keyLeft {
 		return nil
 	}
@@ -331,47 +295,6 @@ func migrateConfigFileCustomProviders(configPath string, migrateKeys bool) error
 	return writeFileAtomic(configPath, out, perm)
 }
 
-// removeMigratedScopedCopies removes the project-scoped provider files an
-// earlier migration wrote beside a layer that is not the global one: a file
-// in <dir>/providers that is exactly the normalised inline entry of
-// <dir>/config.json is that copy, and left in place it would shadow later
-// edits to the global provider. A scoped file that differs is a deliberate
-// override and is kept, as is any copy whose provider has no global file that
-// loads: then the copy may be the only one left.
-func removeMigratedScopedCopies(dir, globalProvidersDir string, inline map[string]CustomProviderConfig) {
-	scopedDir := filepath.Join(dir, ProvidersDirName)
-	if sameDir(scopedDir, globalProvidersDir) {
-		return
-	}
-	for name, provider := range inline {
-		fileName, err := CanonicalizeCustomProviderName(name)
-		if err != nil || !validCustomProviderFile(globalProvidersDir, name) {
-			continue
-		}
-		path := filepath.Join(scopedDir, fileName+".json")
-		data, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		normalized, err := NormalizeCustomProviderConfig(provider)
-		if err != nil {
-			continue
-		}
-		migrated, err := json.MarshalIndent(normalized, "", "  ")
-		if err != nil || !bytes.Equal(data, migrated) {
-			continue
-		}
-		if err := os.Remove(path); err != nil {
-			log.Printf("[config] warning: remove migrated copy of custom provider %s: %v", name, err)
-		}
-	}
-	// The directory goes too once nothing is left in it.
-	_ = os.Remove(scopedDir)
-}
-
-// sameDir reports whether two paths name the same directory.
-func sameDir(a, b string) bool { return samePath(a, b) }
-
 // samePath reports whether two paths name the same file or directory.
 func samePath(a, b string) bool {
 	if ra, err := filepath.EvalSymlinks(a); err == nil {
@@ -381,26 +304,6 @@ func samePath(a, b string) bool {
 		b = rb
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
-}
-
-// migrateGlobalConfigCustomProviders also moves the inline providers of the
-// global config.json when the active config is another file (isolated-config
-// mode). The inline fallback reads the global file, so a provider left inline
-// there could never be deleted: it would be read back on the next load.
-func migrateGlobalConfigCustomProviders(activeConfigPath string) {
-	dir, err := getDefaultConfigDir()
-	if err != nil {
-		return
-	}
-	globalPath := filepath.Join(dir, ConfigFileName)
-	if samePath(globalPath, activeConfigPath) {
-		return
-	}
-	// Its api_keys stay: this session's credential store is not the global
-	// one, so a key moved here would be lost to a non-isolated session.
-	if err := migrateConfigFileCustomProviders(globalPath, false); err != nil {
-		log.Printf("[config] warning: custom provider migration failed for %s: %v", globalPath, err)
-	}
 }
 
 // inlineEntryHasAPIKey reports whether any entry of a custom_providers block

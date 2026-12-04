@@ -77,19 +77,25 @@ var prHTTPClient = http.DefaultClient
 var GitHubAPIBaseURL = "https://api.github.com"
 
 // GetDefaultBranch returns the default branch name for the repo rooted at
-// repoDir.  By default it reads
+// repoDir — "main", not "origin/main".  It reads
 //
 //	git symbolic-ref refs/remotes/origin/HEAD
 //
-// and falls back to "main".  Tests may override this variable.
+// which yields "refs/remotes/origin/main", strips the remote prefix, and
+// falls back to "main" when the ref is absent.  Tests may override this variable.
 var GetDefaultBranch = func(ctx context.Context, repoDir string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+	cmd := exec.CommandContext(ctx, "git", "symbolic-ref", "refs/remotes/origin/HEAD")
 	cmd.Dir = repoDir
 	out, err := cmd.Output()
 	if err != nil {
 		return "main", nil // graceful fallback
 	}
-	return strings.TrimSpace(string(out)), nil
+	ref := strings.TrimSpace(string(out)) // e.g. "refs/remotes/origin/main"
+	_, name, found := strings.Cut(ref, "refs/remotes/origin/")
+	if !found || name == "" || name == "HEAD" {
+		return "main", nil // unexpected shape — fall back
+	}
+	return name, nil
 }
 
 // ---------------------------------------------------------------------------

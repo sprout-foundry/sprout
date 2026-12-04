@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/sprout-foundry/sprout/pkg/envutil"
 )
 
 // TestGatewayWiringEndToEnd proves the client half of the gateway seam
@@ -101,16 +99,14 @@ func TestGatewayWiringEndToEnd(t *testing.T) {
 		t.Error("the daemon never called the gateway's /v1/models")
 	}
 
-	// The provider file lives in the dev space's scoped config dir and
-	// dies with it. The path is the runner's own state dir under
-	// t.TempDir() (set via SPROUT_STATE_DIR above) — a test fixture, not
-	// attacker-influenced input.
-	stateDir, err := envutil.StateDir()
+	// The provider file lives in the dev space's config home (its
+	// SPROUT_CONFIG_DIR, read as its global config) and dies with it.
+	devSpaces, err := DevSpacesDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	provPath := filepath.Join(stateDir, "runner", "workspaces", task.DevSpaceID, "config", "providers", "gateway.json")
+	provPath := filepath.Join(devSpaces, task.DevSpaceID, "config", "providers", "gateway.json")
 	if _, err := os.Stat(provPath); err != nil { //nolint:gosec // G703: test-only stat of the runner's own t.TempDir state dir
-		t.Errorf("gateway provider file must be in the project folder's scoped config dir: %v", err)
+		t.Errorf("the gateway provider file must be in the dev space's config home: %v", err)
 	}
 }

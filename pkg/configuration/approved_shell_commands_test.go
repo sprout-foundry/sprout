@@ -70,7 +70,7 @@ func TestApprovedShellCommandsMerge_Union(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestApprovedShellCommandPatternsMerge_Union(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	merged, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	if err != nil {
 		t.Fatalf("LoadConfigWithLayers: %v", err)
 	}

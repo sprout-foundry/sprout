@@ -35,7 +35,7 @@ func PruneProjectFolderConfig(globalDir, projectFolderFile string, dryRun bool) 
 		return result, fmt.Errorf("parse project folder config %q: %w", projectFolderFile, err)
 	}
 
-	global, err := LoadConfigWithLayers(filepath.Join(globalDir, ConfigFileName), "", "", globalDir)
+	global, err := LoadConfigWithLayers(filepath.Join(globalDir, ConfigFileName), "", "")
 	if err != nil {
 		return result, fmt.Errorf("load global config: %w", err)
 	}
@@ -53,7 +53,7 @@ func PruneProjectFolderConfig(globalDir, projectFolderFile string, dryRun bool) 
 	// changes the result. Check the effective config and put back, whole,
 	// any setting whose effective value would change.
 	globalFile := filepath.Join(globalDir, ConfigFileName)
-	changed, err := effectiveDifferences(globalFile, globalDir, projectFolder, pruned)
+	changed, err := effectiveDifferences(globalFile, projectFolder, pruned)
 	if err != nil {
 		return result, err
 	}
@@ -64,7 +64,7 @@ func PruneProjectFolderConfig(globalDir, projectFolderFile string, dryRun bool) 
 		result.Removed = dropPathsUnder(result.Removed, key)
 	}
 	if len(changed) > 0 {
-		if still, err := effectiveDifferences(globalFile, globalDir, projectFolder, pruned); err != nil {
+		if still, err := effectiveDifferences(globalFile, projectFolder, pruned); err != nil {
 			return result, err
 		} else if len(still) > 0 {
 			return result, fmt.Errorf("pruning %s would change %s; left unchanged", projectFolderFile, strings.Join(still, ", "))
@@ -160,7 +160,7 @@ func dropPathsUnder(paths []string, key string) []string {
 
 // effectiveDifferences loads global+project folder for both project folder versions
 // and returns the top-level settings whose merged value differs.
-func effectiveDifferences(globalFile, globalDir string, before, after map[string]interface{}) ([]string, error) {
+func effectiveDifferences(globalFile string, before, after map[string]interface{}) ([]string, error) {
 	load := func(ws map[string]interface{}) (map[string]interface{}, error) {
 		f, err := os.CreateTemp("", "sprout-project-folder-*.json")
 		if err != nil {
@@ -177,7 +177,7 @@ func effectiveDifferences(globalFile, globalDir string, before, after map[string
 		}
 		// The staged layer lives in a temp file: no project folder, so
 		// no project persona I/O during a prune.
-		cfg, err := loadConfigWithLayers(globalFile, f.Name(), "", globalDir, "")
+		cfg, err := loadConfigWithLayers(globalFile, f.Name(), "", "")
 		if err != nil {
 			return nil, fmt.Errorf("load layered config: %w", err)
 		}

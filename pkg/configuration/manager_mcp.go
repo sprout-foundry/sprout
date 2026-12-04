@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"path/filepath"
 	"reflect"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
@@ -18,53 +17,22 @@ func (m *Manager) GetMCPConfig() mcp.MCPConfig {
 	return m.config.MCP
 }
 
-// EnrichCustomProviders loads custom provider files from the providers
-// directories into the config. This is needed before provider name lookups
-// because config.json never stores custom providers directly.
-//
-// Both the manager's own (possibly SPROUT_CONFIG-scoped) directory and the
-// global home directory are read, with the scoped directory winning on name
-// conflicts — matching how the layered load merges them. Providers are
-// always SAVED globally, so reading only the scoped dir would leave a
-// manager running under an isolated config blind to every provider the user
-// registered.
+// EnrichCustomProviders loads the global custom providers into the config.
+// This is needed before provider name lookups because config.json never
+// stores custom providers directly.
 func (m *Manager) EnrichCustomProviders() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.config.CustomProviders == nil {
-		m.config.CustomProviders = make(map[string]CustomProviderConfig)
-	}
-
-	// Global home dir first (lowest priority).
-	if globalDir, err := getDefaultConfigDir(); err == nil {
-		mergeCustomProviderDir(m.config.CustomProviders, filepath.Join(globalDir, ProvidersDirName))
-	}
-
-	// Use manager's explicit configDir if set, otherwise fall back to
-	// env-based resolution.
-	configDir := m.configDir
-	if configDir == "" {
-		var err error
-		configDir, err = GetConfigDir()
-		if err != nil {
-			return
-		}
-	}
-	mergeCustomProviderDir(m.config.CustomProviders, filepath.Join(configDir, ProvidersDirName))
-}
-
-// mergeCustomProviderDir loads the provider files in providersDir into dst,
-// overriding same-named entries. A partial read (some files skipped) still
-// contributes its valid providers; the error names the skipped files, it
-// does not void the rest.
-func mergeCustomProviderDir(dst map[string]CustomProviderConfig, providersDir string) {
-	fileProviders, err := LoadCustomProvidersFromDir(providersDir)
+	providers, err := LoadCustomProviders()
 	if err != nil {
 		log.Printf("[config] warning: %v", err)
 	}
-	for name, provider := range fileProviders {
-		dst[name] = provider
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.config.CustomProviders == nil {
+		m.config.CustomProviders = make(map[string]CustomProviderConfig)
+	}
+	for name, provider := range providers {
+		m.config.CustomProviders[name] = provider
 	}
 }
 

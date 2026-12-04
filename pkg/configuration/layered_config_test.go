@@ -294,7 +294,7 @@ func TestLoadConfigWithLayers_GlobalOnly(t *testing.T) {
 	err := os.WriteFile(globalPath, []byte(globalCfg), 0644)
 	require.NoError(t, err)
 
-	result, err := LoadConfigWithLayers(globalPath, "", "", tempDir)
+	result, err := LoadConfigWithLayers(globalPath, "", "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -331,7 +331,7 @@ func TestLoadConfigWithLayers_ProjectFolderOverride(t *testing.T) {
 	err = os.WriteFile(projectFolderPath, []byte(projectFolderCfg), 0644)
 	require.NoError(t, err)
 
-	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", tempDir)
+	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -373,7 +373,7 @@ func TestLoadConfigWithLayers_SessionOverride(t *testing.T) {
 	err = os.WriteFile(sessionPath, []byte(sessionCfg), 0644)
 	require.NoError(t, err)
 
-	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath, tempDir)
+	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, sessionPath)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -395,7 +395,7 @@ func TestLoadConfigWithLayers_MissingProjectFolder(t *testing.T) {
 	err := os.WriteFile(globalPath, []byte(globalCfg), 0644)
 	require.NoError(t, err)
 
-	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", tempDir)
+	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -424,7 +424,7 @@ func TestLoadConfigWithLayers_CorruptFile(t *testing.T) {
 	err = os.WriteFile(projectFolderPath, []byte(corruptCfg), 0644)
 	require.NoError(t, err)
 
-	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", tempDir)
+	result, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	require.NoError(t, err) // Should not error, should log warning and continue
 	require.NotNil(t, result)
 

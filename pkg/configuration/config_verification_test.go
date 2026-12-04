@@ -269,7 +269,7 @@ func TestLoadConfigWithLayers_Verification(t *testing.T) {
 	projectFolderPath := filepath.Join(projectFolderDir, ProjectFolderConfigFileName)
 
 	load := func() *Config {
-		cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+		cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 		require.NoError(t, err)
 		return cfg
 	}
@@ -524,7 +524,7 @@ func TestLoadConfigWithLayers_VerificationCommands(t *testing.T) {
 	writeFile(t, globalPath, `{"version":"2.1","verification":{"build_command":"go build ./...","test_command":"go test ./..."}}`)
 	writeFile(t, projectFolderPath, `{"verification":{"build_command":"make build"}}`)
 
-	cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "make build", cfg.VerificationBuildCommand(), "the project command must win")
 	assert.Equal(t, "go test ./...", cfg.VerificationTestCommand(),
@@ -533,7 +533,7 @@ func TestLoadConfigWithLayers_VerificationCommands(t *testing.T) {
 	// No layer names the commands: the accessors report "".
 	require.NoError(t, os.Remove(globalPath))
 	require.NoError(t, os.Remove(projectFolderPath))
-	cfg, err = LoadConfigWithLayers(globalPath, projectFolderPath, "", globalDir)
+	cfg, err = LoadConfigWithLayers(globalPath, projectFolderPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "", cfg.VerificationBuildCommand())
 	assert.Equal(t, "", cfg.VerificationTestCommand())

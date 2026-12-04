@@ -86,8 +86,7 @@ func TestLoadCustomProviders_OneBadFileKeepsTheRest(t *testing.T) {
 	require.Contains(t, providers, "good-provider")
 }
 
-// The whole point of saving providers globally is that every scope sees
-// them; an enrichment path that reads only the scoped dir broke that.
+// A globally saved provider is visible under an isolated config.
 func TestEnrichCustomProviders_SeesGlobalProviderUnderScopedConfig(t *testing.T) {
 	globalHome := t.TempDir()
 	scopedDir := t.TempDir()
@@ -152,8 +151,8 @@ func TestLoad_SurvivesStrayProviderFile(t *testing.T) {
 }
 
 // The listing (layered manager) and the creation path (LoadCustomProviders)
-// must resolve the same definition for a same-named provider, or switching
-// to what the listing shows can silently use a different endpoint.
+// resolve the same definition, the global one, even when a stale copy sits
+// beside an isolated config.
 func TestSameNamedProviderSameWinnerAcrossPaths(t *testing.T) {
 	globalHome := t.TempDir()
 	scopedDir := t.TempDir()
@@ -179,5 +178,6 @@ func TestSameNamedProviderSameWinnerAcrossPaths(t *testing.T) {
 	require.Contains(t, cfg.CustomProviders, "mine")
 	assert.Equal(t, cfg.CustomProviders["mine"].Endpoint, fromFiles["mine"].Endpoint,
 		"the manager and LoadCustomProviders must agree on which same-named copy wins")
-	assert.Equal(t, cfg.CustomProviders["mine"].ModelName, fromFiles["mine"].ModelName)
+	assert.Equal(t, "global-model", cfg.CustomProviders["mine"].ModelName)
+	assert.Equal(t, "global-model", fromFiles["mine"].ModelName)
 }

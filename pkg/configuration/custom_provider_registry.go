@@ -26,17 +26,10 @@ type ProviderDiscoveryModel struct {
 	Tags          []string `json:"tags,omitempty"`
 }
 
-// GetGlobalProvidersDir returns the global providers directory
-// (~/.config/sprout/providers/). Custom providers are always stored here
-// regardless of SPROUT_CONFIG — they are user-global resources, not
-// project-scoped. This prevents a split-brain where a provider saved from
-// a scoped session is invisible to another scope and can't be deleted
-// from a different scope.
-//
-// Uses getDefaultConfigDir (HOME-based, ignores SPROUT_CONFIG) so the
-// location is stable across all sessions.
+// GetGlobalProvidersDir returns the providers directory in the global config
+// home (globalConfigDir), where every custom provider is read and written.
 func GetGlobalProvidersDir() (string, error) {
-	configDir, err := getDefaultConfigDir()
+	configDir, err := globalConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("failed to get global config directory: %w", err)
 	}
@@ -70,51 +63,19 @@ func GetCustomProviderPath(name string) (string, error) {
 	return filepath.Join(providersDir, normalized+".json"), nil
 }
 
-// getScopedProvidersDir returns the SPROUT_CONFIG-resolved providers
-// directory, if SPROUT_CONFIG is set. Returns ("", nil) when it is not
-// set or differs from the global dir. Used by DeleteCustomProvider to
-// clean up stale copies from before the global-only fix.
-func getScopedProvidersDir() (string, error) {
-	configDir, err := GetConfigDir()
-	if err != nil {
-		return "", err
-	}
-	globalDir, err := getDefaultConfigDir()
-	if err != nil {
-		return "", err
-	}
-	if configDir == globalDir {
-		return "", nil
-	}
-	return filepath.Join(configDir, ProvidersDirName), nil
-}
-
-// LoadCustomProviders loads all custom provider configs. It merges
-// providers from the global home directory (~/.config/sprout/providers/)
-// and the SPROUT_CONFIG-resolved directory, with the scoped directory
-// winning on name conflicts — the project-scoped override, matching how
-// the layered manager merges its providers dirs. Every consumer (the
-// /provider listing via the manager, and the factory/creation path via
-// this function) therefore resolves the same definition for a given name.
-//
-// Without the merge, a user running sprout from a project project folder with
-// SPROUT_CONFIG overridden sees custom providers listed (via the
-// layered manager) but receives a "not registered as a custom
-// provider" error when trying to switch to one (via LoadCustomProviders,
-// which would otherwise only see the SPROUT_CONFIG-resolved dir).
+// LoadCustomProviders loads all custom provider configs: the files in the
+// global providers dir, and, at lowest priority, a legacy inline
+// custom_providers block still in the global config.json. Custom providers
+// are global only; a providers dir beside an isolated or project config is
+// not read.
 func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
 	merged, globalDir, err := loadCustomProviderFiles()
 	if err != nil {
 		return nil, err
 	}
 
-	// A provider may also be defined inline in the global config.json
-	// (custom_providers). Sprout never writes that key itself — Save strips
-	// it — but a seeded or hand-written config carries it, and a run whose
-	// active config directory is elsewhere (an isolated project folder layer)
-	// has no other way to see the definition: the provider files live under
-	// the global dir, and the isolated config never holds the key. Lowest
-	// priority, so a provider file still wins on a name conflict.
+	// A hand-written or seeded global config.json may still define providers
+	// inline; a provider file wins on a name conflict.
 	if inline, inlineErr := loadInlineCustomProviders(globalDir); inlineErr != nil {
 		log.Printf("[config] warning: failed to read inline custom providers from %s: %v", globalDir, inlineErr)
 	} else {
@@ -128,48 +89,24 @@ func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
 	return merged, nil
 }
 
-// loadCustomProviderFiles loads the custom providers that have files: the
-// global home dir's, then the SPROUT_CONFIG-resolved dir's, which win on a
-// name conflict. It also answers the global config dir.
+// loadCustomProviderFiles loads the custom providers that have files. They
+// live in one place, the global providers dir; it also answers the global
+// config dir.
 func loadCustomProviderFiles() (map[string]CustomProviderConfig, string, error) {
-	// Read from both the global home dir and the SPROUT_CONFIG-resolved
-	// dir. Custom providers are always saved to the global dir; a file in
-	// the scoped dir is a deliberate project-scoped override and wins.
-	scopedDir, err := GetConfigDir()
-	if err != nil {
-		return nil, "", fmt.Errorf("get scoped config directory: %w", err)
-	}
-	scopedProvidersDir := filepath.Join(scopedDir, ProvidersDirName)
-	globalDir, err := getDefaultConfigDir()
+	globalDir, err := globalConfigDir()
 	if err != nil {
 		return nil, "", fmt.Errorf("get default config directory: %w", err)
 	}
-	globalProvidersDir := filepath.Join(globalDir, ProvidersDirName)
-
-	merged := make(map[string]CustomProviderConfig)
-
-	// Global first (lowest priority). A partial read (some files skipped)
-	// still contributes its valid providers — the error names what was
-	// skipped, it does not void the rest.
-	globalProviders, globalErr := LoadCustomProvidersFromDir(globalProvidersDir)
-	if globalErr != nil {
-		log.Printf("[config] warning: %v", globalErr)
+	// A partial read (some files skipped) still contributes its valid
+	// providers — the error names what was skipped, it does not void the rest.
+	providers, err := LoadCustomProvidersFromDir(filepath.Join(globalDir, ProvidersDirName))
+	if err != nil {
+		log.Printf("[config] warning: %v", err)
 	}
-	for name, provider := range globalProviders {
-		merged[name] = provider
+	if providers == nil {
+		providers = make(map[string]CustomProviderConfig)
 	}
-
-	// Then the scoped dir; same-named entries override (matching the
-	// layered manager: the project layer wins on conflicts).
-	scopedProviders, scopedErr := LoadCustomProvidersFromDir(scopedProvidersDir)
-	if scopedErr != nil {
-		log.Printf("[config] warning: %v", scopedErr)
-	}
-	for name, provider := range scopedProviders {
-		merged[name] = provider
-	}
-
-	return merged, globalDir, nil
+	return providers, globalDir, nil
 }
 
 // loadInlineCustomProviders reads the custom_providers block out of
@@ -314,17 +251,83 @@ func DeleteCustomProvider(name string) error {
 		return fmt.Errorf("remove custom provider %s: %w", name, err)
 	}
 
-	// Also clean up any stale copy in the scoped dir (SPROUT_CONFIG-resolved).
-	// Providers saved before this fix may still live there. A missing file
-	// is expected and not an error.
-	if scopedDir, scopedErr := getScopedProvidersDir(); scopedErr == nil {
-		scopedFile := filepath.Join(scopedDir, normalized+".json")
-		if err := os.Remove(scopedFile); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove scoped custom provider %s: %w", name, err)
+	// A legacy inline entry of the same provider would bring it back on the
+	// next load: remove it from the global config and the session's own.
+	paths := []string{}
+	if globalDir, err := globalConfigDir(); err == nil {
+		paths = append(paths, filepath.Join(globalDir, ConfigFileName))
+	}
+	if active, err := GetConfigPath(); err == nil && (len(paths) == 0 || !samePath(active, paths[0])) {
+		paths = append(paths, active)
+	}
+	for _, path := range paths {
+		if err := removeInlineCustomProvider(path, normalized); err != nil {
+			return fmt.Errorf("remove inline custom provider %s from %s: %w", name, path, err)
 		}
 	}
 
 	return nil
+}
+
+// removeInlineCustomProvider removes the provider called name (canonical)
+// from the custom_providers block of the config at path, keeping the rest of
+// the file; the block goes when it is left empty. A missing file or block is
+// not an error.
+func removeInlineCustomProvider(path, name string) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil // not ours to repair; the loader reports it
+	}
+	block, ok := raw["custom_providers"]
+	if !ok {
+		return nil
+	}
+	var entries map[string]json.RawMessage
+	if err := json.Unmarshal(block, &entries); err != nil {
+		return nil
+	}
+	changed := false
+	for key, entry := range entries {
+		entryName := key
+		var named struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(entry, &named) == nil && strings.TrimSpace(named.Name) != "" {
+			entryName = named.Name
+		}
+		if canonical, err := CanonicalizeCustomProviderName(entryName); err == nil && canonical == name {
+			delete(entries, key)
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	if len(entries) == 0 {
+		delete(raw, "custom_providers")
+	} else {
+		rest, err := json.Marshal(entries)
+		if err != nil {
+			return err
+		}
+		raw["custom_providers"] = rest
+	}
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	perm := os.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	}
+	return writeFileAtomic(path, out, perm)
 }
 
 // DiscoverCustomProviderModels lists the provider's models, authenticating

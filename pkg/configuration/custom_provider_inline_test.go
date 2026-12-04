@@ -36,14 +36,15 @@ func writeProviderSeed(t *testing.T, globalDir string) {
 	}
 }
 
-// isolateEnv points every config root at the fixture's home and the given
-// project folder config directory.
+// isolateEnv sets the environment of an isolated-config run: the fixture's
+// home, and SPROUT_CONFIG at the project folder's config directory (what
+// --isolated-config sets; SPROUT_CONFIG_DIR stays unset).
 func isolateEnv(t *testing.T, home, configDir string) {
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("SPROUT_CONFIG", configDir)
-	t.Setenv("SPROUT_CONFIG_DIR", configDir)
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 }
 
 // A provider defined inline in the global config.json must be visible to a run

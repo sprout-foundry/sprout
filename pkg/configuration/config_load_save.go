@@ -20,10 +20,6 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("get config path for default: %w", err)
 	}
 
-	// The global config's inline providers move to their files even when the
-	// active config (an isolated project folder's) does not exist yet.
-	migrateGlobalConfigCustomProviders(configPath)
-
 	// If config doesn't exist, return new default config
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		return NewConfig(), nil

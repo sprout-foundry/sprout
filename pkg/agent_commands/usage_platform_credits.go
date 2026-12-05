@@ -46,9 +46,9 @@ func formatCreditTimestamp(s string) string {
 func printPlatformCreditsSection(credits *platformauth.Credits, signedIn bool, w io.Writer) {
 	if credits == nil {
 		if signedIn {
-			fmt.Fprintln(w)
-			fmt.Fprintln(w, " Platform credits")
-			fmt.Fprintln(w, "   Couldn't reach the platform — your credit allocation is unavailable right now.")
+			_, _ = fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w, " Platform credits")
+			_, _ = fmt.Fprintln(w, "   Couldn't reach the platform — your credit allocation is unavailable right now.")
 		}
 		return
 	}
@@ -59,25 +59,25 @@ func printPlatformCreditsSection(credits *platformauth.Credits, signedIn bool, w
 		credits.WelcomeGranted == 0 && credits.PackRemaining == 0 {
 		return
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintf(w, " Platform credits   plan %s", credits.Plan)
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintf(w, " Platform credits   plan %s", credits.Plan)
 	if credits.AccountKind != "" {
-		fmt.Fprintf(w, " · %s", credits.AccountKind)
+		_, _ = fmt.Fprintf(w, " · %s", credits.AccountKind)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, " ──────────────────────────────────────────────────────────────────")
-	fmt.Fprintf(w, "  Allowance    %s remaining (of %s granted)", formatCredits(credits.AllowanceRemaining), formatCredits(credits.AllowanceGranted))
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, " ──────────────────────────────────────────────────────────────────")
+	_, _ = fmt.Fprintf(w, "  Allowance    %s remaining (of %s granted)", formatCredits(credits.AllowanceRemaining), formatCredits(credits.AllowanceGranted))
 	if credits.RefreshesAt != nil && *credits.RefreshesAt != "" {
-		fmt.Fprintf(w, " · refreshes %s", formatCreditTimestamp(*credits.RefreshesAt))
+		_, _ = fmt.Fprintf(w, " · refreshes %s", formatCreditTimestamp(*credits.RefreshesAt))
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintf(w, "  Welcome      %s remaining (of %s granted)", formatCredits(credits.WelcomeRemaining), formatCredits(credits.WelcomeGranted))
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintf(w, "  Welcome      %s remaining (of %s granted)", formatCredits(credits.WelcomeRemaining), formatCredits(credits.WelcomeGranted))
 	if credits.WelcomeExpiresAt != nil && *credits.WelcomeExpiresAt != "" {
-		fmt.Fprintf(w, " · expires %s", formatCreditTimestamp(*credits.WelcomeExpiresAt))
+		_, _ = fmt.Fprintf(w, " · expires %s", formatCreditTimestamp(*credits.WelcomeExpiresAt))
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintf(w, "  Packs        %s remaining\n", formatCredits(credits.PackRemaining))
-	fmt.Fprintf(w, "  Total        %s remaining\n", formatCredits(credits.TotalRemaining))
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintf(w, "  Packs        %s remaining\n", formatCredits(credits.PackRemaining))
+	_, _ = fmt.Fprintf(w, "  Total        %s remaining\n", formatCredits(credits.TotalRemaining))
 }
 
 // formatCredits renders a credit amount compactly — whole credits by default.

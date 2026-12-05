@@ -124,18 +124,10 @@ function ConnectedGitView({
     onRunReview: undefined,
   };
 
-  if (isMissingRepository(gitProjectFolder)) {
-    return (
-      <div className={rootClass} data-testid="spaces-git">
-        <MissingRepositoryState projectFolder={gitProjectFolder} />
-      </div>
-    );
-  }
-
   return (
     <div className={rootClass} data-testid="spaces-git">
       <div className="sprout-spaces-git__panel">
-        <SidebarGitSection gitPanel={panel} />
+        <SidebarGitSection gitPanel={panel} whenNoRepository={noRepositoryState(gitProjectFolder)} />
       </div>
       {diff && (
         <section className="sprout-spaces-git__diff" data-testid="spaces-git-diff" aria-label={diff.title}>
@@ -179,6 +171,15 @@ function isMissingRepository(projectFolder: UseGitProjectFolderResult): boolean 
   return projectFolder.hasLoadedGitStatus && !projectFolder.isGitLoading && !projectFolder.gitStatus;
 }
 
+/**
+ * What the section shows when the backend reports no repository and none
+ * lies under the project folder either (a folder of several repositories
+ * lists them instead).
+ */
+function noRepositoryState(projectFolder: UseGitProjectFolderResult): JSX.Element | undefined {
+  return isMissingRepository(projectFolder) ? <MissingRepositoryState projectFolder={projectFolder} /> : undefined;
+}
+
 function MissingRepositoryState({ projectFolder }: { projectFolder: UseGitProjectFolderResult }): JSX.Element {
   return (
     <GitEmptyState
@@ -202,17 +203,10 @@ export function SpacesGitStatusPanel({
   projectFolder: UseGitProjectFolderResult;
   panel: SidebarGitPanelProps;
 }): JSX.Element {
-  if (isMissingRepository(projectFolder)) {
-    return (
-      <div className="sprout-spaces-git" data-testid="spaces-git">
-        <MissingRepositoryState projectFolder={projectFolder} />
-      </div>
-    );
-  }
   return (
     <div className="sprout-spaces-git" data-testid="spaces-git">
       <div className="sprout-spaces-git__panel">
-        <SidebarGitSection gitPanel={panel} />
+        <SidebarGitSection gitPanel={panel} whenNoRepository={noRepositoryState(projectFolder)} />
       </div>
     </div>
   );

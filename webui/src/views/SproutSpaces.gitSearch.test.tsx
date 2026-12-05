@@ -100,6 +100,7 @@ const SEARCH_RESULT = {
 
 let inRepo = true;
 let pushFails = false;
+let nestedRepos: string[] = [];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -111,6 +112,17 @@ const fetchSpy = vi.fn(async (input: unknown, _init?: RequestInit) => {
     return json(inRepo ? REPO_STATUS : { message: 'success', in_git_repo: false });
   }
   if (url.includes('/api/git/branches')) return json({ message: 'success', current: 'main', branches: ['main'] });
+  if (url.includes('/api/git/repositories')) {
+    const repositories = nestedRepos.map((dir) => ({
+      dir,
+      name: dir,
+      branch: 'main',
+      changes: 0,
+      ahead: 0,
+      behind: 0,
+    }));
+    return json({ message: 'success', root_is_repo: inRepo, repositories: inRepo ? [] : repositories });
+  }
   if (url.includes('/api/git/diff')) {
     return json({
       message: 'success',
@@ -143,6 +155,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   inRepo = true;
+  nestedRepos = [];
   pushFails = false;
   localStorage.clear();
   localStorage.setItem('sprout-welcome-dismissed', 'true');
@@ -234,6 +247,15 @@ describe('SproutSpaces source control view (daemon host)', () => {
     } finally {
       stop();
     }
+  });
+
+  it('lists the repositories of a workspace that holds several', async () => {
+    inRepo = false;
+    nestedRepos = ['bloom-stem', 'hearth-wick'];
+    render(<SproutSpaces project={PROJECT} space="code" host={daemonHost()} layout={SOURCE_CONTROL} />);
+    expect(await screen.findByRole('button', { name: /bloom-stem/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /hearth-wick/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('spaces-git-empty')).toBeNull();
   });
 
   it('shows the empty state for a workspace that is not a repository', async () => {

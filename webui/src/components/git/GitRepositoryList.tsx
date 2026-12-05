@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
 import * as gitApi from '../../services/api/gitApi';
 import type { GitRepository } from '../../services/api/types';
 import { clientFetch } from '../../services/clientSession';
@@ -14,8 +15,16 @@ import './GitRepositoryList.css';
  * its panel; one that holds several (a workspace's projects) lists them, each
  * with its branch and changes, and the open one shows its panel in place.
  */
-export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPanelProps }): JSX.Element {
-  const [repos, setRepos] = useState<GitRepository[] | null>(null);
+export default function GitRepositoryList({
+  gitPanel,
+  whenNoRepository,
+}: {
+  gitPanel: SidebarGitPanelProps;
+  /** Shown instead of the panel when the folder is not a repository and holds none. */
+  whenNoRepository?: ReactNode;
+}): JSX.Element | null {
+  // undefined until the first answer.
+  const [repos, setRepos] = useState<GitRepository[] | null | undefined>(undefined);
   const open = useSyncExternalStore(subscribeGitRepoSelection, getGitRepoSelection);
 
   const load = useCallback(() => {
@@ -23,7 +32,7 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
       .getGitRepositories(clientFetch)
       .then((res) => {
         if (res.root_is_repo) setGitRepoSelection('');
-        setRepos(res.root_is_repo ? null : res.repositories);
+        setRepos(res.root_is_repo ? null : (res.repositories ?? []));
       })
       .catch((err) => {
         // A host without the list (in-browser git, an older daemon) shows
@@ -51,7 +60,7 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
         status.renamed.length,
       ].join('|')
     : '';
-  const listing = repos !== null;
+  const listing = !!repos;
   // Opening or closing a repository is coming back to the list too.
   const seenKey = useRef(`${open}#${statusKey}`);
   useEffect(() => {
@@ -66,6 +75,7 @@ export default function GitRepositoryList({ gitPanel }: { gitPanel: SidebarGitPa
   }, [repos, open]);
 
   if (!repos || repos.length === 0) {
+    if (whenNoRepository) return repos === undefined ? null : <>{whenNoRepository}</>;
     return <GitSidebarPanel {...gitPanel} />;
   }
 

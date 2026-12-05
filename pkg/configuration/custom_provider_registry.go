@@ -63,6 +63,20 @@ func GetCustomProviderPath(name string) (string, error) {
 	return filepath.Join(providersDir, normalized+".json"), nil
 }
 
+// HasCustomProvider reports whether a custom provider of this name is
+// configured: inline in cfg, or as a file in the global providers dir.
+func HasCustomProvider(cfg *Config, name string) bool {
+	if cfg != nil {
+		if _, ok := cfg.CustomProviders[name]; ok {
+			return true
+		}
+	}
+	// The error reports skipped files, not a failed read; the map is usable.
+	customs, _ := LoadCustomProviders()
+	_, ok := customs[name]
+	return ok
+}
+
 // LoadCustomProviders loads all custom provider configs: the files in the
 // global providers dir, and, at lowest priority, a legacy inline
 // custom_providers block still in the global config.json. Custom providers

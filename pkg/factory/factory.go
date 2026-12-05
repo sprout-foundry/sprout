@@ -359,6 +359,11 @@ func CreateProviderClient(clientType api.ClientType, model string) (api.ClientIn
 		}
 		return testClient, nil
 	case api.PlatformClientType:
+		// Signed out, a custom provider named "platform" (the browser
+		// agent's, pointing at the platform's chat proxy) is the provider.
+		if _, _, signedIn := platformauth.Load(); !signedIn && configuration.HasCustomProvider(nil, string(clientType)) {
+			return CreateGenericProvider(string(clientType), model)
+		}
 		return CreatePlatformProvider(model)
 	default:
 		return CreateGenericProvider(string(clientType), model)

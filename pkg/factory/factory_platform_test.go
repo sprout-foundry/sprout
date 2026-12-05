@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
+	"github.com/sprout-foundry/sprout/pkg/configuration"
 	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
@@ -81,5 +83,27 @@ func TestCreatePlatformProviderExplicitModel(t *testing.T) {
 	}
 	if got := client.GetModel(); got != "managed-large" {
 		t.Errorf("model = %q, want managed-large", got)
+	}
+}
+
+// Signed out, a custom provider named "platform" (the browser agent's
+// providers/platform.json, pointing at the platform's chat proxy) is the
+// provider, not the CLI sign-in path.
+func TestPlatformClientTypeUsesCustomProviderWhenSignedOut(t *testing.T) {
+	t.Setenv("SPROUT_CONFIG_DIR", t.TempDir())
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	if err := configuration.SaveCustomProvider(configuration.CustomProviderConfig{
+		Name:      "platform",
+		Endpoint:  "https://app.example.com/proxy/chat",
+		ModelName: "managed",
+	}); err != nil {
+		t.Fatalf("saving the custom provider: %v", err)
+	}
+	client, err := CreateProviderClient(api.PlatformClientType, "managed")
+	if err != nil {
+		t.Fatalf("CreateProviderClient: %v", err)
+	}
+	if got := client.GetModel(); got != "managed" {
+		t.Errorf("model = %q, want managed", got)
 	}
 }

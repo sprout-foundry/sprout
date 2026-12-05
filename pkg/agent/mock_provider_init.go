@@ -42,7 +42,9 @@ func tryMockLLMAgent(model string, configManager *configuration.Manager, project
 	// a real cancel. A no-op cancel would swallow TriggerInterrupt (the
 	// mock-LLM protocol path needs a turn to be interruptible — cancelling a
 	// mock turn must behave exactly like cancelling a real one).
-	interruptCtx, interruptCancel := context.WithCancel(context.Background())
+	// The cancel is stored on the agent and invoked by its interrupt/shutdown
+	// paths, so the gosec G118 lexical check does not see a call site.
+	interruptCtx, interruptCancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is held by the returned agent
 
 	agent, err := initAgentFromResolvedProvider(agentInitParams{
 		client:          client,

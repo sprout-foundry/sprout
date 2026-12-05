@@ -1,6 +1,6 @@
 import { GitBranch, GitFork, History } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { type SectionTab } from '../hooks/useSidebarState';
 import { useHostCapabilities } from '../host';
 import type { SidebarGitPanelProps } from './git/gitPanelProps';
@@ -12,6 +12,8 @@ type GitSubTab = 'changes' | 'history' | 'worktrees';
 
 interface SidebarGitSectionProps {
   gitPanel?: SidebarGitPanelProps;
+  /** Shown in Changes when the project folder is not a repository and holds none. */
+  whenNoRepository?: ReactNode;
   currentView?: string;
   onSectionChange?: (section: SectionTab) => void;
 }
@@ -20,6 +22,7 @@ export default function SidebarGitSection({
   gitPanel,
   currentView,
   onSectionChange,
+  whenNoRepository,
 }: SidebarGitSectionProps): JSX.Element {
   const [gitSubTab, setGitSubTab] = useState<GitSubTab>('changes');
   const { serverGit } = useHostCapabilities();
@@ -114,7 +117,7 @@ export default function SidebarGitSection({
           aria-labelledby="git-tab-current-changes"
           className="git-subtab-panel"
         >
-          <GitRepositoryList gitPanel={gitPanel} />
+          <GitRepositoryList gitPanel={gitPanel} whenNoRepository={whenNoRepository} />
         </div>
       )}
 

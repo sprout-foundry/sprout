@@ -210,10 +210,10 @@ func ResolveProviderModel(cfg *Config, explicitProvider, explicitModel string) (
 	// A persisted "platform" (from a past /provider platform switch) must
 	// not strand a signed-out CLI: with no sign-in the platform provider
 	// cannot be created, so treat it as absent and fall through to the
-	// normal provider determination — the same failure a signed-out user
-	// sees today. The implicit-default block above only fires when nothing
-	// else resolved; this catches the persisted-provider case.
-	if providerName == string(api.PlatformClientType) && !platformSignInCheckerHook() {
+	// normal provider determination. A custom provider named "platform"
+	// (the browser agent's, pointing at the platform's chat proxy) is a
+	// real provider and stays.
+	if providerName == string(api.PlatformClientType) && !platformSignInCheckerHook() && !HasCustomProvider(cfg, providerName) {
 		providerName = ""
 	}
 

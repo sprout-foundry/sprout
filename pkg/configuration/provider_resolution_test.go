@@ -340,3 +340,25 @@ func TestResolveProviderModel_PersistedPlatformSignedIn(t *testing.T) {
 		t.Fatalf("expected the platform provider, got %s", clientType)
 	}
 }
+
+// The browser agent's provider is a custom provider named "platform" (its
+// providers/platform.json, pointing at the platform's chat proxy); signed
+// out, it must still resolve rather than count as absent.
+func TestResolveProviderModel_CustomPlatformProviderSignedOut(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, false)
+
+	cfg := NewConfig()
+	cfg.LastUsedProvider = "platform"
+	cfg.CustomProviders = map[string]CustomProviderConfig{
+		"platform": {Name: "platform", Endpoint: "https://app.example.com/proxy/chat", ModelName: "managed"},
+	}
+	clientType, _, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected the custom platform provider, got %v", err)
+	}
+	if clientType != api.PlatformClientType {
+		t.Fatalf("clientType = %s, want platform", clientType)
+	}
+}

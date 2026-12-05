@@ -569,6 +569,14 @@ not read it.
 | `--web-port <port>` | Use custom port | `sprout agent --web-port 8080` |
 | `-d`, `--daemon` | Daemon mode (keep Web UI running) | `sprout agent -d` |
 
+### Editor Integration (ACP)
+
+| Flag | Description | Example |
+|------|-------------|---------|
+| `--acp` | Run as an Agent Client Protocol (ACP v1.0) server: JSON-RPC over stdin/stdout until the client disconnects. No REPL, no Web UI, no daemon. Cannot be combined with `--daemon` or `--automate-session-file`. | `sprout agent --acp` |
+
+See [ACP.md](ACP.md) for the protocol surface and its limits.
+
 ---
 
 ## Slash Commands in Interactive Mode

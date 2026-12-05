@@ -24,6 +24,16 @@ import (
 )
 
 func runAgentCommand(cmd *cobra.Command, args []string) (err error) {
+	// ACP mode serves JSON-RPC over stdio and owns its own sessions, so it
+	// returns before any agent is created or any automation record is
+	// registered. An intent argument has no meaning for a protocol client.
+	if agentACPMode {
+		if len(args) > 0 {
+			console.GlyphWarning.Fprintf(os.Stderr, "--acp ignores the intent argument %q\n", args[0])
+		}
+		return runACPCommand(cmd)
+	}
+
 	// Detached automate runs self-finalize: the launcher exited right
 	// after spawning us, so nobody else will ever record how this run
 	// ended. Registered before agent creation on purpose — a child that

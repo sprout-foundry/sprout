@@ -38,6 +38,12 @@ func tryMockLLMAgent(model string, configManager *configuration.Manager, project
 	}
 	systemPrompt = resolveConfiguredSystemPrompt(configManager.GetConfig(), systemPrompt)
 
+	// Same interrupt-context shape production agents use: a live context and
+	// a real cancel. A no-op cancel would swallow TriggerInterrupt (the
+	// mock-LLM protocol path needs a turn to be interruptible — cancelling a
+	// mock turn must behave exactly like cancelling a real one).
+	interruptCtx, interruptCancel := context.WithCancel(context.Background())
+
 	agent, err := initAgentFromResolvedProvider(agentInitParams{
 		client:          client,
 		clientType:      api.TestClientType,
@@ -45,8 +51,8 @@ func tryMockLLMAgent(model string, configManager *configuration.Manager, project
 		configManager:   configManager,
 		projectFolder:   projectFolder,
 		debug:           isDebugEnvEnabled(),
-		interruptCtx:    context.Background(),
-		interruptCancel: func() { /* no-op */ },
+		interruptCtx:    interruptCtx,
+		interruptCancel: interruptCancel,
 		isProduction:    true,
 	})
 	return true, agent, err

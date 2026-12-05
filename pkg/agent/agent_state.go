@@ -115,6 +115,17 @@ func (a *Agent) SetStatsUpdateCallback(callback func(int, float64)) {
 // OutputRouter returns the current output router (nil if not initialized)
 func (a *Agent) OutputRouter() *OutputRouter { return a.output.GetOutputRouter() }
 
+// SetTerminalWriter registers the terminal sink used for terminal messages.
+// When set, every writeTerminalMessage path (including RouteTerminalOnly and
+// the print-line fallback) routes here instead of raw stdout. ACP supplies a
+// no-op sink to keep the protocol channel the only output.
+func (a *Agent) SetTerminalWriter(fn func(string)) {
+	if a == nil || a.output == nil {
+		return
+	}
+	a.output.SetTerminalWriter(fn)
+}
+
 // PrintTerminalOnly writes text to the terminal without publishing to the event bus.
 // Use this for output already published via a more specific event type.
 func (a *Agent) PrintTerminalOnly(text string) {

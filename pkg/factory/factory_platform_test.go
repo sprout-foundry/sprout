@@ -1,12 +1,16 @@
 package factory
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
@@ -81,5 +85,60 @@ func TestCreatePlatformProviderExplicitModel(t *testing.T) {
 	}
 	if got := client.GetModel(); got != "managed-large" {
 		t.Errorf("model = %q, want managed-large", got)
+	}
+}
+
+// TestCreatePlatformProviderIncludesToolCallID pins the wire format the
+// platform's managed path serves: a tool-result message in a tool-heavy
+// history must carry its tool_call_id on the wire. Without the conversion the
+// CLI drops it, and the platform mis-parses the history — the same turns the
+// browser's managed-platform path serves cleanly with this conversion.
+func TestCreatePlatformProviderIncludesToolCallID(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/llm/v1/chat/completions" {
+			gotBody, _ = io.ReadAll(r.Body)
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n")
+			fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n")
+			fmt.Fprint(w, "data: [DONE]\n\n")
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			return
+		}
+		if r.URL.Path == "/internal/llm/v1/models" {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": "managed"}}})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	seedPlatformSignIn(t, srv.URL+"/")
+
+	client, err := CreatePlatformProvider("managed")
+	if err != nil {
+		t.Fatalf("CreatePlatformProvider: %v", err)
+	}
+	messages := []api.Message{
+		{Role: "system", Content: "You are a coding assistant."},
+		{Role: "user", Content: "Please read the file."},
+		{Role: "assistant", ToolCalls: []api.ToolCall{{
+			ID:       "call-1",
+			Type:     "function",
+			Function: api.ToolCallFunction{Name: "read_file", Arguments: `{"path":"pkg/main.go"}`},
+		}}},
+		{Role: "tool", Content: "package main", ToolCallID: "call-1"},
+	}
+	if _, err := client.SendChatRequestStream(context.Background(), messages, nil, "", false, nil); err != nil {
+		t.Fatalf("SendChatRequestStream: %v", err)
+	}
+	if gotBody == nil {
+		t.Fatal("mock platform never received the chat request")
+	}
+	if !strings.Contains(string(gotBody), `"tool_call_id":"call-1"`) {
+		t.Errorf("wire body missing tool_call_id on the tool-result message:\n%s", gotBody)
 	}
 }

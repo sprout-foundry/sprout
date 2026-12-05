@@ -60,7 +60,7 @@ func printPlatformCreditsSection(credits *platformauth.Credits, signedIn bool, w
 		return
 	}
 	_, _ = fmt.Fprintln(w)
-	_, _ = fmt.Fprintf(w, " Platform credits   plan %s", credits.Plan)
+	_, _ = fmt.Fprintf(w, " Platform credits (account-level)   plan %s", credits.Plan)
 	if credits.AccountKind != "" {
 		_, _ = fmt.Fprintf(w, " · %s", credits.AccountKind)
 	}

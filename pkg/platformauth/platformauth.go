@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/configuration"
 	"github.com/sprout-foundry/sprout/pkg/credentials"
 	"github.com/sprout-foundry/sprout/pkg/runner"
@@ -420,4 +421,29 @@ func init() {
 		_, err = os.Stat(path)
 		return err == nil
 	})
+
+	// Give the model listing dispatch the live platform listing it needs
+	// (see api.PlatformModelsProvider's doc comment). The listing is the
+	// platform's own /internal/llm/v1/models — the same endpoint the factory's
+	// client queries — so a signed-in CLI lists managed models live, like
+	// every other provider.
+	api.PlatformModelsProvider = func(ctx context.Context) ([]api.ModelInfo, error) {
+		client, _, err := LoadPlatformClient()
+		if err != nil {
+			return nil, err
+		}
+		ids, err := client.Models(ctx)
+		if err != nil {
+			return nil, err
+		}
+		models := make([]api.ModelInfo, 0, len(ids))
+		for _, id := range ids {
+			models = append(models, api.ModelInfo{
+				ID:       id,
+				Name:     id,
+				Provider: "platform",
+			})
+		}
+		return models, nil
+	}
 }

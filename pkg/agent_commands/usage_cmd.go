@@ -120,13 +120,21 @@ func (u *UsageCommand) Execute(args []string, chatAgent *agent.Agent) error {
 		formatTokens(completionTokens),
 		formatTokens(cacheWriteTokens))
 
-	// Cost line
-	costStr := fmt.Sprintf("$%.6f", totalCost)
-	if iterations > 0 {
-		costPerTurn := totalCost / float64(iterations)
-		fmt.Printf(" Cost       %-16s ($%.3f/turn)\n", costStr, costPerTurn)
+	// Platform-billed sessions never carry a dollar cost — the platform
+	// meters credits against the account — so the line names the billing
+	// model instead of printing a misleading "$0.000000" (mirrors the
+	// footer's "credits" badge).
+	platformBilling := chatAgent.ResolveBillingType() == agent.BillingPlatform
+	if platformBilling {
+		fmt.Printf(" Cost       %-16s\n", "credits")
 	} else {
-		fmt.Printf(" Cost       %s\n", costStr)
+		costStr := fmt.Sprintf("$%.6f", totalCost)
+		if iterations > 0 {
+			costPerTurn := totalCost / float64(iterations)
+			fmt.Printf(" Cost       %-16s ($%.3f/turn)\n", costStr, costPerTurn)
+		} else {
+			fmt.Printf(" Cost       %s\n", costStr)
+		}
 	}
 
 	// Estimated token note
@@ -161,7 +169,13 @@ func (u *UsageCommand) Execute(args []string, chatAgent *agent.Agent) error {
 		for _, ru := range roleUsage {
 			// Cost is the effective spend for the role: the charged cost
 			// (pay-per-token) or the estimated token cost (subscription /
-			// free) — at most one is non-zero per call.
+			// free) — at most one is non-zero per call. Platform-billed
+			// roles never carry a dollar cost; the session is metered in
+			// credits against the account.
+			if platformBilling {
+				fmt.Printf("   %-12s %8s tokens  credits\n", ru.Role, formatTokens(ru.Tokens))
+				continue
+			}
 			fmt.Printf("   %-12s %8s tokens  $%.6f\n",
 				ru.Role, formatTokens(ru.Tokens), ru.ChargedCost+ru.TokenCost)
 		}
@@ -196,7 +210,11 @@ func (u *UsageCommand) Execute(args []string, chatAgent *agent.Agent) error {
 
 // usageJSONPayload is the JSON representation produced by /usage --json.
 type usageJSONPayload struct {
-	Model            string  `json:"model"`
+	Model string `json:"model"`
+	// BillingType is the effective billing model for the session
+	// (pay_per_token / subscription / free / platform). Platform sessions
+	// are metered in credits against the account, never in dollars.
+	BillingType      string  `json:"billing_type,omitempty"`
 	Turns            int     `json:"turns"`
 	TotalTokens      int     `json:"total_tokens"`
 	PromptTokens     int     `json:"prompt_tokens"`
@@ -239,6 +257,9 @@ func (u *UsageCommand) ExecuteWithJSONOutput(args []string, chatAgent *agent.Age
 	credits, _ := fetchPlatformCredits()
 	if chatAgent == nil || chatAgent.GetTotalTokens() == 0 {
 		payload := usageJSONPayload{}
+		if chatAgent != nil {
+			payload.BillingType = chatAgent.ResolveBillingType()
+		}
 		if credits != nil {
 			payload.PlatformCredits = credits
 		}
@@ -296,6 +317,7 @@ func buildUsageJSONPayload(chatAgent *agent.Agent) usageJSONPayload {
 
 	return usageJSONPayload{
 		Model:              chatAgent.GetModel(),
+		BillingType:        chatAgent.ResolveBillingType(),
 		Turns:              iterations,
 		TotalTokens:        totalTokens,
 		PromptTokens:       promptTokens,

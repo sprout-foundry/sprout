@@ -394,3 +394,114 @@ func TestRenderDelegation(t *testing.T) {
 		t.Errorf("unknown summary must not fabricate a $0.000000 saving:\n%s", unknownLines)
 	}
 }
+
+// newPlatformAgentForUsageTest builds a mock-backed agent on the platform
+// client type, so the platform billing resolution applies without touching
+// the network.
+func newPlatformAgentForUsageTest(t *testing.T) *agent.Agent {
+	t.Helper()
+	mgr, cleanup := configuration.NewTestManager(t)
+	t.Cleanup(cleanup)
+	client := agent.NewMockLLMProviderWithLimit(128_000)
+	chatAgent, err := agent.NewAgentWithClient(client, api.PlatformClientType, mgr)
+	if err != nil {
+		t.Fatalf("NewAgentWithClient (platform) failed: %v", err)
+	}
+	t.Cleanup(func() { chatAgent.Shutdown() })
+	return chatAgent
+}
+
+// TestExecute_PlatformBillingShowsCredits pins that a platform-billed
+// session renders the cost line as "credits", not the misleading $0.000000
+// the pay-per-token path would print for an unbilled session.
+func TestExecute_PlatformBillingShowsCredits(t *testing.T) {
+	chatAgent := newPlatformAgentForUsageTest(t)
+	if got := chatAgent.ResolveBillingType(); got != agent.BillingPlatform {
+		t.Fatalf("precondition: billing type = %q, want the platform billing model", got)
+	}
+	chatAgent.TrackMetricsFromResponse(100, 50, 150, 0, 0, 0, 0, 0)
+
+	old := os.Stdout
+	r, w, _ := os.Pipe()
+	os.Stdout = w
+	var buf bytes.Buffer
+	drained := make(chan struct{})
+	go func() {
+		_, _ = buf.ReadFrom(r)
+		close(drained)
+	}()
+
+	cmd := &UsageCommand{}
+	err := cmd.Execute(nil, chatAgent)
+
+	_ = w.Close()
+	os.Stdout = old
+	<-drained
+	output := buf.String()
+
+	if err != nil {
+		t.Fatalf("Execute returned error: %v", err)
+	}
+	if !strings.Contains(output, "credits") {
+		t.Errorf("cost line missing the \"credits\" annotation:\n%s", output)
+	}
+	if strings.Contains(output, "$0.000000") {
+		t.Errorf("platform session rendered misleading $0.000000 cost:\n%s", output)
+	}
+}
+
+// TestUsageJSONPayload_IncludesBillingType pins that the --json payload
+// carries the session's billing model.
+func TestUsageJSONPayload_IncludesBillingType(t *testing.T) {
+	platformAgent := newPlatformAgentForUsageTest(t)
+	platformAgent.TrackMetricsFromResponse(100, 50, 150, 0, 0, 0, 0, 0)
+	payload := buildUsageJSONPayload(platformAgent)
+	if payload.BillingType != agent.BillingPlatform {
+		t.Errorf("BillingType = %q, want %q", payload.BillingType, agent.BillingPlatform)
+	}
+
+	testAgent := newAgentForUsageTest(t)
+	testAgent.TrackMetricsFromResponse(100, 50, 150, 0.01, 0, 0, 0, 0)
+	payload2 := buildUsageJSONPayload(testAgent)
+	if payload2.BillingType != agent.BillingPayPerToken {
+		t.Errorf("BillingType = %q, want %q", payload2.BillingType, agent.BillingPayPerToken)
+	}
+}
+
+// TestExecuteJSONOutput_PlatformBillingType pins that the no-usage JSON
+// path also reports the billing model, so a fresh platform session's
+// payload is distinguishable from a pay-per-token one.
+func TestExecuteJSONOutput_PlatformBillingType(t *testing.T) {
+	t.Setenv("SPROUT_CONFIG_DIR", t.TempDir())
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	chatAgent := newPlatformAgentForUsageTest(t)
+	cmd := &UsageCommand{}
+
+	old := os.Stdout
+	r, w, _ := os.Pipe()
+	os.Stdout = w
+	var buf bytes.Buffer
+	drained := make(chan struct{})
+	go func() {
+		_, _ = buf.ReadFrom(r)
+		close(drained)
+	}()
+	err := cmd.ExecuteWithJSONOutput(nil, chatAgent, nil)
+	_ = w.Close()
+	os.Stdout = old
+	<-drained
+	if err != nil {
+		t.Fatalf("ExecuteWithJSONOutput returned error: %v", err)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &payload); err != nil {
+		t.Fatalf("payload not JSON: %v\n%s", err, buf.String())
+	}
+	if got := payload["billing_type"]; got != agent.BillingPlatform {
+		t.Errorf("billing_type = %v, want %q", got, agent.BillingPlatform)
+	}
+	if _, present := payload["platform_credits"]; present {
+		t.Error("platform_credits should be omitted for a signed-out session")
+	}
+}

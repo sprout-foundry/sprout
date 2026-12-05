@@ -389,6 +389,13 @@ func CreatePlatformProvider(model string) (api.ClientInterface, error) {
 			Key:  token, // runtime-only: this config is never serialized to disk
 		},
 		Backend: "openai", // the platform endpoint always speaks OpenAI-compatible protocol
+		// Match the browser's managed-platform request shape: tool-call ids
+		// must round-trip in the assistant's wire messages or tool-heavy
+		// sessions get mis-parsed (the managed path serves those turns
+		// cleanly with the same conversion).
+		Conversion: providers.MessageConversion{
+			IncludeToolCallID: true,
+		},
 		Models: providers.ModelConfig{
 			// Static fallback upper bound — the platform's own /models
 			// advertises the real context length once it is fetched.

@@ -178,4 +178,3 @@ func buildSecretSource(toolName string, args map[string]interface{}) string {
 	}
 	return toolName
 }
-

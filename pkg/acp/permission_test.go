@@ -41,7 +41,7 @@ type permissionHarness struct {
 	endTurn chan struct{}
 	// decision, the manager's answer for the turn (not persisted —
 	// persistence is the existing caller's job).
-	decision atomic.Int32
+	decision atomic.Int64
 }
 
 // startPermissionHarness builds the server and the agent triple (bus +
@@ -84,7 +84,7 @@ func startPermissionHarness(t *testing.T) *permissionHarness {
 		close(h.turnStarted)
 		// The gate publishes the request and blocks until the client
 		// answers; allow or deny both end the tool wait.
-		h.decision.Store(int32(h.manager.RequestToolApprovalDecision(h.bus, "", "", "shell_command", "medium", "listed as risky", map[string]string{"command": "ls"})))
+		h.decision.Store(int64(h.manager.RequestToolApprovalDecision(h.bus, "", "", "shell_command", "medium", "listed as risky", map[string]string{"command": "ls"})))
 		// A refused permission is the turn's refusal, not an error; the
 		// production runner reads the gate's denied flag for that. A
 		// refused MCP approval (not a shell one) is the only approval the

@@ -320,9 +320,13 @@ func (s *Server) handleSessionLoad(req Request) error {
 
 	// Replay the transcript as session/update notifications before answering,
 	// so the client can render history the same way it renders live turns.
+	// No update may be lost: a client would render a gap as the whole
+	// conversation.
 	for _, update := range replayUpdatesFor(rec.Messages) {
-		if err := s.publisher.PublishUpdate(sess.ID, update); err != nil {
+		if err := s.publisher.PublishUpdateWait(sess.ID, update); err != nil {
 			s.logf("session/load: replay update for %s: %v", sess.ID, err)
+			s.sessions.DropLive(sess.ID)
+			return s.respondError(req.ID, CodeInternalError, "Internal error: replay session history", nil)
 		}
 	}
 	s.publisher.Sync()
@@ -374,14 +378,14 @@ func (s *Server) handleSessionList(req Request) error {
 	}
 
 	if params.SessionID != "" {
-		sess, ok := s.sessions.GetSession(params.SessionID)
+		info, ok := s.sessions.SessionInfo(params.SessionID)
 		if !ok {
 			return s.respondUnknownSession(req.ID, params.SessionID)
 		}
-		return s.respond(req.ID, SessionListResult{Sessions: []SessionInfo{sess.Info()}})
+		return s.respond(req.ID, SessionListResult{Sessions: []SessionInfo{info}})
 	}
 
-	sessions := s.sessions.ListSessions()
+	sessions := s.sessions.ListAllSessions()
 	if params.CWD != "" {
 		filtered := make([]SessionInfo, 0, len(sessions))
 		for _, info := range sessions {

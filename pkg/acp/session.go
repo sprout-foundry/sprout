@@ -233,16 +233,52 @@ func (m *Manager) ListSessions() []SessionInfo {
 	return infos
 }
 
-// CloseSession drops the session and removes its persisted record. Closing is
-// idempotent, so a second close is a no-op rather than an error. A record-
-// removal failure is best-effort: the live session is the primary job, and
-// the failure is logged rather than failing the response.
+// ListAllSessions returns the live sessions and the persisted ones a fresh
+// connection can load, live first; a session that is both is listed once.
+func (m *Manager) ListAllSessions() []SessionInfo {
+	infos := m.ListSessions()
+	seen := make(map[string]bool, len(infos))
+	for _, info := range infos {
+		seen[info.SessionID] = true
+	}
+	stored := m.store.list()
+	sort.Slice(stored, func(i, j int) bool { return stored[i].UpdatedAt.After(stored[j].UpdatedAt) })
+	for _, rec := range stored {
+		if seen[rec.ID] {
+			continue
+		}
+		infos = append(infos, recordInfo(rec))
+	}
+	return infos
+}
+
+// SessionInfo describes the session id, live or persisted.
+func (m *Manager) SessionInfo(id string) (SessionInfo, bool) {
+	if sess, ok := m.GetSession(id); ok {
+		return sess.Info(), true
+	}
+	if m.store == nil {
+		return SessionInfo{}, false
+	}
+	rec, err := m.store.load(id)
+	if err != nil {
+		return SessionInfo{}, false
+	}
+	return recordInfo(*rec), true
+}
+
+func recordInfo(rec sessionRecord) SessionInfo {
+	return SessionInfo{SessionID: rec.ID, CWD: rec.CWD, Title: rec.Title, UpdatedAt: rec.UpdatedAt.UTC().Format(time.RFC3339)}
+}
+
+// CloseSession drops the session and removes its persisted record, live or
+// not. Closing is idempotent, so a second close is a no-op rather than an
+// error. A record-removal failure is best-effort: it is logged rather than
+// failing the response. It reports whether a live session was closed.
 func (m *Manager) CloseSession(id string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.sessions[id]; !ok {
-		return false
-	}
+	_, live := m.sessions[id]
 	delete(m.sessions, id)
 	if m.store != nil {
 		if err := m.store.remove(id); err != nil && m.logf != nil {
@@ -252,7 +288,7 @@ func (m *Manager) CloseSession(id string) bool {
 			m.logf("remove session record %s: %v", id, err)
 		}
 	}
-	return true
+	return live
 }
 
 // Len reports how many sessions are live.

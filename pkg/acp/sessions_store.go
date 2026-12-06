@@ -154,6 +154,32 @@ func (s *sessionStore) remove(id string) error {
 	return nil
 }
 
+// list returns the records on disk, without their messages. A file that does
+// not read as a record is skipped.
+func (s *sessionStore) list() []sessionRecord {
+	if s == nil {
+		return nil
+	}
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return nil
+	}
+	var out []sessionRecord
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".json") || strings.HasPrefix(name, ".") {
+			continue
+		}
+		rec, err := s.load(strings.TrimSuffix(name, ".json"))
+		if err != nil {
+			continue
+		}
+		rec.Messages = nil
+		out = append(out, *rec)
+	}
+	return out
+}
+
 // redactMessages returns a copy of msgs with secrets scrubbed from every
 // user-visible field. Images are dropped: they are binary blobs, not text, and
 // are not needed to resume the conversation.

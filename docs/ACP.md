@@ -45,9 +45,9 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 |--------|------|-------|
 | `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented. |
 | `session/new` | request | `cwd` (absolute) required; `mcpServers` accepted and logged, not connected. Returns `{sessionId}`. |
-| `session/list` | request | Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
+| `session/list` | request | Live and persisted sessions. Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
 | `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. |
-| `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record. |
+| `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record (also for a session not live on the connection). |
 | `session/prompt` | request | Runs one user turn; answered once, with a `stopReason`. |
 | `session/update` | notification (agent → client) | Progress during a turn, and the replay of a loaded session's transcript. |
 | `session/cancel` | notification (client → agent) | Interrupts the session's turn; never answered. |
@@ -105,8 +105,9 @@ sessions. Sessions are **persisted** to a per-sprout state file
 transcript, and `session/close` removes it. `session/load` restores the
 record — the same `sessionId` — re-creates the agent in the session's cwd,
 replays the transcript as `session/update` notifications, and is ready to
-prompt on the same server. A fresh connection sees only live sessions; a
-persisted session is re-attached with `session/load`.
+prompt on the same server. The replay is complete or the load fails: no
+update of the history is dropped. A fresh connection finds the persisted
+sessions with `session/list` and re-attaches one with `session/load`.
 
 Reloading a session against a different cwd fails loudly (`-32602`): the
 record names the project it belongs to, and a client that asks to load it in
@@ -132,7 +133,9 @@ through secret redaction before the file lands on disk, and images are
 dropped entirely. Files are validated on load (version tag, id match,
 non-empty cwd) and rejected on mismatch rather than silently re-used.
 
-`session/list` still reports only the sessions live on the current connection.
+`session/list` reports the sessions live on the connection first, then the
+persisted ones, newest first. `session/close` removes a persisted session's
+record whether or not it is live on the connection.
 
 
 ## Cancellation and shutdown

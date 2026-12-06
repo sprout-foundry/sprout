@@ -92,18 +92,10 @@ func NewPublisher(w *Writer, sessions *Manager, opts ...PublisherOption) *Publis
 // reported through ErrUpdateDropped rather than stalling the caller. Callers
 // that cannot tolerate a gap should watch Dropped.
 func (p *Publisher) PublishUpdate(sessionID string, update map[string]any) error {
-	select {
-	case <-p.done:
-		return ErrPublisherClosed
-	default:
+	params, err := p.checkUpdate(sessionID, update)
+	if err != nil {
+		return err
 	}
-	if _, ok := p.sessions.GetSession(sessionID); !ok {
-		return fmt.Errorf("%w: %s", ErrUnknownSession, sessionID)
-	}
-	if disc, _ := update["sessionUpdate"].(string); disc == "" {
-		return ErrMalformedUpdate
-	}
-	params := SessionUpdateParams{SessionID: sessionID, Update: update}
 	select {
 	case p.updates <- updateEnvelope{params: params}:
 		return nil
@@ -112,6 +104,55 @@ func (p *Publisher) PublishUpdate(sessionID string, update map[string]any) error
 		p.logf("dropping session/update %q for %s: publisher buffer full", update["sessionUpdate"], sessionID)
 		return ErrUpdateDropped
 	}
+}
+
+// PublishUpdateWait queues like PublishUpdate but waits for room instead of
+// dropping, for a burst none of which may be lost (a session's replayed
+// history). Without a running drain it writes the queue itself to make room.
+func (p *Publisher) PublishUpdateWait(sessionID string, update map[string]any) error {
+	params, err := p.checkUpdate(sessionID, update)
+	if err != nil {
+		return err
+	}
+	env := updateEnvelope{params: params}
+	for {
+		select {
+		case p.updates <- env:
+			return nil
+		case <-p.done:
+			return ErrPublisherClosed
+		default:
+		}
+		p.mu.Lock()
+		started := p.started
+		p.mu.Unlock()
+		if !started {
+			p.flush()
+			continue
+		}
+		select {
+		case p.updates <- env:
+			return nil
+		case <-p.done:
+			return ErrPublisherClosed
+		}
+	}
+}
+
+// checkUpdate validates an update and builds its notification params.
+func (p *Publisher) checkUpdate(sessionID string, update map[string]any) (SessionUpdateParams, error) {
+	select {
+	case <-p.done:
+		return SessionUpdateParams{}, ErrPublisherClosed
+	default:
+	}
+	if _, ok := p.sessions.GetSession(sessionID); !ok {
+		return SessionUpdateParams{}, fmt.Errorf("%w: %s", ErrUnknownSession, sessionID)
+	}
+	if disc, _ := update["sessionUpdate"].(string); disc == "" {
+		return SessionUpdateParams{}, ErrMalformedUpdate
+	}
+	return SessionUpdateParams{SessionID: sessionID, Update: update}, nil
 }
 
 // Sync blocks until every update queued before the call has been written. The

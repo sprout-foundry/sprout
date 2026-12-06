@@ -593,3 +593,41 @@ func TestNewTranscriptRecordRedactsTitle(t *testing.T) {
 		t.Errorf("title still carries the secret: %q", rec.Title)
 	}
 }
+
+// A fresh connection lists the sessions saved by earlier ones, so a client can
+// find one to load, and closing a saved session removes its record.
+func TestServeSessionListAndCloseReachSavedSessions(t *testing.T) {
+	dir := t.TempDir()
+	c := startServerWithStore(t, &restoreHarness{}, dir)
+	defer c.stop()
+	c.request(MethodInitialize, `{"protocolVersion":1}`)
+
+	saved := "sess_savedearlier000001"
+	if err := c.srv.Sessions().SaveRecord(saved, dir, "earlier work", time.Now(), time.Now(), transcriptWithContent()); err != nil {
+		t.Fatalf("SaveRecord: %v", err)
+	}
+	live := resultOf(t, c.request(MethodSessionNew, fmt.Sprintf(`{"cwd":%q}`, dir)))["sessionId"].(string)
+
+	sessions := resultOf(t, c.request(MethodSessionList, `{}`))["sessions"].([]any)
+	ids := map[string]string{}
+	for _, s := range sessions {
+		info := s.(map[string]any)
+		title, _ := info["title"].(string)
+		ids[info["sessionId"].(string)] = title
+	}
+	if len(sessions) != 2 || ids[saved] != "earlier work" {
+		t.Fatalf("sessions = %v, want the live one and %s", sessions, saved)
+	}
+	if _, ok := ids[live]; !ok {
+		t.Fatalf("sessions = %v, want %s", sessions, live)
+	}
+	one := resultOf(t, c.request(MethodSessionList, fmt.Sprintf(`{"sessionId":%q}`, saved)))["sessions"].([]any)
+	if len(one) != 1 {
+		t.Fatalf("session/list for %s = %v", saved, one)
+	}
+
+	c.request(MethodSessionClose, fmt.Sprintf(`{"sessionId":%q}`, saved))
+	if _, err := c.srv.Sessions().LoadRecord(saved); err == nil {
+		t.Error("closing a saved session left its record")
+	}
+}

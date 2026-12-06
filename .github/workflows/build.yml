@@ -19,6 +19,7 @@ jobs:
   # A push or pull request that only changes documentation (the docs site,
   # the roadmap, top-level Markdown) skips the build and test jobs. A job
   # skipped by its `if` reports as passing, so the required checks are met.
+  # They skip only on an explicit code=false: if this job fails, they run.
   changes:
     name: Detect code changes
     runs-on: ubuntu-latest
@@ -53,7 +54,7 @@ jobs:
     # under this name too.
     name: Run Tests (ubuntu-latest)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -260,7 +261,7 @@ jobs:
   lint:
     name: Lint and Web UI Tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:

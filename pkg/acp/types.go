@@ -91,8 +91,10 @@ type PromptCapabilities struct {
 	EmbeddedContext bool `json:"embeddedContext"`
 }
 
-// MCPCapabilities lists the MCP transports the agent can dial. No MCP servers
-// are connected in this phase, so the whole object stays omitted.
+// MCPCapabilities lists the MCP transports the agent can dial. Stdio is the
+// baseline transport all ACP agents support and is deliberately not advertised;
+// only HTTP/SSE are optional, so they are the only fields. Sprout is stdio-only,
+// so if it is advertised at all it carries http:false and sse:false.
 type MCPCapabilities struct {
 	HTTP bool `json:"http"`
 	SSE  bool `json:"sse"`
@@ -111,8 +113,9 @@ type SessionNewParams struct {
 	MCPServers []MCPServer `json:"mcpServers,omitempty"`
 }
 
-// MCPServer is an MCP server the client wants the agent to connect to. This
-// phase accepts the field and logs it, but connects to nothing.
+// MCPServer is an MCP server the client wants the agent to connect to. A
+// server is stdio when command is present and HTTP/SSE when url is present;
+// stdio is the only transport sprout connects in this phase.
 type MCPServer struct {
 	Name    string        `json:"name"`
 	Command string        `json:"command,omitempty"`
@@ -134,9 +137,33 @@ type HTTPHeader struct {
 	Value string `json:"value"`
 }
 
-// SessionNewResult is the `session/new` response.
+// SessionNewResult is the `session/new` response. MCPServers echoes each
+// configured server back — redacted, status included — so the client knows
+// what was actually dialled.
 type SessionNewResult struct {
-	SessionID string `json:"sessionId"`
+	SessionID  string                `json:"sessionId"`
+	MCPServers []SessionServerResult `json:"mcpServers,omitempty"`
+}
+
+// SessionServerStatus is what happened to one configured server.
+type SessionServerStatus string
+
+const (
+	SessionServerStatusConnected SessionServerStatus = "connected"
+	SessionServerStatusFailed    SessionServerStatus = "failed"
+	SessionServerStatusIgnored   SessionServerStatus = "ignored"
+)
+
+// SessionServerResult is the redacted echo of one configured server. Env and
+// header values are never echoed; only the command, its (redacted) args and
+// the dial outcome.
+type SessionServerResult struct {
+	Name      string              `json:"name"`
+	Transport string              `json:"transport"`
+	Command   string              `json:"command,omitempty"`
+	Args      []string            `json:"args,omitempty"`
+	Status    SessionServerStatus `json:"status"`
+	Note      string              `json:"note,omitempty"`
 }
 
 // SessionListParams is the payload of `session/list`. cwd and cursor are the

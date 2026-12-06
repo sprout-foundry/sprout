@@ -65,12 +65,18 @@ func mcpToolAdmitted(sets []map[string]struct{}, name string) bool {
 func registerBridgedMCPFromRoster(registry *core.ToolRegistry, agent *Agent,
 	allowSet, personaSet, providerSet, querySet map[string]struct{}) {
 	sets := []map[string]struct{}{allowSet, personaSet, providerSet, querySet}
+	sessionOwned := map[string]bool{}
+	if !agent.personaOwnsToolSet() {
+		for name := range agent.sessionOwnedMCPToolNames() {
+			sessionOwned[name] = true
+		}
+	}
 	for _, t := range agent.getOptimizedToolDefinitions(nil) {
 		name := t.Function.Name
 		if !strings.HasPrefix(name, "mcp_") || name == "mcp_tools" || name == "mcp_refresh" {
 			continue
 		}
-		if !mcpToolAdmitted(sets, name) {
+		if !sessionOwned[name] && !mcpToolAdmitted(sets, name) {
 			continue
 		}
 		if registry.HasTool(name) {

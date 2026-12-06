@@ -44,9 +44,9 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 | Method | Kind | Notes |
 |--------|------|-------|
 | `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented, including the `_meta` permission extension (below). |
-| `session/new` | request | `cwd` (absolute) required; `mcpServers` accepted and logged, not connected. Returns `{sessionId}`. |
+| `session/new` | request | `cwd` (absolute) required; `mcpServers` (stdio) dialled for the session and echoed per server. Returns `{sessionId, mcpServers}`. |
 | `session/list` | request | Live and persisted sessions. Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
-| `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. |
+| `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. Its `mcpServers` are not dialled. |
 | `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record (also for a session not live on the connection). |
 | `session/prompt` | request | Runs one user turn; answered once, with a `stopReason`. |
 | `session/request_permission` | request (agent → client) | Asks the client to approve a tool that requires approval. Answered by the client with one of the option ids (or cancelled). |
@@ -238,6 +238,22 @@ persisted ones, newest first. `session/close` removes a persisted session's
 record whether or not it is live on the connection.
 
 
+### Per-session MCP servers
+
+`session/new` dials the client's `mcpServers` for that session only. A stdio
+entry is registered into a per-session MCP manager (scoped to the session's
+`cwd`), started and handshaken before the session is created; a server that
+fails to start or answer the handshake is echoed with `status:"failed"` (and
+the reason) and never reaches the agent. Non-stdio entries (`url`/`headers`)
+are echoed `status:"ignored"` and never dialled — stdio only this phase.
+Env values never appear in the echo or in any log line.
+
+The session's servers carry no config file behind them: the agent marks them
+session-owned, so the startup config walk and the runtime reconcile never
+re-add or remove them and the tools are offered to the agent normally. They
+are stopped when the session ends (`session/close`, shutdown) — the agent
+stops them on Shutdown as well, so either path is safe.
+
 ## Cancellation and shutdown
 
 - `session/cancel` interrupts the session's in-flight turn; the turn answers
@@ -285,8 +301,12 @@ or provider configuration is involved.
 
 ## What it does not do (yet)
 
-- **No MCP servers**: `session/new` and `session/load` accept `mcpServers` and
-  log them, but nothing is dialled or advertised (`mcpCapabilities` is omitted).
+- **No MCP servers beyond stdio, and none on load**: `session/new` dials stdio
+  servers per session and advertises `mcpCapabilities` (`http:false`,
+  `sse:false`; stdio is the protocol baseline and is not itself advertised).
+  HTTP/SSE `mcpServers` are echoed `ignored`, and `session/load` logs its
+  `mcpServers` without dialling them. No `resources`/`prompts` forwarding
+  either.
 - **No elicitation flow**: only permission grants are asked of the client;
   nothing else (approvals other than the risk gate, AskUser questions, free-
   form input) is requested.

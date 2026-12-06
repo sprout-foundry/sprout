@@ -157,13 +157,21 @@ func TestFormatCtx(t *testing.T) {
 }
 
 func TestShortPath_ReplacesHomeWithTilde(t *testing.T) {
-	// shortPath uses os.UserHomeDir. We can't reliably mock that here,
-	// but for inputs that don't start with home, identity is expected.
-	if got := shortPath(""); got != "" {
-		t.Errorf("empty input should return empty")
+	cases := []struct{ path, home, want string }{
+		{"", "/home/ada", ""},
+		{"/etc/hosts", "/home/ada", "/etc/hosts"},
+		{"/home/ada", "/home/ada", "~"},
+		{"/home/ada/src", "/home/ada", "~/src"},
+		{"/home/adam/src", "/home/ada", "/home/adam/src"},
+		{"/etc/hosts", "/", "/etc/hosts"},
+		{"/etc/hosts", "", "/etc/hosts"},
+		{`C:\Users\ada\src`, `C:\Users\ada`, `~\src`},
+		{`C:\Users\adam\src`, `C:\Users\ada`, `C:\Users\adam\src`},
 	}
-	if got := shortPath("/etc/hosts"); got != "/etc/hosts" {
-		t.Errorf("non-home path should pass through, got %q", got)
+	for _, c := range cases {
+		if got := shortPathIn(c.path, c.home); got != c.want {
+			t.Errorf("shortPathIn(%q, %q) = %q, want %q", c.path, c.home, got, c.want)
+		}
 	}
 }
 

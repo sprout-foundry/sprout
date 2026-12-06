@@ -105,6 +105,13 @@ func (pe *progressEmitter) handleEvent(evt events.UIEvent) {
 	case events.EventTypeError:
 		pe.startedEmitted = false
 		line = formatError(data)
+	case events.EventTypeCompactStarted:
+		line = formatCompactStarted(data)
+	case events.EventTypeCompactCompleted:
+		line = formatCompactCompleted(data)
+	case events.EventTypeAgentTurnStalled:
+		reason, _ := data["reason"].(string)
+		line = strings.TrimSpace("progress: turn stalled " + reason)
 	case events.EventTypeSteerLanded:
 		if id, _ := data["id"].(string); id != "" {
 			line = "progress: steer landed " + id
@@ -137,6 +144,36 @@ func (pe *progressEmitter) handleEvent(evt events.UIEvent) {
 	}
 }
 
+// formatCompactStarted is the progress line for a compaction: a run that is
+// summarizing its conversation, rather than working, says so.
+func formatCompactStarted(data map[string]interface{}) string {
+	source, _ := data["source"].(string)
+	return strings.TrimSpace(fmt.Sprintf("progress: compaction started %s %d messages", source, intField(data, "message_count")))
+}
+
+// formatCompactCompleted is the progress line for a compaction that failed;
+// one that worked needs no second line.
+func formatCompactCompleted(data map[string]interface{}) string {
+	if ok, _ := data["success"].(bool); ok {
+		return ""
+	}
+	msg, _ := data["error"].(string)
+	return strings.TrimSpace("progress: compaction failed " + msg)
+}
+
+// intField reads a JSON-ish number from an event payload.
+func intField(data map[string]interface{}, key string) int64 {
+	switch v := data[key].(type) {
+	case int:
+		return int64(v)
+	case int64:
+		return v
+	case float64:
+		return int64(v)
+	}
+	return 0
+}
+
 // formatToolStart builds the progress line for a tool_start event.
 func formatToolStart(data map[string]interface{}) string {
 	name, _ := data["tool_name"].(string)
@@ -160,16 +197,7 @@ func formatToolEnd(data map[string]interface{}) string {
 	if name == "" {
 		return ""
 	}
-	var ms int64
-	switch v := data["duration_ms"].(type) {
-	case int64:
-		ms = v
-	case int:
-		ms = int64(v)
-	case float64:
-		ms = int64(v)
-	}
-	return fmt.Sprintf("progress: tool done: %s %dms", name, ms)
+	return fmt.Sprintf("progress: tool done: %s %dms", name, intField(data, "duration_ms"))
 }
 
 // extractPreview parses the arguments JSON and extracts a relevant preview

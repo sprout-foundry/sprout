@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -629,4 +630,26 @@ func TestProgressEmitter_SteerInbox(t *testing.T) {
 		"progress: steer landed 0001",
 		"progress: steer dropped 0002 never reached the conversation",
 	}, readLines(&buf))
+}
+
+// A run that compacts its conversation or stalls says so on the progress
+// feed; a compaction that worked adds no second line.
+func TestProgressEmitter_CompactionAndStalls(t *testing.T) {
+	bus := events.NewEventBus()
+	var buf safeBuffer
+	pe := startProgressEmitterDirect(context.Background(), bus, &buf)
+	defer pe.stop()
+
+	bus.Publish(events.EventTypeCompactStarted, events.CompactStartedEvent("auto_llm_summary", 120, 2))
+	bus.Publish(events.EventTypeCompactCompleted, events.CompactCompletedEvent("auto_llm_summary", 120, 30, 900, nil))
+	bus.Publish(events.EventTypeCompactCompleted, events.CompactCompletedEvent("auto_llm_summary", 120, 120, 0, errors.New("summary was empty")))
+	bus.Publish(events.EventTypeAgentTurnStalled, events.AgentTurnStalledEvent("shell_command", "ls", "", 3, "the same call three times"))
+
+	want := []string{
+		"progress: compaction started auto_llm_summary 120 messages",
+		"progress: compaction failed summary was empty",
+		"progress: turn stalled the same call three times",
+	}
+	require.Eventually(t, func() bool { return len(readLines(&buf)) >= len(want) }, 2*time.Second, 20*time.Millisecond)
+	require.Equal(t, want, readLines(&buf))
 }

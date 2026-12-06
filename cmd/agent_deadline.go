@@ -26,7 +26,7 @@ const maxHandoffNoteBytes = 16 << 10
 // deadlineWarning is the message the agent receives near its deadline. The
 // host that set the deadline continues the task in a new run, so the agent
 // hands off instead of rushing to finish.
-const deadlineWarning = "Time check: about three minutes remain before this run is stopped. The task continues in a new run after this one, so do not rush to finish it. Now: bring whatever you are changing to a working state (no half-written files; the project should still build), then write a handoff note to " + handoffNotePath + " for the next run, with what is done, what is left (as steps), and anything it must know. If the whole task is already done, do not write the note. Then give your final answer."
+const deadlineWarning = "Time check: about three minutes remain before this run is stopped. If the task is done (the change it asks for is made and that change's own tests pass), give your final answer now and do not write a note: a check that was already failing before your change does not leave the task unfinished. Otherwise the task continues in a new run after this one, so do not rush to finish it. Bring whatever you are changing to a working state (no half-written files; the project should still build), then write a handoff note to " + handoffNotePath + " for the next run, with what is done, what is left (as steps), and anything it must know. Then give your final answer."
 
 // deadlineWarned records that this process's run was told to wrap up.
 var deadlineWarned atomic.Bool

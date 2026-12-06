@@ -65,6 +65,14 @@ func TestServeInitialize(t *testing.T) {
 		t.Error("sessionCapabilities.delete advertised but session/delete is not implemented")
 	}
 
+	meta, ok := caps["_meta"].(map[string]any)
+	if !ok {
+		t.Fatalf("agentCapabilities._meta missing: %v", caps)
+	}
+	if meta["com.sprout/permission"] != true {
+		t.Errorf("_meta[%q] = %v, want true", "com.sprout/permission", meta["com.sprout/permission"])
+	}
+
 	if !strings.Contains(errOut, "zed") {
 		t.Errorf("client info was not logged to stderr: %q", errOut)
 	}

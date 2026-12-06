@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	"github.com/sprout-foundry/sprout/pkg/events"
@@ -31,9 +32,10 @@ type sessionReleaser interface {
 }
 
 // updateSink is the part of the server the turn layer needs: a place to send
-// session/update notifications and the subscriber that feeds it.
+// session/update notifications and the subscribers that feed it.
 type updateSink interface {
 	startSubscriber(sessionID string, bus *events.EventBus) *subscriberHandle
+	startPermissionSubscriber(sessionID string, bus *events.EventBus, agent acpPermissionAgent) *permissionSubscriber
 	publishUpdate(sessionID string, update map[string]any) error
 }
 
@@ -86,10 +88,12 @@ func (r *AgentTurnRunner) Run(ctx context.Context, session *Session, query strin
 	}
 
 	// One bus per session; each turn creates and tears down only its
-	// subscriber, so events from a previous turn never leak into the next.
+	// subscribers, so events from a previous turn never leak into the next.
 	slot.Agent.SetEventBus(slot.Bus)
 	sub := r.updates.startSubscriber(session.ID, slot.Bus)
 	defer sub.stop()
+	perm := r.updates.startPermissionSubscriber(session.ID, slot.Bus, slot.Agent)
+	defer perm.stop()
 
 	_, err = slot.Agent.ProcessQueryWithContinuityAs(agent.QuerySourceUnknown, query)
 	if err != nil {
@@ -97,6 +101,13 @@ func (r *AgentTurnRunner) Run(ctx context.Context, session *Session, query strin
 			return StopReasonCancelled, nil
 		}
 		return "", fmt.Errorf("running query for session %s: %w", session.ID, err)
+	}
+	// A refused permission is a normal turn outcome, not a failure: the
+	// client declined to let a tool run, and the turn stops with the
+	// refusal stop reason. A security error that the model somehow surfaced
+	// (e.g. from an unrelated path) is not treated as a refusal here.
+	if perm != nil && perm.denied() {
+		return StopReasonRefusal, nil
 	}
 	return StopReasonEndTurn, nil
 }
@@ -155,6 +166,19 @@ func (r *AgentTurnRunner) agentFor(session *Session) (*sessionAgent, error) {
 	if err != nil {
 		return nil, fmt.Errorf("creating agent for session %s: %w", session.ID, err)
 	}
+	// The permission gate is the session's approval surface: the agent's
+	// security manager publishes tool approval requests on the bus, and the
+	// subscriber installed per turn answers them. HasActiveWebUIClients()
+	// is what makes the broker publish at all. The manager's own timeout is
+	// deliberately LONGER than the request's answer window: the gate is the
+	// authority on the turn, so the gate's deny must reach the manager first
+	// and the manager must never resume the turn on its own while a client
+	// is still being asked.
+	ag.SetHasActiveWebUIClients(func() bool { return true })
+	if mgr := ag.GetSecurityApprovalMgr(); mgr != nil {
+		mgr.SetTimeout(permissionApprovalTimeout + time.Minute)
+	}
+
 	// Enable streaming with a no-op callback. Without streaming the provider
 	// answers non-streaming, so no stream_chunk events exist and the client
 	// never receives assistant text. The callback MUST be set: with none,

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"github.com/sprout-foundry/sprout/pkg/buildinfo"
 )
@@ -50,6 +51,13 @@ type Server struct {
 	turns   map[string]*turn
 	ctx     context.Context
 
+	// permissionGates holds each session's permission gate. outboundID
+	// numbers the requests the agent sends, so their responses can be
+	// correlated with the waiter registered for each.
+	permMu          sync.Mutex
+	permissionGates map[string]*permissionGate
+	outboundID      atomic.Int64
+
 	initialized bool
 }
 
@@ -80,15 +88,16 @@ func NewServer(cfg ServerConfig) *Server {
 	}
 
 	s := &Server{
-		reader:    NewReader(cfg.In),
-		out:       writer,
-		logf:      logf,
-		sessions:  sessions,
-		publisher: NewPublisher(writer, sessions, opts...),
-		pending:   NewPending(),
-		info:      cfg.AgentInfo,
-		runner:    cfg.Runner,
-		turns:     make(map[string]*turn),
+		reader:          NewReader(cfg.In),
+		out:             writer,
+		logf:            logf,
+		sessions:        sessions,
+		publisher:       NewPublisher(writer, sessions, opts...),
+		pending:         NewPending(),
+		info:            cfg.AgentInfo,
+		runner:          cfg.Runner,
+		turns:           make(map[string]*turn),
+		permissionGates: make(map[string]*permissionGate),
 	}
 	if s.runner == nil {
 		s.runner = NewAgentTurnRunner(cfg.GlobalDir, cfg.Model, s, logf)
@@ -337,7 +346,37 @@ func (s *Server) handleSessionClose(req Request) error {
 	if releaser, ok := s.runner.(sessionReleaser); ok {
 		releaser.Release(params.SessionID)
 	}
+	s.forgetPermissionGate(params.SessionID)
 	return s.respond(req.ID, struct{}{})
+}
+
+// sessionPermissionGate returns the session's permission gate, creating it on
+// first use. One gate per session: it is the turn's own state, and the session
+// is the lifetime boundary (session/close drops it).
+func (s *Server) sessionPermissionGate(sessionID string) *permissionGate {
+	s.permMu.Lock()
+	defer s.permMu.Unlock()
+	gate, ok := s.permissionGates[sessionID]
+	if !ok {
+		gate = &permissionGate{calls: make(map[string]toolCallIdentity)}
+		s.permissionGates[sessionID] = gate
+	}
+	return gate
+}
+
+// forgetPermissionGate drops a closed session's gate and releases any
+// request it is waiting on, so the turn unblocks instead of hanging on the
+// 10-minute request window. The turn's own pointer on the gate keeps it
+// alive and its answer is denied, so the turn never reports a false success.
+func (s *Server) forgetPermissionGate(sessionID string) {
+	s.permMu.Lock()
+	gate, ok := s.permissionGates[sessionID]
+	delete(s.permissionGates, sessionID)
+	s.permMu.Unlock()
+	if !ok {
+		return
+	}
+	gate.release()
 }
 
 func (s *Server) respond(id json.RawMessage, result any) error {
@@ -384,6 +423,9 @@ func agentCapabilities() AgentCapabilities {
 		},
 		// MCPCapabilities stays nil: no MCP servers are dialled yet.
 		SessionCapabilities: &SessionCapabilities{List: &struct{}{}, Close: &struct{}{}},
+		// The permission flow is an agent extension, which ACP v1 has no
+		// field for: the client reads it out of this map.
+		Meta: map[string]any{PermissionCapabilityMetaKey: true},
 	}
 }
 

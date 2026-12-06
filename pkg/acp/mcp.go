@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/mcp"
+	"github.com/sprout-foundry/sprout/pkg/redact"
 )
 
 // sessionMCPServerTimeout bounds the per-server dial so a hung server cannot
@@ -113,9 +114,9 @@ func dialSessionMCPServers(ctx context.Context, cwd string, servers []MCPServer,
 			results = append(results, res)
 			continue
 		}
-		// Args are echoed only for a server that ran: a failed spawn reports
-		// its argv, which can carry a token in the args.
-		res.Args = cfg.Args
+		// Args are echoed only for a server that ran, and redacted: an
+		// argument can carry a token.
+		res.Args = redactedArgs(cfg.Args)
 		res.Status = SessionServerStatusConnected
 		if logf != nil {
 			logf("session/new: MCP server %s connected (%s)", name, server.Command)
@@ -190,4 +191,16 @@ func sessionMCPServersMap(results []SessionServerResult) map[string]bool {
 		}
 	}
 	return set
+}
+
+// redactedArgs is args with secrets scrubbed from each.
+func redactedArgs(args []string) []string {
+	if len(args) == 0 {
+		return nil
+	}
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = redact.String(a)
+	}
+	return out
 }

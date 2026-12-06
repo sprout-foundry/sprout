@@ -211,3 +211,17 @@ func TestCreateSessionWithMCPCarriesManagerAndServers(t *testing.T) {
 		t.Errorf("plain session carries MCP state: %+v", plain)
 	}
 }
+
+func TestRedactedArgsScrubsSecrets(t *testing.T) {
+	key := "sk-" + "Zm9vYmFyMTIzNDU2Nzg5" + "T3BlbkFJ" + "QWxwaGFiZXRhMTIzNDU2"
+	got := redactedArgs([]string{"--port", "8080", "--token=" + key})
+	if got[0] != "--port" || got[1] != "8080" {
+		t.Errorf("plain args changed: %q", got)
+	}
+	if strings.Contains(got[2], key) {
+		t.Errorf("secret echoed: %q", got[2])
+	}
+	if redactedArgs(nil) != nil {
+		t.Error("no args should echo none")
+	}
+}

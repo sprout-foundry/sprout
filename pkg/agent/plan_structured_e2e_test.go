@@ -271,7 +271,7 @@ func TestWritePlanStructured_StructuredPromptCarriesTheSchemaSection(t *testing.
 	}
 
 	// The todo suffix still behaves per flag.
-	if !strings.Contains(structuredTrue, "use the TodoWrite tool") {
+	if !strings.Contains(structuredTrue, "use the todo_write tool") {
 		t.Error("structured prompt with todos=true must enable the todo integration")
 	}
 	if !strings.Contains(structuredFalse, "Disabled (user is managing tasks separately)") {

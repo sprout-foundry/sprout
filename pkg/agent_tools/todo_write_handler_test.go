@@ -3,6 +3,8 @@ package tools
 import (
 	"context"
 	"testing"
+
+	"github.com/sprout-foundry/sprout/pkg/events"
 )
 
 // TestTodoWriteHandler_NonObjectElementsNoPanic ensures Execute does not panic
@@ -128,5 +130,128 @@ func TestTodoWriteHandler_Scope(t *testing.T) {
 	}
 	if todos[1].Scope != "" {
 		t.Errorf("todo[1].Scope = %q, want empty (no scope provided)", todos[1].Scope)
+	}
+}
+
+// TestTodoWriteHandler_PublishesTodoUpdateEvent pins the production contract:
+// executing todo_write surfaces a todo_update event through the agent's
+// PublishEvent hook, so the WebUI panel and the ACP plan update both see the
+// list. A standalone env (no PublishEvent) must not fail the write.
+func TestTodoWriteHandler_PublishesTodoUpdateEvent(t *testing.T) {
+	h := &todoWriteHandler{}
+	mgr := NewTodoManager()
+
+	var published []map[string]interface{}
+	env := ToolEnv{
+		TodoManager: mgr,
+		ToolFuncs: &ToolFuncSet{
+			PublishEvent: func(eventType string, data map[string]any) {
+				if eventType != events.EventTypeTodoUpdate {
+					return
+				}
+				raw, _ := data["todos"].([]map[string]interface{})
+				published = append(published, raw...)
+			},
+		},
+	}
+
+	args := map[string]any{
+		"todos": []interface{}{
+			map[string]interface{}{"content": "write tests", "status": "in_progress", "priority": "high", "scope": "s1", "activeForm": "Writing tests"},
+			map[string]interface{}{"content": "verify", "status": "pending"},
+		},
+	}
+
+	if _, err := h.Execute(context.Background(), env, args); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if len(published) != 2 {
+		t.Fatalf("expected 2 published todo entries, got %d", len(published))
+	}
+	first := published[0]
+	if first["content"] != "write tests" || first["status"] != "in_progress" || first["priority"] != "high" {
+		t.Errorf("published entry 0 = %v, want write tests / in_progress / high", first)
+	}
+	if first["activeForm"] != "Writing tests" || first["scope"] != "s1" {
+		t.Errorf("published entry 0 = %v, want activeForm/scope carried", first)
+	}
+	if published[1]["content"] != "verify" || published[1]["status"] != "pending" {
+		t.Errorf("published entry 1 = %v, want verify / pending", published[1])
+	}
+}
+
+// TestTodoWriteHandler_NilPublishEventNoPanic pins that a standalone env
+// (no PublishEvent hook) does not fail the write.
+func TestTodoWriteHandler_NilPublishEventNoPanic(t *testing.T) {
+	h := &todoWriteHandler{}
+	mgr := NewTodoManager()
+	env := ToolEnv{TodoManager: mgr}
+
+	args := map[string]any{
+		"todos": []interface{}{
+			map[string]interface{}{"content": "task", "status": "pending"},
+		},
+	}
+	if _, err := h.Execute(context.Background(), env, args); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+}
+
+// TestTodoWriteHandler_ObservesScopeMilestones pins the hook: executing
+// todo_write with a scope-carrying todo drives the agent's milestone
+// tracker through ObserveScopeMilestones with the pre-write snapshot and the
+// new list, so progress_milestone events fire in the seed path too (the
+// legacy handleTodoWrite is the only other caller).
+func TestTodoWriteHandler_ObservesScopeMilestones(t *testing.T) {
+	h := &todoWriteHandler{}
+	mgr := NewTodoManager()
+	mgr.Write([]TodoItem{{ID: "todo_1", Content: "old", Status: "pending", Scope: "s1"}})
+
+	var gotPrev, gotNext []TodoItem
+	env := ToolEnv{
+		TodoManager: mgr,
+		ToolFuncs: &ToolFuncSet{
+			ObserveScopeMilestones: func(prev, next []TodoItem) {
+				gotPrev, gotNext = prev, next
+			},
+		},
+	}
+
+	args := map[string]any{
+		"todos": []interface{}{
+			map[string]interface{}{"content": "Implement login", "status": "in_progress", "scope": "s1"},
+		},
+	}
+
+	if _, err := h.Execute(context.Background(), env, args); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if len(gotPrev) != 1 || gotPrev[0].Scope != "s1" || gotPrev[0].Content != "old" {
+		t.Errorf("prev = %v, want the pre-write snapshot (1 todo, scope s1)", gotPrev)
+	}
+	if len(gotNext) != 1 || gotNext[0].Scope != "s1" || gotNext[0].Status != "in_progress" {
+		t.Errorf("next = %v, want the written snapshot (1 todo, scope s1, in_progress)", gotNext)
+	}
+}
+
+// TestTodoWriteHandler_NoMilestoneHookNoPanic pins that an env without the
+// milestone hook (standalone) still writes.
+func TestTodoWriteHandler_NoMilestoneHookNoPanic(t *testing.T) {
+	h := &todoWriteHandler{}
+	mgr := NewTodoManager()
+	env := ToolEnv{TodoManager: mgr}
+
+	args := map[string]any{
+		"todos": []interface{}{
+			map[string]interface{}{"content": "task", "status": "pending", "scope": "s1"},
+		},
+	}
+	if _, err := h.Execute(context.Background(), env, args); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got := mgr.Read(); len(got) != 1 {
+		t.Errorf("manager has %d todos, want 1", len(got))
 	}
 }

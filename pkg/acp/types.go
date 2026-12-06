@@ -17,11 +17,15 @@ const (
 	NotificationSessionCancel = "session/cancel"
 )
 
-// Stop reasons a `session/prompt` result may carry. Only these two are
-// produced: a turn either finishes or is cancelled.
+// Stop reasons a `session/prompt` result may carry. Sprout maps its turn
+// termination reasons onto the ACP stop reasons: a turn either finishes
+// (end_turn, or max_tokens / max_turn_requests when it stopped on a limit),
+// is cancelled, or fails and is answered with an error instead.
 const (
-	StopReasonEndTurn   = "end_turn"
-	StopReasonCancelled = "cancelled"
+	StopReasonEndTurn         = "end_turn"
+	StopReasonMaxTokens       = "max_tokens"
+	StopReasonMaxTurnRequests = "max_turn_requests"
+	StopReasonCancelled       = "cancelled"
 )
 
 // JSON-RPC and ACP error codes.

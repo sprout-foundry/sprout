@@ -352,6 +352,13 @@ type ToolFuncSet struct {
 	// conversation. Nil in standalone runs: the tool falls back to the raw
 	// event bus, or publishes nothing.
 	PublishEvent func(eventType string, data map[string]any)
+	// ObserveScopeMilestones records the progress_milestone transitions a
+	// todo_write just made: prev is the snapshot before the write, next the
+	// snapshot just written. The agent owns the tracker and publishes
+	// progress_milestone events for plan scope items that started or
+	// finished. Nil in standalone runs (no tracker) — the write itself is
+	// unaffected.
+	ObserveScopeMilestones func(prev, next []TodoItem)
 }
 
 // ResolveToolFuncs returns the tool func set to dispatch through. It prefers

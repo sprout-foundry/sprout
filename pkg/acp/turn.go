@@ -16,8 +16,9 @@ import (
 // model provider.
 type TurnRunner interface {
 	// Run executes ONE user query for the session. stopReason is
-	// StopReasonEndTurn or StopReasonCancelled; err is non-nil when the turn
-	// failed (never on interrupt).
+	// StopReasonEndTurn, StopReasonMaxTokens, StopReasonMaxTurnRequests or
+	// StopReasonCancelled; err is non-nil when the turn failed (never on
+	// interrupt).
 	Run(ctx context.Context, session *Session, query string) (stopReason string, err error)
 	// Interrupt cancels any turn in flight for the session. Safe to call
 	// anytime, including when no turn is running.
@@ -98,7 +99,24 @@ func (r *AgentTurnRunner) Run(ctx context.Context, session *Session, query strin
 		}
 		return "", fmt.Errorf("running query for session %s: %w", session.ID, err)
 	}
-	return StopReasonEndTurn, nil
+	// A turn can end with a limit: the fleet token budget (fleet_budget_exceeded)
+	// or the max-iteration cap (max_iterations). Both report success with a
+	// truncated result, so the termination reason is the only place the limit
+	// is visible. Surface it as the ACP stop reason rather than end_turn.
+	return stopReasonForTermination(slot.Agent.GetLastRunTerminationReason()), nil
+}
+
+// stopReasonForTermination maps the agent's termination reason onto an ACP
+// stop reason. A plain finish is end_turn; a limit stop is the matching
+// limit stop reason.
+func stopReasonForTermination(reason string) string {
+	switch reason {
+	case agent.RunTerminationFleetBudgetExceeded:
+		return StopReasonMaxTokens
+	case agent.RunTerminationMaxIterations:
+		return StopReasonMaxTurnRequests
+	}
+	return StopReasonEndTurn
 }
 
 // Interrupt cancels the session's in-flight turn, if any.

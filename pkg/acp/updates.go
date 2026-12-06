@@ -6,12 +6,19 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/events"
 )
 
-// ACP sessionUpdate discriminators produced by this agent.
+// ACP sessionUpdate discriminators produced by this agent. `diff`, `plan`
+// and `status` are extensions of the ACP v1 stable set (no top-level variant
+// carries them in v1 stable); clients that do not know them must ignore the
+// notification. They are emitted because the roadmap (SP-176) asks for diffs
+// and plan/status lifecycle updates; see docs/ACP.md.
 const (
 	updateAgentMessageChunk = "agent_message_chunk"
 	updateAgentThoughtChunk = "agent_thought_chunk"
 	updateToolCall          = "tool_call"
 	updateToolCallUpdate    = "tool_call_update"
+	updateDiff              = "diff"
+	updatePlan              = "plan"
+	updateStatus            = "status"
 )
 
 // acpToolKinds maps sprout tool names onto the ACP ToolKind enum. The enum is
@@ -114,6 +121,110 @@ func MapEvent(sessionID string, ev events.UIEvent) (map[string]any, bool) {
 			"status":        "in_progress",
 			"rawInput":      rawInputField(arguments),
 		}, true
+
+	case events.EventTypeFileChanged:
+		// file_changed carries only the path, action and byte length — the
+		// content is deliberately stripped from the event, so the update
+		// reports the change as a path-level diff, not a patch.
+		filePath, _ := data["file_path"].(string)
+		if filePath == "" {
+			return nil, false
+		}
+		action, _ := data["action"].(string)
+		update := map[string]any{
+			"sessionUpdate": updateDiff,
+			"path":          filePath,
+		}
+		if action != "" {
+			update["action"] = action
+		}
+		if size, ok := data["size"].(int); ok {
+			update["size"] = size
+		}
+		if ts, _ := data["ts"].(string); ts != "" {
+			update["ts"] = ts
+		}
+		return update, true
+
+	case events.EventTypeTodoUpdate:
+		// todo_update is the plan: each item maps to one plan entry. The
+		// ACP plan update replaces the whole list each time (same semantics
+		// as the event), so no per-item id is carried.
+		raw, _ := data["todos"].([]map[string]interface{})
+		entries := make([]map[string]any, 0, len(raw))
+		for _, todo := range raw {
+			content, _ := todo["content"].(string)
+			if content == "" {
+				continue
+			}
+			entry := map[string]any{"content": content}
+			status, _ := todo["status"].(string)
+			if status == "" {
+				status = "pending"
+			}
+			entry["status"] = status
+			priority, _ := todo["priority"].(string)
+			if priority == "" {
+				priority = "medium"
+			}
+			entry["priority"] = priority
+			entries = append(entries, entry)
+		}
+		return map[string]any{
+			"sessionUpdate": updatePlan,
+			"entries":       entries,
+		}, true
+
+	case events.EventTypeQueryStarted:
+		// Lifecycle: the turn is running. display is the user-facing line;
+		// query is the raw one. Prefer display when present.
+		display, _ := data["display"].(string)
+		if display == "" {
+			display, _ = data["query"].(string)
+		}
+		update := map[string]any{
+			"sessionUpdate": updateStatus,
+			"state":         "running",
+		}
+		if display != "" {
+			update["display"] = display
+		}
+		if provider, _ := data["provider"].(string); provider != "" {
+			update["provider"] = provider
+		}
+		if model, _ := data["model"].(string); model != "" {
+			update["model"] = model
+		}
+		return update, true
+
+	case events.EventTypeQueryCompleted:
+		// Lifecycle: the turn is over. The event carries the termination
+		// reason under "status" (set by finalizeConversationPostHooks when
+		// the turn terminated for a non-success reason).
+		update := map[string]any{
+			"sessionUpdate": updateStatus,
+			"state":         "completed",
+		}
+		if reason, _ := data["status"].(string); reason != "" {
+			update["status"] = reason
+		}
+		if tokens, ok := data["tokens_used"].(int); ok {
+			update["tokensUsed"] = tokens
+		}
+		if cost, ok := data["cost"].(float64); ok && cost > 0 {
+			update["cost"] = cost
+		}
+		var durationMs int
+		switch v := data["duration_ms"].(type) {
+		case int64:
+			durationMs = int(v)
+		case int:
+			durationMs = v
+		}
+		if durationMs > 0 {
+			update["durationMs"] = durationMs
+		}
+		return update, true
 
 	case events.EventTypeToolEnd:
 		toolCallID, _ := data["tool_call_id"].(string)

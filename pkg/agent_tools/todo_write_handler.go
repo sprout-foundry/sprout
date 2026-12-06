@@ -114,7 +114,20 @@ func (h *todoWriteHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	if mgr == nil {
 		mgr = ManagerForChat("")
 	}
+	prev := mgr.Read()
 	result := mgr.Write(todos)
+
+	// Surface the change over the event bus (WebUI panel, ACP plan
+	// update, terminal todo list). Best-effort — the write is the
+	// product; the event is a UI nicety.
+	publishTodoUpdate(env, todos)
+
+	// Plan scope milestones: emit progress_milestone for plan scope items
+	// that just started or finished (the same hook the legacy handler
+	// fires). Nil in standalone runs.
+	if funcs := env.ResolveToolFuncs(); funcs != nil && funcs.ObserveScopeMilestones != nil {
+		funcs.ObserveScopeMilestones(prev, todos)
+	}
 
 	if env.IsInteractiveCLI && env.OutputWriter != nil {
 		RenderTodosForCLI(env.OutputWriter, todos)
@@ -123,7 +136,7 @@ func (h *todoWriteHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	return ToolResult{Output: result}, nil
 }
 
-func (h *todoWriteHandler) Aliases() []string      { return nil }
+func (h *todoWriteHandler) Aliases() []string      { return []string{"TodoWrite"} }
 func (h *todoWriteHandler) Timeout() time.Duration { return 0 }
 func (h *todoWriteHandler) MaxResultSize() int     { return 0 }
 func (h *todoWriteHandler) SafeForParallel() bool  { return false }

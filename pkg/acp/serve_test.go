@@ -37,8 +37,8 @@ func TestServeInitialize(t *testing.T) {
 	if !ok {
 		t.Fatalf("agentCapabilities missing: %v", result)
 	}
-	if caps["loadSession"] != false {
-		t.Errorf("loadSession = %v, want false", caps["loadSession"])
+	if caps["loadSession"] != true {
+		t.Errorf("loadSession = %v, want true", caps["loadSession"])
 	}
 	if _, present := caps["mcpCapabilities"]; present {
 		t.Errorf("mcpCapabilities advertised although no MCP transport is implemented: %v", caps["mcpCapabilities"])

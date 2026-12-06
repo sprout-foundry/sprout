@@ -13,6 +13,7 @@ const (
 	MethodSessionClose        = "session/close"
 	MethodSessionPrompt       = "session/prompt"
 	MethodSessionCancel       = "session/cancel"
+	MethodSessionLoad         = "session/load"
 	NotificationSessionUpdate = "session/update"
 	NotificationSessionCancel = "session/cancel"
 )
@@ -151,6 +152,20 @@ type SessionInfo struct {
 
 // SessionCloseParams is the payload of `session/close`.
 type SessionCloseParams struct {
+	SessionID string `json:"sessionId"`
+}
+
+// SessionLoadParams is the payload of `session/load`. The cwd must match the
+// cwd the session was created in: a client that loads a session against a
+// different project must fail loudly, not attach to a different workspace.
+type SessionLoadParams struct {
+	SessionID  string      `json:"sessionId"`
+	CWD        string      `json:"cwd"`
+	MCPServers []MCPServer `json:"mcpServers,omitempty"`
+}
+
+// SessionLoadResult is the `session/load` response.
+type SessionLoadResult struct {
 	SessionID string `json:"sessionId"`
 }
 

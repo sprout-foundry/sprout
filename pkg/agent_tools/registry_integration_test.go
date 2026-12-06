@@ -173,6 +173,8 @@ func TestRegistry_NoOrphanHandlers(t *testing.T) {
 	}
 
 	// Known name-difference mappings: new → legacy.
+	// todo_read / todo_write now also carry the legacy names as seed
+	// aliases, so the mapping is only needed for this cross-reference.
 	nameAlias := map[string]string{
 		"todo_read":  "TodoRead",
 		"todo_write": "TodoWrite",

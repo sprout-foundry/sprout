@@ -299,39 +299,34 @@ func TestPostProcessResult_SecretBlocking(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestPostProcessResult_TodoWriteEvent(t *testing.T) {
+	// The handler publishes todo_update directly now (the single choke point);
+	// postProcessResult must not publish a second copy for the same turn. The
+	// legacy "TodoWrite" name and the snake_case "todo_write" name are both
+	// covered: neither may emit an event from the post-processor.
 	ctx := context.Background()
 	agent := minimalAgent(t)
 
-	// Initialize a TodoManager on the agent.
 	todoMgr := tools.NewTodoManager()
 	agent.todoMgr = todoMgr
 
-	// Set up the event bus subscription to capture events.
-	sub := agent.eventBus.Subscribe("test-todo")
+	sub := agent.eventBus.Subscribe("test-todo-no-double-publish")
 
-	// Perform a TodoWrite via the TodoManager first to populate items.
 	todoMgr.Write([]tools.TodoItem{
 		{ID: "1", Content: "Test task", Status: "in_progress"},
 	})
 
-	// postProcessResult with TodoWrite should emit an event via PublishTodoUpdate.
-	result := postProcessResult(ctx, agent, "TodoWrite", nil, "Todo list updated with 1 items")
-
-	if result == "" {
-		t.Error("expected non-empty result for TodoWrite")
+	for _, name := range []string{"TodoWrite", "todo_write"} {
+		result := postProcessResult(ctx, agent, name, nil, "Todo list updated with 1 items")
+		if result == "" {
+			t.Errorf("expected non-empty result for %s", name)
+		}
 	}
 
-	// Check that a todo_update event was published.
 	select {
 	case event := <-sub:
-		if event.Type != events.EventTypeTodoUpdate {
-			t.Errorf("expected event type %q, got %q", events.EventTypeTodoUpdate, event.Type)
-		}
-		if event.Data == nil {
-			t.Error("expected non-nil event data for todo_update")
-		}
+		t.Errorf("unexpected todo_update event from postProcessResult (tool=%q, event=%v)", "todo_write", event.Type)
 	default:
-		t.Error("expected todo_update event to be published, but no event received")
+		// expected — the handler publishes, postProcessResult stays silent
 	}
 }
 
@@ -470,34 +465,6 @@ func TestBuildSecretSource(t *testing.T) {
 				t.Errorf("buildSecretSource(%q, %v) = %q, want %q", tt.toolName, tt.args, got, tt.want)
 			}
 		})
-	}
-}
-
-func TestFormatTodoItemsForEvent(t *testing.T) {
-	todos := []tools.TodoItem{
-		{ID: "1", Content: "First task", Status: "pending"},
-		{ID: "2", Content: "Second task", Status: "completed"},
-	}
-
-	result := formatTodoItemsForEvent(todos)
-
-	if len(result) != 2 {
-		t.Errorf("expected 2 items, got %d", len(result))
-	}
-
-	if result[0]["id"] != "1" || result[0]["content"] != "First task" || result[0]["status"] != "pending" {
-		t.Errorf("unexpected item 0: %v", result[0])
-	}
-
-	if result[1]["id"] != "2" || result[1]["content"] != "Second task" || result[1]["status"] != "completed" {
-		t.Errorf("unexpected item 1: %v", result[1])
-	}
-}
-
-func TestFormatTodoItemsForEvent_Empty(t *testing.T) {
-	result := formatTodoItemsForEvent(nil)
-	if len(result) != 0 {
-		t.Errorf("expected empty result, got %d items", len(result))
 	}
 }
 

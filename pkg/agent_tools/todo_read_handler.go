@@ -31,7 +31,15 @@ func (h *todoReadHandler) Validate(args map[string]any) error {
 
 func (h *todoReadHandler) Execute(ctx context.Context, env ToolEnv, args map[string]any) (ToolResult, error) {
 
-	todos := TodoRead()
+	// Read the conversation-scoped manager when one is wired, falling back
+	// to the process-default scope. The legacy TodoRead() helper reads
+	// only the default scope and would silently report an empty list in a
+	// chat whose todos live elsewhere.
+	mgr := env.TodoManager
+	if mgr == nil {
+		mgr = ManagerForChat("")
+	}
+	todos := mgr.Read()
 	if len(todos) == 0 {
 		return ToolResult{Output: "No todos"}, nil
 	}
@@ -47,7 +55,7 @@ func (h *todoReadHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	return ToolResult{Output: sb.String()}, nil
 }
 
-func (h *todoReadHandler) Aliases() []string      { return nil }
+func (h *todoReadHandler) Aliases() []string      { return []string{"TodoRead"} }
 func (h *todoReadHandler) Timeout() time.Duration { return 0 }
 func (h *todoReadHandler) MaxResultSize() int     { return 0 }
 func (h *todoReadHandler) SafeForParallel() bool  { return false }

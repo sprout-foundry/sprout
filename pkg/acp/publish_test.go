@@ -243,3 +243,30 @@ func TestPublisherSyncWhenNotStarted(t *testing.T) {
 		t.Fatalf("got %d notifications after Sync without Start, want 2", len(msgs))
 	}
 }
+
+// A burst that must not lose an update (a replayed history) waits for room:
+// every update is written, with or without a running drain.
+func TestPublishUpdateWaitLosesNothing(t *testing.T) {
+	for _, started := range []bool{false, true} {
+		var buf safeBuffer
+		logs := &logSink{}
+		pub, _, sessionID := newTestPublisher(t, &buf, logs, WithUpdateBuffer(2))
+		if started {
+			pub.Start(context.Background())
+		}
+		const n = 50
+		for i := 0; i < n; i++ {
+			if err := pub.PublishUpdateWait(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "i": i}); err != nil {
+				t.Fatalf("started=%v: PublishUpdateWait %d: %v", started, i, err)
+			}
+		}
+		pub.Sync()
+		pub.Shutdown()
+		if got := len(decodeLines(t, buf.String())); got != n {
+			t.Errorf("started=%v: wrote %d updates, want %d", started, got, n)
+		}
+		if pub.Dropped() != 0 {
+			t.Errorf("started=%v: dropped %d", started, pub.Dropped())
+		}
+	}
+}

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 )
 
 // turnShutdownTimeout bounds how long Serve waits for in-flight turns to stop
@@ -67,6 +69,7 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 	s.publisher.Sync()
 	// Activity, success or not, moves the session forward in the list.
 	s.sessions.Touch(t.sessionID, time.Now())
+	s.persistSession(t.sessionID)
 	if err != nil {
 		s.logf("turn for %s failed: %v", t.sessionID, err)
 		if werr := s.respondError(id, CodeInternalError, "Internal error: turn failed", nil); werr != nil {
@@ -79,6 +82,23 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 	}
 	if werr := s.respond(id, SessionPromptResult{StopReason: stopReason}); werr != nil {
 		s.logf("writing turn result for %s: %v", t.sessionID, werr)
+	}
+}
+
+// persistSession writes the session record (id, cwd, times, transcript) to
+// the store. It is best-effort: the turn has already happened, and a failed
+// record must not fail the response. SaveRecordIfLive refuses to write when
+// the session was closed mid-turn, so a close can never be undone by a late
+// save.
+func (s *Server) persistSession(sessionID string) {
+	var msgs []api.Message
+	if tr, ok := s.runner.(sessionTranscript); ok {
+		msgs = tr.Messages(sessionID)
+	}
+	if sess, ok := s.sessions.GetSession(sessionID); ok {
+		if err := s.sessions.SaveRecordIfLive(sess.ID, sess.CWD, sess.Title, sess.CreatedAt, sess.UpdatedAt, msgs); err != nil {
+			s.logf("persist session %s: %v", sess.ID, err)
+		}
 	}
 }
 

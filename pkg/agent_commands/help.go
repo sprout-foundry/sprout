@@ -88,7 +88,7 @@ AVAILABLE TOOLS:
   • read_file - Read file contents  
   • write_file - Create new files
   • edit_file - Modify existing files
-  • TodoWrite/TodoRead - Task management
+  • todo_write/todo_read - Task management
   • run_subagent - Delegate to subagent
   • run_parallel_subagents - Run multiple subagents in parallel
   • list_skills/activate_skill - Load skill instructions into context

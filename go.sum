@@ -273,6 +273,8 @@ github.com/sprout-foundry/sinter v0.10.0 h1:L2c/iKRk68Vj3oYkym4F4MRXIghotJ+TYONf
 github.com/sprout-foundry/sinter v0.10.0/go.mod h1:yhD1ZvfyrP757AYutliNVpx9ihk2FtE9Uuds5UtIF7I=
 github.com/sprout-foundry/sinter v0.10.1 h1:N++tUn98f5nnd8MQ4oy0DqdpTgopTlAj1uytQNbQGvc=
 github.com/sprout-foundry/sinter v0.10.1/go.mod h1:yhD1ZvfyrP757AYutliNVpx9ihk2FtE9Uuds5UtIF7I=
+github.com/sprout-foundry/sinter v0.10.2 h1:ITSmmeAFsnJhz0/yUYinRmYkiJ74JZH8HjOf7xsnE6E=
+github.com/sprout-foundry/sinter v0.10.2/go.mod h1:yhD1ZvfyrP757AYutliNVpx9ihk2FtE9Uuds5UtIF7I=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
 github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=

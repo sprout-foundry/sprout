@@ -183,6 +183,9 @@ func (h *writeStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 			log.Printf("[write_structured_file] change tracking failed for %q: %v", path, trackErr)
 		}
 	}
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Best-effort, same contract as the tracker.
+	publishFileChanged(env, trackPath, "write", content)
 
 	// Write to output writer if available
 	if env.OutputWriter != nil {

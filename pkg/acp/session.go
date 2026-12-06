@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/mcp"
 )
 
@@ -20,8 +21,8 @@ var ErrMissingCWD = errors.New("acp: session working directory is required")
 // live on this connection.
 var ErrUnknownSession = errors.New("acp: unknown session")
 
-// Session is one conversation on this connection. Sessions are in-memory
-// only: closing the process ends them, and loadSession is not advertised.
+// Session is one conversation on this connection. Sessions are persisted to
+// the session store so a fresh connection can resume them with session/load.
 //
 // Manager and SessionServers carry the per-session MCP servers dialled at
 // session/new. Both are optional: a session with no MCP servers has neither.
@@ -48,16 +49,64 @@ func (s *Session) Info() SessionInfo {
 	}
 }
 
-// Manager owns the live sessions of one connection.
+// Manager owns the live sessions of one connection and, when a store is
+// attached, the persisted records behind them.
 type Manager struct {
 	mu       sync.RWMutex
 	sessions map[string]*Session
 	newID    func() (string, error)
+	store    *sessionStore
+	logf     func(format string, args ...any)
 }
 
 // NewSessionManager returns a manager with no sessions.
 func NewSessionManager() *Manager {
-	return &Manager{sessions: make(map[string]*Session), newID: newSessionID}
+	return NewSessionManagerWithStore(nil)
+}
+
+// NewSessionManagerWithStore returns a manager whose sessions are persisted
+// under store. A nil store leaves sessions in memory only. The optional logf
+// is used to surface record-save and record-removal failures without failing
+// the session operation itself.
+func NewSessionManagerWithStore(store *sessionStore, logf ...func(format string, args ...any)) *Manager {
+	m := &Manager{sessions: make(map[string]*Session), newID: newSessionID, store: store}
+	if len(logf) > 0 && logf[0] != nil {
+		m.logf = logf[0]
+	}
+	return m
+}
+
+// SaveRecord writes a session record (id, cwd, times) to the store. It never
+// fails the caller when the store is absent.
+func (m *Manager) SaveRecord(id, cwd, title string, created, updated time.Time, msgs []api.Message) error {
+	if m.store == nil {
+		return nil
+	}
+	return m.store.save(newTranscriptRecord(id, cwd, created, updated, title, msgs))
+}
+
+// SaveRecordIfLive writes the record only while the session is still live.
+// The lock is held across the save, so a concurrent close cannot interleave
+// between the check and the write: a turn that completes after its session
+// was closed becomes a no-op rather than resurrecting the record.
+func (m *Manager) SaveRecordIfLive(id, cwd, title string, created, updated time.Time, msgs []api.Message) error {
+	if m.store == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.sessions[id]; !ok {
+		return nil
+	}
+	return m.store.save(newTranscriptRecord(id, cwd, created, updated, title, msgs))
+}
+
+// LoadRecord reads the persisted record for id.
+func (m *Manager) LoadRecord(id string) (*sessionRecord, error) {
+	if m.store == nil {
+		return nil, errors.New("acp: session persistence is not configured")
+	}
+	return m.store.load(id)
 }
 
 // CreateSession records a new session for cwd and returns it.
@@ -85,6 +134,14 @@ func (m *Manager) CreateSessionWithMCP(cwd string, mcp *mcp.DefaultMCPManager, s
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sessions[id] = sess
+	if m.store != nil {
+		// Persisting is best-effort at creation time: a read-only state dir
+		// must not fail session/new. The record is rewritten on every prompt
+		// completion, so a transient miss here self-heals.
+		if err := m.store.save(newTranscriptRecord(sess.ID, sess.CWD, sess.CreatedAt, sess.UpdatedAt, sess.Title, nil)); err != nil && m.logf != nil {
+			m.logf("persist session %s: %v", sess.ID, err)
+		}
+	}
 	out := *sess
 	return &out, nil
 }
@@ -112,6 +169,48 @@ func (m *Manager) Touch(id string, when time.Time) bool {
 		return false
 	}
 	sess.UpdatedAt = when
+	return true
+}
+
+// RestoreSession re-registers a persisted session as live, returning its
+// session. The caller must ensure no session with the id is live already.
+func (m *Manager) RestoreSession(rec *sessionRecord) (*Session, error) {
+	if rec == nil {
+		return nil, errors.New("acp: cannot restore a nil record")
+	}
+	if rec.ID == "" || rec.CWD == "" {
+		return nil, errors.New("acp: persisted session record is missing id or cwd")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.sessions[rec.ID]; ok {
+		// Already live: return the existing session unchanged.
+		out := *m.sessions[rec.ID]
+		return &out, nil
+	}
+	sess := &Session{
+		ID:        rec.ID,
+		CWD:       rec.CWD,
+		Title:     rec.Title,
+		CreatedAt: rec.CreatedAt,
+		UpdatedAt: rec.UpdatedAt,
+	}
+	m.sessions[rec.ID] = sess
+	out := *sess
+	return &out, nil
+}
+
+// DropLive unregisters an id that RestoreSession registered, without deleting
+// the persisted record. It reports whether the session was live. Used to
+// back out a restore that failed: the transcript stays on disk for a later
+// session/load, so a transient bootstrap failure cannot destroy the history.
+func (m *Manager) DropLive(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.sessions[id]; !ok {
+		return false
+	}
+	delete(m.sessions, id)
 	return true
 }
 
@@ -153,16 +252,62 @@ func (m *Manager) ListSessions() []SessionInfo {
 	return infos
 }
 
-// CloseSession drops the session and reports whether it existed. Closing is
-// idempotent, so a second close is a no-op rather than an error.
+// ListAllSessions returns the live sessions and the persisted ones a fresh
+// connection can load, live first; a session that is both is listed once.
+func (m *Manager) ListAllSessions() []SessionInfo {
+	infos := m.ListSessions()
+	seen := make(map[string]bool, len(infos))
+	for _, info := range infos {
+		seen[info.SessionID] = true
+	}
+	stored := m.store.list()
+	sort.Slice(stored, func(i, j int) bool { return stored[i].UpdatedAt.After(stored[j].UpdatedAt) })
+	for _, rec := range stored {
+		if seen[rec.ID] {
+			continue
+		}
+		infos = append(infos, recordInfo(rec))
+	}
+	return infos
+}
+
+// SessionInfo describes the session id, live or persisted.
+func (m *Manager) SessionInfo(id string) (SessionInfo, bool) {
+	if sess, ok := m.GetSession(id); ok {
+		return sess.Info(), true
+	}
+	if m.store == nil {
+		return SessionInfo{}, false
+	}
+	rec, err := m.store.load(id)
+	if err != nil {
+		return SessionInfo{}, false
+	}
+	return recordInfo(*rec), true
+}
+
+func recordInfo(rec sessionRecord) SessionInfo {
+	return SessionInfo{SessionID: rec.ID, CWD: rec.CWD, Title: rec.Title, UpdatedAt: rec.UpdatedAt.UTC().Format(time.RFC3339)}
+}
+
+// CloseSession drops the session and removes its persisted record, live or
+// not. Closing is idempotent, so a second close is a no-op rather than an
+// error. A record-removal failure is best-effort: it is logged rather than
+// failing the response. It reports whether a live session was closed.
 func (m *Manager) CloseSession(id string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.sessions[id]; !ok {
-		return false
-	}
+	_, live := m.sessions[id]
 	delete(m.sessions, id)
-	return true
+	if m.store != nil {
+		if err := m.store.remove(id); err != nil && m.logf != nil {
+			// Best-effort: closing the live session is the primary job. A
+			// failed record removal leaves a stale file that gets replaced on
+			// the next save for that id (or re-created by a fresh session/new).
+			m.logf("remove session record %s: %v", id, err)
+		}
+	}
+	return live
 }
 
 // Len reports how many sessions are live.

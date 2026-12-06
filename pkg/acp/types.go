@@ -13,15 +13,20 @@ const (
 	MethodSessionClose        = "session/close"
 	MethodSessionPrompt       = "session/prompt"
 	MethodSessionCancel       = "session/cancel"
+	MethodSessionLoad         = "session/load"
 	NotificationSessionUpdate = "session/update"
 	NotificationSessionCancel = "session/cancel"
 )
 
-// Stop reasons a `session/prompt` result may carry. Only these two are
-// produced: a turn either finishes or is cancelled.
+// Stop reasons a `session/prompt` result may carry. Sprout maps its turn
+// termination reasons onto the ACP stop reasons: a turn either finishes
+// (end_turn, or max_tokens / max_turn_requests when it stopped on a limit),
+// is cancelled, or fails and is answered with an error instead.
 const (
-	StopReasonEndTurn   = "end_turn"
-	StopReasonCancelled = "cancelled"
+	StopReasonEndTurn         = "end_turn"
+	StopReasonMaxTokens       = "max_tokens"
+	StopReasonMaxTurnRequests = "max_turn_requests"
+	StopReasonCancelled       = "cancelled"
 )
 
 // JSON-RPC and ACP error codes.
@@ -174,6 +179,20 @@ type SessionInfo struct {
 
 // SessionCloseParams is the payload of `session/close`.
 type SessionCloseParams struct {
+	SessionID string `json:"sessionId"`
+}
+
+// SessionLoadParams is the payload of `session/load`. The cwd must match the
+// cwd the session was created in: a client that loads a session against a
+// different project must fail loudly, not attach to a different workspace.
+type SessionLoadParams struct {
+	SessionID  string      `json:"sessionId"`
+	CWD        string      `json:"cwd"`
+	MCPServers []MCPServer `json:"mcpServers,omitempty"`
+}
+
+// SessionLoadResult is the `session/load` response.
+type SessionLoadResult struct {
 	SessionID string `json:"sessionId"`
 }
 

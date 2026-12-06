@@ -138,5 +138,11 @@ func buildAgentToolFuncs(agent *Agent) *tools.ToolFuncSet {
 		PublishEvent: func(eventType string, data map[string]any) {
 			agent.publishEvent(eventType, data)
 		},
+		// Scope milestone tracking for todo_write: the handler passes the
+		// pre/post snapshots, this closure drives the agent's tracker and
+		// progress_milestone events.
+		ObserveScopeMilestones: func(prev, next []tools.TodoItem) {
+			agent.observeScopeMilestones(prev, next)
+		},
 	}
 }

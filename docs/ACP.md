@@ -76,7 +76,7 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 |--------------|---------|
 | `end_turn` | The turn finished normally. |
 | `max_tokens` | The turn stopped on the fleet token budget (`fleet_budget_exceeded`). |
-| `max_turn_requests` | The turn stopped on the max-iteration cap (`max_iterations`). |
+| `max_turn_requests` | The turn stopped on a max-iteration cap. ACP sessions set none, so `sprout agent --acp` does not report it today. |
 | `cancelled` | `session/cancel` (or `session/close`, or shutdown) interrupted it. |
 
 A turn that fails for any other reason is answered with a JSON-RPC error

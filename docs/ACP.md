@@ -43,14 +43,25 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 
 | Method | Kind | Notes |
 |--------|------|-------|
-| `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented. |
+| `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented, including the `_meta` permission extension (below). |
 | `session/new` | request | `cwd` (absolute) required; `mcpServers` (stdio) dialled for the session and echoed per server. Returns `{sessionId, mcpServers}`. |
 | `session/list` | request | Live and persisted sessions. Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
 | `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. Its `mcpServers` are not dialled. |
 | `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record (also for a session not live on the connection). |
 | `session/prompt` | request | Runs one user turn; answered once, with a `stopReason`. |
+| `session/request_permission` | request (agent → client) | Asks the client to approve a tool that requires approval. Answered by the client with one of the option ids (or cancelled). |
 | `session/update` | notification (agent → client) | Progress during a turn, and the replay of a loaded session's transcript. |
 | `session/cancel` | notification (client → agent) | Interrupts the session's turn; never answered. |
+
+### `initialize`
+
+`agentCapabilities` reports the capabilities actually implemented: session new/close/list,
+text-only prompts, no load, no MCP. The permission flow is advertised as an
+agent extension under `agentCapabilities._meta`, keyed `com.sprout/permission`
+(see [Permission flow](#permission-flow)); ACP v1 has no standard field for
+it, so clients that do not read `_meta` simply never see
+`session/request_permission` and tools keep running under the configured
+security policy.
 
 ### `session/prompt`
 
@@ -79,6 +90,7 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 | `max_tokens` | The turn stopped on the fleet token budget (`fleet_budget_exceeded`). |
 | `max_turn_requests` | The turn stopped on a max-iteration cap. ACP sessions set none, so `sprout agent --acp` does not report it today. |
 | `cancelled` | `session/cancel` (or `session/close`, or shutdown) interrupted it. |
+| `refusal` | The client refused a permission request and the tool never ran. The turn ends with this reason, not an error. |
 
 A turn that fails for any other reason is answered with a JSON-RPC error
 (`-32603`), not a `stopReason`.
@@ -115,6 +127,73 @@ Everything else the agent emits (`agent_message`, `metrics_update`, approval
 prompts, …) is **not** forwarded. Updates are queued through a bounded
 publisher; if a client stops draining stdout, updates are dropped (logged)
 rather than blocking the turn.
+
+## Permission flow
+
+A tool that requires approval is never run silently in ACP mode. The agent's
+risk gate — the same approval manager the REPL and WebUI drive — runs first;
+when it publishes a tool approval request, the agent sends the client a
+`session/request_permission` request and the turn blocks until the client
+answers. The client supplies the decision; the agent supplies the request.
+
+The agent advertises the flow in `initialize` under `agentCapabilities._meta`,
+keyed `com.sprout/permission` (ACP v1 has no field for it; see the
+`initialize` notes below).
+
+### Shape
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"session/request_permission",
+ "params":{"sessionId":"sess_…",
+           "toolCall":{"toolCallId":"call_1","title":"List directory","kind":"execute","status":"pending","rawInput":{"command":"ls"},"_meta":{"risk_level":"medium","reasoning":"…"}},
+           "options":[{"optionId":"allow_once","name":"Allow once","kind":"allow_once"},
+                      {"optionId":"allow_always","name":"Always allow this tool","kind":"allow_always"},
+                      {"optionId":"reject_once","name":"Reject once","kind":"reject_once"},
+                      {"optionId":"reject_always","name":"Always reject this tool","kind":"reject_always"}]}}
+```
+
+- `toolCall` identifies the call the request is about, using the same
+  `tool_call` shape the client receives as `tool_start`. It carries the
+  toolCallId when the turn saw the matching `tool_start`; when it did not (a
+  request that arrives before the call is announced), the request carries the
+  tool identity in `title`/`kind`/`_meta` and no `toolCallId` — the client
+  renders it on its own.
+- `options` is always the same four; the agent does not offer a different set
+  per call. The client's answer is one of the four option ids, or a cancelled
+  outcome.
+- `_meta` carries the gate's own context: `risk_level` and `reasoning`.
+
+The client answers by id:
+
+```json
+{"jsonrpc":"2.0","id":7,"result":{"outcome":{"outcome":"selected","optionId":"allow_once"}}}
+```
+
+### The outcome decides the turn
+
+Only an explicit selection of `allow_once` or `allow_always` approves.
+Everything else — `reject_once`, `reject_always`, a cancelled outcome, an
+unknown option id, a malformed answer, a request nobody answers within the
+answer window — denies the tool. A denial is never an error: the tool does not
+run and the turn reports `stopReason: "refusal"`. An approval is handled by the
+existing allowlist callers, not by the gate:
+
+- `shell_command` — `allow_always` persists the literal command in the
+  agent's approved-shell-command list (the same allowlist the REPL and WebUI
+  write); `allow_once` runs it once and persists nothing.
+- MCP tools — `allow_always` persists the `<server>__<tool>` allowlist entry
+  (and the tool may be added to the `<server>` entry); `allow_once` runs it
+  once.
+- `reject_always` persists nothing.
+
+When a tool is refused, the agent also publishes a `tool_call_update` with
+`status: "failed"` for the matched call, so the client stops rendering it as
+running.
+
+The gate fails closed at every step: if the agent cannot answer the request —
+a write failure, the connection ending, the answer window expiring — the tool
+is denied. Nothing in ACP mode asks the client to elicit anything beyond this
+grant.
 
 ## Session model
 
@@ -228,9 +307,14 @@ or provider configuration is involved.
   HTTP/SSE `mcpServers` are echoed `ignored`, and `session/load` logs its
   `mcpServers` without dialling them. No `resources`/`prompts` forwarding
   either.
-- **No permission or elicitation flow**: tools run under the configured
-  security policy; approval prompts are never forwarded to the client as ACP
-  requests, and nothing in ACP mode asks a user interactively.
+- **No elicitation flow**: only permission grants are asked of the client;
+  nothing else (approvals other than the risk gate, AskUser questions, free-
+  form input) is requested.
+- **`_meta` capability is agent-extension only**: ACP v1 has no field for the
+  permission flow, so it is advertised under `agentCapabilities._meta` keyed
+  `com.sprout/permission`, not as a standard capability. Clients that do not
+  read extensions simply never see `session/request_permission` and tools
+  still run under the configured risk profile.
 - **No terminal, file-system or image content blocks**: prompts are text only;
   other blocks (`image`, `audio`, `resource`, `resource_link`, …) are dropped
   with a log line and are never forwarded to the agent. No image or

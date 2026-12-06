@@ -13,6 +13,7 @@ const (
 	MethodSessionClose        = "session/close"
 	MethodSessionPrompt       = "session/prompt"
 	MethodSessionCancel       = "session/cancel"
+	MethodRequestPermission   = "session/request_permission"
 	MethodSessionLoad         = "session/load"
 	NotificationSessionUpdate = "session/update"
 	NotificationSessionCancel = "session/cancel"
@@ -21,13 +22,20 @@ const (
 // Stop reasons a `session/prompt` result may carry. Sprout maps its turn
 // termination reasons onto the ACP stop reasons: a turn either finishes
 // (end_turn, or max_tokens / max_turn_requests when it stopped on a limit),
-// is cancelled, or fails and is answered with an error instead.
+// is cancelled, ends because the client refused a permission request
+// (refusal), or fails and is answered with an error instead.
 const (
 	StopReasonEndTurn         = "end_turn"
 	StopReasonMaxTokens       = "max_tokens"
 	StopReasonMaxTurnRequests = "max_turn_requests"
 	StopReasonCancelled       = "cancelled"
+	StopReasonRefusal         = "refusal"
 )
+
+// PermissionCapabilityMetaKey marks the agent-side extension advertised under
+// agentCapabilities._meta: ACP v1 has no field of its own for permission
+// requests, so the agent declares that it will ask.
+const PermissionCapabilityMetaKey = "com.sprout/permission"
 
 // JSON-RPC and ACP error codes.
 // See https://agentclientprotocol.com/protocol/v1/error#error-codes
@@ -70,6 +78,9 @@ type AgentCapabilities struct {
 	PromptCapabilities  *PromptCapabilities  `json:"promptCapabilities,omitempty"`
 	MCPCapabilities     *MCPCapabilities     `json:"mcpCapabilities,omitempty"`
 	SessionCapabilities *SessionCapabilities `json:"sessionCapabilities,omitempty"`
+	// Meta carries agent-extension flags. There is no v1 field for the
+	// permission flow, so PermissionCapabilityMetaKey announces it here.
+	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 // PromptCapabilities lists the prompt content blocks the agent accepts.

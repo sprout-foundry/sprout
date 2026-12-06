@@ -161,6 +161,13 @@ func (r *AgentTurnRunner) agentFor(session *Session) (*sessionAgent, error) {
 	// RouteStreamChunk writes chunks straight to os.Stdout, which would corrupt
 	// the ACP channel. Chunks still flow to the event bus (and onward to the
 	// client) through RouteStreamChunk.
+	// Sessions that were given MCP servers at session/new hand their dialled
+	// manager to the agent: its tools are then discovered and called under the
+	// same SP-170 gate as the config's servers, and the agent stops the servers
+	// on shutdown.
+	if session.Manager != nil {
+		ag.SetSessionMCPManager(session.Manager, session.SessionServers)
+	}
 	ag.EnableStreaming(func(string) {})
 	// Silence the terminal entirely: the no-op writer absorbs every
 	// writeTerminalMessage path (raw fallback, tool_log, PrintTerminalOnly,

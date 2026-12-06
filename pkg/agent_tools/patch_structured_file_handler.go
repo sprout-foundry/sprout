@@ -154,6 +154,9 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 			return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
 		}
 		trackStructuredWrite(ctx, env, path, string(original), content, readErr == nil)
+		// Surface the change over the event bus for the full-document
+		// write path too (the patch path already publishes below).
+		publishFileChanged(env, trackingPath(ctx, path), "write", content)
 		return ToolResult{Output: fmt.Sprintf("File %s written successfully", path)}, nil
 	}
 
@@ -218,6 +221,9 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 		return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
 	}
 	trackStructuredWrite(ctx, env, path, fileContent, content, true)
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Best-effort, same contract as the tracker.
+	publishFileChanged(env, trackingPath(ctx, path), "edit", content)
 
 	return ToolResult{Output: fmt.Sprintf("Successfully patched %s with %d operation(s)", path, len(patchOps))}, nil
 }

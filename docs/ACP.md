@@ -59,7 +59,10 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 ```
 
 - At least one `text` block is required; other block types (`image`,
-  `resource`, `resource_link`, …) are logged and ignored rather than rejected.
+  `audio`, `resource`, `resource_link`, …) are logged and ignored rather than
+  rejected. This is deliberate: the prompt reader only accepts text blocks,
+  and no image or file-system capability is advertised
+  (`promptCapabilities.image/audio/embeddedContext` are all `false`).
 - Text blocks are joined with newlines into one query.
 - Exactly one turn may run per session. A second `session/prompt` for a busy
   session is answered immediately with `-32603` ("session already busy").
@@ -71,7 +74,9 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 
 | `stopReason` | Meaning |
 |--------------|---------|
-| `end_turn` | The turn finished. |
+| `end_turn` | The turn finished normally. |
+| `max_tokens` | The turn stopped on the fleet token budget (`fleet_budget_exceeded`). |
+| `max_turn_requests` | The turn stopped on the max-iteration cap (`max_iterations`). |
 | `cancelled` | `session/cancel` (or `session/close`, or shutdown) interrupted it. |
 
 A turn that fails for any other reason is answered with a JSON-RPC error
@@ -87,10 +92,26 @@ Agent events are translated into ACP updates while a turn runs:
 | `stream_chunk` (any other content type) | `agent_message_chunk` — `content: {type:"text", text}` |
 | `tool_start` | `tool_call` — `toolCallId`, `title` (display name, else tool name), `kind` (the ACP ToolKind enum: `read`/`edit`/`delete`/`move`/`search`/`execute`/`think`/`fetch`, or `other` for tools outside the mapping), `status:"in_progress"`, `rawInput` (the arguments as a JSON object when they parse as one, else the raw string) |
 | `tool_end` | `tool_call_update` — `toolCallId`, `status` (`completed`/`failed`), `rawOutput` (result, else the error text) |
+| `file_changed` | `diff` — `path`, `action` (`write`/`edit`/`created`/…), `size` (byte length), `ts` (RFC3339). The event deliberately strips content, so the update is path-level, not a patch. |
+| `todo_update` | `plan` — `entries` (full replacement, each `{content, status, priority}`; statuses `pending`/`in_progress`/`completed`/`cancelled`, priorities `high`/`medium`/`low`). Statuses pass through verbatim, unvalidated (see the note below). |
+| `query_started` | `status` — `state:"running"`, `display` (the user-facing line when present, else the raw query), `provider`, `model` |
+| `query_completed` | `status` — `state:"completed"`, plus `status` (the termination reason: `max_iterations`, `fleet_budget_exceeded`, …), `tokensUsed`, `cost`, `durationMs` |
 
-Everything else the agent emits (`query_started`, `agent_message`,
-`file_changed`, metrics, approval prompts, …) is **not** forwarded: ACP has no
-representation for it in this phase. Updates are queued through a bounded
+Note on the `plan` entries: the mapping does not validate statuses — it
+forwards whatever the writer put in the todo (the writer's own vocabulary is
+`pending`/`in_progress`/`completed`/`cancelled`, see `IsValidStatus` in
+`pkg/agent_tools/common.go`). A plan entry may therefore carry `cancelled`,
+which ACP v1 stable's plan enum does not define; clients must tolerate
+unknown status strings.
+
+`diff`, `plan` and `status` are **extensions**: ACP v1 stable has no
+top-level `diff` or `status` variant and a leaner `plan` (`entries` with
+`content`/`priority`/`status` as documented above). Clients that do not know
+the discriminators must ignore those notifications; the plan mapping uses the
+stable `plan` shape.
+
+Everything else the agent emits (`agent_message`, `metrics_update`, approval
+prompts, …) is **not** forwarded. Updates are queued through a bounded
 publisher; if a client stops draining stdout, updates are dropped (logged)
 rather than blocking the turn.
 
@@ -156,6 +177,9 @@ or provider configuration is involved.
   security policy; approval prompts are never forwarded to the client as ACP
   requests, and nothing in ACP mode asks a user interactively.
 - **No terminal, file-system or image content blocks**: prompts are text only;
-  other blocks are dropped with a log line.
-- **No token or turn-count stop reasons**: only `end_turn` and `cancelled` are
-  produced today (`max_tokens` and `max_turn_requests` are not surfaced).
+  other blocks (`image`, `audio`, `resource`, `resource_link`, …) are dropped
+  with a log line and are never forwarded to the agent. No image or
+  file-system capability is advertised (`promptCapabilities` is all `false`).
+  This is the recorded choice for the prompt reader; a future PR that adds
+  them must advertise the capability and forward the blocks, not just parse
+  and drop them.

@@ -221,7 +221,7 @@ func fallbackDefinitions() map[string]Definition {
 			ID:           IDOrchestrator,
 			Name:         "Orchestrator",
 			Description:  "Primary orchestration persona",
-			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "web_search", "fetch_url", "run_subagent", "run_parallel_subagents", "review_changes", "check_subagent", "stop_subagent", "view_history", "rollback_changes", "list_skills", "activate_skill", "TodoWrite", "TodoRead", "manage_memory"},
+			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "web_search", "fetch_url", "run_subagent", "run_parallel_subagents", "review_changes", "check_subagent", "stop_subagent", "view_history", "rollback_changes", "list_skills", "activate_skill", "todo_write", "todo_read", "manage_memory"},
 			Enabled:      true,
 			Capabilities: []string{CapabilityGitWrite},
 		},
@@ -230,7 +230,7 @@ func fallbackDefinitions() map[string]Definition {
 			Name:         "General",
 			Description:  "General-purpose persona",
 			SystemPrompt: "pkg/agent/prompts/subagent_prompts/general.md",
-			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "list_skills", "activate_skill", "TodoWrite", "TodoRead"},
+			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "list_skills", "activate_skill", "todo_write", "todo_read"},
 			Enabled:      true,
 		},
 	}

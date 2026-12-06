@@ -468,3 +468,55 @@ func TestServePromptFailureIsAnErrorNotAStopReason(t *testing.T) {
 		t.Errorf("follow-up stopReason = %v, want %q", result["stopReason"], StopReasonEndTurn)
 	}
 }
+
+func TestPromptTextDropsNonTextBlocksAndLogs(t *testing.T) {
+	// The prompt reader deliberately accepts only text blocks; everything
+	// else is dropped with a count and logged, and never reaches the agent.
+	// This is the documented capability choice (see docs/ACP.md): image,
+	// audio, resource and resource_link blocks are not forwarded and are not
+	// advertised in promptCapabilities.
+	blocks := []ContentBlock{
+		{Type: "text", Text: "first"},
+		{Type: "image", Data: "AAAA"},
+		{Type: "resource", Resource: &LinkContent{URI: "file:///x", Text: "t"}},
+		{Type: "resource_link", Resource: &LinkContent{URI: "file:///y", Text: "u"}},
+		{Type: "text", Text: "second"},
+	}
+	text, ignored, ok := promptText(blocks)
+	if !ok {
+		t.Fatal("promptText returned ok=false for a text-carrying prompt")
+	}
+	if text != "first\nsecond" {
+		t.Errorf("text = %q, want the text blocks joined with a newline", text)
+	}
+	if ignored != 3 {
+		t.Errorf("ignored = %d, want 3 non-text blocks", ignored)
+	}
+
+	// The log line carries the non-text count, and the turn runs with just
+	// the text blocks.
+	runner := &fakeRunner{}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+	sessionID := c.openSession()
+	params := fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"text","text":"first"},{"type":"image","data":"AAAA"},{"type":"resource","resource":{"uri":"file:///x","text":"t"}},{"type":"text","text":"second"}]}`, sessionID)
+	resp := c.request(MethodSessionPrompt, params)
+	if result := resultOf(t, resp); result["stopReason"] != StopReasonEndTurn {
+		t.Fatalf("stopReason = %v, want %q", result["stopReason"], StopReasonEndTurn)
+	}
+	if got := runner.queriesRun(); len(got) != 1 || got[0] != "first\nsecond" {
+		t.Errorf("queries = %q, want the text blocks joined with a newline", got)
+	}
+	if !strings.Contains(c.errOut.String(), "ignoring 2 non-text prompt block") {
+		t.Errorf("non-text blocks were not logged: %q", c.errOut.String())
+	}
+
+	// A prompt with no text at all is rejected, not answered with an empty query.
+	c2 := startServerWithRunner(t, &fakeRunner{})
+	defer c2.stop()
+	sessionID2 := c2.openSession()
+	resp2 := c2.request(MethodSessionPrompt, fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"image","data":"AAAA"}]}`, sessionID2))
+	if code := errorOf(t, resp2)["code"]; code != float64(CodeInvalidParams) {
+		t.Errorf("error code = %v, want %d", code, CodeInvalidParams)
+	}
+}

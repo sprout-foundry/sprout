@@ -165,6 +165,8 @@ func TestShortPath_ReplacesHomeWithTilde(t *testing.T) {
 		{"/home/adam/src", "/home/ada", "/home/adam/src"},
 		{"/etc/hosts", "/", "/etc/hosts"},
 		{"/etc/hosts", "", "/etc/hosts"},
+		{`C:\Users\ada\src`, `C:\Users\ada`, `~\src`},
+		{`C:\Users\adam\src`, `C:\Users\ada`, `C:\Users\adam\src`},
 	}
 	for _, c := range cases {
 		if got := shortPathIn(c.path, c.home); got != c.want {

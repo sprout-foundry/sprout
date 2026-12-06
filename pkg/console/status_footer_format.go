@@ -54,15 +54,15 @@ func shortPath(p string) string {
 // shortPathIn writes p under home as ~/…. A home of / (a machine that runs
 // as root with no home of its own) shortens nothing.
 func shortPathIn(p, home string) string {
-	home = strings.TrimSuffix(home, "/")
+	home = strings.TrimRight(home, `/\`)
 	if p == "" || home == "" {
 		return p
 	}
 	if p == home {
 		return "~"
 	}
-	if strings.HasPrefix(p, home+"/") {
-		return "~" + strings.TrimPrefix(p, home)
+	if rest := strings.TrimPrefix(p, home); rest != p && (rest[0] == '/' || rest[0] == '\\') {
+		return "~" + rest
 	}
 	return p
 }

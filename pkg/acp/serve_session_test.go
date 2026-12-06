@@ -23,8 +23,18 @@ func TestServeSessionLifecycle(t *testing.T) {
 	if !strings.HasPrefix(sessionID, "sess_") {
 		t.Fatalf("sessionId = %q, want a sess_ id", sessionID)
 	}
-	if !strings.Contains(errOut, "ignoring 1 MCP server") {
-		t.Errorf("mcpServers were not logged as ignored: %q", errOut)
+	// The bogus server is dialled and fails; session/new still succeeds and
+	// echoes the outcome.
+	if !strings.Contains(errOut, "MCP server filesystem failed to start") {
+		t.Errorf("dial failure was not logged: %q", errOut)
+	}
+	echoed, ok := resultOf(t, msgs[1])["mcpServers"].([]any)
+	if !ok || len(echoed) != 1 {
+		t.Fatalf("mcpServers = %v, want one echoed entry", resultOf(t, msgs[1])["mcpServers"])
+	}
+	echo := echoed[0].(map[string]any)
+	if echo["name"] != "filesystem" || echo["status"] != string(SessionServerStatusFailed) {
+		t.Errorf("echoed server = %v, want filesystem with status failed", echo)
 	}
 
 	listResult := resultOf(t, msgs[2])

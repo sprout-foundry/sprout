@@ -134,10 +134,17 @@ func (a *Agent) reconcileMCPServers(ctx context.Context) error {
 		currentServers[srv.GetName()] = cfg
 	}
 
+	// Servers a session dialled for this agent alone appear in no config file.
+	// They are left alone: not removed as "no longer in config", not restarted.
+	sessionOwned := a.sessionOwnedMCPServers()
+
 	var errs []error
 
 	// 1. Remove servers that are no longer in config
-	for name, _ := range currentServers {
+	for name := range currentServers {
+		if sessionOwned[name] {
+			continue
+		}
 		if _, exists := newServers[name]; !exists {
 			if a.debug {
 				a.Logger().Info("Removing MCP server no longer in config: %s", name)
@@ -151,6 +158,9 @@ func (a *Agent) reconcileMCPServers(ctx context.Context) error {
 
 	// 2. Detect added / changed / unchanged servers
 	for name, newCfg := range newServers {
+		if sessionOwned[name] {
+			continue
+		}
 		curCfg, exists := currentServers[name]
 		if !exists {
 			// New server — add it

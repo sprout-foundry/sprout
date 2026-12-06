@@ -31,6 +31,14 @@ type MCPSubManager interface {
 	SetDiskMCPConfigMtime(nano int64)
 }
 
+// SessionMCPOwner is implemented by sub-managers that also report the MCP
+// servers a session dialled for this agent alone. Such servers are registered
+// in the same manager as the config's, but they are not in any config file:
+// initializeMCP and reconcileMCPServers must leave them exactly as they are.
+type SessionMCPOwner interface {
+	SessionOwnedMCPServers() map[string]bool
+}
+
 // AgentMCPManager implements MCPSubManager.
 type AgentMCPManager struct {
 	// managerMu guards manager. An inherited sub-manager shares its pointer
@@ -54,6 +62,24 @@ type AgentMCPManager struct {
 	// tool list was read.
 	confirmEachMu sync.RWMutex
 	confirmEach   map[string]bool
+	// sessionServers names the MCP servers this agent dialled for one ACP
+	// session (nil for an agent that owns none). Guarded by stateMu.
+	sessionServers map[string]bool
+}
+
+// SessionOwnedMCPServers returns the set of MCP server names the agent owns on
+// behalf of its session, or nil when it owns none.
+func (m *AgentMCPManager) SessionOwnedMCPServers() map[string]bool {
+	m.stateMu.RLock()
+	defer m.stateMu.RUnlock()
+	return m.sessionServers
+}
+
+// setSessionServers records the session-owned server names.
+func (m *AgentMCPManager) setSessionServers(servers map[string]bool) {
+	m.stateMu.Lock()
+	defer m.stateMu.Unlock()
+	m.sessionServers = servers
 }
 
 // setConfirmEachCall records which tools need approval on every call.

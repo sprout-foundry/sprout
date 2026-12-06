@@ -40,8 +40,16 @@ func TestServeInitialize(t *testing.T) {
 	if caps["loadSession"] != true {
 		t.Errorf("loadSession = %v, want true", caps["loadSession"])
 	}
-	if _, present := caps["mcpCapabilities"]; present {
-		t.Errorf("mcpCapabilities advertised although no MCP transport is implemented: %v", caps["mcpCapabilities"])
+	mcpCaps, ok := caps["mcpCapabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("mcpCapabilities missing although session/new dials MCP servers: %v", caps)
+	}
+	// stdio is the ACP baseline and is never advertised; sprout dials no
+	// HTTP or SSE servers, so both flags are false.
+	for _, key := range []string{"http", "sse"} {
+		if mcpCaps[key] != false {
+			t.Errorf("mcpCapabilities.%s = %v, want false", key, mcpCaps[key])
+		}
 	}
 	promptCaps, ok := caps["promptCapabilities"].(map[string]any)
 	if !ok {

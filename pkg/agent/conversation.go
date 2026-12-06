@@ -138,6 +138,16 @@ func (a *Agent) getOptimizedToolDefinitions(messages []api.Message) []api.Tool {
 		for name := range personaMCPTools {
 			allowed[name] = struct{}{}
 		}
+		// A session-owned server's tools are dialled for one session by the
+		// caller (the ACP layer), not declared in config: for an unconfined
+		// core persona the persona's allowed_tools cannot name them, so they
+		// are admitted here. A confined persona still holds its whole tool
+		// set from its list, so its gate is unchanged.
+		if !a.personaOwnsToolSet() {
+			for name := range a.sessionOwnedMCPToolNames() {
+				allowed[name] = struct{}{}
+			}
+		}
 		tools = filterToolsByName(tools, allowed)
 	}
 

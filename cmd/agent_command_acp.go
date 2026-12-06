@@ -11,7 +11,6 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/acp"
 	"github.com/sprout-foundry/sprout/pkg/agent"
-	"github.com/sprout-foundry/sprout/pkg/console"
 )
 
 // runACPCommand serves the Agent Client Protocol over this process's stdio
@@ -30,9 +29,6 @@ func runACPCommand(cmd *cobra.Command) error {
 	if agentAutomateRecordFile != "" {
 		return usageErrorf(cmd, "--acp cannot be combined with --automate-record-file")
 	}
-	if agentProvider != "" {
-		console.GlyphWarning.Fprintf(os.Stderr, "--acp ignores --provider %q: ACP sessions use the configured provider\n", agentProvider)
-	}
 	// Propagate the deterministic mock provider the way the CLI does: real
 	// sessions use the project's configured provider unless --mock-llm is
 	// asked for, in which case no network or API keys are needed (CI gate,
@@ -44,6 +40,9 @@ func runACPCommand(cmd *cobra.Command) error {
 
 	return acp.Serve(ctx, acp.ServerConfig{
 		GlobalDir: resolveGlobalConfigDir(),
-		Model:     agentModel,
+		// --provider and --model combine into the "provider:model" spec the
+		// agent constructors accept, exactly as the interactive CLI does. Each
+		// ACP session's agent resolves it through its own layered config.
+		Model: providerModelSpec(agentProvider, agentModel),
 	})
 }

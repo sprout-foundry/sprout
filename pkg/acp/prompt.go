@@ -2,12 +2,15 @@ package acp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
+	"github.com/sprout-foundry/sprout/pkg/console"
 )
 
 // turnShutdownTimeout bounds how long Serve waits for in-flight turns to stop
@@ -41,12 +44,12 @@ func (s *Server) handleSessionPrompt(req Request) error {
 	if !ok {
 		return s.respondUnknownSession(req.ID, params.SessionID)
 	}
-	query, ignored, ok := promptText(params.Prompt)
+	query, ignored, ok := promptContent(params.Prompt, sess.CWD)
 	if !ok {
-		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: prompt has no text content", nil)
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: prompt has no text or image content", nil)
 	}
 	if ignored > 0 {
-		s.logf("session %s: ignoring %d non-text prompt block(s)", params.SessionID, ignored)
+		s.logf("session %s: ignoring %d unsupported or unreadable prompt block(s)", params.SessionID, ignored)
 	}
 
 	t, err := s.beginTurn(params.SessionID)
@@ -190,20 +193,49 @@ func (s *Server) turnContext() context.Context {
 	return context.Background()
 }
 
-// promptText joins the text blocks of a prompt. ok is false when the prompt
-// carries no text at all; ignored counts the blocks of other types, which are
-// logged and dropped.
-func promptText(blocks []ContentBlock) (text string, ignored int, ok bool) {
-	parts := make([]string, 0, len(blocks))
+// promptContent converts the prompt's content blocks into the query the agent
+// runs. Text blocks are joined in order; image blocks are written into the
+// session's pasted-images directory and represented as [image: <path>]
+// placeholders, so the agent's existing image pipeline attaches them as
+// multimodal content. Non-text/non-image blocks are counted and dropped.
+// ok is false when the prompt carries neither text nor a valid image.
+func promptContent(blocks []ContentBlock, cwd string) (query string, ignored int, ok bool) {
+	var parts []string
 	for _, block := range blocks {
-		if block.Type == "text" {
+		switch block.Type {
+		case "text":
 			parts = append(parts, block.Text)
-			continue
+		case "image":
+			path, err := savePromptImage(block, cwd)
+			if err != nil {
+				// A block that cannot be loaded is dropped, not fatal: the
+				// remaining text still defines the turn.
+				ignored++
+				continue
+			}
+			parts = append(parts, console.PastedImagePlaceholder(path))
+		default:
+			ignored++
 		}
-		ignored++
 	}
 	if len(parts) == 0 {
 		return "", ignored, false
 	}
 	return strings.Join(parts, "\n"), ignored, true
+}
+
+// savePromptImage decodes one image block's base64 payload and writes it into
+// the session's pasted-images directory. It returns the relative path the
+// agent's image pipeline expects. SavePastedImage validates the payload —
+// magic detection and the size cap — so a block that is not a real image is
+// rejected rather than recorded as one.
+func savePromptImage(block ContentBlock, cwd string) (string, error) {
+	if block.Data == "" {
+		return "", errors.New("image block has no data")
+	}
+	data, err := base64.StdEncoding.DecodeString(block.Data)
+	if err != nil {
+		return "", fmt.Errorf("decode image data: %w", err)
+	}
+	return console.SavePastedImage(data, cwd)
 }

@@ -32,11 +32,6 @@ const (
 	StopReasonRefusal         = "refusal"
 )
 
-// PermissionCapabilityMetaKey marks the agent-side extension advertised under
-// agentCapabilities._meta: ACP v1 has no field of its own for permission
-// requests, so the agent declares that it will ask.
-const PermissionCapabilityMetaKey = "com.sprout/permission"
-
 // JSON-RPC and ACP error codes.
 // See https://agentclientprotocol.com/protocol/v1/error#error-codes
 const (
@@ -78,9 +73,6 @@ type AgentCapabilities struct {
 	PromptCapabilities  *PromptCapabilities  `json:"promptCapabilities,omitempty"`
 	MCPCapabilities     *MCPCapabilities     `json:"mcpCapabilities,omitempty"`
 	SessionCapabilities *SessionCapabilities `json:"sessionCapabilities,omitempty"`
-	// Meta carries agent-extension flags. There is no v1 field for the
-	// permission flow, so PermissionCapabilityMetaKey announces it here.
-	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 // PromptCapabilities lists the prompt content blocks the agent accepts.
@@ -215,13 +207,14 @@ type SessionUpdateParams struct {
 	Update    map[string]any `json:"update"`
 }
 
-// ContentBlock is one entry of a `session/prompt` prompt array. Only text
-// blocks are used; the other fields exist so their presence can be logged and
-// ignored rather than failing the turn.
+// ContentBlock is one entry of a `session/prompt` prompt array. Text and
+// image blocks are used; the other fields exist so their presence can be
+// logged and ignored rather than failing the turn.
 type ContentBlock struct {
 	Type     string       `json:"type"`
 	Text     string       `json:"text,omitempty"`
 	Data     string       `json:"data,omitempty"`
+	MimeType string       `json:"mimeType,omitempty"`
 	URL      string       `json:"url,omitempty"`
 	Resource *LinkContent `json:"resource,omitempty"`
 }

@@ -522,7 +522,7 @@ func agentCapabilities() AgentCapabilities {
 	return AgentCapabilities{
 		LoadSession: true,
 		PromptCapabilities: &PromptCapabilities{
-			Image:           false,
+			Image:           true,
 			Audio:           false,
 			EmbeddedContext: false,
 		},
@@ -530,9 +530,6 @@ func agentCapabilities() AgentCapabilities {
 		// HTTP or SSE servers today, so only those flags are reported.
 		MCPCapabilities:     &MCPCapabilities{HTTP: false, SSE: false},
 		SessionCapabilities: &SessionCapabilities{List: &struct{}{}, Close: &struct{}{}},
-		// The permission flow is an agent extension, which ACP v1 has no
-		// field for: the client reads it out of this map.
-		Meta: map[string]any{PermissionCapabilityMetaKey: true},
 	}
 }
 

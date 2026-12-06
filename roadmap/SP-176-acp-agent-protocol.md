@@ -1,6 +1,6 @@
 # SP-176 — Agent-Side ACP v1.0 (sprout speaks ACP as an agent)
 
-> **Status (2026-12-06):** ✅ Implemented. `sprout agent --acp` ships JSON-RPC over stdio: initialize, session/new, session/prompt, session/cancel, session/list, session/close, session/load and session/update notifications (agent_message_chunk, agent_thought_chunk, tool_call, tool_call_update). ACP sessions are persisted to `<config>/acp/sessions/<id>.json` (id, cwd, created/updated times, redacted transcript), so a fresh connection can resume them with `session/load`; loading in a different cwd fails loudly. Not yet: ACP permission/elicitation mapping, MCP server connections.
+> **Status (2026-12-06):** ✅ Implemented. `sprout agent --acp` ships JSON-RPC over stdio: initialize, session/new, session/prompt, session/cancel, session/list, session/close, session/load and session/update notifications (agent_message_chunk, agent_thought_chunk, tool_call, tool_call_update). ACP sessions are persisted to `<config>/acp/sessions/<id>.json` (id, cwd, created/updated times, redacted transcript), so a fresh connection can resume them with `session/load`; loading in a different cwd fails loudly. Permission requests are mapped onto the existing approval manager (`session/request_permission`, standard baseline method) and prompt image blocks are decoded and forwarded; not yet: elicitation, MCP server-side exposure and registry distribution.
 > Related: SP-164 (MCP config resolution), SP-170 (MCP tool authorization),
 > SP-168 (subagent approval surface).
 

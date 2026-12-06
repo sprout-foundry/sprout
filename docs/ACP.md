@@ -19,8 +19,10 @@ first `session/prompt`.
 `--acp` cannot be combined with `--daemon` or `--automate-session-file`; both
 are rejected with a usage error. An intent argument (`sprout agent --acp "do x"`)
 is ignored with a note on stderr — the client sends prompts over the protocol.
-`--provider` is likewise ignored (a warning is printed): ACP sessions use the
-provider configured for the project. `--mock-llm` is honoured: it makes ACP
+`--provider` and `--model` are honoured the same way as interactive sessions:
+the agent is constructed with that `provider:model` spec, so ACP sessions use
+the provider/model from the CLI flags when given (and the project's configured
+provider otherwise). `--mock-llm` is still honoured: it makes ACP
 sessions use the deterministic offline mock provider (no network, no keys),
 which is the supported way to smoke-test the protocol and the `--acp` wiring:
 `sprout agent --acp --mock-llm`.
@@ -43,7 +45,7 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 
 | Method | Kind | Notes |
 |--------|------|-------|
-| `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented, including the `_meta` permission extension (below). |
+| `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented, including `session/request_permission` as a standard baseline method. |
 | `session/new` | request | `cwd` (absolute) required; `mcpServers` (stdio) dialled for the session and echoed per server. Returns `{sessionId, mcpServers}`. |
 | `session/list` | request | Live and persisted sessions. Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
 | `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. Its `mcpServers` are not dialled. |
@@ -56,12 +58,11 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 ### `initialize`
 
 `agentCapabilities` reports the capabilities actually implemented: session new/close/list,
-text-only prompts, no load, no MCP. The permission flow is advertised as an
-agent extension under `agentCapabilities._meta`, keyed `com.sprout/permission`
-(see [Permission flow](#permission-flow)); ACP v1 has no standard field for
-it, so clients that do not read `_meta` simply never see
-`session/request_permission` and tools keep running under the configured
-security policy.
+text and image prompt blocks, no load, no MCP. The permission flow is the
+standard `session/request_permission` baseline method (see
+[Permission flow](#permission-flow)): the agent sends it whenever the risk
+gate asks the client to approve a tool, and clients that support it are
+asked — there is no extension wrapper.
 
 ### `session/prompt`
 
@@ -70,12 +71,15 @@ security policy.
  "params":{"sessionId":"sess_…","prompt":[{"type":"text","text":"why is CI red?"}]}}
 ```
 
-- At least one `text` block is required; other block types (`image`,
-  `audio`, `resource`, `resource_link`, …) are logged and ignored rather than
-  rejected. This is deliberate: the prompt reader only accepts text blocks,
-  and no image or file-system capability is advertised
-  (`promptCapabilities.image/audio/embeddedContext` are all `false`).
-- Text blocks are joined with newlines into one query.
+- At least one block is required. `text` blocks are joined with newlines into
+  one query; `image` blocks are decoded, written into the session's
+  pasted-images directory and passed to the agent as `[image: …]` placeholders,
+  which the agent's image pipeline attaches to the turn (vision models pick them
+  up as multimodal content). Other block types (`audio`, `resource`,
+  `resource_link`, …) are logged and ignored rather than rejected. This is
+  deliberate: `audio`, embedded-context and file-system reads stay out of the
+  protocol, and `promptCapabilities.audio/embeddedContext` are `false` while
+  `promptCapabilities.image` is `true`.
 - Exactly one turn may run per session. A second `session/prompt` for a busy
   session is answered immediately with `-32603` ("session already busy").
 - The response is always one of:
@@ -136,9 +140,9 @@ when it publishes a tool approval request, the agent sends the client a
 `session/request_permission` request and the turn blocks until the client
 answers. The client supplies the decision; the agent supplies the request.
 
-The agent advertises the flow in `initialize` under `agentCapabilities._meta`,
-keyed `com.sprout/permission` (ACP v1 has no field for it; see the
-`initialize` notes below).
+That flow is the **standard** `session/request_permission` baseline method —
+there is no capability wrapper or extension key, and no need to gate it
+behind a `_meta` advertisement.
 
 ### Shape
 
@@ -310,15 +314,10 @@ or provider configuration is involved.
 - **No elicitation flow**: only permission grants are asked of the client;
   nothing else (approvals other than the risk gate, AskUser questions, free-
   form input) is requested.
-- **`_meta` capability is agent-extension only**: ACP v1 has no field for the
-  permission flow, so it is advertised under `agentCapabilities._meta` keyed
-  `com.sprout/permission`, not as a standard capability. Clients that do not
-  read extensions simply never see `session/request_permission` and tools
-  still run under the configured risk profile.
-- **No terminal, file-system or image content blocks**: prompts are text only;
-  other blocks (`image`, `audio`, `resource`, `resource_link`, …) are dropped
-  with a log line and are never forwarded to the agent. No image or
-  file-system capability is advertised (`promptCapabilities` is all `false`).
-  This is the recorded choice for the prompt reader; a future PR that adds
-  them must advertise the capability and forward the blocks, not just parse
-  and drop them.
+- **No audio, embedded-context or file-system blocks in prompts**: `image`
+  blocks are decoded and forwarded to the agent, but `audio`, `resource` and
+  `resource_link` blocks are dropped with a log line and are never forwarded.
+  `promptCapabilities.audio` and `promptCapabilities.embeddedContext` are
+  `false`. This is the recorded choice for the prompt reader; a future PR that
+  adds them must advertise the capability and forward the blocks, not just
+  parse and drop them.

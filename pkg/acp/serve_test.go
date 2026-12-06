@@ -56,8 +56,9 @@ func TestServeInitialize(t *testing.T) {
 		t.Fatalf("promptCapabilities missing: %v", caps)
 	}
 	for _, key := range []string{"image", "audio", "embeddedContext"} {
-		if promptCaps[key] != false {
-			t.Errorf("promptCapabilities.%s = %v, want false", key, promptCaps[key])
+		want := key == "image"
+		if promptCaps[key] != want {
+			t.Errorf("promptCapabilities.%s = %v, want %v", key, promptCaps[key], want)
 		}
 	}
 	sessionCaps, ok := caps["sessionCapabilities"].(map[string]any)
@@ -71,14 +72,6 @@ func TestServeInitialize(t *testing.T) {
 	}
 	if _, present := sessionCaps["delete"]; present {
 		t.Error("sessionCapabilities.delete advertised but session/delete is not implemented")
-	}
-
-	meta, ok := caps["_meta"].(map[string]any)
-	if !ok {
-		t.Fatalf("agentCapabilities._meta missing: %v", caps)
-	}
-	if meta["com.sprout/permission"] != true {
-		t.Errorf("_meta[%q] = %v, want true", "com.sprout/permission", meta["com.sprout/permission"])
 	}
 
 	if !strings.Contains(errOut, "zed") {

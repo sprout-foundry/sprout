@@ -46,9 +46,10 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 | `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented. |
 | `session/new` | request | `cwd` (absolute) required; `mcpServers` accepted and logged, not connected. Returns `{sessionId}`. |
 | `session/list` | request | Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
-| `session/close` | request | Idempotent. Interrupts a turn in flight and drops the session's agent. |
+| `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. |
+| `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record. |
 | `session/prompt` | request | Runs one user turn; answered once, with a `stopReason`. |
-| `session/update` | notification (agent → client) | Progress during a turn. |
+| `session/update` | notification (agent → client) | Progress during a turn, and the replay of a loaded session's transcript. |
 | `session/cancel` | notification (client → agent) | Interrupts the session's turn; never answered. |
 
 ### `session/prompt`
@@ -96,11 +97,43 @@ rather than blocking the turn.
 
 ## Session model
 
-Sessions are **in-memory**: `session/list` only ever reports sessions live on
-the current connection, and closing the process ends them all. There is no
-`session/load` and no persistence of ACP sessions. Each session gets its own
-agent, layered over the global config directory and the project folder's
-`.sprout` directory — agents are never shared between sessions.
+Each session gets its own agent, layered over the global config directory and
+the project folder's `.sprout` directory — agents are never shared between
+sessions. Sessions are **persisted** to a per-sprout state file
+(`<config>/acp/sessions/<id>.json`, mode 0600, records written atomically):
+`session/new` writes the record, every `session/prompt` refreshes it with the
+transcript, and `session/close` removes it. `session/load` restores the
+record — the same `sessionId` — re-creates the agent in the session's cwd,
+replays the transcript as `session/update` notifications, and is ready to
+prompt on the same server. A fresh connection sees only live sessions; a
+persisted session is re-attached with `session/load`.
+
+Reloading a session against a different cwd fails loudly (`-32602`): the
+record names the project it belongs to, and a client that asks to load it in
+a different project must not silently attach to that one. The same contract
+applies to a session that is already live on the connection: a wrong cwd is
+a loud failure there too, never a silent success for a project the session
+does not belong to. Loading a session that is already live on the connection
+in the correct cwd is a no-op — the client is already holding it, so nothing
+is replayed.
+
+If a restore fails (for example the agent cannot be bootstrapped), the
+session is unregistered on this connection but its record stays on disk: a
+transient bootstrap failure must not destroy the transcript. The same
+applies to a session closed between the last save and a late prompt
+completion — the persistence is skipped rather than resurrecting a record
+the client believes is gone.
+
+The record carries the id, the cwd, created/updated times, the optional title
+and the conversation transcript — and nothing else. Credentials, provider
+keys and MCP secrets are never written: message content, reasoning, tool
+call arguments, tool-call identifiers, Meta values and the title are scrubbed
+through secret redaction before the file lands on disk, and images are
+dropped entirely. Files are validated on load (version tag, id match,
+non-empty cwd) and rejected on mismatch rather than silently re-used.
+
+`session/list` still reports only the sessions live on the current connection.
+
 
 ## Cancellation and shutdown
 
@@ -149,9 +182,8 @@ or provider configuration is involved.
 
 ## What it does not do (yet)
 
-- **No `session/load`**: sessions cannot be resumed across connections.
-- **No MCP servers**: `session/new`'s `mcpServers` is accepted and logged, but
-  nothing is dialled or advertised (`mcpCapabilities` is omitted).
+- **No MCP servers**: `session/new` and `session/load` accept `mcpServers` and
+  log them, but nothing is dialled or advertised (`mcpCapabilities` is omitted).
 - **No permission or elicitation flow**: tools run under the configured
   security policy; approval prompts are never forwarded to the client as ACP
   requests, and nothing in ACP mode asks a user interactively.

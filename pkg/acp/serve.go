@@ -71,7 +71,7 @@ func NewServer(cfg ServerConfig) *Server {
 	logf := func(format string, args ...any) {
 		_, _ = fmt.Fprintf(cfg.Err, "acp: "+format+"\n", args...)
 	}
-	sessions := NewSessionManager()
+	sessions := NewSessionManagerWithStore(newSessionStore(cfg.GlobalDir), logf)
 	writer := NewWriterWithLogger(cfg.Out, logf)
 
 	opts := []PublisherOption{WithPublisherLogger(logf)}
@@ -220,6 +220,8 @@ func (s *Server) dispatch(msg *Message) error {
 		return s.handleSessionClose(req)
 	case MethodSessionPrompt:
 		return s.handleSessionPrompt(req)
+	case MethodSessionLoad:
+		return s.handleSessionLoad(req)
 	default:
 		return s.respondError(req.ID, CodeMethodNotFound, fmt.Sprintf("Method not found: %s", req.Method), nil)
 	}
@@ -247,6 +249,85 @@ func (s *Server) handleInitialize(req Request) error {
 	}
 	s.initialized = true
 	return s.respond(req.ID, result)
+}
+
+func (s *Server) handleSessionLoad(req Request) error {
+	var params SessionLoadParams
+	if len(req.Params) == 0 {
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: sessionId and cwd are required", nil)
+	}
+	if err := json.Unmarshal(req.Params, &params); err != nil {
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: session/load", nil)
+	}
+	if params.SessionID == "" {
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: sessionId is required", nil)
+	}
+	if params.CWD == "" {
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: cwd is required", nil)
+	}
+	if !filepath.IsAbs(params.CWD) {
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: cwd must be an absolute path", nil)
+	}
+	if len(params.MCPServers) > 0 {
+		s.logf("session/load: ignoring %d MCP server(s): %s", len(params.MCPServers), mcpServerNames(params.MCPServers))
+	}
+
+	// Already live on this connection: the client asked to resume a session
+	// it holds; replaying would clobber the live transcript, so the session is
+	// left exactly where it is. The same cwd contract applies: a wrong cwd is
+	// a loud failure here too, never a silent success for a project the
+	// session does not belong to.
+	if existing, ok := s.sessions.GetSession(params.SessionID); ok {
+		if existing.CWD != params.CWD {
+			s.logf("session/load: session %s lives in %s, asked for %s", params.SessionID, existing.CWD, params.CWD)
+			return s.respondError(req.ID, CodeInvalidParams, "Invalid params: session was created in "+existing.CWD, nil)
+		}
+		return s.respond(req.ID, SessionLoadResult{SessionID: existing.ID})
+	}
+
+	rec, err := s.sessions.LoadRecord(params.SessionID)
+	if err != nil {
+		s.logf("session/load: %v", err)
+		return s.respondUnknownSession(req.ID, params.SessionID)
+	}
+	if rec.CWD != params.CWD {
+		// Resume loudly against the session's own project, never a different one.
+		s.logf("session/load: session %s lives in %s, asked for %s", params.SessionID, rec.CWD, params.CWD)
+		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: session was created in "+rec.CWD, nil)
+	}
+
+	sess, err := s.sessions.RestoreSession(rec)
+	if err != nil {
+		s.logf("session/load: restore %s: %v", params.SessionID, err)
+		return s.respondError(req.ID, CodeInternalError, "Internal error: restore session", nil)
+	}
+	restorer, ok := s.runner.(sessionRestorer)
+	if !ok {
+		// A runner without restore support cannot resume; do not fake it.
+		// Drop only the live registration: the record stays on disk so a later
+		// session/load (a fresh process whose runner supports restore) can
+		// retry it, and the user's transcript is not lost.
+		s.sessions.DropLive(sess.ID)
+		return s.respondError(req.ID, CodeInternalError, "Internal error: session restore unavailable", nil)
+	}
+	if err := restorer.RestoreSession(sess, rec.Messages); err != nil {
+		s.logf("session/load: %v", err)
+		// Back out the live registration but keep the record: a transient
+		// bootstrap failure must not destroy the transcript.
+		s.sessions.DropLive(sess.ID)
+		return s.respondError(req.ID, CodeInternalError, "Internal error: restore session", nil)
+	}
+
+	// Replay the transcript as session/update notifications before answering,
+	// so the client can render history the same way it renders live turns.
+	for _, update := range replayUpdatesFor(rec.Messages) {
+		if err := s.publisher.PublishUpdate(sess.ID, update); err != nil {
+			s.logf("session/load: replay update for %s: %v", sess.ID, err)
+		}
+	}
+	s.publisher.Sync()
+	s.logf("session %s restored for %s", sess.ID, sess.CWD)
+	return s.respond(req.ID, SessionLoadResult{SessionID: sess.ID})
 }
 
 func (s *Server) handleSessionNew(req Request) error {
@@ -373,10 +454,10 @@ func negotiateVersion(requested int) int {
 	return ProtocolVersion
 }
 
-// agentCapabilities reports only what this phase actually implements.
+// agentCapabilities reports what this agent actually implements.
 func agentCapabilities() AgentCapabilities {
 	return AgentCapabilities{
-		LoadSession: false,
+		LoadSession: true,
 		PromptCapabilities: &PromptCapabilities{
 			Image:           false,
 			Audio:           false,

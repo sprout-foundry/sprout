@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/events"
 )
 
@@ -17,8 +18,9 @@ import (
 // model provider.
 type TurnRunner interface {
 	// Run executes ONE user query for the session. stopReason is
-	// StopReasonEndTurn or StopReasonCancelled; err is non-nil when the turn
-	// failed (never on interrupt).
+	// StopReasonEndTurn, StopReasonMaxTokens, StopReasonMaxTurnRequests or
+	// StopReasonCancelled; err is non-nil when the turn failed (never on
+	// interrupt).
 	Run(ctx context.Context, session *Session, query string) (stopReason string, err error)
 	// Interrupt cancels any turn in flight for the session. Safe to call
 	// anytime, including when no turn is running.
@@ -29,6 +31,19 @@ type TurnRunner interface {
 // server calls it on session/close so a closed session's agent is dropped.
 type sessionReleaser interface {
 	Release(sessionID string)
+}
+
+// sessionRestorer is implemented by runners that keep per-session state. The
+// server calls it on session/load to re-create the agent and replay the
+// transcript into it.
+type sessionRestorer interface {
+	RestoreSession(session *Session, messages []api.Message) error
+}
+
+// sessionTranscript is implemented by runners that keep the live transcript.
+// The server reads it after each turn to persist the record.
+type sessionTranscript interface {
+	Messages(sessionID string) []api.Message
 }
 
 // updateSink is the part of the server the turn layer needs: a place to send
@@ -109,7 +124,24 @@ func (r *AgentTurnRunner) Run(ctx context.Context, session *Session, query strin
 	if perm != nil && perm.denied() {
 		return StopReasonRefusal, nil
 	}
-	return StopReasonEndTurn, nil
+	// A turn can end with a limit: the fleet token budget (fleet_budget_exceeded)
+	// or the max-iteration cap (max_iterations). Both report success with a
+	// truncated result, so the termination reason is the only place the limit
+	// is visible. Surface it as the ACP stop reason rather than end_turn.
+	return stopReasonForTermination(slot.Agent.GetLastRunTerminationReason()), nil
+}
+
+// stopReasonForTermination maps the agent's termination reason onto an ACP
+// stop reason. A plain finish is end_turn; a limit stop is the matching
+// limit stop reason.
+func stopReasonForTermination(reason string) string {
+	switch reason {
+	case agent.RunTerminationFleetBudgetExceeded:
+		return StopReasonMaxTokens
+	case agent.RunTerminationMaxIterations:
+		return StopReasonMaxTurnRequests
+	}
+	return StopReasonEndTurn
 }
 
 // Interrupt cancels the session's in-flight turn, if any.
@@ -138,6 +170,54 @@ func (r *AgentTurnRunner) Release(sessionID string) {
 		return
 	}
 	go slot.Agent.Shutdown()
+}
+
+// RestoreSession re-registers the session's agent and replays the persisted
+// transcript into it. A session released on this connection (closed) is
+// allowed back: the release flag is cleared and a fresh agent is created.
+// The flag is cleared before agentFor's bootstrap runs, so a Release that
+// lands during the bootstrap is visible to the post-bootstrap check below;
+// the slot is removed and the agent shut down so the caller never holds a
+// session that was released out from under it.
+func (r *AgentTurnRunner) RestoreSession(session *Session, messages []api.Message) error {
+	if session == nil {
+		return errors.New("acp: nil session")
+	}
+	r.mu.Lock()
+	r.released[session.ID] = false
+	r.mu.Unlock()
+	slot, err := r.agentFor(session)
+	if err != nil {
+		return err
+	}
+	// The bootstrap above ran outside the lock, so a Release may have landed
+	// while it was in progress: released[...] was set, but agentFor had already
+	// cleared the flag and could have inserted the slot. Shut the agent down
+	// and bail rather than hand a freed session's agent to the caller.
+	r.mu.Lock()
+	released := r.released[session.ID]
+	r.mu.Unlock()
+	if released {
+		r.mu.Lock()
+		delete(r.agents, session.ID)
+		r.mu.Unlock()
+		go slot.Agent.Shutdown()
+		return fmt.Errorf("acp: session %s was closed during restore", session.ID)
+	}
+	slot.Agent.SetMessages(messages)
+	return nil
+}
+
+// Messages returns the session's live transcript, or nil when the session has
+// no live agent (nothing persisted yet).
+func (r *AgentTurnRunner) Messages(sessionID string) []api.Message {
+	r.mu.Lock()
+	slot := r.agents[sessionID]
+	r.mu.Unlock()
+	if slot == nil || slot.Agent == nil {
+		return nil
+	}
+	return slot.Agent.GetMessages()
 }
 
 // agentFor returns the session's agent, creating it on first use. The agent

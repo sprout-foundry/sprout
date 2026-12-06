@@ -171,10 +171,11 @@ func postProcessResult(ctx context.Context, agent *Agent, toolName string, args 
 		}
 	}
 
-	// 4. TodoWrite event emission
-	if toolName == "TodoWrite" {
-		agent.PublishTodoUpdate(formatTodoItemsForEvent(agent.GetTodoManager().Read()))
-	}
+	// 4. todo_write event emission is the handler's job, not the post-
+	// processor's: the handler publishes todo_update directly from the
+	// items it parsed, which is the single choke point. Keeping a
+	// TodoWrite-name gate here would double-publish through the seed
+	// registry (the handler already published), so there is no step 4.
 
 	return result
 }

@@ -45,11 +45,12 @@ which is the supported way to smoke-test the protocol and the `--acp` wiring:
 |--------|------|-------|
 | `initialize` | request | Must come first. Answers `protocolVersion: 1` and the capabilities actually implemented, including the `_meta` permission extension (below). |
 | `session/new` | request | `cwd` (absolute) required; `mcpServers` accepted and logged, not connected. Returns `{sessionId}`. |
-| `session/list` | request | Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
-| `session/close` | request | Idempotent. Interrupts a turn in flight and drops the session's agent. |
+| `session/list` | request | Live and persisted sessions. Optional `sessionId` / `cwd` filters; full list otherwise. Never paginates (a `cursor` is rejected). |
+| `session/load` | request | Resume a persisted session in this connection. Returns the same `sessionId`. |
+| `session/close` | request | Idempotent. Interrupts a turn in flight, drops the session's agent, and removes the persisted record (also for a session not live on the connection). |
 | `session/prompt` | request | Runs one user turn; answered once, with a `stopReason`. |
 | `session/request_permission` | request (agent → client) | Asks the client to approve a tool that requires approval. Answered by the client with one of the option ids (or cancelled). |
-| `session/update` | notification (agent → client) | Progress during a turn. |
+| `session/update` | notification (agent → client) | Progress during a turn, and the replay of a loaded session's transcript. |
 | `session/cancel` | notification (client → agent) | Interrupts the session's turn; never answered. |
 
 ### `initialize`
@@ -70,7 +71,10 @@ security policy.
 ```
 
 - At least one `text` block is required; other block types (`image`,
-  `resource`, `resource_link`, …) are logged and ignored rather than rejected.
+  `audio`, `resource`, `resource_link`, …) are logged and ignored rather than
+  rejected. This is deliberate: the prompt reader only accepts text blocks,
+  and no image or file-system capability is advertised
+  (`promptCapabilities.image/audio/embeddedContext` are all `false`).
 - Text blocks are joined with newlines into one query.
 - Exactly one turn may run per session. A second `session/prompt` for a busy
   session is answered immediately with `-32603` ("session already busy").
@@ -82,7 +86,9 @@ security policy.
 
 | `stopReason` | Meaning |
 |--------------|---------|
-| `end_turn` | The turn finished. |
+| `end_turn` | The turn finished normally. |
+| `max_tokens` | The turn stopped on the fleet token budget (`fleet_budget_exceeded`). |
+| `max_turn_requests` | The turn stopped on a max-iteration cap. ACP sessions set none, so `sprout agent --acp` does not report it today. |
 | `cancelled` | `session/cancel` (or `session/close`, or shutdown) interrupted it. |
 | `refusal` | The client refused a permission request and the tool never ran. The turn ends with this reason, not an error. |
 
@@ -99,10 +105,26 @@ Agent events are translated into ACP updates while a turn runs:
 | `stream_chunk` (any other content type) | `agent_message_chunk` — `content: {type:"text", text}` |
 | `tool_start` | `tool_call` — `toolCallId`, `title` (display name, else tool name), `kind` (the ACP ToolKind enum: `read`/`edit`/`delete`/`move`/`search`/`execute`/`think`/`fetch`, or `other` for tools outside the mapping), `status:"in_progress"`, `rawInput` (the arguments as a JSON object when they parse as one, else the raw string) |
 | `tool_end` | `tool_call_update` — `toolCallId`, `status` (`completed`/`failed`), `rawOutput` (result, else the error text) |
+| `file_changed` | `diff` — `path`, `action` (`write`/`edit`/`created`/…), `size` (byte length), `ts` (RFC3339). The event deliberately strips content, so the update is path-level, not a patch. |
+| `todo_update` | `plan` — `entries` (full replacement, each `{content, status, priority}`; statuses `pending`/`in_progress`/`completed`/`cancelled`, priorities `high`/`medium`/`low`). Statuses pass through verbatim, unvalidated (see the note below). |
+| `query_started` | `status` — `state:"running"`, `display` (the user-facing line when present, else the raw query), `provider`, `model` |
+| `query_completed` | `status` — `state:"completed"`, plus `status` (the termination reason: `max_iterations`, `fleet_budget_exceeded`, …), `tokensUsed`, `cost`, `durationMs` |
 
-Everything else the agent emits (`query_started`, `agent_message`,
-`file_changed`, metrics, approval prompts, …) is **not** forwarded: ACP has no
-representation for it in this phase. Updates are queued through a bounded
+Note on the `plan` entries: the mapping does not validate statuses — it
+forwards whatever the writer put in the todo (the writer's own vocabulary is
+`pending`/`in_progress`/`completed`/`cancelled`, see `IsValidStatus` in
+`pkg/agent_tools/common.go`). A plan entry may therefore carry `cancelled`,
+which ACP v1 stable's plan enum does not define; clients must tolerate
+unknown status strings.
+
+`diff`, `plan` and `status` are **extensions**: ACP v1 stable has no
+top-level `diff` or `status` variant and a leaner `plan` (`entries` with
+`content`/`priority`/`status` as documented above). Clients that do not know
+the discriminators must ignore those notifications; the plan mapping uses the
+stable `plan` shape.
+
+Everything else the agent emits (`agent_message`, `metrics_update`, approval
+prompts, …) is **not** forwarded. Updates are queued through a bounded
 publisher; if a client stops draining stdout, updates are dropped (logged)
 rather than blocking the turn.
 
@@ -175,11 +197,46 @@ grant.
 
 ## Session model
 
-Sessions are **in-memory**: `session/list` only ever reports sessions live on
-the current connection, and closing the process ends them all. There is no
-`session/load` and no persistence of ACP sessions. Each session gets its own
-agent, layered over the global config directory and the project folder's
-`.sprout` directory — agents are never shared between sessions.
+Each session gets its own agent, layered over the global config directory and
+the project folder's `.sprout` directory — agents are never shared between
+sessions. Sessions are **persisted** to a per-sprout state file
+(`<config>/acp/sessions/<id>.json`, mode 0600, records written atomically):
+`session/new` writes the record, every `session/prompt` refreshes it with the
+transcript, and `session/close` removes it. `session/load` restores the
+record — the same `sessionId` — re-creates the agent in the session's cwd,
+replays the transcript as `session/update` notifications, and is ready to
+prompt on the same server. The replay is complete or the load fails: no
+update of the history is dropped. A fresh connection finds the persisted
+sessions with `session/list` and re-attaches one with `session/load`.
+
+Reloading a session against a different cwd fails loudly (`-32602`): the
+record names the project it belongs to, and a client that asks to load it in
+a different project must not silently attach to that one. The same contract
+applies to a session that is already live on the connection: a wrong cwd is
+a loud failure there too, never a silent success for a project the session
+does not belong to. Loading a session that is already live on the connection
+in the correct cwd is a no-op — the client is already holding it, so nothing
+is replayed.
+
+If a restore fails (for example the agent cannot be bootstrapped), the
+session is unregistered on this connection but its record stays on disk: a
+transient bootstrap failure must not destroy the transcript. The same
+applies to a session closed between the last save and a late prompt
+completion — the persistence is skipped rather than resurrecting a record
+the client believes is gone.
+
+The record carries the id, the cwd, created/updated times, the optional title
+and the conversation transcript — and nothing else. Credentials, provider
+keys and MCP secrets are never written: message content, reasoning, tool
+call arguments, tool-call identifiers, Meta values and the title are scrubbed
+through secret redaction before the file lands on disk, and images are
+dropped entirely. Files are validated on load (version tag, id match,
+non-empty cwd) and rejected on mismatch rather than silently re-used.
+
+`session/list` reports the sessions live on the connection first, then the
+persisted ones, newest first. `session/close` removes a persisted session's
+record whether or not it is live on the connection.
+
 
 ## Cancellation and shutdown
 
@@ -228,9 +285,8 @@ or provider configuration is involved.
 
 ## What it does not do (yet)
 
-- **No `session/load`**: sessions cannot be resumed across connections.
-- **No MCP servers**: `session/new`'s `mcpServers` is accepted and logged, but
-  nothing is dialled or advertised (`mcpCapabilities` is omitted).
+- **No MCP servers**: `session/new` and `session/load` accept `mcpServers` and
+  log them, but nothing is dialled or advertised (`mcpCapabilities` is omitted).
 - **No elicitation flow**: only permission grants are asked of the client;
   nothing else (approvals other than the risk gate, AskUser questions, free-
   form input) is requested.
@@ -240,7 +296,9 @@ or provider configuration is involved.
   read extensions simply never see `session/request_permission` and tools
   still run under the configured risk profile.
 - **No terminal, file-system or image content blocks**: prompts are text only;
-  other blocks are dropped with a log line.
-- **No token or turn-count stop reasons**: only `end_turn`, `cancelled` and
-  `refusal` are produced today (`max_tokens` and `max_turn_requests` are not
-  surfaced).
+  other blocks (`image`, `audio`, `resource`, `resource_link`, …) are dropped
+  with a log line and are never forwarded to the agent. No image or
+  file-system capability is advertised (`promptCapabilities` is all `false`).
+  This is the recorded choice for the prompt reader; a future PR that adds
+  them must advertise the capability and forward the blocks, not just parse
+  and drop them.

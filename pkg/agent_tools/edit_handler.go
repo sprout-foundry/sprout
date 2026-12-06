@@ -164,6 +164,16 @@ func (h *editFileHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 		}
 	}
 
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Re-read the post-edit file (like the legacy edit handler) so size
+	// reflects the file's on-disk state rather than the replacement string.
+	// Best-effort, same contract as the tracker.
+	var eventContent string
+	if b, readErr := os.ReadFile(trackPath); readErr == nil {
+		eventContent = string(b)
+	}
+	publishFileChanged(env, trackPath, "edit", eventContent)
+
 	// Write to output writer if available
 	if env.OutputWriter != nil {
 		io.WriteString(env.OutputWriter, result)

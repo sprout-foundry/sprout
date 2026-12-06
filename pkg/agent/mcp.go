@@ -72,10 +72,17 @@ func (a *Agent) initializeMCP() error {
 	if projectFolderConfigDir := configuration.ProjectFolderConfigDir(projectFolder); projectFolderConfigDir != "" {
 		mcp.SetProjectFolderCredentialDir(projectFolderConfigDir)
 	}
+	// Servers a session dialled for this agent alone are already registered;
+	// a config entry of the same name must not be re-added over them.
+	sessionOwned := a.sessionOwnedMCPServers()
+
 	var legacyEnabled bool
 	if legacyMCPConfig, err := mcp.LoadMCPConfigForProjectFolder(projectFolder); err == nil {
 		legacyEnabled = len(legacyMCPConfig.Servers) > 0 && legacyMCPConfig.Enabled
 		for name, serverConfig := range legacyMCPConfig.Servers {
+			if sessionOwned[name] {
+				continue
+			}
 			// Only add if not already in main config
 			if _, exists := config.MCP.Servers[name]; !exists {
 				mcpServer := mcp.MCPServerConfig{
@@ -128,6 +135,9 @@ func (a *Agent) initializeMCP() error {
 
 	// Add configured servers from main config
 	for name, serverConfig := range config.MCP.Servers {
+		if sessionOwned[name] {
+			continue
+		}
 		mcpServer := mcp.MCPServerConfig{
 			Name:        serverConfig.Name,
 			Type:        serverConfig.Type,

@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/sprout-foundry/sprout/pkg/buildinfo"
+	"github.com/sprout-foundry/sprout/pkg/mcp"
 )
 
 // ServerConfig configures a Server. The zero value serves ACP over the
@@ -263,18 +264,31 @@ func (s *Server) handleSessionNew(req Request) error {
 	if !filepath.IsAbs(params.CWD) {
 		return s.respondError(req.ID, CodeInvalidParams, "Invalid params: cwd must be an absolute path", nil)
 	}
-	if len(params.MCPServers) > 0 {
-		// Accepted but not connected in this phase; the workspace is left alone.
-		s.logf("session/new: ignoring %d MCP server(s): %s", len(params.MCPServers), mcpServerNames(params.MCPServers))
-	}
+	// Dial the client's MCP servers for this session before it is registered,
+	// so a session that is answered is always one whose servers were tried.
+	// Failures are echoed per server, never fatal: a client that sends one bad
+	// server still gets its session.
+	mcpManager, mcpResults := dialSessionMCPServers(s.ctx, params.CWD, params.MCPServers, s.logf)
 
-	sess, err := s.sessions.CreateSession(params.CWD)
+	sess, err := s.sessions.CreateSessionWithMCP(params.CWD, mcpManager, sessionMCPServersMap(mcpResults))
 	if err != nil {
+		s.closeMCPManager(mcpManager)
 		s.logf("session/new: %v", err)
 		return s.respondError(req.ID, CodeInternalError, "Internal error: create session", nil)
 	}
 	s.logf("session %s created for %s", sess.ID, sess.CWD)
-	return s.respond(req.ID, SessionNewResult{SessionID: sess.ID})
+	return s.respond(req.ID, SessionNewResult{SessionID: sess.ID, MCPServers: mcpResults})
+}
+
+// closeMCPManager stops every server a per-session manager owns. It is
+// best-effort and safe to call on a nil manager or after a close.
+func (s *Server) closeMCPManager(mgr *mcp.DefaultMCPManager) {
+	if mgr == nil {
+		return
+	}
+	if err := mgr.StopAll(s.ctx); err != nil {
+		s.logf("stopping session MCP servers: %v", err)
+	}
 }
 
 func (s *Server) handleSessionList(req Request) error {
@@ -331,6 +345,12 @@ func (s *Server) handleSessionClose(req Request) error {
 	// flight is interrupted, not waited for: the turn goroutine observes the
 	// interrupt and reports "cancelled" on its own.
 	s.runner.Interrupt(params.SessionID)
+	// The session's MCP servers were dialled for it alone; stop them here
+	// rather than relying on the agent's shutdown, since a session that never
+	// prompted has no agent.
+	if sess, ok := s.sessions.GetSession(params.SessionID); ok {
+		s.closeMCPManager(sess.Manager)
+	}
 	if s.sessions.CloseSession(params.SessionID) {
 		s.logf("session %s closed", params.SessionID)
 	}
@@ -382,15 +402,9 @@ func agentCapabilities() AgentCapabilities {
 			Audio:           false,
 			EmbeddedContext: false,
 		},
-		// MCPCapabilities stays nil: no MCP servers are dialled yet.
+		// stdio is the ACP baseline and is not advertised; sprout dials no
+		// HTTP or SSE servers today, so only those flags are reported.
+		MCPCapabilities:     &MCPCapabilities{HTTP: false, SSE: false},
 		SessionCapabilities: &SessionCapabilities{List: &struct{}{}, Close: &struct{}{}},
 	}
-}
-
-func mcpServerNames(servers []MCPServer) string {
-	names := make([]string, 0, len(servers))
-	for _, server := range servers {
-		names = append(names, server.Name)
-	}
-	return fmt.Sprint(names)
 }

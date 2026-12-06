@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/sprout-foundry/sprout/pkg/mcp"
 )
 
 // ErrMissingCWD is returned when a session is created without a working
@@ -20,12 +22,20 @@ var ErrUnknownSession = errors.New("acp: unknown session")
 
 // Session is one conversation on this connection. Sessions are in-memory
 // only: closing the process ends them, and loadSession is not advertised.
+//
+// Manager and SessionServers carry the per-session MCP servers dialled at
+// session/new. Both are optional: a session with no MCP servers has neither.
+// Manager owns the live process set; SessionServers is the marker a session
+// owns, used by the agent to skip its own servers in initializeMCP and in
+// runtime reconcile (reconcile never removes what a session owns).
 type Session struct {
-	ID        string
-	CWD       string
-	Title     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID             string
+	CWD            string
+	Title          string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Manager        *mcp.DefaultMCPManager
+	SessionServers map[string]bool
 }
 
 // Info renders the session as a `session/list` entry.
@@ -52,6 +62,16 @@ func NewSessionManager() *Manager {
 
 // CreateSession records a new session for cwd and returns it.
 func (m *Manager) CreateSession(cwd string) (*Session, error) {
+	return m.CreateSessionWithMCP(cwd, nil, nil)
+}
+
+// CreateSessionWithMCP records a new session for cwd together with the
+// per-session MCP servers it dialled at session/new. mcp is the dialled
+// manager (nil when no servers were configured); servers is the set of
+// connected server names that session owns (also nil when there are none).
+// The returned session is a copy; the manager and the name set are shared
+// with the live session.
+func (m *Manager) CreateSessionWithMCP(cwd string, mcp *mcp.DefaultMCPManager, servers map[string]bool) (*Session, error) {
 	if cwd == "" {
 		return nil, ErrMissingCWD
 	}
@@ -60,7 +80,7 @@ func (m *Manager) CreateSession(cwd string) (*Session, error) {
 		return nil, fmt.Errorf("generate session id: %w", err)
 	}
 	now := time.Now()
-	sess := &Session{ID: id, CWD: cwd, CreatedAt: now, UpdatedAt: now}
+	sess := &Session{ID: id, CWD: cwd, CreatedAt: now, UpdatedAt: now, Manager: mcp, SessionServers: servers}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

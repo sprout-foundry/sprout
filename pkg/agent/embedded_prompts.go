@@ -240,7 +240,7 @@ func buildTodoIntegration(createTodos bool) string {
 # Todo Integration
 `
 	if createTodos {
-		todoIntegration += `- When you identify clear tasks, use the TodoWrite tool to create them
+		todoIntegration += `- When you identify clear tasks, use the todo_write tool to create them
 - This creates a todo system that can be tracked during implementation
 - Structure todos by phases or categories
 - Include descriptions for complex todos

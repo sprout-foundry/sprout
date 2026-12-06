@@ -351,7 +351,7 @@ func TestExtractPastedImagePaths(t *testing.T) {
 
 func TestAlwaysIncludedTools(t *testing.T) {
 	expected := []string{
-		"list_skills", "activate_skill", "manage_memory", "TodoWrite", "TodoRead",
+		"list_skills", "activate_skill", "manage_memory", "todo_write", "todo_read",
 	}
 	for _, name := range expected {
 		found := false

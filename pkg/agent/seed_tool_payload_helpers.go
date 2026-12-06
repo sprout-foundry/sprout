@@ -1,6 +1,5 @@
-// Package agent: payload and display-name helpers for seed tool events,
-// secret source building, and TodoWrite event formatting. (split from
-// seed_tool_registry.go)
+// Package agent: payload and display-name helpers for seed tool events and
+// secret source building. (split from seed_tool_registry.go)
 package agent
 
 import (
@@ -8,8 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 )
 
 // extractDurationMs reads the duration_ms field from a tool_end payload.
@@ -123,7 +120,7 @@ func buildDisplayName(toolName string, payload map[string]interface{}) string {
 			}
 			return fmt.Sprintf("%s %s", toolName, question)
 		}
-	case "TodoWrite":
+	case "todo_write", "TodoWrite":
 		if todos, ok := payload["todos"].([]interface{}); ok {
 			return fmt.Sprintf("%s (%d items)", toolName, len(todos))
 		}
@@ -180,31 +177,4 @@ func buildSecretSource(toolName string, args map[string]interface{}) string {
 		}
 	}
 	return toolName
-}
-
-// formatTodoItemsForEvent converts a []tools.TodoItem slice into the
-// []map[string]interface{} format expected by PublishTodoUpdate.
-// Includes optional activeForm, priority, and scope so the WebUI can surface
-// the present-continuous phrasing, priority indicator, and the plan scope
-// link.
-func formatTodoItemsForEvent(todos []tools.TodoItem) []map[string]interface{} {
-	result := make([]map[string]interface{}, len(todos))
-	for i, t := range todos {
-		entry := map[string]interface{}{
-			"id":      t.ID,
-			"content": t.Content,
-			"status":  t.Status,
-		}
-		if t.ActiveForm != "" {
-			entry["activeForm"] = t.ActiveForm
-		}
-		if t.Priority != "" {
-			entry["priority"] = t.Priority
-		}
-		if t.Scope != "" {
-			entry["scope"] = t.Scope
-		}
-		result[i] = entry
-	}
-	return result
 }

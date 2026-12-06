@@ -13,11 +13,12 @@ func TestMapEvent(t *testing.T) {
 	toolStartNoDisplay := events.ToolStartEvent("read_file", "call-2", `{}`, "", "", false, "", 1)
 
 	cases := []struct {
-		name   string
-		event  events.UIEvent
-		want   map[string]any
-		wantOK bool
-		absent []string
+		name     string
+		event    events.UIEvent
+		want     map[string]any
+		wantOK   bool
+		absent   []string
+		absentTS bool
 	}{
 		{
 			name:   "text chunk becomes an agent message chunk",
@@ -107,8 +108,84 @@ func TestMapEvent(t *testing.T) {
 			wantOK: false,
 		},
 		{
+			name:   "file_changed becomes a diff with path, action and size",
+			event:  events.UIEvent{Type: events.EventTypeFileChanged, Data: events.FileChangedEvent("pkg/acp/updates.go", "edit", "content-xyz")},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updateDiff,
+				"path":          "pkg/acp/updates.go",
+				"action":        "edit",
+				"size":          len("content-xyz"),
+			},
+			// ts is a wall-clock timestamp; asserted by presence, not value.
+			absentTS: true,
+		},
+		{
+			name:   "file_changed without a path is not forwarded",
+			event:  events.UIEvent{Type: events.EventTypeFileChanged, Data: map[string]interface{}{"action": "edit"}},
+			wantOK: false,
+		},
+		{
+			name:   "todo_update becomes a plan with one entry per item",
+			event:  events.UIEvent{Type: events.EventTypeTodoUpdate, Data: events.TodoUpdateEvent([]map[string]interface{}{{"content": "write tests", "status": "in_progress", "priority": "high"}, {"content": "verify", "status": "pending"}})},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updatePlan,
+				"entries": []map[string]any{
+					{"content": "write tests", "status": "in_progress", "priority": "high"},
+					{"content": "verify", "status": "pending", "priority": "medium"},
+				},
+			},
+		},
+		{
+			name:   "todo_update with no content is dropped, not emitted",
+			event:  events.UIEvent{Type: events.EventTypeTodoUpdate, Data: events.TodoUpdateEvent([]map[string]interface{}{{"status": "completed"}})},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updatePlan,
+				"entries":       []map[string]any{},
+			},
+		},
+		{
+			name:   "query_started becomes a running status update",
+			event:  events.UIEvent{Type: events.EventTypeQueryStarted, Data: events.QueryStartedEventWithDisplay("raw query", "display line", "user", "openai", "gpt-5")},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updateStatus,
+				"state":         "running",
+				"display":       "display line",
+				"provider":      "openai",
+				"model":         "gpt-5",
+			},
+		},
+		{
+			name:   "query_completed becomes a completed status update with the termination reason",
+			event:  events.UIEvent{Type: events.EventTypeQueryCompleted, Data: map[string]interface{}{"query": "q", "response": "r", "tokens_used": 120, "cost": 0.04, "duration_ms": 1500, "status": "max_iterations"}},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updateStatus,
+				"state":         "completed",
+				"status":        "max_iterations",
+				"tokensUsed":    120,
+				"cost":          0.04,
+				"durationMs":    1500,
+			},
+		},
+		{
+			name:   "query_completed without a termination reason omits the status field",
+			event:  events.UIEvent{Type: events.EventTypeQueryCompleted, Data: events.QueryCompletedEvent("q", "r", 42, 0.0, time.Second)},
+			wantOK: true,
+			want: map[string]any{
+				"sessionUpdate": updateStatus,
+				"state":         "completed",
+				"tokensUsed":    42,
+				"durationMs":    1000,
+			},
+			absent: []string{"status", "cost"},
+		},
+		{
 			name:   "other events are not forwarded",
-			event:  events.UIEvent{Type: events.EventTypeQueryStarted, Data: map[string]interface{}{}},
+			event:  events.UIEvent{Type: events.EventTypeError, Data: map[string]interface{}{}},
 			wantOK: false,
 		},
 		{
@@ -127,6 +204,33 @@ func TestMapEvent(t *testing.T) {
 			if !tc.wantOK {
 				if update != nil {
 					t.Fatalf("update = %v, want nil", update)
+				}
+				return
+			}
+			if tc.absentTS {
+				// ts is present but wall-clock; do not require exact length.
+				if _, present := update["ts"]; !present {
+					t.Errorf("update[%q] missing: want a ts timestamp", "ts")
+				}
+				want := map[string]any{}
+				for k, v := range tc.want {
+					if k == "ts" {
+						continue
+					}
+					want[k] = v
+				}
+				if len(update) != len(want)+1 { // +1 for ts
+					t.Fatalf("update = %v, want %v + ts", update, want)
+				}
+				for key, want := range want {
+					if got := update[key]; !equalValue(got, want) {
+						t.Errorf("update[%q] = %#v, want %#v", key, got, want)
+					}
+				}
+				for _, key := range tc.absent {
+					if _, present := update[key]; present {
+						t.Errorf("update[%q] = %#v, want absent", key, update[key])
+					}
 				}
 				return
 			}
@@ -163,6 +267,18 @@ func equalValue(got, want any) bool {
 		}
 		return true
 	}
+	if s, ok := want.([]map[string]any); ok {
+		gs, ok := got.([]map[string]any)
+		if !ok || len(gs) != len(s) {
+			return false
+		}
+		for i, entry := range s {
+			if !equalValue(gs[i], entry) {
+				return false
+			}
+		}
+		return true
+	}
 	return got == want
 }
 
@@ -186,9 +302,6 @@ func TestSubscriberForwardsMappedEvents(t *testing.T) {
 	if update["sessionUpdate"] != updateAgentMessageChunk {
 		t.Fatalf("update = %v, want %s", update, updateAgentMessageChunk)
 	}
-
-	// Events ACP cannot represent are dropped, not forwarded.
-	bus.Publish(events.EventTypeQueryStarted, map[string]interface{}{})
 
 	handle.stop()
 	if got := bus.SubscriberCount(); got != 0 {
@@ -222,5 +335,81 @@ func TestSubscriberToleratesUnknownSession(t *testing.T) {
 			t.Fatalf("unknown-session update was not logged: %q", c.errOut.String())
 		}
 		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func TestSubscriberForwardsDiffPlanAndStatusUpdates(t *testing.T) {
+	runner := &fakeRunner{}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sess, err := c.srv.Sessions().CreateSession(t.TempDir())
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+
+	bus := events.NewEventBus()
+	handle := c.srv.startSubscriber(sess.ID, bus)
+	defer handle.stop()
+
+	// awaitNext returns the next not-yet-consumed session/update notification.
+	seen := 0
+	awaitNext := func() map[string]any {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			var updates []map[string]any
+			for _, msg := range decodeLines(t, c.out.String()) {
+				if msg["method"] == NotificationSessionUpdate {
+					updates = append(updates, msg)
+				}
+			}
+			if len(updates) > seen {
+				n := updates[seen]
+				seen++
+				return n
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for the next session/update notification: %s", c.out.String())
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+
+	bus.Publish(events.EventTypeFileChanged, events.FileChangedEvent("pkg/acp/updates.go", "edit", "hello"))
+	update := awaitNext()["params"].(map[string]any)["update"].(map[string]any)
+	if update["sessionUpdate"] != updateDiff {
+		t.Fatalf("update = %v, want a diff update", update)
+	}
+	if update["path"] != "pkg/acp/updates.go" || update["action"] != "edit" {
+		t.Errorf("diff update = %v, want path/action", update)
+	}
+
+	bus.Publish(events.EventTypeTodoUpdate, events.TodoUpdateEvent([]map[string]interface{}{
+		{"content": "write tests", "status": "in_progress", "priority": "high"},
+	}))
+	update = awaitNext()["params"].(map[string]any)["update"].(map[string]any)
+	if update["sessionUpdate"] != updatePlan {
+		t.Fatalf("update = %v, want a plan update", update)
+	}
+	entriesRaw, ok := update["entries"].([]any)
+	if !ok || len(entriesRaw) != 1 {
+		t.Fatalf("plan entries = %v, want one entry", update["entries"])
+	}
+	entries := entriesRaw[0].(map[string]any)
+	if entries["content"] != "write tests" || entries["status"] != "in_progress" || entries["priority"] != "high" {
+		t.Errorf("plan entry = %v, want the written entry", entries)
+	}
+
+	bus.Publish(events.EventTypeQueryStarted, events.QueryStartedEventWithDisplay("q", "display", "user", "openai", "gpt-5"))
+	update = awaitNext()["params"].(map[string]any)["update"].(map[string]any)
+	if update["sessionUpdate"] != updateStatus || update["state"] != "running" {
+		t.Fatalf("update = %v, want a running status update", update)
+	}
+
+	bus.Publish(events.EventTypeQueryCompleted, events.QueryCompletedEvent("q", "r", 7, 0, time.Second))
+	update = awaitNext()["params"].(map[string]any)["update"].(map[string]any)
+	if update["sessionUpdate"] != updateStatus || update["state"] != "completed" {
+		t.Fatalf("update = %v, want a completed status update", update)
 	}
 }

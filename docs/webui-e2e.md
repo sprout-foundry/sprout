@@ -222,6 +222,9 @@ The CI workflow is defined in `.github/workflows/webui-e2e.yml`. It runs on:
 - Every pull request targeting `main`
 - Manual dispatch (`workflow_dispatch` in the Actions tab)
 
+A push or pull request that only changes Markdown under `docs/`, under
+`roadmap/` or at the top level does not run it (`paths-ignore`).
+
 ### Sharding
 
 The suite is split across 4 parallel shards. Each shard has a 10-minute timeout. With `strategy.fail-fast: false`, all shards run to completion even if one fails, giving you the full picture of what broke.

@@ -33,7 +33,14 @@ jobs:
     - name: Compare with the base
       id: diff
       shell: bash
-      run: bash scripts/ci-code-changed.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+      # The base commit's classifier decides, so a change cannot skip its own
+      # checks by editing it; a base without one runs everything.
+      run: |
+        if git show "$BASE:scripts/ci-code-changed.sh" > "$RUNNER_TEMP/ci-code-changed.sh" 2>/dev/null; then
+          bash "$RUNNER_TEMP/ci-code-changed.sh" "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        else
+          echo "code=true" | tee -a "$GITHUB_OUTPUT"
+        fi
       env:
         EVENT: ${{ github.event_name }}
         BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

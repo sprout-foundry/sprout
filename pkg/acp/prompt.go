@@ -76,7 +76,7 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 	s.persistSession(t.sessionID)
 	if err != nil {
 		s.logf("turn for %s failed: %v", t.sessionID, err)
-		if noninteractive.IsNonInteractiveHint(err) {
+		if noninteractive.IsNoProviderConfigured(err) {
 			// No usable provider/credentials: this is an authentication
 			// problem the client can resolve (run the login flow), not an
 			// unexpected failure. Report it distinctly so clients can show
@@ -122,7 +122,7 @@ func (s *Server) persistSession(sessionID string) {
 // failure. It names the login flow the client advertises (sprout's --login
 // entry point), without leaking the underlying provider/credential details.
 func authRequiredMessage() string {
-	return "Authentication required: no provider is configured. Run the login flow (e.g. `sprout --login`) and retry."
+	return "Authentication required: no provider is configured (or its API key is missing). Run the login flow (e.g. `sprout --login`) and retry."
 }
 
 // handleSessionCancel interrupts whatever turn the session is running. It is a
@@ -244,14 +244,23 @@ func promptContent(blocks []ContentBlock, cwd string) (query string, ignored int
 	return strings.Join(parts, "\n"), ignored, true
 }
 
+// maxEncodedImageBytes bounds the base64 payload accepted before decoding.
+// Base64 inflates a payload by ~4/3, so this is slightly larger than the
+// decoded size cap — a block that decodes within the cap passes, one that
+// would not is rejected without ever being allocated.
+const maxEncodedImageBytes = (console.MaxPastedImageSize * 4 / 3) + 4
+
 // savePromptImage decodes one image block's base64 payload and writes it into
 // the session's pasted-images directory. It returns the relative path the
 // agent's image pipeline expects. SavePastedImage validates the payload —
-// magic detection and the size cap — so a block that is not a real image is
-// rejected rather than recorded as one.
+// magic detection and the decoded size cap — so a block that is not a real
+// image is rejected rather than recorded as one.
 func savePromptImage(block ContentBlock, cwd string) (string, error) {
 	if block.Data == "" {
 		return "", errors.New("image block has no data")
+	}
+	if len(block.Data) > maxEncodedImageBytes {
+		return "", errors.New("image block exceeds maximum size")
 	}
 	data, err := base64.StdEncoding.DecodeString(block.Data)
 	if err != nil {

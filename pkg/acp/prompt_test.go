@@ -568,6 +568,25 @@ func TestPromptContentImageBlockWritesPastedImage(t *testing.T) {
 	}
 }
 
+func TestPromptContentRejectsOversizedImageBlockWithoutDecoding(t *testing.T) {
+	// An oversized base64 payload is rejected before it is decoded into
+	// memory: the block is dropped and the rest of the prompt proceeds.
+	blocks := []ContentBlock{
+		{Type: "image", Data: strings.Repeat("A", maxEncodedImageBytes+1)},
+		{Type: "text", Text: "kept"},
+	}
+	text, ignored, ok := promptContent(blocks, t.TempDir())
+	if !ok {
+		t.Fatal("promptContent returned ok=false for a text-carrying prompt")
+	}
+	if ignored != 1 {
+		t.Errorf("ignored = %d, want 1 oversized block", ignored)
+	}
+	if text != "kept" {
+		t.Errorf("text = %q, want the text block", text)
+	}
+}
+
 func TestServePromptReportsAuthRequiredForUnconfiguredProvider(t *testing.T) {
 	// A turn that fails because sprout has no usable provider/credentials
 	// must answer with -32000 (authentication required), not the generic
@@ -590,6 +609,37 @@ func TestServePromptReportsAuthRequiredForUnconfiguredProvider(t *testing.T) {
 	}
 	if msg := fmt.Sprintf("%v", errorOf(t, resp)["message"]); !strings.Contains(msg, "login") {
 		t.Errorf("error message = %q, want it to point at the login flow", msg)
+	}
+}
+
+func TestServePromptDoesNotReportModelOrNetworkFailuresAsAuthRequired(t *testing.T) {
+	// Model-not-found, provider-unreachable and other non-interactive provider
+	// failures carry the HelpHint text too, but none of them is an auth
+	// problem: the login flow cannot fix them, so the client must get the
+	// generic internal error with the failure's reason, not -32000.
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"model not found", fmt.Errorf("failed to initialize provider openai: Running in non-interactive mode. %s", noninteractive.HelpHint)},
+		{"provider unreachable", errors.New("HTTP 404: model not found. Running in non-interactive mode. " + noninteractive.HelpHint)},
+		{"network failure", errors.New("provider unreachable: dial tcp 10.0.0.1:443: connection refused")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &fakeRunner{}
+			runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+				return "", tc.err
+			}
+			c := startServerWithRunner(t, runner)
+			defer c.stop()
+
+			sessionID := c.openSession()
+			resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+
+			if code := errorOf(t, resp)["code"]; code != float64(CodeInternalError) {
+				t.Errorf("error code = %v, want %d (internal error)", code, CodeInternalError)
+			}
+		})
 	}
 }
 

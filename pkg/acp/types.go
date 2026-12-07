@@ -113,7 +113,8 @@ type AgentCapabilities struct {
 }
 
 // PromptCapabilities lists the prompt content blocks the agent accepts.
-// Only text and resource_link (the ACP baseline) are accepted in this phase.
+// Text and image blocks are accepted; images are written into the session's
+// pasted-images directory and passed to the agent as placeholders.
 type PromptCapabilities struct {
 	Image           bool `json:"image"`
 	Audio           bool `json:"audio"`

@@ -156,6 +156,26 @@ var settingDefsShell = []settingDef{
 			return nil
 		},
 	},
+	// --- Compaction Continuation Share ---
+	{
+		Key:         "compaction_continuation_share",
+		Description: "Share of the compaction trigger a summary compaction settles at (0 = built-in small target)",
+		ValidValues: "0, or a number from 0.05 to 0.6",
+		GetValue: func(cfg *configuration.Config) string {
+			return strconv.FormatFloat(cfg.CompactionContinuationShare, 'f', -1, 64)
+		},
+		SetValue: func(cfg *configuration.Config, value string) error {
+			val, err := strconv.ParseFloat(value, 64)
+			if err != nil {
+				return agenterrors.NewValidation(fmt.Sprintf("compaction_continuation_share must be a number, got %q", value), nil)
+			}
+			if !(val == 0 || (val >= 0.05 && val <= 0.6)) {
+				return agenterrors.NewValidation(fmt.Sprintf("compaction_continuation_share must be 0 or from 0.05 to 0.6, got %v", val), nil)
+			}
+			cfg.CompactionContinuationShare = val
+			return nil
+		},
+	},
 	// --- Tool Invocation Display ---
 	{
 		Key:         "show_tool_invocations",

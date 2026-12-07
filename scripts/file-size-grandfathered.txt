@@ -41,7 +41,7 @@ pkg/agent_tools/manage_settings_handler.go 502
 pkg/agent_tools/read_file.go 633
 pkg/agent_tools/shell_native_password.go 501
 pkg/benchmark/runner.go 526
-pkg/configuration/config.go 585
+pkg/configuration/config.go 583
 pkg/configuration/config_merge.go 540
 pkg/configuration/config_migration_steps.go 507
 pkg/console/status_footer_resize.go 566
@@ -62,7 +62,7 @@ pkg/webui/chat_sessions.go 934
 pkg/webui/chat_sessions_worktree_api.go 513
 pkg/webui/cost_tracking.go 517
 pkg/webui/local_llm_api.go 520
-pkg/webui/settings_api_partial_settings.go 552
+pkg/webui/settings_api_partial_settings.go 540
 pkg/webui/terminal_types.go 520
 pkg/workflow/continuation.go 502
 pkg/workflow/types.go 520

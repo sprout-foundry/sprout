@@ -9,6 +9,7 @@ A push or pull request that only changes documentation skips the test, lint, WAS
 ```bash
 make vet && make fmt-check && make lint && make build-all   # fast (~30s)
 make lint-go-new                                            # new-code Go lint gate (golangci-lint)
+make check-file-size                                        # 500-line-per-file budget (no new violations, grandfathered files may only shrink)
 SKIP_NETWORK_TESTS=1 make test-coverage                      # slow (~15min)
 make prepare-grammars && bash scripts/wasm-tool-roster-smoke.sh   # WASM
 ```

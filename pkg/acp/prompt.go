@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -72,7 +73,9 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 	s.persistSession(t.sessionID)
 	if err != nil {
 		s.logf("turn for %s failed: %v", t.sessionID, err)
-		if werr := s.respondError(id, CodeInternalError, "Internal error: turn failed", nil); werr != nil {
+		// The client only sees this response, never the stderr log line above,
+		// so the message carries the failure's reason.
+		if werr := s.respondError(id, CodeInternalError, fmt.Sprintf("turn failed: %v", err), nil); werr != nil {
 			s.logf("writing turn error: %v", werr)
 		}
 		return

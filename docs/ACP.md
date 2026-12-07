@@ -93,7 +93,9 @@ security policy.
 | `refusal` | The client refused a permission request and the tool never ran. The turn ends with this reason, not an error. |
 
 A turn that fails for any other reason is answered with a JSON-RPC error
-(`-32603`), not a `stopReason`.
+(`-32603`), not a `stopReason`. The error message carries the underlying
+failure (for example a missing provider API key) so a client can display the
+reason; the same text goes to sprout's stderr with the `acp: ` prefix.
 
 ### `session/update` mapping
 

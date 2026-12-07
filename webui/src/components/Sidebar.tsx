@@ -328,7 +328,7 @@ function Sidebar({
 
   /**
    * Mode selection from the top-left switcher. Optional because Sidebar is also
-   * rendered in hosts that don't own project folder state (tests, storybook-style
+   * rendered in hosts that don't own project folder state (tests, standalone
    * harnesses); without a handler the switcher simply doesn't render options
    * that do nothing.
    */

@@ -21,7 +21,7 @@ Spec bodies preserved in git history; no per-spec archive (83 historical specs).
 | SP-004 | Security, Validation & MCP | ✅ Active |
 | SP-005 | Supporting Systems & Infrastructure | ✅ Active |
 | SP-008 | Reliability Engineering — Concurrency & Observability | ✅ Shipped (Tracks A + B complete 2026-06) |
-| SP-009 | Component Library Maturation — Storybook + @sprout/ui | ✅ Implemented (Storybook + MDX docs + Chromatic visual regression; webui imports @sprout/ui as monorepo sibling) |
+| SP-009 | Component Library Maturation — @sprout/ui | ✅ Implemented (@sprout/ui; webui imports it as monorepo sibling; the Storybook/Chromatic visual-regression tooling was later removed) |
 | SP-010 | Editor Modernization | ✅ Implemented (EditorPane 2604→513 lines; EditorCore extracted; React.memo + 18 bug fixes) |
 | SP-011 | Terminal Parity & Bug Fixes | ✅ Shipped (all 3 phases complete 2026-06) |
 | SP-012 | UX Polish | ✅ Implemented (a11y gap-closure shipped 2026-07-01: `role="treeitem"`/`aria-expanded` on FileTree rows, `aria-live="polite"` on ChatPanel log region, global `:focus-visible` styles in `webui/src/index.css`, `notificationBus.markAllRead()` + NotificationCenter "Mark all read" button. Broader SP-012 surface shipped 2026-06-23 → 2026-06-30 per the spec history.) |

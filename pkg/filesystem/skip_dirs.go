@@ -16,7 +16,7 @@ package filesystem
 //   - JS/Node build:       .next, .nuxt, .turbo, coverage, .cache, .parcel-cache
 //   - Java/Kotlin:         .gradle, .mvn, .kotlin
 //   - iOS/Android native:  .cxx, DerivedData
-//   - Build artifacts:     dist, build, out, target, .build, storybook-static
+//   - Build artifacts:     dist, build, out, target, .build
 //   - IDE:                 .idea, .vscode, .vs, .fleet
 //   - Terraform:           .terraform
 //   - Sprout:              .agent-i, .sprout
@@ -62,13 +62,11 @@ var SkipDirs = map[string]bool{
 	".cxx":        true,
 	"DerivedData": true,
 	// Build artifacts
-	"dist":             true,
-	"build":            true,
-	"out":              true,
-	"target":           true,
-	".build":           true,
-	"storybook-static": true,
-	".storybook":       true,
+	"dist":   true,
+	"build":  true,
+	"out":    true,
+	"target": true,
+	".build": true,
 	// IDE
 	".idea":   true,
 	".vscode": true,

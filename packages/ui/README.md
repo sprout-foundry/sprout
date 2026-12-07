@@ -6,7 +6,6 @@
 
 > **Internal monorepo package — not published to npm.**
 > Consumed by the webui via the `file:` reference in `webui/package.json`.
-> Visual documentation lives in Storybook (`npm run storybook`).
 
 A comprehensive collection of IDE-style React components including a code editor, terminal, chat panel, file explorer, Git integration, notifications, and more. Built with CodeMirror 6, xterm.js, and react-virtuoso for performance.
 
@@ -240,8 +239,6 @@ cd packages/ui
 npm run build            # Build with Vite (ESM + CJS + type declarations)
 npm run test             # Run tests with Vitest
 npm run type-check       # TypeScript type checking
-npm run storybook        # Start Storybook dev server on port 6006
-npm run build-storybook  # Build static Storybook
 ```
 
 ### Build Output
@@ -265,7 +262,6 @@ packages/ui/
 │   ├── types/            # TypeScript type definitions
 │   ├── utils/            # Utility functions
 │   └── index.ts          # Public API entry point
-├── .storybook/           # Storybook configuration
 ├── vite.config.ts        # Vite library build configuration
 ├── tsconfig.json         # TypeScript configuration
 └── package.json

@@ -3,7 +3,7 @@
  *
  * Tokens resolved by the CONSUMER's stylesheet (per AGENTS.md §"Shared-
  * package CSS"); Atom-One-blue fallbacks are applied so this component
- * still reads correctly under Storybook isolation.
+ * still reads correctly when the consumer ships no stylesheet.
  */
 
 .collapsible {

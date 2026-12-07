@@ -54,7 +54,7 @@ A component is a **composite** (belongs in `webui`) if ANY of the following are 
 Is it reusable outside Sprout?
 ├── YES → packages/ui/src/components/
 │         1. Create Component.tsx + Component.css
-│         2. Add .stories.tsx (Storybook) and .test.tsx
+│         2. Add .test.tsx
 │         3. Export from packages/ui/src/index.ts
 │
 └── NO  → webui/src/components/
@@ -615,5 +615,5 @@ For monorepos or workspace setups, ensure the package is properly linked or inst
 
 ## Further Reading
 
-- [packages/ui README](https://github.com/sprout-foundry/sprout/tree/main/packages/ui) — Full API reference, Storybook, and development setup
+- [packages/ui README](https://github.com/sprout-foundry/sprout/tree/main/packages/ui) — Full API reference and development setup
 - [Sprout Main Repository](https://github.com/sprout-foundry/sprout) — Source code, examples, and issues

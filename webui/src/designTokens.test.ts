@@ -386,23 +386,3 @@ describe('motion tokens', () => {
     expect(media).toBe('');
   });
 });
-
-describe('the storybook token mirror stays in sync with the package', () => {
-  const STORYBOOK_TOKENS = path.resolve(__dirname, '../../packages/ui/.storybook/tokens.css');
-  const storybookCss = fs.readFileSync(STORYBOOK_TOKENS, 'utf-8');
-  const storybookDark = declarationsIn(blockBody(storybookCss, ':root'));
-  const storybookLight = declarationsIn(blockBody(storybookCss, ":root[data-theme='light']"));
-
-  it('mirrors the brand tokens in both theme blocks', () => {
-    for (const token of ['--brand-teal', '--brand-frost', '--brand-sprout', '--brand-active-cyan']) {
-      expect(storybookDark.get(token)).toBe(darkRoot.get(token));
-      expect(storybookLight.get(token)).toBe(lightRoot.get(token));
-    }
-  });
-
-  it('mirrors the motion tokens', () => {
-    for (const token of ['--duration-fast', '--duration-base', '--duration-slow']) {
-      expect(storybookDark.get(token)).toBe(darkRoot.get(token));
-    }
-  });
-});

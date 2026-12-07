@@ -93,11 +93,11 @@ Sprout calls your provider's API, which costs money per token; you can see a ses
 
 ## What's included
 
-- **Agent and personas** — `coder`, `tester`, `reviewer`, an `orchestrator` that runs subagents in parallel, and more; steer or cancel mid-task
+- **Agent and personas** — `coder`, `tester`, `reviewer`, an `orchestrator` that runs subagents in parallel, and more; steer or cancel mid-task ([docs/PERSONAS.md](docs/PERSONAS.md))
 - **Web UI** — chat, editor, file tree, terminal, git, settings, cost meter; built into the binary
-- **Providers** — DeepInfra, OpenRouter, OpenAI, Z.AI, GLM Coding Plan, DeepSeek, Mistral, MiniMax, Cerebras, Chutes, Ollama Cloud, LM Studio, self-hosted Ollama, and any OpenAI-compatible endpoint (`sprout custom add`)
+- **Providers** — DeepInfra, OpenRouter, OpenAI, Z.AI, GLM Coding Plan, DeepSeek, Mistral, MiniMax, Cerebras, Chutes, Ollama Cloud, LM Studio, self-hosted Ollama, and any OpenAI-compatible endpoint (`sprout custom add`) ([docs/PROVIDER_CATALOG.md](docs/PROVIDER_CATALOG.md))
 - **History** — every file change tracked and reversible; full-text search across past sessions
-- **Skills and MCP** — instruction packs (`sprout skill`) and external tool servers (`sprout mcp`)
+- **Skills and MCP** — instruction packs (`sprout skill`) and external tool servers (`sprout mcp`, [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md))
 - **LSP** — diagnostics, definitions and rename (`sprout lsp`)
 - **Automations** — JSON-defined workflows (`sprout automate`)
 
@@ -112,21 +112,22 @@ Requirements: **Go 1.26+** and **Node.js 22+**.
 ```bash
 git clone https://github.com/sprout-foundry/sprout.git
 cd sprout
-make prepare-grammars        # editor language grammars (Make targets run it automatically)
 make build-all               # WASM shell + embedded web UI + Go binary + @sprout-foundry/spaces
 ./sprout                     # run from the repo root
 ```
 
-On Windows without `make`/bash, `powershell -File scripts\prepare-grammars.ps1` then `go build .` builds the binary; the agent's shell tool uses Git for Windows' bash when installed (cmd.exe otherwise).
+(Make targets run `make prepare-grammars` automatically. On Windows without `make`/bash, run `powershell -File scripts\prepare-grammars.ps1` first, then `go build .`; the agent's shell tool uses Git for Windows' bash when installed.)
+
+Common commands (full list: `make help`):
 
 | Command | What it does |
 |---|---|
 | `make build-all` | Build everything (WASM, web UI, binary, workspace package) |
-| `make test-smoke` | Fast smoke suite |
 | `go test ./...` | Go unit tests |
+| `make test-smoke` | Fast smoke suite |
 | `make test-webui-vitest` | Web UI unit tests (vitest) |
+| `make check-file-size` | 500-line-per-file budget — CI gate |
 | `npx playwright test --project=webui test/webui/<spec>.spec.ts` | Web UI e2e (backend + Vite stack auto-starts) |
-| `make vet && make fmt-check && make lint` | Pre-PR gates |
 
 **Web UI development with hot reload:** run the backend
 (`./sprout agent --daemon`) next to the Vite dev server
@@ -135,18 +136,13 @@ http://localhost:3000 — no UI rebuild needed. `./sprout serve` swaps in a
 canned-response mock LLM so no provider credentials are required. Full
 instructions and gotchas: [webui/DEVELOPMENT.md](webui/DEVELOPMENT.md).
 
-Agent guidance for working in this repo: [AGENTS.md](AGENTS.md). Contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md). Authoritative specs: [roadmap/](roadmap/) (`SP-###.md`).
+Agent guidance: [AGENTS.md](AGENTS.md). Contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md). Pre-push gates: [docs/internal/ci-pipeline.md](docs/internal/ci-pipeline.md). Authoritative specs: [roadmap/](roadmap/) (`SP-###.md`).
 
 ### Architecture in 30 seconds
 
-- **CLI** (`sprout`, Go) — cobra command tree (`agent`, `plan`, `commit`, `review`, `pr`, `search`, `service`, …)
-- **Web UI** (`webui/`, React 18 + Vite + TypeScript) — built by `make deploy-ui`, embedded in the binary
-- **`@sprout/ui`** (`packages/ui`) — shared component library, `npm install @sprout/ui` [consumes it standalone](docs/CONSUMPTION_GUIDE.md); `@sprout/events` ships the event schemas
-- **`@sprout-foundry/spaces`** (`packages/spaces`) — the composition API a host mounts (SP-160); built by `make build-spaces-package` into `packages/spaces/dist`
-- **Provider catalog** (`pkg/providercatalog/providers.json`) — embedded in the binary, refreshed from GitHub at startup
-- **Sister project** `sprout-foundry` pins a `SPROUT_VERSION` and ships the binary in Docker images — integration contract: [docs/FOUNDRY_CHAT_CONTRACT.md](docs/FOUNDRY_CHAT_CONTRACT.md)
+The Go CLI (`sprout`, cobra) drives providers, tools and the web UI (`webui/`, React + Vite + TypeScript), which is embedded in the binary at build time. Shared packages: `@sprout/ui` (components, [consumption guide](docs/CONSUMPTION_GUIDE.md)), `@sprout/events` (event schemas), `@sprout-foundry/spaces` (composition API, SP-160). The provider catalog (`pkg/providercatalog/providers.json`) is embedded in the binary and refreshed from GitHub at startup. The sister `sprout-foundry` project pins a `SPROUT_VERSION` and ships the binary in Docker images — integration contract: [docs/FOUNDRY_CHAT_CONTRACT.md](docs/FOUNDRY_CHAT_CONTRACT.md).
 
-Full layout and data flow: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Platform matrix (Linux/macOS/Windows/WASM/no-CGO): [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md).
+Full layout, data flow and the platform matrix (Linux/macOS/Windows/WASM/no-CGO): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md).
 
 ### Documentation
 
@@ -154,21 +150,17 @@ Full layout and data flow: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Platfor
 |---|---|
 | [CLI Reference](docs/CLI_REFERENCE.md) | All commands, flags, slash commands, personas, tools |
 | [Onboarding](docs/onboarding.md) | First-run setup in more detail |
-| [Configuration](docs/CONFIGURATION.md) | Config files, environment variables, CI/CD |
-| [Fallbacks](docs/FALLBACKS.md) | Every default, inheritance, and fallback resolution chain |
+| [Configuration & Fallbacks](docs/CONFIGURATION.md) | Config files, environment variables, CI/CD — [fallbacks](docs/FALLBACKS.md) |
 | [Architecture](docs/ARCHITECTURE.md) | Package layout, data flow, workspace files |
-| [Security](docs/SECURITY.md) | Risk profiles, tool call classification, security model |
-| [Personas](docs/PERSONAS.md) | Persona system, risk model, custom personas |
-| [MCP Integration](docs/MCP_INTEGRATION.md) | MCP server setup, configuration, troubleshooting |
 | [Agent Workflow](docs/AGENT_WORKFLOW.md) | Config-driven workflow sequences |
+| [LSP Architecture](docs/LSP_ARCHITECTURE.md) | Language server integration |
+| [Security](docs/SECURITY.md) | Risk profiles, tool call classification, security model |
 | [Service / Daemon](docs/SERVICE.md) | Run sprout as a long-lived HTTP/WS service |
 | [Local LLM (MLX)](docs/LOCAL_LLM.md) | Run a model on your Mac (Apple Silicon), no API key |
 | [Provider Catalog](docs/PROVIDER_CATALOG.md) | Provider catalog system and model metadata |
 | [Provider Registry](docs/PROVIDER_REGISTRY.md) | Remote provider registry, community provider PRs |
-| [LSP Architecture](docs/LSP_ARCHITECTURE.md) | Language server integration |
-| [Component Library](docs/CONSUMPTION_GUIDE.md) | @sprout/ui usage and architecture |
+| [MCP Integration](docs/MCP_INTEGRATION.md) | MCP server setup, configuration, troubleshooting |
 | [Testing](docs/TESTING.md) | Test strategy, categories, commands |
-| [Changelog](CHANGELOG.md) | Per-release commit log |
 | [Roadmap](roadmap/) | Authoritative spec docs (`SP-###.md`) for planned and shipped work |
 
 ## License and support

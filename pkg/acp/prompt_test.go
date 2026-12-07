@@ -5,10 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sprout-foundry/sprout/pkg/noninteractive"
 )
 
 // fakeRunner is a TurnRunner with no model behind it. Tests script Run through
@@ -173,8 +177,32 @@ func TestServePromptJoinsTextBlocksAndIgnoresOthers(t *testing.T) {
 	if got := runner.queriesRun(); len(got) != 1 || got[0] != "first\nsecond" {
 		t.Errorf("queries = %q, want the text blocks joined with a newline", got)
 	}
-	if !strings.Contains(c.errOut.String(), "ignoring 1 non-text prompt block") {
-		t.Errorf("non-text block was not logged: %q", c.errOut.String())
+	if !strings.Contains(c.errOut.String(), "ignoring 1 unsupported or unreadable prompt block") {
+		t.Errorf("unreadable block was not logged: %q", c.errOut.String())
+	}
+}
+
+func TestServePromptImageBlockBecomesPlaceholder(t *testing.T) {
+	runner := &fakeRunner{}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sessionID := c.openSession()
+	// A valid image block is decoded and written into the session's
+	// pasted-images directory, then represented as an [image: ...] placeholder
+	// the agent's image pipeline picks up.
+	const png = `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==`
+	params := fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"image","mimeType":"image/png","data":%q},{"type":"text","text":"what is this image?"}]}`, sessionID, png)
+	resp := c.request(MethodSessionPrompt, params)
+	if result := resultOf(t, resp); result["stopReason"] != StopReasonEndTurn {
+		t.Fatalf("stopReason = %v, want %q", result["stopReason"], StopReasonEndTurn)
+	}
+	queries := runner.queriesRun()
+	if len(queries) != 1 {
+		t.Fatalf("ran %d queries, want 1", len(queries))
+	}
+	if !strings.Contains(queries[0], "[image: ") || !strings.HasSuffix(queries[0], "what is this image?") {
+		t.Errorf("query = %q, want an [image: ...] placeholder followed by the text block", queries[0])
 	}
 }
 
@@ -472,12 +500,12 @@ func TestServePromptFailureIsAnErrorNotAStopReason(t *testing.T) {
 	}
 }
 
-func TestPromptTextDropsNonTextBlocksAndLogs(t *testing.T) {
-	// The prompt reader deliberately accepts only text blocks; everything
-	// else is dropped with a count and logged, and never reaches the agent.
-	// This is the documented capability choice (see docs/ACP.md): image,
-	// audio, resource and resource_link blocks are not forwarded and are not
-	// advertised in promptCapabilities.
+func TestPromptContentDropsUnsupportedBlocksAndLogs(t *testing.T) {
+	// Unsupported blocks (audio, resource, …) and blocks that cannot be
+	// decoded are dropped with a count and logged, never reaching the agent.
+	// Text and valid images are kept. This is the documented capability
+	// choice (see docs/ACP.md): image blocks are decoded and attached, while
+	// audio, resource and resource_link blocks are not forwarded.
 	blocks := []ContentBlock{
 		{Type: "text", Text: "first"},
 		{Type: "image", Data: "AAAA"},
@@ -485,41 +513,149 @@ func TestPromptTextDropsNonTextBlocksAndLogs(t *testing.T) {
 		{Type: "resource_link", Resource: &LinkContent{URI: "file:///y", Text: "u"}},
 		{Type: "text", Text: "second"},
 	}
-	text, ignored, ok := promptText(blocks)
+	text, ignored, ok := promptContent(blocks, t.TempDir())
 	if !ok {
-		t.Fatal("promptText returned ok=false for a text-carrying prompt")
+		t.Fatal("promptContent returned ok=false for a text-carrying prompt")
 	}
 	if text != "first\nsecond" {
 		t.Errorf("text = %q, want the text blocks joined with a newline", text)
 	}
 	if ignored != 3 {
-		t.Errorf("ignored = %d, want 3 non-text blocks", ignored)
+		t.Errorf("ignored = %d, want 3 non-text/unreadable blocks", ignored)
 	}
 
-	// The log line carries the non-text count, and the turn runs with just
-	// the text blocks.
-	runner := &fakeRunner{}
-	c := startServerWithRunner(t, runner)
+	// A prompt with no text and no valid image at all is rejected.
+	c := startServerWithRunner(t, &fakeRunner{})
 	defer c.stop()
 	sessionID := c.openSession()
-	params := fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"text","text":"first"},{"type":"image","data":"AAAA"},{"type":"resource","resource":{"uri":"file:///x","text":"t"}},{"type":"text","text":"second"}]}`, sessionID)
-	resp := c.request(MethodSessionPrompt, params)
-	if result := resultOf(t, resp); result["stopReason"] != StopReasonEndTurn {
-		t.Fatalf("stopReason = %v, want %q", result["stopReason"], StopReasonEndTurn)
-	}
-	if got := runner.queriesRun(); len(got) != 1 || got[0] != "first\nsecond" {
-		t.Errorf("queries = %q, want the text blocks joined with a newline", got)
-	}
-	if !strings.Contains(c.errOut.String(), "ignoring 2 non-text prompt block") {
-		t.Errorf("non-text blocks were not logged: %q", c.errOut.String())
-	}
-
-	// A prompt with no text at all is rejected, not answered with an empty query.
-	c2 := startServerWithRunner(t, &fakeRunner{})
-	defer c2.stop()
-	sessionID2 := c2.openSession()
-	resp2 := c2.request(MethodSessionPrompt, fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"image","data":"AAAA"}]}`, sessionID2))
-	if code := errorOf(t, resp2)["code"]; code != float64(CodeInvalidParams) {
+	resp := c.request(MethodSessionPrompt, fmt.Sprintf(`{"sessionId":%q,"prompt":[{"type":"image","data":"AAAA"}]}`, sessionID))
+	if code := errorOf(t, resp)["code"]; code != float64(CodeInvalidParams) {
 		t.Errorf("error code = %v, want %d", code, CodeInvalidParams)
+	}
+}
+
+func TestPromptContentImageBlockWritesPastedImage(t *testing.T) {
+	// A valid image block is decoded, written into the session's
+	// pasted-images directory and returned as a placeholder for the agent's
+	// image pipeline.
+	cwd := t.TempDir()
+	const png = `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==`
+	blocks := []ContentBlock{{Type: "image", MimeType: "image/png", Data: png}}
+	text, ignored, ok := promptContent(blocks, cwd)
+	if !ok {
+		t.Fatal("promptContent returned ok=false for a valid image block")
+	}
+	if ignored != 0 {
+		t.Errorf("ignored = %d, want 0 for a valid image", ignored)
+	}
+	if !strings.Contains(text, "[image: ") || !strings.Contains(text, ".sprout/pasted-images/") {
+		t.Errorf("text = %q, want an [image: .sprout/pasted-images/...] placeholder", text)
+	}
+	// The image file was actually written.
+	matches, err := filepath.Glob(filepath.Join(cwd, ".sprout", "pasted-images", "*.png"))
+	if err != nil {
+		t.Fatalf("glob pasted-images: %v", err)
+	}
+	if len(matches) != 1 {
+		t.Fatalf("got %d pasted images, want 1: %v", len(matches), matches)
+	}
+	data, err := os.ReadFile(matches[0])
+	if err != nil {
+		t.Fatalf("read saved image: %v", err)
+	}
+	if len(data) != 70 {
+		t.Errorf("saved image = %d bytes, want 70", len(data))
+	}
+}
+
+func TestPromptContentRejectsOversizedImageBlockWithoutDecoding(t *testing.T) {
+	// An oversized base64 payload is rejected before it is decoded into
+	// memory: the block is dropped and the rest of the prompt proceeds.
+	blocks := []ContentBlock{
+		{Type: "image", Data: strings.Repeat("A", maxEncodedImageBytes+1)},
+		{Type: "text", Text: "kept"},
+	}
+	text, ignored, ok := promptContent(blocks, t.TempDir())
+	if !ok {
+		t.Fatal("promptContent returned ok=false for a text-carrying prompt")
+	}
+	if ignored != 1 {
+		t.Errorf("ignored = %d, want 1 oversized block", ignored)
+	}
+	if text != "kept" {
+		t.Errorf("text = %q, want the text block", text)
+	}
+}
+
+func TestServePromptReportsAuthRequiredForUnconfiguredProvider(t *testing.T) {
+	// A turn that fails because sprout has no usable provider/credentials
+	// must answer with -32000 (authentication required), not the generic
+	// internal error, so the client can run the login flow instead.
+	runner := &fakeRunner{}
+	runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+		return "", fmt.Errorf("no provider configured. Running in non-interactive mode. %s", noninteractive.HelpHint)
+	}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sessionID := c.openSession()
+	resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+
+	if resp["result"] != nil {
+		t.Errorf("failed turn also returned a result: %v", resp)
+	}
+	if code := errorOf(t, resp)["code"]; code != float64(CodeAuthRequired) {
+		t.Errorf("error code = %v, want %d (auth required)", code, CodeAuthRequired)
+	}
+	if msg := fmt.Sprintf("%v", errorOf(t, resp)["message"]); !strings.Contains(msg, "login") {
+		t.Errorf("error message = %q, want it to point at the login flow", msg)
+	}
+}
+
+func TestServePromptDoesNotReportModelOrNetworkFailuresAsAuthRequired(t *testing.T) {
+	// Model-not-found, provider-unreachable and other non-interactive provider
+	// failures carry the HelpHint text too, but none of them is an auth
+	// problem: the login flow cannot fix them, so the client must get the
+	// generic internal error with the failure's reason, not -32000.
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"model not found", fmt.Errorf("failed to initialize provider openai: Running in non-interactive mode. %s", noninteractive.HelpHint)},
+		{"provider unreachable", errors.New("HTTP 404: model not found. Running in non-interactive mode. " + noninteractive.HelpHint)},
+		{"network failure", errors.New("provider unreachable: dial tcp 10.0.0.1:443: connection refused")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &fakeRunner{}
+			runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+				return "", tc.err
+			}
+			c := startServerWithRunner(t, runner)
+			defer c.stop()
+
+			sessionID := c.openSession()
+			resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+
+			if code := errorOf(t, resp)["code"]; code != float64(CodeInternalError) {
+				t.Errorf("error code = %v, want %d (internal error)", code, CodeInternalError)
+			}
+		})
+	}
+}
+
+func TestServePromptAuthErrorIsNotGenericFailure(t *testing.T) {
+	// Control: a different turn failure must still be a generic internal
+	// error (not silently mapped to auth), and the follow-up turn works.
+	runner := &fakeRunner{}
+	runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+		return "", errors.New("provider exploded")
+	}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sessionID := c.openSession()
+	resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+	if code := errorOf(t, resp)["code"]; code != float64(CodeInternalError) {
+		t.Errorf("error code = %v, want %d (internal error)", code, CodeInternalError)
 	}
 }

@@ -78,6 +78,10 @@ var (
 	// agentACPMode serves the Agent Client Protocol over stdio instead of
 	// running the CLI agent (no REPL, no WebUI, no daemon).
 	agentACPMode bool
+	// agentLogin runs the interactive login flow (provider selection + API
+	// key setup) and exits non-zero on failure (zero on success). It is the
+	// login-only entry point the ACP terminal-authentication flow invokes.
+	agentLogin bool
 )
 
 // runStartupPermissionCheck performs a security check on config file permissions
@@ -367,6 +371,7 @@ func init() {
 	agentCmd.Flags().BoolVar(&agentMockLLM, "mock-llm", false, "Use a stub LLM provider that returns canned responses (for testing)")
 	agentCmd.Flags().BoolVar(&agentNoDaemon, "no-daemon", false, "Run this turn in-process instead of handing it to a running daemon (also set by SPROUT_DAEMON_AGENT=0)")
 	agentCmd.Flags().BoolVar(&agentACPMode, "acp", false, "Run as an Agent Client Protocol (ACP v1.0) server: speak JSON-RPC over stdin/stdout until the client disconnects (no REPL, no WebUI)")
+	agentCmd.Flags().BoolVar(&agentLogin, "login", false, "Run the interactive login flow (provider selection + API key setup) and exit")
 	_ = agentCmd.RegisterFlagCompletionFunc("persona", completePersonaFlag)
 
 	// Initialize environment-based defaults

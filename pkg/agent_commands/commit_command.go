@@ -80,7 +80,7 @@ func (c *CommitCommand) Usage() string {
 		`  /commit`,
 		`  /commit "fix auth flow in login handler"`,
 		`  /commit --dry-run`,
-		`  /commit --trailer "Assisted-by: Claude Code (anthropic/claude-opus-5-5)"`,
+		`  /commit --trailer "Assisted-by: sprout/0.30.0 (<provider>/<model>)"`,
 	}, "\n")
 }
 
@@ -500,7 +500,7 @@ func (c *CommitCommand) generateAndCommit(chatAgent *agent.Agent, reader *bufio.
 
 	} // End of retry loop
 
-	// Apply commit attribution (the opt-in Assisted-by trailer) and the
+	// Apply commit attribution (the Assisted-by trailer) and the
 	// commit trailers. The final message is what dry-run displays and what
 	// gets committed.
 	finalMessage := attributeCommitCommand(cfg, chatAgent, clientType, model, client != nil && !merging, commitMessage)

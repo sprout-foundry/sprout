@@ -60,7 +60,7 @@ sprout commit [flags]
 ```bash
 sprout commit --dry-run
 sprout commit --skip-prompt  # Auto-review and commit
-sprout commit --trailer "Assisted-by: Sprout (anthropic/claude-opus-5-5)"  # append a git trailer
+sprout commit --trailer "Assisted-by: sprout/0.30.0 (<provider>/<model>)"  # append a git trailer
 ```
 
 `--trailer "Key: Value"` is repeatable and joins the default trailers from the

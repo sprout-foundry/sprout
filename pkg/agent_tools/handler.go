@@ -286,8 +286,8 @@ type ToolFuncSet struct {
 	// the commit handler then refuses to commit rather than guessing.
 	GenerateCommitMessage func(diff []byte, notes string) (string, error)
 	// AttributeCommitMessage rewrites a commit message just before the
-	// commit tools create the commit, appending the opt-in Assisted-by
-	// trailer when commit_attribution is "trailer". generated is true when
+	// commit tools create the commit, appending the Assisted-by trailer
+	// (on by default). generated is true when
 	// GenerateCommitMessage wrote the message. Nil in standalone runs (no
 	// agent, no model to attribute): the message is committed unchanged.
 	AttributeCommitMessage func(message string, generated bool) string

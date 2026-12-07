@@ -32,11 +32,6 @@ const (
 	StopReasonRefusal         = "refusal"
 )
 
-// PermissionCapabilityMetaKey marks the agent-side extension advertised under
-// agentCapabilities._meta: ACP v1 has no field of its own for permission
-// requests, so the agent declares that it will ask.
-const PermissionCapabilityMetaKey = "com.sprout/permission"
-
 // JSON-RPC and ACP error codes.
 // See https://agentclientprotocol.com/protocol/v1/error#error-codes
 const (
@@ -46,6 +41,12 @@ const (
 	CodeInvalidParams    = -32602
 	CodeInternalError    = -32603
 	CodeResourceNotFound = -32002
+	// CodeAuthRequired reports that the request needs authentication:
+	// sprout has no usable provider/credentials, so sprout answers with
+	// this rather than failing the turn with a generic error. The client is
+	// expected to run the login flow and retry (the terminal method sprout
+	// advertises).
+	CodeAuthRequired = -32000
 )
 
 // Implementation identifies a client or agent.
@@ -63,12 +64,43 @@ type InitializeParams struct {
 	ClientInfo         *Implementation `json:"clientInfo,omitempty"`
 }
 
+// ClientCapabilities is the `clientCapabilities` object carried by an
+// initialize request. Sprout uses only the terminal-auth flag: a client can
+// only run a terminal method when it advertised it.
+type ClientCapabilities struct {
+	Auth *ClientAuthCapabilities `json:"auth"`
+	// _meta carries the registry client's terminal-auth signal: the ACP
+	// registry's auth check advertises `_meta.terminal-auth` rather than
+	// the RFD's `auth.terminal`, so both shapes count as proof.
+	Meta map[string]any `json:"_meta"`
+}
+
+// ClientAuthCapabilities carries the auth-related flags. A client advertises
+// terminal:true only when it can launch the agent's configured invocation in
+// an interactive terminal.
+type ClientAuthCapabilities struct {
+	Terminal *bool `json:"terminal"`
+}
+
+// AuthMethod is one entry of `authMethods` in the initialize response.
+// Terminal methods carry the args the client appends to the configured
+// launch command when it presents the login flow; the method cannot
+// specify a command of its own.
+type AuthMethod struct {
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Description string            `json:"description,omitempty"`
+	Type        string            `json:"type,omitempty"`
+	Args        []string          `json:"args,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+}
+
 // InitializeResult is the `initialize` response.
 type InitializeResult struct {
 	ProtocolVersion   int               `json:"protocolVersion"`
 	AgentCapabilities AgentCapabilities `json:"agentCapabilities"`
 	AgentInfo         Implementation    `json:"agentInfo"`
-	AuthMethods       []any             `json:"authMethods"`
+	AuthMethods       []AuthMethod      `json:"authMethods"`
 }
 
 // AgentCapabilities advertises what this agent supports. ACP clients treat an
@@ -78,13 +110,11 @@ type AgentCapabilities struct {
 	PromptCapabilities  *PromptCapabilities  `json:"promptCapabilities,omitempty"`
 	MCPCapabilities     *MCPCapabilities     `json:"mcpCapabilities,omitempty"`
 	SessionCapabilities *SessionCapabilities `json:"sessionCapabilities,omitempty"`
-	// Meta carries agent-extension flags. There is no v1 field for the
-	// permission flow, so PermissionCapabilityMetaKey announces it here.
-	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 // PromptCapabilities lists the prompt content blocks the agent accepts.
-// Only text and resource_link (the ACP baseline) are accepted in this phase.
+// Text and image blocks are accepted; images are written into the session's
+// pasted-images directory and passed to the agent as placeholders.
 type PromptCapabilities struct {
 	Image           bool `json:"image"`
 	Audio           bool `json:"audio"`
@@ -215,13 +245,14 @@ type SessionUpdateParams struct {
 	Update    map[string]any `json:"update"`
 }
 
-// ContentBlock is one entry of a `session/prompt` prompt array. Only text
-// blocks are used; the other fields exist so their presence can be logged and
-// ignored rather than failing the turn.
+// ContentBlock is one entry of a `session/prompt` prompt array. Text and
+// image blocks are used; the other fields exist so their presence can be
+// logged and ignored rather than failing the turn.
 type ContentBlock struct {
 	Type     string       `json:"type"`
 	Text     string       `json:"text,omitempty"`
 	Data     string       `json:"data,omitempty"`
+	MimeType string       `json:"mimeType,omitempty"`
 	URL      string       `json:"url,omitempty"`
 	Resource *LinkContent `json:"resource,omitempty"`
 }

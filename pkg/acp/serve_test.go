@@ -56,8 +56,9 @@ func TestServeInitialize(t *testing.T) {
 		t.Fatalf("promptCapabilities missing: %v", caps)
 	}
 	for _, key := range []string{"image", "audio", "embeddedContext"} {
-		if promptCaps[key] != false {
-			t.Errorf("promptCapabilities.%s = %v, want false", key, promptCaps[key])
+		want := key == "image"
+		if promptCaps[key] != want {
+			t.Errorf("promptCapabilities.%s = %v, want %v", key, promptCaps[key], want)
 		}
 	}
 	sessionCaps, ok := caps["sessionCapabilities"].(map[string]any)
@@ -71,14 +72,6 @@ func TestServeInitialize(t *testing.T) {
 	}
 	if _, present := sessionCaps["delete"]; present {
 		t.Error("sessionCapabilities.delete advertised but session/delete is not implemented")
-	}
-
-	meta, ok := caps["_meta"].(map[string]any)
-	if !ok {
-		t.Fatalf("agentCapabilities._meta missing: %v", caps)
-	}
-	if meta["com.sprout/permission"] != true {
-		t.Errorf("_meta[%q] = %v, want true", "com.sprout/permission", meta["com.sprout/permission"])
 	}
 
 	if !strings.Contains(errOut, "zed") {
@@ -271,5 +264,94 @@ func TestServeStdoutCarriesOnlyProtocolMessages(t *testing.T) {
 	}
 	if errOut == "" {
 		t.Error("expected diagnostics on stderr")
+	}
+}
+
+func terminalAuthLine(id int) string {
+	return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"auth":{"terminal":true}},"clientInfo":{"name":"zed","title":"Zed","version":"0.200.0"}}}`, id)
+}
+
+func TestServeInitializeAdvertisesTerminalAuthToSupportingClient(t *testing.T) {
+	lines := []struct {
+		name string
+		line string
+	}{
+		{"RFD auth.terminal", terminalAuthLine(1)},
+		{"registry _meta.terminal-auth", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"terminal":true,"fs":{"readTextFile":true,"writeTextFile":true},"_meta":{"terminal_output":true,"terminal-auth":true}},"clientInfo":{"name":"registry-validator","version":"1.0.0"}}}`},
+	}
+	for _, tt := range lines {
+		t.Run(tt.name, func(t *testing.T) {
+			assertTerminalAuthAdvertised(t, tt.line)
+		})
+	}
+}
+
+func assertTerminalAuthAdvertised(t *testing.T, line string) {
+	msgs, _ := serveLines(t, line)
+	if len(msgs) != 1 {
+		t.Fatalf("got %d messages, want 1", len(msgs))
+	}
+	result := resultOf(t, msgs[0])
+
+	methods, ok := result["authMethods"].([]any)
+	if !ok {
+		t.Fatalf("authMethods = %v, want an array", result["authMethods"])
+	}
+	if len(methods) != 1 {
+		t.Fatalf("authMethods = %v, want 1 terminal method", methods)
+	}
+	method, ok := methods[0].(map[string]any)
+	if !ok {
+		t.Fatalf("authMethod = %v, want an object", methods[0])
+	}
+	if method["id"] != "terminal-login" {
+		t.Errorf("id = %v, want terminal-login", method["id"])
+	}
+	if method["type"] != "terminal" {
+		t.Errorf("type = %v, want terminal", method["type"])
+	}
+	args, ok := method["args"].([]any)
+	if !ok || len(args) != 1 || args[0] != "--login" {
+		t.Errorf("args = %v, want [--login]", method["args"])
+	}
+	if method["name"] == nil || method["name"] == "" {
+		t.Error("authMethod is missing a human-readable name")
+	}
+	env, ok := method["env"].(map[string]any)
+	if !ok {
+		t.Fatalf("env = %v, want an object", method["env"])
+	}
+	if env["ACP_INTERACTIVE_LOGIN"] != "1" {
+		t.Errorf("env.ACP_INTERACTIVE_LOGIN = %v, want \"1\"", env["ACP_INTERACTIVE_LOGIN"])
+	}
+}
+
+func TestServeInitializeHidesTerminalAuthFromNonSupportingClient(t *testing.T) {
+	// A client without the auth.terminal capability (or a malformed one)
+	// must not be shown the method.
+	for _, name := range []string{"no capabilities", "terminal false", "garbage"} {
+		t.Run(name, func(t *testing.T) {
+			var line string
+			switch name {
+			case "no capabilities":
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}`
+			case "terminal false":
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"auth":{"terminal":false}}}}`
+			case "garbage":
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":"not-an-object"}}`
+			}
+			msgs, _ := serveLines(t, line)
+			if len(msgs) != 1 {
+				t.Fatalf("got %d messages, want 1", len(msgs))
+			}
+			result := resultOf(t, msgs[0])
+			methods, ok := result["authMethods"].([]any)
+			if !ok {
+				t.Fatalf("authMethods = %v, want an array", result["authMethods"])
+			}
+			if len(methods) != 0 {
+				t.Errorf("authMethods = %v, want empty", methods)
+			}
+		})
 	}
 }

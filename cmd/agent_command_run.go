@@ -24,6 +24,16 @@ import (
 )
 
 func runAgentCommand(cmd *cobra.Command, args []string) (err error) {
+	// The login flow is a login-only entry point: it wins over every other
+	// mode (including ACP), because the flow exits once the provider and
+	// API key are set up.
+	if agentLogin {
+		if len(args) > 0 {
+			console.GlyphWarning.Fprintf(os.Stderr, "--login ignores the intent argument %q\n", args[0])
+		}
+		return runLoginFlow()
+	}
+
 	// ACP mode serves JSON-RPC over stdio and owns its own sessions, so it
 	// returns before any agent is created or any automation record is
 	// registered. An intent argument has no meaning for a protocol client.

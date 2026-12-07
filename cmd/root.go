@@ -137,6 +137,11 @@ var rootCmd = &cobra.Command{
 		return initializeSystem()
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// --login is a login-only entry point: run it regardless of any
+		// other flags. It exits with zero on success, non-zero otherwise.
+		if agentLogin {
+			return runLoginFlow()
+		}
 		// Default to interactive mode when no arguments provided
 		useInteractive := len(args) == 0 && cmd.Flags().NFlag() == 0
 		if useInteractive {

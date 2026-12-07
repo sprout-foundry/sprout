@@ -1,6 +1,10 @@
 # SP-176 — Agent-Side ACP v1.0 (sprout speaks ACP as an agent)
 
-> **Status (2026-12-06):** ✅ Implemented. `sprout agent --acp` ships JSON-RPC over stdio: initialize, session/new, session/prompt, session/cancel, session/list, session/close, session/load and session/update notifications (agent_message_chunk, agent_thought_chunk, tool_call, tool_call_update). ACP sessions are persisted to `<config>/acp/sessions/<id>.json` (id, cwd, created/updated times, redacted transcript), so a fresh connection can resume them with `session/load`; loading in a different cwd fails loudly. Not yet: ACP permission/elicitation mapping, MCP server connections.
+> **Status (2026-12-06):** ✅ Implemented. `sprout agent --acp` ships JSON-RPC over stdio: initialize, session/new, session/prompt, session/cancel, session/list, session/close, session/load and session/update notifications (agent_message_chunk, agent_thought_chunk, tool_call, tool_call_update). ACP sessions are persisted to `<config>/acp/sessions/<id>.json` (id, cwd, created/updated times, redacted transcript), so a fresh connection can resume them with `session/load`; loading in a different cwd fails loudly. Permission requests are mapped onto the existing approval manager (`session/request_permission`, standard baseline method) and prompt image blocks are decoded and forwarded; not yet: elicitation and MCP server-side exposure. Registry distribution is in progress:
+`--login` (terminal login flow) plus ACP terminal-auth advertisement landed with the auth work (clients are
+sent a `terminal` auth method when they advertise terminal-auth support; an auth failure answers with
+`-32000`); the registry submission is prepared (`registry/sprout/`) and awaits the next release and the
+user's confirmation before anything is pushed to the upstream registry.
 > Related: SP-164 (MCP config resolution), SP-170 (MCP tool authorization),
 > SP-168 (subagent approval surface).
 

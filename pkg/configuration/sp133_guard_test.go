@@ -1,10 +1,12 @@
 package configuration
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestNoLegacyHomeDotSprout is a CI guard: no non-test Go file should
@@ -29,12 +31,29 @@ func TestNoLegacyHomeDotSprout(t *testing.T) {
 		}
 	}
 
-	scanned := 0
+	// state/data/cache artifacts must not be resolved off the CONFIG root.
+	// The legacy-.sprout check above misses this entirely — a path built from
+	// configDir looks modern but still lands in the wrong category root, so a
+	// writer and a reader can silently diverge on where an artifact lives.
+	misrouted := map[string]string{
+		"sessions":  "envutil.StateDir()",
+		"logs":      "envutil.StateDir()",
+		"changes":   "the project folder",
+		"revisions": "the project folder",
+		"runlogs":   "the project folder",
+	}
 
-	// Walk all .go files in pkg/ and cmd/, excluding test files.
-	checkDir := func(dir string) {
+	type finding struct {
+		path string
+		line int
+		msg  string
+	}
+
+	// scan one directory; the second return value is the count of .go files
+	// actually inspected, so a vacuous clean pass cannot hide a broken walk.
+	scanDir := func(dir string) (scanned int, violations []finding, err error) {
 		root := filepath.Join(repoRoot, dir)
-		if err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		err = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}
@@ -51,89 +70,74 @@ func TestNoLegacyHomeDotSprout(t *testing.T) {
 				return nil
 			}
 
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
 			scanned++
 
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			content := string(data)
-
-			// Skip comments about the .sprout dir (documentation).
-			// We're looking for code patterns, not comments.
-			lines := strings.Split(content, "\n")
-			for i, line := range lines {
-				trimmed := strings.TrimSpace(line)
-				if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") {
-					continue
-				}
-				// Flag: filepath.Join(home..., ".sprout") for user-level paths
-				if strings.Contains(line, "filepath.Join(") &&
-					strings.Contains(line, `".sprout"`) &&
-					(strings.Contains(line, "home") || strings.Contains(line, "HOME") || strings.Contains(line, "homeDir")) {
-					// Allow project-folder-level paths (relative ".sprout" under cwd/workspace)
-					if strings.Contains(line, `cwd`) || strings.Contains(line, `projectFolder`) || strings.Contains(line, `rootDir`) || strings.Contains(line, `projectRoot`) || strings.Contains(line, `gitRoot`) || strings.Contains(line, `baseDir`) {
-						continue
-					}
-					t.Errorf("%s:%d: user-level filepath.Join(home..., \".sprout\") — use envutil.StateDir()/CacheDir()/ConfigDir() instead: %s",
-						path, i+1, trimmed)
-				}
-			}
-			return nil
-		}); err != nil {
-			t.Fatalf("walk %s: %v", root, err)
-		}
-	}
-
-	checkDir("pkg")
-	checkDir("cmd")
-
-	// Second guard: state/data/cache artifacts resolved off the CONFIG root.
-	// The legacy-.sprout check above misses this entirely — a path built from
-	// configDir looks modern but still lands in the wrong category root, so a
-	// writer and a reader can silently diverge on where an artifact lives.
-	misrouted := map[string]string{
-		"sessions":  "envutil.StateDir()",
-		"logs":      "envutil.StateDir()",
-		"changes":   "the project folder",
-		"revisions": "the project folder",
-		"runlogs":   "the project folder",
-	}
-	checkConfigRootMisrouting := func(dir string) {
-		root := filepath.Join(repoRoot, dir)
-		if err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			if info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
+			// Skip comments about the .sprout dir (documentation) — we're
+			// looking for code patterns, not comments.
 			for i, line := range strings.Split(string(data), "\n") {
 				trimmed := strings.TrimSpace(line)
 				if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") {
 					continue
 				}
-				if !strings.Contains(line, "filepath.Join(") || !strings.Contains(line, "onfigDir") {
-					continue
+				// Flag: filepath.Join(home..., ".sprout") for user-level paths.
+				if strings.Contains(line, "filepath.Join(") &&
+					strings.Contains(line, `".sprout"`) &&
+					(strings.Contains(line, "home") || strings.Contains(line, "HOME") || strings.Contains(line, "homeDir")) {
+					// Allow project-folder-level paths (relative ".sprout" under cwd/workspace).
+					if strings.Contains(line, `cwd`) || strings.Contains(line, `projectFolder`) || strings.Contains(line, `rootDir`) || strings.Contains(line, `projectRoot`) || strings.Contains(line, `gitRoot`) || strings.Contains(line, `baseDir`) {
+						continue
+					}
+					violations = append(violations, finding{path, i + 1,
+						fmt.Sprintf("user-level filepath.Join(home..., \".sprout\") — use envutil.StateDir()/CacheDir()/ConfigDir() instead: %s", trimmed)})
 				}
-				for name, want := range misrouted {
-					if strings.Contains(line, `"`+name+`"`) {
-						t.Errorf("%s:%d: %q resolved off the config root — use %s instead: %s",
-							path, i+1, name, want, trimmed)
+				// Flag: state/data/cache artifacts resolved off the CONFIG root.
+				if strings.Contains(line, "filepath.Join(") && strings.Contains(line, "onfigDir") {
+					for name, want := range misrouted {
+						if strings.Contains(line, `"`+name+`"`) {
+							violations = append(violations, finding{path, i + 1,
+								fmt.Sprintf("%q resolved off the config root — use %s instead: %s", name, want, trimmed)})
+						}
 					}
 				}
 			}
 			return nil
-		}); err != nil {
-			t.Fatalf("walk %s: %v", root, err)
+		})
+		return scanned, violations, err
+	}
+
+	// The tree is churned by live processes (edits, builds, CI checkouts in
+	// the same repo), so a transient file-not-found or a partially written
+	// file must not fail the guard. Retry the scan a bounded number of times;
+	// only a walk that still fails after the retry budget is reported — and
+	// violations found in an otherwise successful scan are reported once,
+	// never repeated by a retried attempt.
+	const maxScanAttempts = 3
+	var scanned int
+	for _, dir := range []string{"pkg", "cmd"} {
+		var violations []finding
+		lastErr := error(nil)
+		for attempt := 0; attempt < maxScanAttempts; attempt++ {
+			s, v, err := scanDir(dir)
+			if err == nil {
+				scanned += s
+				violations = v
+				lastErr = nil
+				break
+			}
+			lastErr = err
+			time.Sleep(25 * time.Millisecond)
+		}
+		if lastErr != nil {
+			t.Fatalf("walk %s: %v", dir, lastErr)
+		}
+		for _, v := range violations {
+			t.Errorf("%s:%d: %s", v.path, v.line, v.msg)
 		}
 	}
-	checkConfigRootMisrouting("pkg")
-	checkConfigRootMisrouting("cmd")
 
 	// Fail loudly if the walk found nothing — that means the guard is not
 	// actually inspecting the tree and would pass regardless of violations.

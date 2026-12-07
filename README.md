@@ -140,7 +140,7 @@ Agent guidance: [AGENTS.md](AGENTS.md). Contribution rules: [CONTRIBUTING.md](CO
 
 ### Architecture in 30 seconds
 
-The Go CLI (`sprout`, cobra) drives providers, tools and the web UI (`webui/`, React + Vite + TypeScript), which is embedded in the binary at build time. Shared packages: `@sprout/ui` (components, [consumption guide](docs/CONSUMPTION_GUIDE.md)), `@sprout/events` (event schemas), `@sprout-foundry/spaces` (composition API, SP-160). The provider catalog (`pkg/providercatalog/providers.json`) is embedded in the binary and refreshed from GitHub at startup. The sister `sprout-foundry` project pins a `SPROUT_VERSION` and ships the binary in Docker images — integration contract: [docs/FOUNDRY_CHAT_CONTRACT.md](docs/FOUNDRY_CHAT_CONTRACT.md).
+The Go CLI (`sprout`, cobra) drives providers, tools and the web UI (`webui/`, React + Vite + TypeScript), which is embedded in the binary at build time. Shared packages: `@sprout/ui` (the shared component library, `npm install @sprout/ui` [consumes it standalone](docs/CONSUMPTION_GUIDE.md)), `@sprout/events` (event schemas), `@sprout-foundry/spaces` (composition API, SP-160). The provider catalog (`pkg/providercatalog/providers.json`) is embedded in the binary and refreshed from GitHub at startup. The sister `sprout-foundry` project pins a `SPROUT_VERSION` and ships the binary in Docker images — integration contract: [docs/FOUNDRY_CHAT_CONTRACT.md](docs/FOUNDRY_CHAT_CONTRACT.md).
 
 Full layout, data flow and the platform matrix (Linux/macOS/Windows/WASM/no-CGO): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md).
 
@@ -154,6 +154,7 @@ Full layout, data flow and the platform matrix (Linux/macOS/Windows/WASM/no-CGO)
 | [Architecture](docs/ARCHITECTURE.md) | Package layout, data flow, workspace files |
 | [Agent Workflow](docs/AGENT_WORKFLOW.md) | Config-driven workflow sequences |
 | [LSP Architecture](docs/LSP_ARCHITECTURE.md) | Language server integration |
+| [Component Library](docs/CONSUMPTION_GUIDE.md) | @sprout/ui usage and architecture |
 | [Security](docs/SECURITY.md) | Risk profiles, tool call classification, security model |
 | [Service / Daemon](docs/SERVICE.md) | Run sprout as a long-lived HTTP/WS service |
 | [Local LLM (MLX)](docs/LOCAL_LLM.md) | Run a model on your Mac (Apple Silicon), no API key |

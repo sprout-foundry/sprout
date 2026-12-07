@@ -101,9 +101,9 @@ func buildAgentToolFuncs(agent *Agent) *tools.ToolFuncSet {
 		GenerateCommitMessage: func(diff []byte, notes string) (string, error) {
 			return handleGenerateCommitMessage(agent, diff, notes)
 		},
-		// AttributeCommitMessage appends the opt-in Assisted-by trailer
-		// naming this agent's model (and the commit-message model when
-		// the message was generated) to the commit tools' messages.
+		// AttributeCommitMessage appends the Assisted-by trailer naming
+		// this agent's model (and the commit-message model when the
+		// message was generated) to the commit tools' messages.
 		AttributeCommitMessage: agent.attributeToolCommit,
 		// ...and its transcript-aware form: when the tool call carries the
 		// provider/model recorded in the transcript of the session that did

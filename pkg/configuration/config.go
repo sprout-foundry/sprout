@@ -44,7 +44,8 @@ const (
 	OutputVerbosityDefault = "default"
 	OutputVerbosityVerbose = "verbose"
 
-	// CommitAttributionOff (the default) writes no AI-assistance marker.
+	// CommitAttributionOff writes no AI-assistance marker; it is the
+	// explicit opt-out. The default is CommitAttributionTrailer.
 	CommitAttributionOff = "off"
 	// CommitAttributionTrailer appends an Assisted-by git trailer.
 	CommitAttributionTrailer = "trailer"
@@ -245,14 +246,14 @@ type Config struct {
 	CommitProvider string `json:"commit_provider,omitempty"` // Provider for commit message generation (defaults to LastUsedProvider)
 	CommitModel    string `json:"commit_model,omitempty"`    // Model for commit message generation (defaults to provider's default model)
 	// CommitAttribution controls whether commits sprout creates record the
-	// AI assistance: "off" (default, also when empty) or "trailer", which
-	// appends "Assisted-by: sprout/<version> (<provider>/<model>)". Sprout
-	// never writes a Co-Authored-By line for a tool.
+	// AI assistance: "trailer" (the default, also when empty) appends
+	// "Assisted-by: sprout/<version> (<provider>/<model>)"; "off" opts out.
+	// Sprout never writes a Co-Authored-By line for a tool.
 	CommitAttribution string `json:"commit_attribution,omitempty"`
 	// CommitTrailers is the default list of git trailers ("Key: Value"
 	// lines) appended to commits sprout creates — the `commit.trailers`
 	// setting (docs: commit.trailers), e.g.
-	// ["Assisted-by: Claude Code (anthropic/claude-opus-5-5)"]. Written
+	// ["Assisted-by: sprout (<provider>/<model>)"]. Written
 	// with git interpret-trailers semantics: a blank line before a new
 	// trailer block, identical trailers never duplicated. The repository's
 	// AGENTS.md "Commit Trailers" section contributes defaults too
@@ -545,6 +546,7 @@ func NewConfig() *Config {
 		Skills:                      defaultSkills(),
 		SubagentMaxParallel:         2,                                       // Default max parallel subagents
 		SubagentParallelEnabled:     func() *bool { t := true; return &t }(), // Default to enabling parallel subagents
+		CommitAttribution:           CommitAttributionTrailer,                // Default: record AI assistance as a trailer
 		Wakeup:                      DefaultWakeupConfig(),
 	}
 }
@@ -576,7 +578,8 @@ func (c *Config) Validate() error {
 }
 
 // CommitAttributionEnabled reports whether commits sprout creates should
-// carry the Assisted-by trailer. Off unless explicitly set to "trailer".
+// carry the Assisted-by trailer. On by default; only the explicit "off"
+// setting disables it.
 func (c *Config) CommitAttributionEnabled() bool {
-	return c != nil && c.CommitAttribution == CommitAttributionTrailer
+	return c != nil && c.CommitAttribution != CommitAttributionOff
 }

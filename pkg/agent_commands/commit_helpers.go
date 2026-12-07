@@ -230,8 +230,8 @@ func editInEditor(initial string) (string, error) {
 	return strings.TrimSpace(string(data)), nil
 }
 
-// attributeCommitCommand appends the opt-in Assisted-by trailer
-// (commit_attribution: "trailer") for sprout commit and /commit. The
+// attributeCommitCommand appends the Assisted-by trailer
+// (commit_attribution, on by default) for sprout commit and /commit. The
 // trailer names the agent's provider/model — the session model when /commit
 // runs inside a session; for the standalone CLI, which cannot see the
 // session that made the changes, the configured model — plus the model that

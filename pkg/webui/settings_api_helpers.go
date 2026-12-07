@@ -113,6 +113,16 @@ var validHistoryScopes = map[string]bool{
 
 // sanitizedConfig returns a JSON-serializable map of the current config with
 // sensitive fields stripped so they are never sent to the browser.
+
+// effectiveCommitAttribution reports the value the UI and other API
+// consumers should display: an unset value behaves as the trailer default.
+func effectiveCommitAttribution(v string) string {
+	if v == "" {
+		return configuration.CommitAttributionTrailer
+	}
+	return v
+}
+
 func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 	out := map[string]interface{}{
 		"version":            cfg.Version,
@@ -139,7 +149,7 @@ func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 		"subagent_parallel_enabled": cfg.GetSubagentParallelEnabled(),
 		"commit_provider":           cfg.CommitProvider,
 		"commit_model":              cfg.CommitModel,
-		"commit_attribution":        cfg.CommitAttribution,
+		"commit_attribution":        effectiveCommitAttribution(cfg.CommitAttribution),
 		"review_provider":           cfg.ReviewProvider,
 		"review_model":              cfg.ReviewModel,
 		// Per-role model selection. Carries only provider

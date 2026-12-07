@@ -7,13 +7,13 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/git"
 )
 
-// AttributeCommitMessage appends the opt-in Assisted-by trailer
-// (commit_attribution: "trailer") to a commit message sprout is about to
-// create on this agent's behalf. The agent's own provider/model — the one
+// AttributeCommitMessage appends the Assisted-by trailer
+// (commit_attribution, on by default) to a commit message sprout is about
+// to create on this agent's behalf. The agent's own provider/model — the one
 // that made the changes in this session — is always listed; extra lists
 // further tool+model pairs that contributed, such as the model that wrote
 // the commit message. Duplicates collapse to one line. With the setting off
-// (the default) the message is returned unchanged.
+// the message is returned unchanged.
 func (a *Agent) AttributeCommitMessage(message string, extra ...git.Assistant) string {
 	if a == nil || !a.GetConfig().CommitAttributionEnabled() {
 		return message

@@ -22,12 +22,13 @@ func setCommitAttribution(t *testing.T, a *Agent, mutate func(cfg *configuration
 	}))
 }
 
-func TestAttributeCommitMessage_OffByDefault(t *testing.T) {
+func TestAttributeCommitMessage_OnByDefault(t *testing.T) {
 	a := newTestAgent(t)
-	assert.False(t, a.GetConfig().CommitAttributionEnabled())
-	assert.Equal(t, "fix: x", a.AttributeCommitMessage("fix: x"))
-	assert.Equal(t, "fix: x", a.attributeToolCommit("fix: x", true))
-	assert.Equal(t, "fix: x", buildAgentToolFuncs(a).AttributeCommitMessage("fix: x", false))
+	assert.True(t, a.GetConfig().CommitAttributionEnabled())
+	trailer := git.SproutAssistant(a.GetProvider(), a.GetModel()).Trailer()
+	assert.Equal(t, "fix: x\n\n"+trailer+"\n", a.AttributeCommitMessage("fix: x"))
+	assert.Equal(t, "fix: x\n\n"+trailer+"\n", a.attributeToolCommit("fix: x", true))
+	assert.Equal(t, "fix: x\n\n"+trailer+"\n", buildAgentToolFuncs(a).AttributeCommitMessage("fix: x", false))
 }
 
 func TestAttributeCommitMessage_Trailer(t *testing.T) {
@@ -160,6 +161,10 @@ func TestExecuteCommit_Attribution(t *testing.T) {
 		if on {
 			setCommitAttribution(t, a, func(cfg *configuration.Config) {
 				cfg.CommitAttribution = configuration.CommitAttributionTrailer
+			})
+		} else {
+			setCommitAttribution(t, a, func(cfg *configuration.Config) {
+				cfg.CommitAttribution = configuration.CommitAttributionOff
 			})
 		}
 

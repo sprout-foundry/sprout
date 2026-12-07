@@ -199,7 +199,12 @@ var settingDefsHistory = []settingDef{
 		Key:         "commit_attribution",
 		Description: "Record AI assistance in commits sprout creates as an Assisted-by trailer",
 		ValidValues: "off, trailer",
-		GetValue:    func(cfg *configuration.Config) string { return cfg.CommitAttribution },
+		GetValue: func(cfg *configuration.Config) string {
+			if cfg.CommitAttribution == "" {
+				return configuration.CommitAttributionTrailer
+			}
+			return cfg.CommitAttribution
+		},
 		SetValue: func(cfg *configuration.Config, value string) error {
 			switch v := strings.ToLower(strings.TrimSpace(value)); v {
 			case "", configuration.CommitAttributionOff, configuration.CommitAttributionTrailer:
@@ -214,7 +219,7 @@ var settingDefsHistory = []settingDef{
 	{
 		Key:         "commit_trailers",
 		Description: "Default git trailers (\"Key: Value\" lines) appended to commits sprout creates",
-		ValidValues: "comma-separated list of git trailers, e.g. \"Assisted-by: sprout (anthropic/claude-opus-5-5)\"",
+		ValidValues: "comma-separated list of git trailers, e.g. \"Assisted-by: sprout/0.30.0 (<provider>/<model>)\"",
 		GetValue: func(cfg *configuration.Config) string {
 			return strings.Join(cfg.CommitTrailers, ",")
 		},

@@ -157,19 +157,19 @@ only the well-scoped routine work above is handed to the worker.
 
 #### `commit_attribution`
 
-Records AI assistance in the commits Sprout itself creates. `"off"` (default) adds nothing; `"trailer"` appends a git trailer per tool+model:
+Records AI assistance in the commits Sprout itself creates. `"trailer"` (default) appends a git trailer per tool+model; `"off"` adds nothing:
 
 ```
 Assisted-by: sprout/0.30.0 (deepinfra/deepseek-ai/DeepSeek-V4.1-Flash)
 ```
 
-The version is the Sprout build (`dev` for source builds). It applies to `sprout commit` and `/commit`, the agent's `commit` tool and the `git` tool's commit operation, and commits made from the web UI. A `git commit` the agent types into a shell command is not rewritten. The trailer names the agent's provider/model — in a session, the session model; for a standalone `sprout commit`, which cannot see the session that made the changes, the configured model — plus the model that generated the commit message when one did. It joins an existing trailer block (`Signed-off-by:` etc.) and is not duplicated on an amend or re-run. Sprout never writes a `Co-Authored-By` line for a tool and strips any from generated commit messages. Set it with `sprout config set commit_attribution trailer` or under Settings → Advanced → Commit & Review.
+The version is the Sprout build (`dev` for source builds). It applies to `sprout commit` and `/commit`, the agent's `commit` tool and the `git` tool's commit operation, and commits made from the web UI. A `git commit` the agent types into a shell command is not rewritten. The trailer names the agent's provider/model — in a session, the session model; for a standalone `sprout commit`, which cannot see the session that made the changes, the configured model — plus the model that generated the commit message when one did. It joins an existing trailer block (`Signed-off-by:` etc.) and is not duplicated on an amend or re-run. Sprout never writes a `Co-Authored-By` line for a tool and strips any from generated commit messages. It is on by default; set it to `"off"` with `sprout config set commit_attribution off` or under Settings → Advanced → Commit & Review to disable the trailer.
 
 Every transcript snapshot (`/transcript`, and the automatic pre/post-compaction captures) records the `provider` and `model` that served the session, so a reader of the transcript knows which model did the work. The `commit` tool accepts `transcript_provider` and `transcript_model` for exactly that case: when the committing agent is not the one that made the changes — a resumed session, a subagent, or an agent working from a transcript — the recorded pair names the trailer, and the committing agent's own pair is listed too when it differs.
 
 #### `commit_trailers`
 
-Default git trailers — `"Key: Value"` lines — appended to every commit Sprout creates, e.g. `["Assisted-by: Sprout (anthropic/claude-opus-5-5)"]`. It applies to the same surfaces as `commit_attribution`: `sprout commit` and `/commit`, the agent's `commit` tool (including the `trailers` parameter) and the `git` tool's commit operation, and commits made from the web UI.
+Default git trailers — `"Key: Value"` lines — appended to every commit Sprout creates, e.g. `["Assisted-by: sprout/0.30.0 (<provider>/<model>)"]`. It applies to the same surfaces as `commit_attribution`: `sprout commit` and `/commit`, the agent's `commit` tool (including the `trailers` parameter) and the `git` tool's commit operation, and commits made from the web UI.
 
 Trailers are written with `git interpret-trailers` semantics: a new trailer block is separated from the message body by exactly one blank line, a message that already ends in a trailer block is joined rather than duplicated, and an identical trailer (case-insensitive key, trimmed value) is never added twice. `--dry-run` shows the final message with the trailers included.
 

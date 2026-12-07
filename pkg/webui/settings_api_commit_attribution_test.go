@@ -75,7 +75,7 @@ func TestHandleAPIGitCommit_Attribution(t *testing.T) {
 			if on {
 				cfg.CommitAttribution = configuration.CommitAttributionTrailer
 			} else {
-				cfg.CommitAttribution = ""
+				cfg.CommitAttribution = configuration.CommitAttributionOff
 			}
 			return nil
 		}))

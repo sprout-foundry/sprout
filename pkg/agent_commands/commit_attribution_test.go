@@ -14,11 +14,12 @@ func TestAttributeCommitCommand(t *testing.T) {
 	buildinfo.Version = "v0.30.0"
 	t.Cleanup(func() { buildinfo.Version = old })
 
-	off := &configuration.Config{}
+	off := &configuration.Config{CommitAttribution: configuration.CommitAttributionOff}
 	on := &configuration.Config{CommitAttribution: configuration.CommitAttributionTrailer}
 
-	// Off by default: nothing appended, generated or not.
+	// Off (explicit): nothing appended, generated or not. Bare config is on by default.
 	assert.Equal(t, "fix: x", attributeCommitCommand(off, nil, "deepinfra", "deepseek-ai/DeepSeek-V4.1-Flash", true, "fix: x"))
+	assert.Equal(t, "fix: x\n\nAssisted-by: sprout/0.30.0 (deepinfra/deepseek-ai/DeepSeek-V4.1-Flash)\n", attributeCommitCommand(&configuration.Config{}, nil, "deepinfra", "deepseek-ai/DeepSeek-V4.1-Flash", true, "fix: x"))
 	assert.Equal(t, "fix: x", attributeCommitCommand(nil, nil, "deepinfra", "m", true, "fix: x"))
 
 	// On, generated message: the model that wrote it is named.

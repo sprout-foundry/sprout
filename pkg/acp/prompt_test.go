@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sprout-foundry/sprout/pkg/noninteractive"
 )
 
 // fakeRunner is a TurnRunner with no model behind it. Tests script Run through
@@ -560,5 +562,47 @@ func TestPromptContentImageBlockWritesPastedImage(t *testing.T) {
 	}
 	if len(data) != 70 {
 		t.Errorf("saved image = %d bytes, want 70", len(data))
+	}
+}
+
+func TestServePromptReportsAuthRequiredForUnconfiguredProvider(t *testing.T) {
+	// A turn that fails because sprout has no usable provider/credentials
+	// must answer with -32000 (authentication required), not the generic
+	// internal error, so the client can run the login flow instead.
+	runner := &fakeRunner{}
+	runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+		return "", fmt.Errorf("no provider configured. Running in non-interactive mode. %s", noninteractive.HelpHint)
+	}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sessionID := c.openSession()
+	resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+
+	if resp["result"] != nil {
+		t.Errorf("failed turn also returned a result: %v", resp)
+	}
+	if code := errorOf(t, resp)["code"]; code != float64(CodeAuthRequired) {
+		t.Errorf("error code = %v, want %d (auth required)", code, CodeAuthRequired)
+	}
+	if msg := fmt.Sprintf("%v", errorOf(t, resp)["message"]); !strings.Contains(msg, "login") {
+		t.Errorf("error message = %q, want it to point at the login flow", msg)
+	}
+}
+
+func TestServePromptAuthErrorIsNotGenericFailure(t *testing.T) {
+	// Control: a different turn failure must still be a generic internal
+	// error (not silently mapped to auth), and the follow-up turn works.
+	runner := &fakeRunner{}
+	runner.run = func(ctx context.Context, session *Session, query string) (string, error) {
+		return "", errors.New("provider exploded")
+	}
+	c := startServerWithRunner(t, runner)
+	defer c.stop()
+
+	sessionID := c.openSession()
+	resp := c.request(MethodSessionPrompt, promptParams(sessionID, "hi"))
+	if code := errorOf(t, resp)["code"]; code != float64(CodeInternalError) {
+		t.Errorf("error code = %v, want %d (internal error)", code, CodeInternalError)
 	}
 }

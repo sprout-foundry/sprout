@@ -255,10 +255,62 @@ func (s *Server) handleInitialize(req Request) error {
 		ProtocolVersion:   negotiateVersion(params.ProtocolVersion),
 		AgentCapabilities: agentCapabilities(),
 		AgentInfo:         s.info,
-		AuthMethods:       []any{},
+		AuthMethods:       terminalAuthMethods(params.ClientCapabilities),
 	}
 	s.initialized = true
 	return s.respond(req.ID, result)
+}
+
+// terminalAuthMethods builds the authMethods array for this initialize
+// request. Sprout authenticates itself with an interactive terminal flow (the
+// --login flag), which the client can only run when it advertises terminal
+// auth support; only such clients see the method.
+func terminalAuthMethods(raw json.RawMessage) []AuthMethod {
+	if !clientSupportsTerminalAuth(raw) {
+		return []AuthMethod{}
+	}
+	return []AuthMethod{{
+		ID:          "terminal-login",
+		Name:        "Log in from the terminal",
+		Description: "Open sprout's interactive login flow (provider selection and API-key setup)",
+		Type:        "terminal",
+		Args:        []string{"--login"},
+	}}
+}
+
+// clientSupportsTerminalAuth reports whether the client advertised terminal
+// auth support. It accepts both the RFD's `auth.terminal: true` and the
+// registry validator's `_meta.terminal-auth: true`: the ACP registry
+// authenticates agents by advertising the latter in its initialize request.
+// A missing or malformed capability is treated as unsupported (fail closed):
+// a terminal method the client cannot run would be a dead end.
+func clientSupportsTerminalAuth(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var caps ClientCapabilities
+	if err := json.Unmarshal(raw, &caps); err != nil {
+		return false
+	}
+	if caps.Auth != nil && caps.Auth.Terminal != nil && *caps.Auth.Terminal {
+		return true
+	}
+	for k, v := range caps.Meta {
+		if k != "terminal-auth" {
+			continue
+		}
+		switch t := v.(type) {
+		case bool:
+			if t {
+				return true
+			}
+		case string:
+			if t == "true" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (s *Server) handleSessionLoad(req Request) error {

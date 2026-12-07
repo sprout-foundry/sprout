@@ -41,6 +41,12 @@ const (
 	CodeInvalidParams    = -32602
 	CodeInternalError    = -32603
 	CodeResourceNotFound = -32002
+	// CodeAuthRequired reports that the request needs authentication:
+	// sprout has no usable provider/credentials, so sprout answers with
+	// this rather than failing the turn with a generic error. The client is
+	// expected to run the login flow and retry (the terminal method sprout
+	// advertises).
+	CodeAuthRequired = -32000
 )
 
 // Implementation identifies a client or agent.
@@ -58,12 +64,43 @@ type InitializeParams struct {
 	ClientInfo         *Implementation `json:"clientInfo,omitempty"`
 }
 
+// ClientCapabilities is the `clientCapabilities` object carried by an
+// initialize request. Sprout uses only the terminal-auth flag: a client can
+// only run a terminal method when it advertised it.
+type ClientCapabilities struct {
+	Auth *ClientAuthCapabilities `json:"auth"`
+	// _meta carries the registry client's terminal-auth signal: the ACP
+	// registry's auth check advertises `_meta.terminal-auth` rather than
+	// the RFD's `auth.terminal`, so both shapes count as proof.
+	Meta map[string]any `json:"_meta"`
+}
+
+// ClientAuthCapabilities carries the auth-related flags. A client advertises
+// terminal:true only when it can launch the agent's configured invocation in
+// an interactive terminal.
+type ClientAuthCapabilities struct {
+	Terminal *bool `json:"terminal"`
+}
+
+// AuthMethod is one entry of `authMethods` in the initialize response.
+// Terminal methods carry the args the client appends to the configured
+// launch command when it presents the login flow; the method cannot
+// specify a command of its own.
+type AuthMethod struct {
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Description string            `json:"description,omitempty"`
+	Type        string            `json:"type,omitempty"`
+	Args        []string          `json:"args,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+}
+
 // InitializeResult is the `initialize` response.
 type InitializeResult struct {
 	ProtocolVersion   int               `json:"protocolVersion"`
 	AgentCapabilities AgentCapabilities `json:"agentCapabilities"`
 	AgentInfo         Implementation    `json:"agentInfo"`
-	AuthMethods       []any             `json:"authMethods"`
+	AuthMethods       []AuthMethod      `json:"authMethods"`
 }
 
 // AgentCapabilities advertises what this agent supports. ACP clients treat an

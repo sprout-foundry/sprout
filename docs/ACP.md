@@ -27,6 +27,21 @@ sessions use the deterministic offline mock provider (no network, no keys),
 which is the supported way to smoke-test the protocol and the `--acp` wiring:
 `sprout agent --acp --mock-llm`.
 
+### Terminal login flow (`--login`)
+
+`sprout --login` (also accepted as `sprout agent --login`) runs sprout's
+interactive provider selection and API-key setup and exits 0 on success —
+the replay the ACP terminal-authentication flow launches when the user selects
+the `terminal` auth method the agent advertises. It is a login-only flow: it
+never starts the ACP server, the REPL or the WebUI. On success it prints
+`Logged in to <provider>` and exits 0; any failure (including stdin that is
+not a TTY) exits non-zero. Two users run it differently:
+
+- An interactive terminal: `sprout --login` just runs the usual provider flow.
+- An ACP client with a terminal capability: it re-invokes the configured
+  launch command with `--login` appended, waits for exit, and on success
+  reconnects and reinitializes.
+
 ### stdout / stderr contract
 
 - **stdout carries protocol messages only**: one JSON-RPC 2.0 message per line,
@@ -64,6 +79,29 @@ standard `session/request_permission` baseline method (see
 gate asks the client to approve a tool, and clients that support it are
 asked — there is no extension wrapper.
 
+`authMethods` advertises the terminal login method, but only to clients that
+advertised terminal-auth support during initialize — either the RFD shape
+(`clientCapabilities.auth.terminal: true`) or the ACP registry validator's
+shape (`clientCapabilities._meta: {"terminal-auth": true}`). A client that
+advertises neither sees an empty `authMethods`. Advertising the terminal path
+to a client that cannot run it would be a dead end: an empty registry entry is
+safe, a terminal flow the client cannot launch is not. The method looks like:
+
+```json
+{
+  "id": "terminal-login",
+  "name": "Log in from the terminal",
+  "description": "Open sprout's interactive login flow (provider selection and API-key setup)",
+  "type": "terminal",
+  "args": ["--login"]
+}
+```
+
+The client re-invokes its own configured launch command with `args` appended
+(never a command the agent specifies), presents the terminal and waits for
+the process to exit. Exit 0 is success; anything else is a failure the user
+should retry. Terminal methods are never passed to `authenticate`.
+
 ### `session/prompt`
 
 ```json
@@ -97,7 +135,19 @@ asked — there is no extension wrapper.
 | `refusal` | The client refused a permission request and the tool never ran. The turn ends with this reason, not an error. |
 
 A turn that fails for any other reason is answered with a JSON-RPC error
-(`-32603`), not a `stopReason`.
+(`-32603`), not a `stopReason`. An authentication failure is different: when
+the turn cannot produce a usable provider (missing key, no provider
+configured — the run is distinguished by its non-interactive fast-fail), the
+agent answers with `-32000` ("authentication required") and points at the
+login flow:
+
+```json
+{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Authentication required: no provider is configured. Run the login flow (e.g. `sprout --login`) and retry."}}
+```
+
+A client that sees this should run the advertised terminal login flow and
+retry the prompt — not surface a generic turn error. Other turn failures
+stay `-32603` ("Internal error").
 
 ### `session/update` mapping
 

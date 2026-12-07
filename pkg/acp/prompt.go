@@ -11,6 +11,7 @@ import (
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/console"
+	"github.com/sprout-foundry/sprout/pkg/noninteractive"
 )
 
 // turnShutdownTimeout bounds how long Serve waits for in-flight turns to stop
@@ -75,6 +76,16 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 	s.persistSession(t.sessionID)
 	if err != nil {
 		s.logf("turn for %s failed: %v", t.sessionID, err)
+		if noninteractive.IsNonInteractiveHint(err) {
+			// No usable provider/credentials: this is an authentication
+			// problem the client can resolve (run the login flow), not an
+			// unexpected failure. Report it distinctly so clients can show
+			// the login path instead of a generic turn error.
+			if werr := s.respondError(id, CodeAuthRequired, authRequiredMessage(), nil); werr != nil {
+				s.logf("writing turn auth error: %v", werr)
+			}
+			return
+		}
 		if werr := s.respondError(id, CodeInternalError, "Internal error: turn failed", nil); werr != nil {
 			s.logf("writing turn error: %v", werr)
 		}
@@ -103,6 +114,13 @@ func (s *Server) persistSession(sessionID string) {
 			s.logf("persist session %s: %v", sess.ID, err)
 		}
 	}
+}
+
+// authRequiredMessage is the user-facing message for an authentication
+// failure. It names the login flow the client advertises (sprout's --login
+// entry point), without leaking the underlying provider/credential details.
+func authRequiredMessage() string {
+	return "Authentication required: no provider is configured. Run the login flow (e.g. `sprout --login`) and retry."
 }
 
 // handleSessionCancel interrupts whatever turn the session is running. It is a

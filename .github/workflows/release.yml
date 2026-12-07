@@ -129,12 +129,9 @@ jobs:
       if: steps.ci.outputs.verified != 'true'
       run: make test-smoke
 
-  # Desktop installers are built by the dedicated `desktop-release.yml`
-  # workflow (six-platform matrix with signing + prebuilt backends), which
-  # also fires on `v*` tags. A second desktop pipeline here would only
-  # duplicate that work.
-  #
-  # NOTE: desktop-release.yml is currently disabled (SP-080).
+  # Desktop installers were built by the desktop-release.yml workflow,
+  # which was removed when the desktop shell was staged (SP-080).
+  # Desktop installers are not part of this release.
 
   # Builds Linux, Windows, and Intel-macOS binaries on a hosted ubuntu runner,
   # plus the embedded-UI commit to the release tag (all platform builds share

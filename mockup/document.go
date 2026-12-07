@@ -35,6 +35,7 @@ const MaxBytes = 400 << 10
 
 var (
 	editRe   = regexp.MustCompile(`(?s)<<<FIND\n(.*?)\n===\n(.*?)\n?>>>`)
+	removeRe = regexp.MustCompile(`<<<REMOVE SCREEN ([A-Za-z0-9_-]+)\s*>>>`)
 	screenRe = regexp.MustCompile(`data-screen\s*=\s*["']([^"']+)["']`)
 )
 
@@ -95,10 +96,12 @@ func stripCharterVersion(text string) string {
 	return strings.TrimSpace(text)
 }
 
-// ApplyEdits applies the model's edits to doc in order.
+// ApplyEdits applies the model's edits to doc in order, then removes the
+// screens it names (<<<REMOVE SCREEN id>>>).
 func ApplyEdits(doc, reply string) (string, error) {
 	edits := editRe.FindAllStringSubmatch(reply, -1)
-	if len(edits) == 0 {
+	removes := removeRe.FindAllStringSubmatch(reply, -1)
+	if len(edits) == 0 && len(removes) == 0 {
 		return "", errors.New("no edits")
 	}
 	for _, e := range edits {
@@ -116,7 +119,40 @@ func ApplyEdits(doc, reply string) (string, error) {
 		}
 		doc = doc[:start] + replace + doc[end:]
 	}
+	for _, r := range removes {
+		var err error
+		if doc, err = removeScreen(doc, r[1]); err != nil {
+			return "", err
+		}
+	}
 	return doc, nil
+}
+
+// removeScreen cuts the screen id's section out of doc, by its tags; the
+// only screen is never removed.
+func removeScreen(doc, id string) (string, error) {
+	if len(screenRe.FindAllString(doc, -1)) < 2 {
+		return "", errors.New("the only screen cannot be removed")
+	}
+	open := regexp.MustCompile(`<section\b[^>]*\bdata-screen\s*=\s*["']` + regexp.QuoteMeta(id) + `["'][^>]*>`)
+	loc := open.FindStringIndex(doc)
+	if loc == nil {
+		return "", fmt.Errorf("there is no screen %q to remove", id)
+	}
+	tags := regexp.MustCompile(`(?i)<section\b|</section\s*>`)
+	depth := 0
+	for _, m := range tags.FindAllStringIndex(doc[loc[0]:], -1) {
+		start, end := loc[0]+m[0], loc[0]+m[1]
+		if strings.HasPrefix(doc[start:], "</") {
+			depth--
+			if depth == 0 {
+				return doc[:loc[0]] + doc[end:], nil
+			}
+			continue
+		}
+		depth++
+	}
+	return "", fmt.Errorf("the screen %q has no end", id)
 }
 
 // findIgnoringIndent finds find in doc line by line, ignoring the spaces and

@@ -1,4 +1,4 @@
-charter-version: mockup-edit/v5
+charter-version: mockup-edit/v6
 
 # Mockup edit charter
 
@@ -34,3 +34,12 @@ the text that replaces it
 - A layout change may edit or add to the page's `<style>`: the kit's
   variables for colour, type and shape, never raw colours or font names,
   never restyling the kit's components, and one column on a phone.
+- The mockup's screens are its `<section data-screen="id">`; anything with
+  `data-go="id"` opens that screen (the kit does the switching). A page the
+  person asks to add is a new screen: a `<section data-screen="id">` after
+  the last one, with the same navigation and footer as the others, and a
+  `data-go` link to it in the navigation of every screen. That holds on a
+  one-page site too: the new screen's links to the first screen's sections
+  use `data-go` with the first screen's id. To remove a page, reply with
+  `<<<REMOVE SCREEN id>>>` on its own line (no FIND for the screen
+  itself), and remove every link to it with FIND edits.

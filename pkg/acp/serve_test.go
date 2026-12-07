@@ -317,6 +317,13 @@ func assertTerminalAuthAdvertised(t *testing.T, line string) {
 	if method["name"] == nil || method["name"] == "" {
 		t.Error("authMethod is missing a human-readable name")
 	}
+	env, ok := method["env"].(map[string]any)
+	if !ok {
+		t.Fatalf("env = %v, want an object", method["env"])
+	}
+	if env["ACP_INTERACTIVE_LOGIN"] != "1" {
+		t.Errorf("env.ACP_INTERACTIVE_LOGIN = %v, want \"1\"", env["ACP_INTERACTIVE_LOGIN"])
+	}
 }
 
 func TestServeInitializeHidesTerminalAuthFromNonSupportingClient(t *testing.T) {

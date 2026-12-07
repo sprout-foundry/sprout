@@ -275,6 +275,7 @@ func terminalAuthMethods(raw json.RawMessage) []AuthMethod {
 		Description: "Open sprout's interactive login flow (provider selection and API-key setup)",
 		Type:        "terminal",
 		Args:        []string{"--login"},
+		Env:         map[string]string{"ACP_INTERACTIVE_LOGIN": "1"},
 	}}
 }
 

@@ -169,7 +169,7 @@ var settingDefsShell = []settingDef{
 			if err != nil {
 				return agenterrors.NewValidation(fmt.Sprintf("compaction_continuation_share must be a number, got %q", value), nil)
 			}
-			if val != 0 && (val < 0.05 || val > 0.6) {
+			if !(val == 0 || (val >= 0.05 && val <= 0.6)) {
 				return agenterrors.NewValidation(fmt.Sprintf("compaction_continuation_share must be 0 or from 0.05 to 0.6, got %v", val), nil)
 			}
 			cfg.CompactionContinuationShare = val

@@ -31,7 +31,7 @@ func applyCompactionSettings(cfg *configuration.Config, patch map[string]interfa
 			cfg.CompactionContinuationShare = 0
 		} else {
 			f, ok2 := v.(float64)
-			if !ok2 || (f != 0 && (f < 0.05 || f > 0.6)) {
+			if !ok2 || !(f == 0 || (f >= 0.05 && f <= 0.6)) {
 				return fmt.Errorf("compaction_continuation_share must be 0 or a number from 0.05 to 0.6")
 			}
 			cfg.CompactionContinuationShare = f

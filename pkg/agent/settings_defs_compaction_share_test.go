@@ -33,7 +33,7 @@ func TestSettingCompactionContinuationShare(t *testing.T) {
 	if err := SetSettingValue(cfg, "compaction_continuation_share", "0"); err != nil || cfg.CompactionContinuationShare != 0 {
 		t.Fatalf("0 resets to the built-in target: err %v, value %v", err, cfg.CompactionContinuationShare)
 	}
-	for _, bad := range []string{"0.7", "0.01", "-0.2", "most"} {
+	for _, bad := range []string{"0.7", "0.01", "-0.2", "most", "NaN", "Inf", "-Inf"} {
 		if err := SetSettingValue(cfg, "compaction_continuation_share", bad); err == nil {
 			t.Fatalf("expected rejection for %q", bad)
 		}

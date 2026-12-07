@@ -214,7 +214,7 @@ The two gates evaluate independently; the more restrictive result wins.
 
 `AutoApproveRules` only controls runtime auto-approval — it does **not** grant capabilities. A persona without `AutoApproveRules` falls back to `DefaultAutoApproveRules()` and behaves as if `Medium` for unknown ops.
 
-Coordinator is the only persona that ships explicit rules today (see `pkg/personas/configs/coordinator.json`). Its rules include high-risk patterns like `force_flag`, `rm_recursive`, `git_reset_hard`, `git_clean`, `git_push_force`, `git_checkout`, `git_switch`, `git_restore`, `git_branch_delete`.
+Coordinator is the only persona that ships explicit rules today (see `pkg/personas/configs/coordinator.json`). Its low-risk list auto-approves reads plus `git_switch` (moving the active branch — no history rewrite), its high-risk-never list gates `force_flag`, `rm_recursive`, `git_reset_hard`, `git_clean`, `docker_prune`, `git_push_force`, and `git_branch_delete`. `git_checkout` / `git_restore` are ChangeTracker-recoverable and fall through to `Medium`.
 
 When `EvaluateOperationRisk(command) == RiskLevelHigh` inside `tool_handlers_shell.go`, the operation is rejected:
 

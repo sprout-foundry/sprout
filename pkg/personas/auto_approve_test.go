@@ -12,7 +12,7 @@ import (
 // import cycle (personas <- configuration <- personas).
 var expectedDefaultAutoApproveRules = AutoApproveRules{
 	LowRiskOps: []string{
-		"git_add", "git_status", "git_log", "git_diff",
+		"git_add", "git_status", "git_log", "git_diff", "git_switch",
 		"read_file", "build_test",
 	},
 	MediumRiskOps: []string{
@@ -93,7 +93,7 @@ func TestExecutiveAssistant_AutoApproveRules_RiskCategoryCounts(t *testing.T) {
 		actual   int
 		expected int
 	}{
-		{"low_risk", len(ea.AutoApproveRules.LowRiskOps), 6},
+		{"low_risk", len(ea.AutoApproveRules.LowRiskOps), 7},
 		{"medium_risk", len(ea.AutoApproveRules.MediumRiskOps), 11},
 		{"high_risk_never", len(ea.AutoApproveRules.HighRiskNever), 7},
 	}

@@ -30,7 +30,7 @@ func TestDefaultAutoApproveRules_ContainsExpectedCategories(t *testing.T) {
 	rules := DefaultAutoApproveRules()
 
 	// Low-risk ops
-	expectedLow := []string{"git_add", "git_status", "git_log", "git_diff", "read_file"}
+	expectedLow := []string{"git_add", "git_status", "git_log", "git_diff", "git_switch", "read_file"}
 	for _, op := range expectedLow {
 		found := false
 		for _, l := range rules.LowRiskOps {
@@ -60,8 +60,9 @@ func TestDefaultAutoApproveRules_ContainsExpectedCategories(t *testing.T) {
 	}
 
 	// High-risk never ops — only genuinely destructive operations.
-	// git_checkout / git_switch / git_restore are NOT here: they're
+	// git_checkout / git_restore are NOT here: they're
 	// ChangeTracker-recoverable working-tree ops (Medium via DefaultRisk).
+	// git_switch is a Low risk op now — it only moves the active branch.
 	expectedHigh := []string{"force_flag", "rm_recursive", "git_reset_hard",
 		"git_clean", "docker_prune", "git_push_force",
 		"git_branch_delete"}
@@ -785,7 +786,7 @@ func TestNewConfig_EA_AutoApproveRules_LoadedFromJSON(t *testing.T) {
 	}
 
 	// Verify low_risk ops
-	expectedLowRisk := []string{"git_add", "git_status", "git_log", "git_diff", "read_file", "build_test"}
+	expectedLowRisk := []string{"git_add", "git_status", "git_log", "git_diff", "git_switch", "read_file", "build_test"}
 	if len(rules.LowRiskOps) != len(expectedLowRisk) {
 		t.Errorf("low_risk: expected %d items, got %d: %v", len(expectedLowRisk), len(rules.LowRiskOps), rules.LowRiskOps)
 	}
@@ -823,7 +824,7 @@ func TestNewConfig_EA_AutoApproveRules_LoadedFromJSON(t *testing.T) {
 	}
 
 	// Verify high_risk_never ops — only genuinely destructive operations.
-	// git_checkout / git_switch / git_restore are ChangeTracker-recoverable.
+	// git_checkout / git_restore are ChangeTracker-recoverable. git_switch is Low now.
 	expectedHighRisk := []string{"force_flag", "rm_recursive", "git_reset_hard",
 		"git_clean", "docker_prune", "git_push_force",
 		"git_branch_delete"}
@@ -942,7 +943,7 @@ func TestNewConfig_EA_AutoApproveRules_EvaluateOperationRisk(t *testing.T) {
 		{"rm -rf is high risk", "rm -rf /tmp/test", RiskLevelHigh},
 		{"git push --force is high risk", "git push --force", RiskLevelHigh},
 		{"git checkout is medium risk", "git checkout main", RiskLevelMedium},
-		{"git switch is medium risk", "git switch main", RiskLevelMedium},
+		{"git switch is low risk", "git switch main", RiskLevelLow},
 		{"git restore is medium risk", "git restore file.txt", RiskLevelMedium},
 		{"docker prune is high risk", "docker system prune", RiskLevelHigh},
 	}
@@ -1065,7 +1066,7 @@ func TestPersona_EA_RiskCascadeBaseline(t *testing.T) {
 
 	rules := ea.GetAutoApproveRules()
 
-	wantedLow := []string{"git_add", "git_status", "git_log", "git_diff", "read_file", "build_test"}
+	wantedLow := []string{"git_add", "git_status", "git_log", "git_diff", "git_switch", "read_file", "build_test"}
 	wantedMedium := []string{"git_commit", "git_push", "git_pull", "git_fetch",
 		"write_file", "edit_file", "shell_command", "rm_command", "docker",
 		"subagent_spawn", "cross_directory"}
@@ -1288,19 +1289,31 @@ func TestInvokesGitSubcommand_TimeoutWrapper(t *testing.T) {
 		}
 	})
 
-	// git checkout is now Medium under Default profile (ChangeTracker-
-	// recoverable working-tree op, per AGENTS.md).
+	// git checkout / git restore are now Medium under Default profile (ChangeTracker-
+	// recoverable working-tree ops, per AGENTS.md); git switch is Low.
 	t.Run("git_checkout_is_medium_under_default", func(t *testing.T) {
 		st := evalRiskHelper()
 		for _, cmd := range []string{
 			"git checkout main",
 			"git checkout -b fix/415",
-			"git switch feature",
 			"git restore file.go",
 		} {
 			got := st.EvaluateOperationRisk(cmd)
 			if got != RiskLevelMedium {
 				t.Errorf("EvaluateOperationRisk(%q) = %q, want %q (working-tree op, ChangeTracker-recoverable)", cmd, got, RiskLevelMedium)
+			}
+		}
+	})
+
+	t.Run("git_switch_is_low_under_default", func(t *testing.T) {
+		st := evalRiskHelper()
+		for _, cmd := range []string{
+			"git switch feature",
+			"git switch -c fix/415",
+		} {
+			got := st.EvaluateOperationRisk(cmd)
+			if got != RiskLevelLow {
+				t.Errorf("EvaluateOperationRisk(%q) = %q, want %q (branch switch only moves active branch)", cmd, got, RiskLevelLow)
 			}
 		}
 	})

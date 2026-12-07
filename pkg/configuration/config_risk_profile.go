@@ -130,17 +130,21 @@ func AutoApproveRulesForProfile(profile RiskProfile) AutoApproveRules {
 		// the historical behavior so existing personas with EA-style
 		// rules continue to behave exactly as before.
 		//
-		// git_checkout / git_switch / git_restore are intentionally
+		// git_checkout / git_restore are intentionally
 		// NOT in HighRiskNever: these are working-tree-mutating ops
 		// fully recoverable via the ChangeTracker (recover_file /
 		// revert_my_changes). AGENTS.md classifies them as restorable
 		// local history ops. They fall through to categorizeGitCommand
-		// → DefaultRisk = Medium. Only genuinely destructive ops
+		// → DefaultRisk = Medium. git_switch is added to LowRiskOps
+		// below: it only moves the active branch and never rewrites
+		// history, so it auto-approves alongside other read-ish ops.
+		// Only genuinely destructive ops
 		// (force flags, recursive rm, hard reset, clean, force push,
 		// branch deletion) are gated as High.
 		return AutoApproveRules{
 			LowRiskOps: []string{
 				"git_add", "git_status", "git_log", "git_diff",
+				"git_switch",
 				"read_file", "build_test",
 			},
 			MediumRiskOps: []string{

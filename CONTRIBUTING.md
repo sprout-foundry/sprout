@@ -8,7 +8,7 @@ guidelines below to help keep things smooth for everyone.
 
 ### Prerequisites
 
-- **Go 1.25** — backend and CLI
+- **Go 1.26+** — backend and CLI
 - **Node.js 22** — React frontend and shared packages
 - **Python 3.11** — integration and smoke test runners
 
@@ -52,11 +52,14 @@ still run in CI and in the PR checklist below.
 # Quick feedback (unit tests only)
 go test ./...
 
-# Full verification (build + tests + coverage check)
+# Unit + smoke tests
 make test-all
 
-# Coverage check (fails if below 40%)
+# Unit tests with a coverage floor (fails below 40%)
 make test-coverage
+
+# Full verification before pushing: fast gates + full build
+make vet && make fmt-check && make lint && make lint-go-new && make check-file-size && make build-all
 ```
 
 See [docs/TESTING.md](docs/TESTING.md) for the full testing strategy and
@@ -99,7 +102,7 @@ docs: update testing strategy with coverage thresholds
 
 ### Code Quality
 
-- **File size target**: Under 500 lines per file
+- **File size target**: Under 500 lines per file, enforced by `make check-file-size` (scripts/file-size-grandfathered.txt records the current violations — they may only shrink)
 - **Single Responsibility**: Each type/file should have one primary concern
 - **No duplication**: Use existing utilities before writing new ones
 - **Self-documenting code**: Prefer descriptive names; add comments only for
@@ -123,13 +126,14 @@ docs: update testing strategy with coverage thresholds
 
 When you open a PR, CI will run:
 
-1. **`make lint`** — frontend linting (warnings only, non-blocking)
-2. **Duplicate component check** — enforces no redundant components
-3. **`make build-all`** — full build pipeline (blocking)
-4. **`make test-coverage`** — unit tests with race detection, ≥ 40% coverage
-5. **`make test-integration`** — integration tests with mocked AI
-6. **`make test-smoke`** — basic functionality checks
-7. **Cross-platform builds** — Linux, macOS, Windows × amd64/arm64
+1. **`make vet` + `make fmt-check`** — go vet + gofmt (blocking)
+2. **`make lint`** — frontend linting + prettier + type-check + docs checks (blocking)
+3. **Duplicate component check** (`scripts/check-no-duplicate-components.sh`) — no redundant components
+4. **`make lint-go-new`** — new-code Go lint gate — blocks PRs on issues they introduce
+5. **`make check-file-size`** — 500-line-per-file budget (new files blocked; grandfathered files may only shrink)
+6. **`make test-coverage`** — unit tests with ≥ 40% coverage floor (~15 min; Windows runs `TEST_COVER=no`)
+7. **`make build-all` + cross-platform builds** — full build pipeline (Linux/macOS/Windows × amd64/arm64)
+8. **`make test-smoke`** — basic functionality checks
 
 Before you submit:
 

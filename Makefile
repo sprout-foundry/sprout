@@ -3,7 +3,7 @@
 
 .PHONY: help test test-unit test-unit-lowmem test-race test-smoke test-cli-e2e test-acp-e2e test-wasm test-desktop-smoke test-all test-ci test-coverage \
        clean build build-all install build-version build-ui deploy-ui build-wasm \
-       verify-ui-embedded test-webui lint lint-fix lint-go lint-go-new dev build-webui-dist build-webui-dist-local \
+       verify-ui-embedded test-webui lint lint-fix lint-go lint-go-new check-file-size dev build-webui-dist build-webui-dist-local \
        verify-dist verify-dist-local automate-run studio-providers build-spaces-package
 
 # Default target
@@ -39,6 +39,7 @@ help:
 	@echo "  make lint-fix         - Auto-fix frontend linting issues"
 	@echo "  make lint-go          - Lint Go code (golangci-lint, full repo)"
 	@echo "  make lint-go-new      - Lint Go code for new code only (CI gate)"
+	@echo "  make check-file-size  - Enforce the 500-line-per-file budget (CI gate)"
 	@echo "Distribution Bundles:"
 	@echo "  make build-webui-dist       - Build cloud-mode distributable WebUI bundle"
 	@echo "  make build-webui-dist-local - Build local-mode distributable WebUI bundle"
@@ -499,6 +500,9 @@ lint-go-new: prepare-grammars
 	@command -v golangci-lint >/dev/null 2>&1 || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 	@rev="$(NEW_FROM_REV)"; [ -z "$$rev" ] && rev="HEAD~1"; \
 	GOTOOLCHAIN=$(GOLANGCI_LINT_GOTOOLCHAIN) GOMAXPROCS=2 golangci-lint run --new-from-rev="$$rev" ./...
+
+check-file-size:
+	@bash scripts/check-file-size.sh
 
 # Quality gates
 .PHONY: vet fmt-check vulncheck

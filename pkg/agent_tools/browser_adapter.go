@@ -29,11 +29,11 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 		Action: action,
 	}
 
-	// Extract viewport dimensions
-	if v, ok := opts["viewport_width"].(float64); ok {
+	// Extract viewport dimensions (int and float64, matching viewportDim)
+	if v, ok := numericArg(opts, "viewport_width"); ok {
 		browseOpts.ViewportWidth = int(v)
 	}
-	if v, ok := opts["viewport_height"].(float64); ok {
+	if v, ok := numericArg(opts, "viewport_height"); ok {
 		browseOpts.ViewportHeight = int(v)
 	}
 
@@ -58,7 +58,7 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	if v, ok := opts["wait_for_selector"].(string); ok {
 		browseOpts.WaitForSelector = v
 	}
-	if v, ok := opts["wait_timeout_ms"].(float64); ok {
+	if v, ok := numericArg(opts, "wait_timeout_ms"); ok {
 		browseOpts.WaitTimeoutMs = int(v)
 	}
 	if v, ok := opts["capture_dom"].(bool); ok {
@@ -79,7 +79,7 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	if v, ok := opts["capture_cookies"].(bool); ok {
 		browseOpts.CaptureCookies = v
 	}
-	if v, ok := opts["response_max_chars"].(float64); ok {
+	if v, ok := numericArg(opts, "response_max_chars"); ok {
 		browseOpts.ResponseMaxChars = int(v)
 	}
 
@@ -128,6 +128,29 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	}
 
 	return browseOpts, nil
+}
+
+// numericArg reads a numeric argument from the flexible map, accepting the
+// int/int64 forms a direct caller can supply in addition to the float64 the
+// JSON wire produces. A non-numeric value is ignored rather than failing.
+func numericArg(args map[string]any, key string) (float64, bool) {
+	switch v := args[key].(type) {
+	case float64:
+		return v, true
+	case float32:
+		return float64(v), true
+	case int:
+		return float64(v), true
+	case int64:
+		return float64(v), true
+	case int32:
+		return float64(v), true
+	case uint:
+		return float64(v), true
+	case uint64:
+		return float64(v), true
+	}
+	return 0, false
 }
 
 // BrowseURL converts a flexible map[string]any options map into webcontent.BrowseOptions

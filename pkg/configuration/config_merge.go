@@ -19,6 +19,7 @@ func MergeConfig(base, override *Config) *Config {
 
 	result := cloneConfig(base)
 	result.mergeExplicitKeys(override)
+	result.mergeCompaction(override)
 
 	// Override simple string fields if non-empty
 	if override.LastUsedProvider != "" {
@@ -106,7 +107,6 @@ func MergeConfig(base, override *Config) *Config {
 		result.SkipPrompt = override.SkipPrompt
 	}
 
-	// SP-058: RiskProfile is a single-value selector; non-empty override wins.
 	if override.RiskProfile != "" {
 		result.RiskProfile = override.RiskProfile
 	}

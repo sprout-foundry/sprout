@@ -8,6 +8,27 @@ import (
 	"github.com/sprout-foundry/sprout/mockup/kit"
 )
 
+// A screen is removed whole, its nested sections with it, after the FIND
+// edits; the only screen, or one not there, is not.
+func TestApplyEditsRemovesAScreen(t *testing.T) {
+	doc := `<body><section data-screen="home"><nav><a data-go="faq">FAQ</a></nav></section>
+<section data-screen="faq"><section class="band"><h2>Questions</h2></section><p>Ask us.</p></section>
+<section data-screen="contact"><p>Call</p></section></body>`
+	got, err := ApplyEdits(doc, "<<<FIND\n<a data-go=\"faq\">FAQ</a>\n===\n>>>\n<<<REMOVE SCREEN faq>>>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "faq") || strings.Contains(got, "Questions") || !strings.Contains(got, `data-screen="contact"`) || !strings.Contains(got, "<p>Call</p>") {
+		t.Fatalf("removed = %q", got)
+	}
+	if _, err := ApplyEdits(doc, "<<<REMOVE SCREEN team>>>"); err == nil {
+		t.Error("removed a screen that is not there")
+	}
+	if _, err := ApplyEdits(`<section data-screen="home"><p>x</p></section>`, "<<<REMOVE SCREEN home>>>"); err == nil {
+		t.Error("removed the only screen")
+	}
+}
+
 func TestApplyEdits(t *testing.T) {
 	doc := "<!doctype html><html><head><style>\n    .bar {\n      background: #fff;\n    }\n</style></head><body>\n    <h1>Crumb</h1>\n    <p>Hours</p>\n</body></html>"
 

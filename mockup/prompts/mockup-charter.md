@@ -1,4 +1,4 @@
-charter-version: mockup-charter/v10
+charter-version: mockup-charter/v11
 
 # Mockup charter
 
@@ -160,8 +160,9 @@ It is added to your document for you, so do not copy any of it.
 - Icons: `<svg class="i"><use href="#i-NAME"/></svg>`, with a name from
   the list at the end (`i-lg` for a larger one, inside `icon-badge` for a
   feature). Use icons, never emoji, for anything in the interface.
-- Screens: show every screen the plan describes as
-  `<section data-screen="id">`; anything with `data-go="id"` switches to
+- Screens: show every screen the plan describes, and every page the
+  person names (a services page, an about page, a contact page), as its
+  own `<section data-screen="id">`; anything with `data-go="id"` switches to
   that screen (the kit does the switching and hides all but the first, so
   write no script or CSS for it). A one-page site is one screen with its
   sections; its navigation links scroll to them with `href="#id"`. Every

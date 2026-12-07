@@ -26,7 +26,6 @@
     "dist"
   ],
   "include": [
-    "src",
-    ".storybook"
+    "src"
   ]
 }

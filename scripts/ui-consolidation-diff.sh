@@ -35,11 +35,11 @@ repeat_char() {
 
 # ── collect file lists ─────────────────────────────────────────────────────
 
-# Gather .tsx files (exclude .test.tsx and .stories.tsx — those are not components)
+# Gather .tsx files (exclude .test.tsx — those are not components)
 mapfile -t PKG_TSX < <(find "$PACKAGES_DIR" -maxdepth 1 -name "*.tsx" \
-    ! -name "*.test.tsx" ! -name "*.stories.tsx" -printf '%f\n' | sort)
+    ! -name "*.test.tsx" -printf '%f\n' | sort)
 mapfile -t WEB_TSX < <(find "$WEBUI_DIR"   -maxdepth 1 -name "*.tsx" \
-    ! -name "*.test.tsx" ! -name "*.stories.tsx" -printf '%f\n' | sort)
+    ! -name "*.test.tsx" -printf '%f\n' | sort)
 
 # Gather .css files
 mapfile -t PKG_CSS < <(find "$PACKAGES_DIR" -maxdepth 1 -name "*.css" -printf '%f\n' | sort)

@@ -1,6 +1,6 @@
 # Design System Rules
 
-The webui uses a token-driven design system rooted in `webui/src/App.css` (canonical, both themes) and mirrored in `packages/ui/.storybook/tokens.css` (Storybook isolation).
+The webui's design tokens live in `@sprout-foundry/design` (`packages/design/tokens.css`, imported once by `webui/src/index.css`); `webui/src/App.css` holds only the app-runtime tokens JS sets or reads.
 
 ## Token catalogue
 
@@ -26,7 +26,7 @@ The webui uses a token-driven design system rooted in `webui/src/App.css` (canon
 
 ## Adding a new token
 
-Add to **both** `webui/src/App.css` and `packages/ui/.storybook/tokens.css`.
+Add to `packages/design/tokens.css`.
 
 ## Shared-package CSS (`packages/ui/src/components/*.css`)
 

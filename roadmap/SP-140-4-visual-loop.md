@@ -117,9 +117,8 @@ SP-140-3e):
 - No automated design scoring/ranking against external benchmarks.
 - No automatic *application* of critique — the loop proposes; the
   agent (and human, via feedback) decides.
-- No pixel-diff regression tooling (Chromatic-style) — the webui's own
-  visual regression exists for `@sprout/ui`; project-level visual
-  regression is out of scope.
+- No pixel-diff regression tooling — project-level visual regression is
+  out of scope.
 - No realtime co-editing of feedback.
 
 ## Acceptance criteria

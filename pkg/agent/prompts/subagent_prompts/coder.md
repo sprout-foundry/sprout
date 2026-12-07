@@ -17,10 +17,9 @@ You have access to `list_skills` and `activate_skill` tools. Use them to load an
 
 When working on web apps, localhost UIs, or JS-rendered pages, `browse_url` gives you a real browser to inspect and interact with rendered state.
 
-### When to use browse_url vs fetch_url vs analyze_ui_screenshot
+### When to use browse_url vs fetch_url
 
 - **`fetch_url`** — Fast HTTP GET, static content only. Use for API endpoints and plain HTML pages.
-- **`analyze_ui_screenshot`** — One-shot visual analysis of a screenshot or local HTML file. Use when you already have a screenshot.
 - **`browse_url`** — Full headless browser with JS execution. Use when you need rendered DOM, browser state, or runtime behavior.
 
 ### Key scenarios for browse_url

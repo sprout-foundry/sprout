@@ -110,8 +110,6 @@ func TestDesigner_AllowedToolsExplicitArray(t *testing.T) {
 		"run_subagent",
 		"activate_skill",
 		"commit",
-		// Vision/render surfaces the design loop needs.
-		"analyze_ui_screenshot",
 	}, designerDesignTools...)
 
 	for _, tool := range want {

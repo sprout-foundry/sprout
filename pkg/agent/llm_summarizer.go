@@ -447,6 +447,9 @@ func wrapLLMSummarizerWithEvents(inner core.LLMSummarizer, a *Agent) core.LLMSum
 		}
 
 		summary, err := inner(ctx, messages, hint)
+		if err == nil && strings.TrimSpace(summary) != "" {
+			a.MarkConversationSummarised()
+		}
 
 		afterCount := len(a.GetMessages())
 		summaryChars := len(strings.TrimSpace(summary))

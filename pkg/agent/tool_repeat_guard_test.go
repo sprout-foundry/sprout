@@ -7,12 +7,14 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/sprout-foundry/seed/core"
 	"github.com/sprout-foundry/sprout/pkg/agent/changes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -291,4 +293,77 @@ func TestRepeatFinalWarningNotShownBelowNoteFloor(t *testing.T) {
 	assert.False(t, stalled2)
 	require.True(t, stalled3)
 	require.NotNil(t, summary3)
+}
+
+// After the conversation is summarised, the first repeat of a call made
+// before it says the summary holds what it found; later repeats, and calls
+// first made after the summary, do not.
+func TestRereadAfterSummaryNote(t *testing.T) {
+	a := &Agent{}
+	read := `{"command":"sed -n '1,120p' task.go"}`
+	note, _, _ := a.recordToolCall("shell_command", read, "file text")
+	assert.Empty(t, note)
+
+	a.MarkConversationSummarised()
+
+	note, _, _ = a.recordToolCall("shell_command", read, "file text")
+	assert.True(t, strings.HasPrefix(note, "[already read]"), "the first repeat after the summary is told so: %q", note)
+	assert.Contains(t, note, "the summary holds what you found")
+
+	note, _, _ = a.recordToolCall("shell_command", `{"command":"cat new.go"}`, "other")
+	assert.Empty(t, note, "a call first made after the summary is not a re-read")
+
+	note, _, _ = a.recordToolCall("shell_command", read, "file text")
+	assert.NotContains(t, note, "[already read]", "only the first repeat after a summary carries the note")
+}
+
+// A re-read that is also a third identical call carries both notes, the
+// summary note first.
+func TestRereadAfterSummaryNoteJoinsTheRepeatNote(t *testing.T) {
+	a := &Agent{}
+	_, _, _ = a.recordToolCall("shell_command", "ls", "out")
+	_, _, _ = a.recordToolCall("shell_command", "ls", "out")
+	a.MarkConversationSummarised()
+	note, _, _ := a.recordToolCall("shell_command", "ls", "out")
+	assert.True(t, strings.HasPrefix(note, "[already read]"))
+	assert.Contains(t, note, "[repeat guard]")
+}
+
+// A new turn forgets what was summarised in the last one.
+func TestRereadAfterSummaryResetsWithTheTurn(t *testing.T) {
+	a := &Agent{}
+	_, _, _ = a.recordToolCall("read_file", "a.go", "x")
+	a.MarkConversationSummarised()
+	a.ResetToolRepeatGuardForNewTurn()
+	_, _, _ = a.recordToolCall("read_file", "a.go", "x")
+	note, _, _ := a.recordToolCall("read_file", "a.go", "x")
+	assert.NotContains(t, note, "[already read]")
+}
+
+// A nil agent marks nothing and does not panic.
+func TestMarkConversationSummarisedNilSafe(t *testing.T) {
+	var a *Agent
+	assert.NotPanics(t, a.MarkConversationSummarised)
+}
+
+// Seed's auto-compaction, through the agent's summariser wrapper, marks the
+// conversation summarised when it returns a summary, and not when it fails.
+func TestSummariserWrapperMarksTheConversationSummarised(t *testing.T) {
+	a := newTestAgent(t)
+	_, _, _ = a.recordToolCall("read_file", "a.go", "x")
+
+	failing := wrapLLMSummarizerWithEvents(func(context.Context, []core.Message, core.SummarizerHint) (string, error) {
+		return "", errors.New("model down")
+	}, a)
+	_, _ = failing(context.Background(), nil, core.SummarizerHint{})
+	note, _, _ := a.recordToolCall("read_file", "a.go", "x")
+	assert.NotContains(t, note, "[already read]", "a failed summary leaves the conversation as it was")
+
+	summarise := wrapLLMSummarizerWithEvents(func(context.Context, []core.Message, core.SummarizerHint) (string, error) {
+		return "# Summary of context\nread a.go", nil
+	}, a)
+	_, err := summarise(context.Background(), nil, core.SummarizerHint{})
+	require.NoError(t, err)
+	note, _, _ = a.recordToolCall("read_file", "a.go", "x")
+	assert.Contains(t, note, "[already read]")
 }

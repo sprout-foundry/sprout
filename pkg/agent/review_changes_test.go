@@ -159,6 +159,36 @@ func firstPrompt(prompts []string) string {
 	return prompts[0]
 }
 
+// The same containment is gated by the session permission flow: a folder
+// the user already allowlisted for the rest of the session is admitted
+// silently — otherwise an unrelated outside repo cannot be reviewed.
+func TestHandleReviewChanges_RepoDirOutsideFolderAllowedViaSessionAllowlist(t *testing.T) {
+	parent, _ := newReviewTestRunner(t)
+	ws := initReviewRepo(t)
+	parent.SetProjectFolder(ws)
+
+	// A repo that is neither the project folder nor a worktree of it.
+	outside := initReviewRepo(t)
+	writeFile(t, outside, "feature.go", "package feature\n\nfunc Feature() {}\n")
+
+	// Silently admitted without prompting: the folder is on the session allowlist.
+	parent.AddSessionAllowedFolder(outside)
+	prompts := scriptReviewers(t, parent, func(string) string { return findingsClean })
+
+	review, err := handleReviewChanges(context.Background(), parent, map[string]any{
+		"repo_dir": outside,
+	})
+	if err != nil {
+		t.Fatalf("allowlisted outside-folder repo_dir must proceed: %v", err)
+	}
+	if !strings.Contains(review, "Reviewed tree:") {
+		t.Errorf("review did not run against the outside tree:\n%s", review)
+	}
+	if len(*prompts) == 0 || !strings.Contains((*prompts)[0], "feature.go") {
+		t.Errorf("reviewer did not see the outside tree's change; prompt head: %.200s", firstPrompt(*prompts))
+	}
+}
+
 // review_changes must gate repo_dir through the same containment the git and
 // commit handlers enforce: an arbitrary path outside the project folder is
 // refused, so a caller cannot point the review at an unrelated repo (whose

@@ -27,7 +27,7 @@ func (h *gitHandler) Definition() ToolDefinition {
 		Parameters: []ParameterDef{
 			{Name: "operation", Type: "string", Required: true, Description: "Git operation: commit, push, pull, fetch, add, rm, mv, reset, rebase, merge, checkout, branch_delete, tag, clean, stash, am, apply, cherry_pick, revert, restore"},
 			{Name: "args", Type: "string", Description: "Args to pass to the git command"},
-			{Name: "repo_dir", Type: "string", Description: "Directory to run git operations in: a subdirectory of the project folder, or a git worktree of the project folder repository even when checked out outside the project folder (worktrees of the same repo share one .git dir and are allowed). Defaults to project folder if omitted."},
+			{Name: "repo_dir", Type: "string", Description: "Directory to run git operations in. In-project subdirectories and worktrees of the project folder repository (including linked worktrees outside the project folder) are allowed silently. Any other folder outside the project folder is gated by the session permission flow (session allowlist, then a prompt) exactly like other outside-folder tool calls. Defaults to project folder if omitted."},
 		},
 	}
 }
@@ -56,11 +56,12 @@ func (h *gitHandler) Execute(ctx context.Context, env ToolEnv, args map[string]a
 	// Determine the effective working directory: repo_dir overrides ProjectFolder.
 	effectiveDir := env.ProjectFolder
 	if repoDir != "" {
-		resolvedDir, err := ValidateRepoDir(repoDir, env.ProjectFolder)
-		if err != nil {
-			return ToolResult{Output: fmt.Sprintf("Invalid repo_dir: %v", err), IsError: true}, nil
+		approvedCtx, dir, res, ok := resolveEffectiveRepoDir(ctx, env, "git", repoDir)
+		if !ok {
+			return res, nil
 		}
-		effectiveDir = resolvedDir
+		ctx = approvedCtx
+		effectiveDir = dir
 	}
 
 	// Inject effective directory into context so downstream code
@@ -276,7 +277,7 @@ func (h *gitHandler) MaxResultSize() int     { return 0 }
 func (h *gitHandler) SafeForParallel() bool  { return false }
 func (h *gitHandler) Interactive() bool      { return false }
 
-// validateRepoDir validates that repoDir resolves to a path the git tools
+// ValidateRepoDir validates that repoDir resolves to a path the git tools
 // may operate on: within the project folder, OR a git worktree of the same
 // repository that backs the project folder (every linked worktree shares one
 // common git dir, so the shared-.git check admits exactly that family —
@@ -284,55 +285,31 @@ func (h *gitHandler) Interactive() bool      { return false }
 // as a sibling of <repo>). Returns the absolute resolved path, or an error
 // if the path is invalid or escapes both checks.
 //
-// ValidateRepoDir resolves repoDir against projectFolder and admits it only
-// when it is inside the project folder or a worktree of the project folder repository.
-//
 // The shared-repository branch exists because git worktrees of the project folder
 // repo legitimately live outside the project folder, and refusing them
 // forced agents onto raw shell git for exactly the sanctioned
 // commit/review workflows. An unrelated repository outside the project folder is
-// still refused.
+// still refused here; the git tool and the commit tool route such paths through
+// the session permission flow instead of this check.
 func ValidateRepoDir(repoDir, projectFolder string) (string, error) {
 	if projectFolder == "" {
 		return "", agenterrors.NewConfig("project folder is not set", nil)
 	}
-
 	// Resolve project folder to absolute path.
 	absProjectFolder, err := filepath.Abs(projectFolder)
 	if err != nil {
 		return "", agenterrors.NewAgent("git", "resolve project folder", err)
 	}
 
-	// Resolve repoDir: if relative, join to project folder; if absolute, use as-is.
-	cleanDir := filepath.Clean(repoDir)
-	var absRepoDir string
-	if filepath.IsAbs(cleanDir) {
-		absRepoDir = cleanDir
-	} else {
-		absRepoDir = filepath.Join(absProjectFolder, cleanDir)
-	}
-
-	// Normalize to absolute.
-	absRepoDir, err = filepath.Abs(absRepoDir)
+	absRepoDir, err := ResolveRepoDir(repoDir, absProjectFolder)
 	if err != nil {
-		return "", agenterrors.NewAgent("git", "resolve repo_dir", err)
+		return "", err
 	}
 
 	// Check the resolved path is within the project folder; if not, admit
 	// a linked worktree of the project folder's own repository.
-	if !pathWithin(absRepoDir, absProjectFolder) {
-		if !sameCommonGitDir(absRepoDir, absProjectFolder) {
-			return "", agenterrors.NewPermission(fmt.Sprintf("repo_dir %q resolves outside project folder %q (and is not a git worktree of the project folder repository)", repoDir, projectFolder), nil)
-		}
-	}
-
-	// Verify the directory exists.
-	info, err := os.Stat(absRepoDir)
-	if err != nil {
-		return "", agenterrors.NewNotFoundCause(fmt.Sprintf("repo_dir %q", repoDir), err)
-	}
-	if !info.IsDir() {
-		return "", agenterrors.NewValidation(fmt.Sprintf("repo_dir %q is not a directory", repoDir), nil)
+	if !RepoDirSilentlyAllowed(absRepoDir, absProjectFolder) {
+		return "", agenterrors.NewPermission(fmt.Sprintf("repo_dir %q resolves outside project folder %q (and is not a git worktree of the project folder repository)", repoDir, projectFolder), nil)
 	}
 
 	return absRepoDir, nil

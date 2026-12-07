@@ -14,6 +14,7 @@ import (
 	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 	"github.com/sprout-foundry/sprout/pkg/factory"
+	"github.com/sprout-foundry/sprout/pkg/filesystem"
 	"github.com/sprout-foundry/sprout/pkg/personas"
 )
 
@@ -589,9 +590,25 @@ func handleReviewChanges(ctx context.Context, a *Agent, args map[string]any) (st
 	// in-progress work surfaced as "the change", with the branch's own
 	// files reported as deleted.
 	if rd, ok := args["repo_dir"].(string); ok && strings.TrimSpace(rd) != "" {
-		resolved, err := tools.ValidateRepoDir(strings.TrimSpace(rd), a.currentProjectFolder())
+		rd = strings.TrimSpace(rd)
+		absProjectFolder, err := filepath.Abs(a.currentProjectFolder())
+		if err != nil {
+			return "", agenterrors.NewAgent("review_changes", "resolve project folder", err)
+		}
+		resolved, err := tools.ResolveRepoDir(rd, absProjectFolder)
 		if err != nil {
 			return "", err
+		}
+		// In-project paths and same-repo worktrees pass silently; anything else
+		// outside the project folder routes through the session permission flow —
+		// the same gate that covers outside-folder folders for file tools.
+		if !tools.RepoDirSilentlyAllowed(resolved, absProjectFolder) {
+			approvedCtx, approved := handleFileSecurityError(ctx, a, "review_changes", rd, resolved,
+				fmt.Errorf("repo_dir outside project folder: %w", filesystem.ErrOutsideWorkingDirectory))
+			if !approved {
+				return "", agenterrors.NewPermission(fmt.Sprintf("review_changes: repo_dir %q resolves outside project folder %q (and is not a git worktree of the project folder repository)", rd, a.currentProjectFolder()), nil)
+			}
+			ctx = approvedCtx
 		}
 		opts.Dir = resolved
 	}

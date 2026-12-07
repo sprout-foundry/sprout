@@ -61,7 +61,7 @@ func (h *commitHandler) Definition() ToolDefinition {
 			{Name: "message", Type: "string", Description: "Explicit commit message, used as-is when provided (shell-safe: backticks, $(), and other special characters are not expanded). When omitted, a Conventional Commit message is generated from the staged diff, with notes as context; if generation fails, nothing is committed."},
 			{Name: "notes", Type: "string", Description: "Context used to shape the commit message when message is omitted (e.g., 'fixes the flaky auth test'). Ignored when message is provided."},
 			{Name: "trailers", Type: "array", Description: "Git trailers (\"Key: Value\" strings, e.g. \"Assisted-by: sprout/0.30.0 (<provider>/<model>)\") appended to the commit message. Merged with the commit.trailers defaults from the .sprout config and the repo's AGENTS.md; identical trailers are never duplicated.", Items: map[string]any{"type": "string"}},
-			{Name: "repo_dir", Type: "string", Description: "Directory to commit in: a subdirectory of the project folder, or a git worktree of the project folder repository even when checked out outside the project folder (worktrees of the same repo share one .git dir and are allowed). Defaults to project folder if omitted."},
+			{Name: "repo_dir", Type: "string", Description: "Directory to commit in. In-project subdirectories and worktrees of the project folder repository (including linked worktrees outside the project folder) are allowed silently. Any other folder outside the project folder is gated by the session permission flow (session allowlist, then a prompt) exactly like other outside-folder tool calls. Defaults to project folder if omitted."},
 			{Name: "transcript_provider", Type: "string", Description: "Provider recorded in the transcript of the session that did the work (the transcript snapshot's \"provider\" field). Names the Assisted-by trailer's model when the committing agent is not the one that made the changes — a resumed session, a subagent, or a reader working from a transcript. Omit to attribute to the current agent's provider."},
 			{Name: "transcript_model", Type: "string", Description: "Model recorded in the transcript of the session that did the work (the transcript snapshot's \"model\" field). Pairs with transcript_provider; omit to attribute to the current agent's model."},
 		},
@@ -84,14 +84,15 @@ func (h *commitHandler) Execute(ctx context.Context, env ToolEnv, args map[strin
 		return ToolResult{Output: terr.Error(), IsError: true}, nil
 	}
 
-	// Determine the effective working directory.
+	// Determine the effective working directory: repo_dir overrides ProjectFolder.
 	effectiveDir := env.ProjectFolder
 	if repoDir != "" {
-		resolvedDir, err := ValidateRepoDir(repoDir, env.ProjectFolder)
-		if err != nil {
-			return ToolResult{Output: fmt.Sprintf("Invalid repo_dir: %v", err), IsError: true}, nil
+		approvedCtx, dir, res, ok := resolveEffectiveRepoDir(ctx, env, "commit", repoDir)
+		if !ok {
+			return res, nil
 		}
-		effectiveDir = resolvedDir
+		ctx = approvedCtx
+		effectiveDir = dir
 	}
 
 	// Git trailers for the commit: the commit.trailers defaults (the .sprout

@@ -106,10 +106,7 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		console.GlyphInfo.Fprintf(os.Stderr, "Recent sessions in this project folder:")
 		for i, s := range recent {
-			label := s.Name
-			if label == "" {
-				label = s.SessionID
-			}
+			label := agent.SessionDisplayLabel(s)
 			badge := ""
 			if s.Interrupted {
 				badge = "  [interrupted — recoverable]"
@@ -117,7 +114,7 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 			fmt.Fprintf(os.Stderr, "  %d) %-9s  %s%s\n",
 				i+1,
 				humanizeAge(time.Since(s.LastUpdated)),
-				truncateLabel(label, 56),
+				truncateLabel(label, 72),
 				badge,
 			)
 		}
@@ -127,16 +124,13 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 
 	items := make([]console.SelectItem, 0, len(recent))
 	for _, s := range recent {
-		label := s.Name
-		if label == "" {
-			label = s.SessionID
-		}
+		label := agent.SessionDisplayLabel(s)
 		detail := humanizeAge(time.Since(s.LastUpdated))
 		if s.Interrupted {
 			detail = "interrupted — recoverable · " + detail
 		}
 		items = append(items, console.SelectItem{
-			Label:  truncateLabel(label, 56),
+			Label:  truncateLabel(label, 72),
 			Detail: detail,
 			Value:  s.SessionID,
 		})
@@ -189,11 +183,7 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 	}
 	chatAgent.SetSessionID(state.SessionID)
 
-	label := chosen.Name
-	if label == "" {
-		label = chosen.SessionID
-	}
-	console.GlyphSuccess.Fprintf(os.Stderr, "Resumed: %s", truncateLabel(label, 64))
+	console.GlyphSuccess.Fprintf(os.Stderr, "Resumed: %s", truncateLabel(agent.SessionDisplayLabel(chosen), 64))
 	// The transcript is the context: reprint the tail so the user resumes
 	// into the conversation rather than an empty screen.
 	cliui.RenderSessionTail(chatAgent.GetMessages())

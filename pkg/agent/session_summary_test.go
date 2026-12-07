@@ -393,3 +393,51 @@ func TestTemplateToolsOnlyFallback(t *testing.T) {
 		t.Errorf("template() = %q, want the tools-only phrasing", got)
 	}
 }
+
+func TestSessionDisplayLabelPrefersTopicSummary(t *testing.T) {
+	stateDir := t.TempDir()
+	workingDir := t.TempDir()
+	restore := SetStateDirFuncForTesting(func() (string, error) { return stateDir, nil })
+	t.Cleanup(restore)
+	state := &ConversationState{
+		Name:         "resize fix",
+		TopicSummary: "Fixed the chat popover resize handle",
+		Messages:     []api.Message{{Role: "user", Content: "resize fix"}},
+	}
+	if err := WriteTestSessionFile(stateDir, "label-1", workingDir, state); err != nil {
+		t.Fatal(err)
+	}
+	got := SessionDisplayLabel(SessionInfo{SessionID: "label-1", Name: "resize fix", WorkingDirectory: workingDir})
+	if got != "Fixed the chat popover resize handle" {
+		t.Errorf("SessionDisplayLabel = %q, want the stored topic summary", got)
+	}
+}
+
+func TestSessionDisplayLabelSkipsStaleContextBlockName(t *testing.T) {
+	stateDir := t.TempDir()
+	workingDir := t.TempDir()
+	restore := SetStateDirFuncForTesting(func() (string, error) { return stateDir, nil })
+	t.Cleanup(restore)
+	stale := "<project-folder-context>\n## Agent configuration and con"
+	state := &ConversationState{
+		Name:     stale,
+		Messages: []api.Message{{Role: "user", Content: "fix the resume crash"}},
+	}
+	if err := WriteTestSessionFile(stateDir, "stale-1", workingDir, state); err != nil {
+		t.Fatal(err)
+	}
+	got := SessionDisplayLabel(SessionInfo{SessionID: "stale-1", Name: stale, WorkingDirectory: workingDir})
+	if got != "fix the resume crash" {
+		t.Errorf("SessionDisplayLabel = %q, want the envelope-stripped preview", got)
+	}
+}
+
+func TestSessionDisplayLabelKeepsCleanNameWithoutSummary(t *testing.T) {
+	restore := SetStateDirFuncForTesting(func() (string, error) { return t.TempDir(), nil })
+	t.Cleanup(restore)
+	info := SessionInfo{SessionID: "clean-1", Name: "resize fix", WorkingDirectory: t.TempDir()}
+	got := SessionDisplayLabel(info)
+	if got != "resize fix" {
+		t.Errorf("SessionDisplayLabel = %q, want the clean stored name", got)
+	}
+}

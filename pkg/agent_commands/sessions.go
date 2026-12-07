@@ -83,14 +83,18 @@ func (c *SessionsCommand) Execute(args []string, chatAgent *agent.Agent) error {
 
 // buildSessionPickerItems renders sessions into picker rows: the name (or
 // first-message fallback) as the label, the topic summary and timestamp as
-// the detail line. Reversed so the most recent session is at the top.
+// the detail line. Deliberately asymmetric with the session-resume picker in
+// cmd/recent_sessions.go: here the name stays the label and the topic summary
+// is the detail line, so the management view keeps both, while the resume
+// picker leads with the summary as the headline note. Reversed so the most
+// recent session is at the top.
 func buildSessionPickerItems(sessions []agent.SessionInfo) []console.SelectItem {
 	items := make([]console.SelectItem, 0, len(sessions))
 	for i := len(sessions) - 1; i >= 0; i-- {
 		session := sessions[i]
-		name := session.Name
+		name := agent.GetSessionLabelScoped(session.SessionID, session.WorkingDirectory)
 		if name == "" {
-			name = agent.GetSessionLabelScoped(session.SessionID, session.WorkingDirectory)
+			name = agent.CleanStoredName(session.Name)
 		}
 		if name == "" {
 			name = session.SessionID

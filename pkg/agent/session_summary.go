@@ -208,18 +208,50 @@ func SessionTopicSummaryForDisplay(info SessionInfo) string {
 // truncate.
 const sessionLabelMaxRunes = 200
 
+// CleanStoredName returns the stored name when it is a real name — not a raw
+// project-folder context block saved before the envelope was stripped from
+// session names — else "".
+func CleanStoredName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || looksLikeContextBlockName(name) {
+		return ""
+	}
+	return name
+}
+
 // GetSessionLabelScoped returns the session's display label: the stored
 // name, else the first user message without the 50-rune preview cap, else
-// "".
+// "". A stored name that is really a raw project-folder context block (saved
+// before the envelope was stripped from session names) is not a name and is
+// skipped in favor of the first-message preview.
 func GetSessionLabelScoped(sessionID, workingDir string) string {
 	state, ok := loadSessionStateForSession(sessionID, workingDir)
 	if !ok {
 		return ""
 	}
-	if strings.TrimSpace(state.Name) != "" {
-		return strings.TrimSpace(state.Name)
+	if name := CleanStoredName(state.Name); name != "" {
+		return name
 	}
 	return sessionPreviewFromMessages(state.Messages, sessionLabelMaxRunes)
+}
+
+// SessionDisplayLabel is the label a session picker shows: the one-line topic
+// summary (what was worked on), then a clean stored name, then the
+// envelope-stripped first-message preview, then the session ID. The stored
+// summary wins over the stored name when a summary exists — a clean name is
+// kept in preference of a preview-derived fallback. Resolution is
+// best-effort and falls back rather than failing.
+func SessionDisplayLabel(info SessionInfo) string {
+	if summary := strings.TrimSpace(info.TopicSummary); summary != "" {
+		return summary
+	}
+	if label := strings.TrimSpace(SessionTopicSummaryForDisplayScoped(info.SessionID, info.WorkingDirectory)); label != "" {
+		return label
+	}
+	if name := CleanStoredName(info.Name); name != "" {
+		return name
+	}
+	return strings.TrimSpace(info.SessionID)
 }
 
 // loadPlanGoal returns the project plan's goal for root, or "" when there is

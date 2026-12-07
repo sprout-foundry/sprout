@@ -93,6 +93,14 @@ const (
 	earlierContextCloseTag = "</workspace-context>"
 )
 
+// looksLikeContextBlockName reports whether stored text is really a raw
+// project-folder context block — a session name saved before the envelope was
+// stripped from session names.
+func looksLikeContextBlockName(name string) bool {
+	name = strings.TrimSpace(name)
+	return strings.HasPrefix(name, projectFolderContextOpenTag) || strings.HasPrefix(name, earlierContextOpenTag)
+}
+
 // StripUserMessageEnvelope is the text the user wrote: the message without its turn timestamp and
 // without the project folder block the conversation's first message carries. Persisted state keeps
 // the block (StripUserMessageTimestamp alone), since the system prompt does not repeat it.

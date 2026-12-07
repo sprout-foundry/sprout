@@ -536,7 +536,7 @@ func (a *Agent) generateSessionName() string {
 	// Otherwise derive from first user message
 	for _, msg := range messages {
 		if msg.Role == "user" {
-			content := StripUserMessageTimestamp(msg.Content)
+			content := StripUserMessageEnvelope(msg.Content)
 			if strings.TrimSpace(content) == "" {
 				continue
 			}

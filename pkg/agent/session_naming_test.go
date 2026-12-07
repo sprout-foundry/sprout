@@ -180,3 +180,14 @@ func TestSessionPersistenceWithName(t *testing.T) {
 		t.Errorf("session name = %q, want Test Refactoring Session", sessions[0].Name)
 	}
 }
+
+func TestGenerateSessionNameStripsProjectFolderEnvelope(t *testing.T) {
+	agent := &Agent{state: NewAgentStateManager(false)}
+	agent.state.SetMessages([]api.Message{
+		{Role: "user", Content: "<project-folder-context>\n## Agent configuration\n</project-folder-context>\n\nFix the resume crash"},
+	})
+	name := agent.generateSessionName()
+	if name != "Fix the resume crash" {
+		t.Errorf("generateSessionName() = %q, want the stripped user message", name)
+	}
+}

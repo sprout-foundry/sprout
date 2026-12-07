@@ -16,6 +16,36 @@ permissions:
   contents: read
 
 jobs:
+  # A push or pull request that only changes documentation (the docs site,
+  # the roadmap, top-level Markdown) skips the build and test jobs. A job
+  # skipped by its `if` reports as passing, so the required checks are met.
+  # They skip only on an explicit code=false: if this job fails, they run.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+    - name: Compare with the base
+      id: diff
+      shell: bash
+      # The base commit's classifier decides, so a change cannot skip its own
+      # checks by editing it; a base without one runs everything.
+      run: |
+        if git show "$BASE:scripts/ci-code-changed.sh" > "$RUNNER_TEMP/ci-code-changed.sh" 2>/dev/null; then
+          bash "$RUNNER_TEMP/ci-code-changed.sh" "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        else
+          echo "code=true" | tee -a "$GITHUB_OUTPUT"
+        fi
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
   # Primary gate: ubuntu runs the full pipeline (lint, build, vitest, unit
   # tests with coverage, smoke) on every push and PR. The OS-specific lanes
   # run OUT of the critical path below:
@@ -27,12 +57,12 @@ jobs:
   # Both lanes run the same suite, so a failure still surfaces — nightly, or
   # on demand — without holding every push and release behind the slowest OS.
   test:
-    name: Run Tests
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
+    # Named as the required check; not a matrix, so a skipped run reports
+    # under this name too.
+    name: Run Tests (ubuntu-latest)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
@@ -234,10 +264,11 @@ jobs:
     - name: Run smoke tests
       run: make test-smoke
 
-  # Lint and web UI tests run beside the Go test matrix instead of inside
-  # it, so the matrix only carries what is OS-specific (build + Go tests).
+  # Lint and web UI tests run beside the Go tests instead of inside them.
   lint:
     name: Lint and Web UI Tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:

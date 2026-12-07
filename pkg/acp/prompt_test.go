@@ -486,6 +486,9 @@ func TestServePromptFailureIsAnErrorNotAStopReason(t *testing.T) {
 	if code := errorOf(t, resp)["code"]; code != float64(CodeInternalError) {
 		t.Errorf("error code = %v, want %d", code, CodeInternalError)
 	}
+	if msg, _ := errorOf(t, resp)["message"].(string); !strings.Contains(msg, "provider exploded") {
+		t.Errorf("error message = %q, want the turn failure's reason", msg)
+	}
 	if !strings.Contains(c.errOut.String(), "provider exploded") {
 		t.Errorf("turn failure was not logged to stderr: %q", c.errOut.String())
 	}

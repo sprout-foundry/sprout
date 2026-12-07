@@ -134,12 +134,11 @@ should retry. Terminal methods are never passed to `authenticate`.
 | `cancelled` | `session/cancel` (or `session/close`, or shutdown) interrupted it. |
 | `refusal` | The client refused a permission request and the tool never ran. The turn ends with this reason, not an error. |
 
-A turn that fails for any other reason is answered with a JSON-RPC error
-(`-32603`), not a `stopReason`. An authentication failure is different: when
-the turn cannot produce a usable provider (missing key, no provider
-configured — the run is distinguished by its non-interactive fast-fail), the
-agent answers with `-32000` ("authentication required") and points at the
-login flow:
+A failed turn is answered with a JSON-RPC error, not a `stopReason`. An
+authentication failure is different: when the turn cannot produce a usable
+provider (missing key, no provider configured — the run is distinguished by
+its non-interactive fast-fail), the agent answers with `-32000`
+("authentication required") and points at the login flow:
 
 ```json
 {"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Authentication required: no provider is configured. Run the login flow (e.g. `sprout --login`) and retry."}}
@@ -147,7 +146,10 @@ login flow:
 
 A client that sees this should run the advertised terminal login flow and
 retry the prompt — not surface a generic turn error. Other turn failures
-stay `-32603` ("Internal error").
+stay `-32603` ("Internal error"), and the error message carries the
+underlying failure — for example a missing provider API key — so a client
+can display the reason; the same text goes to sprout's stderr with the
+`acp: ` prefix.
 
 ### `session/update` mapping
 

@@ -86,7 +86,9 @@ func (s *Server) runTurn(t *turn, id json.RawMessage, sess *Session, query strin
 			}
 			return
 		}
-		if werr := s.respondError(id, CodeInternalError, "Internal error: turn failed", nil); werr != nil {
+		// The client only sees this response, never the stderr log line above,
+		// so the message carries the failure's reason.
+		if werr := s.respondError(id, CodeInternalError, fmt.Sprintf("turn failed: %v", err), nil); werr != nil {
 			s.logf("writing turn error: %v", werr)
 		}
 		return

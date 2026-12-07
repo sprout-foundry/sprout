@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,6 +17,34 @@ func effectiveCtx(opts BrowseOptions) context.Context {
 	return context.Background()
 }
 
+// resolveLocalFileURL repairs a malformed file:// URL. Models write
+// "file://design/mockup.html" meaning the relative path "design/mockup.html";
+// the "host" that URL parses is in fact the path's first segment, and Chromium
+// cannot navigate it (net::ERR_INVALID_URL). A proper file:// URL is kept
+// as written ("file:///abs/path", "file://localhost/path"); a
+// loopback-hosted file:// URL is kept too; anything else is resolved against
+// the working directory and turned into a well-formed absolute file URL.
+func resolveLocalFileURL(raw string) string {
+	rest := raw
+	if len(raw) >= 7 && strings.ToLower(raw[:7]) == "file://" {
+		rest = raw[7:]
+	}
+	if strings.HasPrefix(rest, "/") {
+		return raw
+	}
+	if i := strings.Index(rest, "/"); i > 0 {
+		host := strings.ToLower(rest[:i])
+		if host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host == "::1" {
+			return raw
+		}
+	}
+	abs, err := filepath.Abs(rest)
+	if err != nil {
+		return raw
+	}
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String()
+}
+
 // BrowseURL performs browser-based actions on a URL (screenshots, DOM capture, text extraction).
 // It requires the browser build tag and a headless browser (Chromium).
 func BrowseURL(url string, opts BrowseOptions) (string, error) {
@@ -22,6 +52,10 @@ func BrowseURL(url string, opts BrowseOptions) (string, error) {
 		return "", fmt.Errorf("URL cannot be empty")
 	}
 	lower := strings.ToLower(url)
+	if strings.HasPrefix(lower, "file://") {
+		url = resolveLocalFileURL(url)
+		lower = strings.ToLower(url)
+	}
 	isFile := strings.HasPrefix(lower, "file://")
 	if !isFile && !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		return "", fmt.Errorf("URL must start with http://, https://, or file:// (with allow_file_url=true), got: %s", url)

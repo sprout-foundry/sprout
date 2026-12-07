@@ -29,10 +29,10 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 	}
 
 	// Extract viewport dimensions
-	if v, ok := args["viewport_width"].(float64); ok {
+	if v, ok := numericArg(args, "viewport_width"); ok {
 		opts.ViewportWidth = int(v)
 	}
-	if v, ok := args["viewport_height"].(float64); ok {
+	if v, ok := numericArg(args, "viewport_height"); ok {
 		opts.ViewportHeight = int(v)
 	}
 
@@ -57,7 +57,7 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 	if v, ok := args["wait_for_selector"].(string); ok {
 		opts.WaitForSelector = v
 	}
-	if v, ok := args["wait_timeout_ms"].(float64); ok {
+	if v, ok := numericArg(args, "wait_timeout_ms"); ok {
 		opts.WaitTimeoutMs = int(v)
 	}
 	if v, ok := args["capture_dom"].(bool); ok {
@@ -78,7 +78,7 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 	if v, ok := args["capture_cookies"].(bool); ok {
 		opts.CaptureCookies = v
 	}
-	if v, ok := args["response_max_chars"].(float64); ok {
+	if v, ok := numericArg(args, "response_max_chars"); ok {
 		opts.ResponseMaxChars = int(v)
 	}
 	if rawSelectors, ok := args["capture_selectors"].([]interface{}); ok {
@@ -115,6 +115,29 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 	}
 
 	return result, nil
+}
+
+// numericArg reads a numeric argument from the flexible map, accepting the
+// int/int64 forms a direct caller can supply in addition to the float64 the
+// JSON wire produces. A non-numeric value is ignored rather than failing.
+func numericArg(args map[string]interface{}, key string) (float64, bool) {
+	switch v := args[key].(type) {
+	case float64:
+		return v, true
+	case float32:
+		return float64(v), true
+	case int:
+		return float64(v), true
+	case int64:
+		return float64(v), true
+	case int32:
+		return float64(v), true
+	case uint:
+		return float64(v), true
+	case uint64:
+		return float64(v), true
+	}
+	return 0, false
 }
 
 // classifyBrowseError maps a browse failure onto the agent's error taxonomy.

@@ -17,7 +17,7 @@ func TestCollectTailLines_ChronologicalOrder(t *testing.T) {
 		{Role: "user", Content: "second question"},
 	}
 
-	lines, _ := collectTailLines(msgs, 200)
+	lines, _, _ := collectTailLines(msgs, 200)
 	joined := strings.Join(lines, "\n")
 
 	first := strings.Index(joined, "first question")
@@ -37,7 +37,7 @@ func TestCollectTailLines_KeepsNewestWhenOverLimit(t *testing.T) {
 		{Role: "user", Content: "newest"},
 	}
 
-	lines, _ := collectTailLines(msgs, 4) // header+body per message
+	lines, _, _ := collectTailLines(msgs, 4) // header+body per message
 	joined := strings.Join(lines, "\n")
 
 	if !strings.Contains(joined, "newest") {
@@ -55,7 +55,7 @@ func TestCollectTailLines_SkipsToolMessages(t *testing.T) {
 		{Role: "assistant", Content: "all green"},
 	}
 
-	lines, skipped := collectTailLines(msgs, 200)
+	lines, skipped, _ := collectTailLines(msgs, 200)
 	joined := strings.Join(lines, "\n")
 
 	if skipped != 1 {
@@ -74,7 +74,7 @@ func TestCollectTailLines_StripsTimestampEnvelope(t *testing.T) {
 		{Role: "user", Content: "<current-time>2026-10-31T07:00:00-05:00 (Local: x, Local)</current-time>\n\nreal question"},
 	}
 
-	lines, _ := collectTailLines(msgs, 200)
+	lines, _, _ := collectTailLines(msgs, 200)
 	joined := strings.Join(lines, "\n")
 
 	if strings.Contains(joined, "current-time") {
@@ -86,7 +86,7 @@ func TestCollectTailLines_StripsTimestampEnvelope(t *testing.T) {
 }
 
 func TestCollectTailLines_EmptyConversation(t *testing.T) {
-	lines, _ := collectTailLines(nil, 200)
+	lines, _, _ := collectTailLines(nil, 200)
 	if len(lines) != 0 {
 		t.Fatalf("expected no lines for an empty conversation, got %d", len(lines))
 	}
@@ -141,7 +141,7 @@ func TestCollectTailLines_MultiLineMessagesReadTopDown(t *testing.T) {
 		{Role: "user", Content: "question line one\nquestion line two"},
 		{Role: "assistant", Content: "answer one\n\nanswer two"},
 	}
-	lines, _ := collectTailLines(msgs, 200)
+	lines, _, _ := collectTailLines(msgs, 200)
 	require.Equal(t, []string{
 		"▌ you",
 		"  question line one",
@@ -162,7 +162,7 @@ func TestCollectTailLines_CutBlockKeepsLabel(t *testing.T) {
 		{Role: "user", Content: "a\nb\nc\nd\ne"},
 		{Role: "assistant", Content: "done"},
 	}
-	lines, _ := collectTailLines(msgs, 7)
+	lines, _, _ := collectTailLines(msgs, 7)
 	require.Len(t, lines, 7)
 	require.Equal(t, []string{"▌ you", "  …", "  d", "  e", "", "▌ assistant", "  done"}, lines)
 }
@@ -170,6 +170,70 @@ func TestCollectTailLines_CutBlockKeepsLabel(t *testing.T) {
 func TestCollectTailLines_NewestBlockTallerThanLimit(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	msgs := []api.Message{{Role: "assistant", Content: "1\n2\n3\n4\n5\n6"}}
-	lines, _ := collectTailLines(msgs, 4)
+	lines, _, _ := collectTailLines(msgs, 4)
 	require.Equal(t, []string{"▌ assistant", "  …", "  5", "  6"}, lines)
+}
+
+func TestCollectTailLines_SkipsCompactionSummary(t *testing.T) {
+	msgs := []api.Message{
+		{Role: "user", Content: "first question"},
+		{Role: "assistant", Content: "Compacted earlier conversation state:\n- did some work"},
+		{Role: "assistant", Content: "first answer"},
+	}
+
+	lines, _, skippedSummaries := collectTailLines(msgs, 200)
+	joined := strings.Join(lines, "\n")
+
+	if skippedSummaries != 1 {
+		t.Fatalf("skipped %d compaction summaries, want 1", skippedSummaries)
+	}
+	if strings.Contains(joined, "did some work") {
+		t.Fatalf("compaction summary leaked into the tail:\n%s", joined)
+	}
+	if !strings.Contains(joined, "first answer") {
+		t.Fatalf("assistant message missing:\n%s", joined)
+	}
+}
+
+// seed's structural compaction emits the summary as a user message; the
+// header substring must catch it regardless of role.
+func TestCollectTailLines_SkipsCompactionSummaryUserRole(t *testing.T) {
+	msgs := []api.Message{
+		{Role: "user", Content: "Compacted earlier conversation state:\n- Latest compacted user request: test"},
+		{Role: "assistant", Content: "the answer"},
+	}
+
+	lines, _, skippedSummaries := collectTailLines(msgs, 200)
+	joined := strings.Join(lines, "\n")
+
+	if skippedSummaries != 1 {
+		t.Fatalf("skipped %d compaction summaries, want 1", skippedSummaries)
+	}
+	if strings.Contains(joined, "Latest compacted user request") {
+		t.Fatalf("compaction summary leaked into the tail:\n%s", joined)
+	}
+	if !strings.Contains(joined, "the answer") {
+		t.Fatalf("assistant message missing:\n%s", joined)
+	}
+}
+
+func TestRenderSessionTail_NotesSkippedSummary(t *testing.T) {
+	var buf strings.Builder
+	restore := console.SetTranscriptWriterForTest(&buf)
+	defer restore()
+
+	msgs := []api.Message{
+		{Role: "user", Content: "first question"},
+		{Role: "assistant", Content: "Compacted earlier conversation state:\n- did some work"},
+		{Role: "assistant", Content: "the answer"},
+	}
+	RenderSessionTail(msgs)
+
+	out := buf.String()
+	if strings.Contains(out, "did some work") {
+		t.Fatalf("compaction summary leaked into the transcript:\n%s", out)
+	}
+	if !strings.Contains(out, "1 compacted-history recap not shown") {
+		t.Fatalf("skip note missing from the header:\n%s", out)
+	}
 }

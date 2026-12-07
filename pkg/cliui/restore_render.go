@@ -12,11 +12,27 @@ import (
 	"fmt"
 	"strings"
 
+	core "github.com/sprout-foundry/seed/core"
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 )
+
+// compactionSummaryMarker flags the substitute for compacted history in both
+// emission paths: seed's structural compaction (user message) and /compact
+// (assistant message). The checkpoint meta is not persisted (json:"-"), so the
+// header substring is the only signal after a resume.
+const compactionSummaryMarker = "Compacted earlier conversation state:"
+
+// isCompactionSummary reports whether m is the checkpoint substitute for
+// compacted history, wherever it came from.
+func isCompactionSummary(msg api.Message) bool {
+	if msg.Meta != nil && msg.Meta[core.MetaKeyCheckpoint] == "true" {
+		return true
+	}
+	return strings.Contains(msg.Content, compactionSummaryMarker)
+}
 
 // RestoreTailLines is how many rendered lines of a resumed session are
 // reprinted. Chosen to fill a typical terminal's scrollback without
@@ -36,7 +52,7 @@ const RestoreTailMessageCount = 60
 // actually wants. A one-line count of the skipped tool calls keeps the
 // record honest about what is not shown.
 func RenderSessionTail(messages []api.Message) {
-	lines, skippedTools := collectTailLines(messages, RestoreTailLines)
+	lines, skippedTools, skippedSummaries := collectTailLines(messages, RestoreTailLines)
 	if len(lines) == 0 {
 		return
 	}
@@ -53,6 +69,10 @@ func RenderSessionTail(messages []api.Message) {
 		header += fmt.Sprintf("  (%d tool result%s not shown — /transcript for the full session)\n",
 			skippedTools, plural(skippedTools))
 	}
+	if skippedSummaries > 0 {
+		header += fmt.Sprintf("  (%d compacted-history recap%s not shown — /transcript for the full session)\n",
+			skippedSummaries, plural(skippedSummaries))
+	}
 	body := strings.Join(lines, "\n") + "\n"
 	startRow := console.TranscriptStartRow(strings.Count(header+body, "\n"))
 
@@ -67,13 +87,14 @@ func RenderSessionTail(messages []api.Message) {
 
 // collectTailLines walks the conversation backwards, rendering each message
 // into a block of lines, and returns the last `limit` lines in chronological
-// order. Blocks are kept whole and in their own line order — only the
-// sequence of blocks is reversed — and a blank row separates them, as it
-// does between live turns. When the limit cuts into the oldest block shown,
-// that block keeps its label and says it was cut.
-func collectTailLines(messages []api.Message, limit int) ([]string, int) {
+// order, plus the number of skipped tool messages and compaction summaries.
+// Blocks are kept whole and in their own line order — only the sequence of
+// blocks is reversed — and a blank row separates them, as it does between
+// live turns. When the limit cuts into the oldest block shown, that block
+// keeps its label and says it was cut.
+func collectTailLines(messages []api.Message, limit int) ([]string, int, int) {
 	if limit <= 0 || len(messages) == 0 {
-		return nil, 0
+		return nil, 0, 0
 	}
 	cols := console.StdoutColumns()
 	if cols <= 0 {
@@ -85,6 +106,7 @@ func collectTailLines(messages []api.Message, limit int) ([]string, int) {
 	var blocks [][]string // newest first
 	total := 0
 	skippedTools := 0
+	skippedSummaries := 0
 	considered := 0
 	for i := len(messages) - 1; i >= 0 && total < limit; i-- {
 		if considered >= RestoreTailMessageCount && total > 0 {
@@ -92,6 +114,10 @@ func collectTailLines(messages []api.Message, limit int) ([]string, int) {
 		}
 		considered++
 		msg := messages[i]
+		if isCompactionSummary(msg) {
+			skippedSummaries++
+			continue
+		}
 		var block []string
 		switch msg.Role {
 		case "tool":
@@ -119,7 +145,7 @@ func collectTailLines(messages []api.Message, limit int) ([]string, int) {
 		total += len(block)
 	}
 	if len(blocks) == 0 {
-		return nil, skippedTools
+		return nil, skippedTools, skippedSummaries
 	}
 
 	// Trim the oldest block to fit, keeping its label.
@@ -143,7 +169,7 @@ func collectTailLines(messages []api.Message, limit int) ([]string, int) {
 	if len(lines) > limit { // a single newest block taller than the limit
 		lines = append([]string{lines[0], tailIndent + "…"}, lines[len(lines)-limit+2:]...)
 	}
-	return lines, skippedTools
+	return lines, skippedTools, skippedSummaries
 }
 
 const tailIndent = "  "

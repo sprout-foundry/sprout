@@ -277,7 +277,7 @@ func TestServeInitializeAdvertisesTerminalAuthToSupportingClient(t *testing.T) {
 		line string
 	}{
 		{"RFD auth.terminal", terminalAuthLine(1)},
-		{"registry _meta.terminal-auth", fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"terminal":true,"fs":{"readTextFile":true,"writeTextFile":true},"_meta":{"terminal_output":true,"terminal-auth":true}},"clientInfo":{"name":"registry-validator","version":"1.0.0"}}}`)},
+		{"registry _meta.terminal-auth", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"terminal":true,"fs":{"readTextFile":true,"writeTextFile":true},"_meta":{"terminal_output":true,"terminal-auth":true}},"clientInfo":{"name":"registry-validator","version":"1.0.0"}}}`},
 	}
 	for _, tt := range lines {
 		t.Run(tt.name, func(t *testing.T) {
@@ -334,11 +334,11 @@ func TestServeInitializeHidesTerminalAuthFromNonSupportingClient(t *testing.T) {
 			var line string
 			switch name {
 			case "no capabilities":
-				line = fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}`)
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}`
 			case "terminal false":
-				line = fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"auth":{"terminal":false}}}}`)
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"auth":{"terminal":false}}}}`
 			case "garbage":
-				line = fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":"not-an-object"}}`)
+				line = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":"not-an-object"}}`
 			}
 			msgs, _ := serveLines(t, line)
 			if len(msgs) != 1 {

@@ -71,7 +71,7 @@ func TestRunLoginFlowRejectsNonTTYStdin(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		os.Stdin = oldStdin
-		r.Close()
+		_ = r.Close()
 	})
 
 	err = runLoginFlow()

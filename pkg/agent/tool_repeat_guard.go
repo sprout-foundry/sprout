@@ -131,6 +131,9 @@ type toolRepeatTracker struct {
 	nearKeys      map[string]*toolRepeatState
 	totalCalls    int
 	distinctCalls int
+	// summarised holds the calls made before the conversation was last
+	// summarised; the first repeat of one afterwards is told so.
+	summarised map[string]bool
 }
 
 func newToolRepeatTracker() *toolRepeatTracker {
@@ -194,6 +197,38 @@ func (t *toolRepeatTracker) reset() {
 	t.nearKeys = make(map[string]*toolRepeatState)
 	t.totalCalls = 0
 	t.distinctCalls = 0
+	t.summarised = nil
+}
+
+// markSummarised records that the conversation was just summarised: every
+// call made so far is now known only through the summary.
+func (t *toolRepeatTracker) markSummarised() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.summarised == nil {
+		t.summarised = make(map[string]bool, len(t.keys))
+	}
+	for key := range t.keys {
+		t.summarised[key] = true
+	}
+}
+
+// takeSummarised reports whether key was called before the last summary, and
+// forgets it, so only its first repeat afterwards is noted.
+func (t *toolRepeatTracker) takeSummarised(key string) bool {
+	if t == nil {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.summarised[key] {
+		return false
+	}
+	delete(t.summarised, key)
+	return true
 }
 
 // StallSummary describes a turn that ended on the repeat guard's stall stop:
@@ -277,6 +312,7 @@ func (a *Agent) recordToolCall(toolName, args, result string) (note string, stal
 	tool := stripToolChannel(toolName)
 	key := toolArgKey(toolName, args)
 	nearKey := nearToolArgKey(toolName, args)
+	rereadAfterSummary := tracker.takeSummarised(key)
 	count, identical := tracker.observe(key, nearKey, result)
 	normArgs := normalizeToolArgs(args)
 
@@ -291,6 +327,15 @@ func (a *Agent) recordToolCall(toolName, args, result string) (note string, stal
 			note = toolRepeatFinalWarning(tool, normArgs, count)
 		} else {
 			note = toolRepeatNote(tool, normArgs, count, identical)
+		}
+	}
+
+	if rereadAfterSummary {
+		reread := toolRereadAfterSummaryNote(tool, normArgs)
+		if note == "" {
+			note = reread
+		} else {
+			note = reread + " " + note
 		}
 	}
 
@@ -321,6 +366,24 @@ func toolRepeatNote(tool, args string, count int, identicalResult bool) string {
 	}
 	b.WriteString(" Repeating it will not change the outcome — change the command, inspect a different signal, or record the blocker and stop.")
 	return b.String()
+}
+
+// toolRereadAfterSummaryNote is prepended to the first repeat, after the
+// conversation was summarised, of a call made before it. The model lost that
+// call's output to the summary, but the summary kept what it learned from
+// it; re-reading everything it had read spends the run without progress.
+func toolRereadAfterSummaryNote(tool, args string) string {
+	snippet := args
+	if len(snippet) > 80 {
+		snippet = snippet[:77] + "..."
+	}
+	if strings.TrimSpace(snippet) == "" {
+		snippet = tool
+	} else {
+		snippet = tool + " with " + snippet
+	}
+	return "[already read] " + snippet + " ran before the conversation was summarised; the summary holds what you found. " +
+		"Re-read only what you are about to change, then make the change."
 }
 
 // toolRepeatFinalWarning is the one note shown at the call right before the
@@ -359,6 +422,13 @@ func (a *Agent) SetStallThresholds(identicalCalls, idleCalls int) {
 	defer a.stallMu.Unlock()
 	a.stallIdenticalCalls = identicalCalls
 	a.stallIdleCalls = idleCalls
+}
+
+// MarkConversationSummarised tells the repeat guard that the conversation was
+// just summarised, so a call made before it and repeated afterwards is
+// answered with a note that the summary holds its findings. Nil-safe.
+func (a *Agent) MarkConversationSummarised() {
+	a.toolRepeatTrackerForTurn().markSummarised()
 }
 
 // ResetToolRepeatGuardForNewTurn clears the per-turn tool-repeat tracker (and

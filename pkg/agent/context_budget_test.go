@@ -513,3 +513,34 @@ func TestCompactionBudgetIsSeeds(t *testing.T) {
 		}
 	}
 }
+
+// A configured continuation share reaches seed's budget: a summary pass
+// settles at that share of the trigger instead of the small fixed target.
+func TestCompactionContinuationShareHonorsConfig(t *testing.T) {
+	mgr, cleanup := configuration.NewTestManager(t)
+	defer cleanup()
+	if err := mgr.UpdateConfigNoSave(func(cfg *configuration.Config) error {
+		cfg.CompactionContinuationShare = 0.4
+		return nil
+	}); err != nil {
+		t.Fatalf("UpdateConfigNoSave failed: %v", err)
+	}
+	agent, err := NewAgentWithClient(NewMockLLMProviderWithLimit(262_144), api.TestClientType, mgr)
+	if err != nil {
+		t.Fatalf("NewAgentWithClient failed: %v", err)
+	}
+	defer agent.Shutdown()
+
+	got := agent.compactionBudgetFor(262_144)
+	want := core.CompactionBudgetWith(262_144, core.CompactionBudgetOptions{
+		ProfileTrigger:    agent.contextProfile.CompactionTriggerFraction,
+		Ceiling:           agent.compactionCeilingFor(),
+		ContinuationShare: 0.4,
+	})
+	if got.Continuation == nil || want.Continuation == nil || *got.Continuation != *want.Continuation {
+		t.Fatalf("continuation %+v, want %+v", got.Continuation, want.Continuation)
+	}
+	if fixed := core.CompactionBudgetFor(262_144, agent.contextProfile.CompactionTriggerFraction, agent.compactionCeilingFor()); got.Continuation.TargetTokens <= fixed.Continuation.TargetTokens {
+		t.Fatalf("a 0.4 share settles above the fixed %d target, got %d", fixed.Continuation.TargetTokens, got.Continuation.TargetTokens)
+	}
+}

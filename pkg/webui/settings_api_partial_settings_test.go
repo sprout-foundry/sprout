@@ -550,3 +550,43 @@ func TestApplyPartialSettings_CompactionCeiling(t *testing.T) {
 		})
 	}
 }
+
+// The continuation share's settings-API contract: a share in range is stored,
+// 0 and null mean the built-in target, and one out of range is refused.
+func TestApplyPartialSettings_CompactionContinuationShare(t *testing.T) {
+	cases := []struct {
+		name      string
+		patch     interface{}
+		want      float64
+		wantError bool
+	}{
+		{name: "a share in range is stored", patch: 0.4, want: 0.4},
+		{name: "zero means the built-in target", patch: float64(0), want: 0},
+		{name: "null means the built-in target", patch: nil, want: 0},
+		{name: "above the cap is refused", patch: 0.7, wantError: true},
+		{name: "below the floor is refused", patch: 0.01, wantError: true},
+		{name: "a string is refused", patch: "0.4", wantError: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := configuration.NewConfig()
+			cfg.CompactionContinuationShare = 0.25
+			unknown, err := applyPartialSettings(cfg, map[string]interface{}{"compaction_continuation_share": tc.patch})
+			if len(unknown) != 0 {
+				t.Fatalf("compaction_continuation_share reported as unknown: %v", unknown)
+			}
+			if tc.wantError {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if cfg.CompactionContinuationShare != tc.want {
+				t.Fatalf("CompactionContinuationShare = %v, want %v", cfg.CompactionContinuationShare, tc.want)
+			}
+		})
+	}
+}

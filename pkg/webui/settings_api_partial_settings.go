@@ -118,6 +118,18 @@ func applyPathsAndContextSettings(cfg *configuration.Config, patch map[string]in
 			cfg.CompactionCeilingTokens = n
 		}
 	}
+	if v, ok := patch["compaction_continuation_share"]; ok {
+		knownKeys["compaction_continuation_share"] = true
+		if v == nil {
+			cfg.CompactionContinuationShare = 0
+		} else {
+			f, ok2 := v.(float64)
+			if !ok2 || (f != 0 && (f < 0.05 || f > 0.6)) {
+				return fmt.Errorf("compaction_continuation_share must be 0 or a number from 0.05 to 0.6")
+			}
+			cfg.CompactionContinuationShare = f
+		}
+	}
 	// ea_mode was the coordinator's startup-mode flag (interactive|queue).
 	// Queue mode was disabled; the config field was removed in this build. We
 	// accept-and-ignore the key so GET→PUT round-trips of older configs

@@ -83,6 +83,14 @@ export default function AdvancedSettingsTab({
               1000,
               'Absolute live-context size at which the conversation is compacted, no matter how large the model window is. Leave blank or set to 0 for the built-in default (300K). This bounds how much live history the agent carries; it does not shrink the window, so the model keeps its full output budget.',
             )}
+            {renderNumberInput(
+              'compaction_continuation_share',
+              'Compaction keeps (share)',
+              0,
+              0.6,
+              0.05,
+              'How much of the conversation a compaction keeps, as a share of the size that triggered it (0.05 to 0.6). Higher keeps more recent work word for word and allows a longer summary, so the agent re-reads less; compactions come a little sooner. Leave blank or set to 0 for the built-in small target.',
+            )}
           </div>
           <div className="settings-section-spaced">
             <h4>Resource Storage</h4>

@@ -302,6 +302,12 @@ type Config struct {
 	// 300K ceiling applies.
 	CompactionCeilingTokens int `json:"compaction_ceiling_tokens,omitempty"`
 
+	// CompactionContinuationShare is where a summary compaction settles, as a
+	// share of its trigger (at most 0.6): above zero, more of the recent work
+	// stays verbatim and the summary may be longer; 0 (the default) settles
+	// at the built-in small target.
+	CompactionContinuationShare float64 `json:"compaction_continuation_share,omitempty"`
+
 	// Notifications controls how the agent notifies the user when long-running turns complete.
 	Notifications *NotificationsConfig `json:"notifications,omitempty"`
 

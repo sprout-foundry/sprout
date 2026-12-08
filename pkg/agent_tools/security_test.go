@@ -443,7 +443,6 @@ func TestClassifyToolCall(t *testing.T) {
 		{"web_search", "web_search", map[string]interface{}{"query": "test"}, SecuritySafe},
 		{"fetch_url", "fetch_url", map[string]interface{}{"url": "http://example.com"}, SecuritySafe},
 		{"browse_url", "browse_url", map[string]interface{}{"url": "http://example.com"}, SecuritySafe},
-		{"analyze_ui_screenshot", "analyze_ui_screenshot", map[string]interface{}{"image_path": "screenshot.png"}, SecuritySafe},
 		{"read_file", "read_file", map[string]interface{}{"path": "image.png"}, SecuritySafe},
 		{"view_history", "view_history", map[string]interface{}{}, SecuritySafe},
 		{"todo_read", "todo_read", map[string]interface{}{}, SecuritySafe},

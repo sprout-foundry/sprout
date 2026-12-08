@@ -889,14 +889,7 @@ func makeTestPNG(t *testing.T) string {
 	return path
 }
 
-func makeVisionProcessorForTests() *VisionProcessor {
-	// GetImageData for local files only reads the file, optimizes, and
-	// base64-encodes — it never touches visionClient. So a nil client is
-	// sufficient for testing the local-file path.
-	return &VisionProcessor{visionClient: nil, logger: nil, debug: false}
-}
-
-func TestBrowseURLHandler_ScreenshotAttachesImageWhenVisionEnabled(t *testing.T) {
+func TestBrowseURLHandler_ScreenshotAttachesImage(t *testing.T) {
 	t.Parallel()
 	screenshotPath := makeTestPNG(t)
 	mock := &mockWebBrowserForBrowseURL{
@@ -906,8 +899,7 @@ func TestBrowseURLHandler_ScreenshotAttachesImageWhenVisionEnabled(t *testing.T)
 
 	ctx := context.Background()
 	env := ToolEnv{
-		WebBrowser:      mock,
-		VisionProcessor: makeVisionProcessorForTests(),
+		WebBrowser: mock,
 	}
 	args := map[string]any{
 		"url":             "https://example.com",
@@ -921,16 +913,19 @@ func TestBrowseURLHandler_ScreenshotAttachesImageWhenVisionEnabled(t *testing.T)
 	if len(result.Images) != 1 {
 		t.Fatalf("expected 1 image in result.Images, got %d", len(result.Images))
 	}
-	if result.Images[0].Base64 == "" {
-		t.Error("expected non-empty Base64 in attached image")
+	if result.Images[0].URI == "" {
+		t.Error("expected data URI in attached image")
 	}
 	if result.Images[0].MIMEType == "" {
 		t.Error("expected non-empty MIMEType in attached image")
 	}
 }
 
-func TestBrowseURLHandler_ScreenshotSkipsAttachWhenVisionDisabled(t *testing.T) {
+func TestBrowseURLHandler_ScreenshotAttachesImageWithoutVisionProcessor(t *testing.T) {
 	t.Parallel()
+	// Screenshot attachment goes through the inline path (same as read_file),
+	// not the secondary-model VisionProcessor — so a nil processor must not
+	// suppress the attachment.
 	screenshotPath := makeTestPNG(t)
 	mock := &mockWebBrowserForBrowseURL{
 		returnResult: "Saved screenshot to " + screenshotPath,
@@ -939,8 +934,7 @@ func TestBrowseURLHandler_ScreenshotSkipsAttachWhenVisionDisabled(t *testing.T) 
 
 	ctx := context.Background()
 	env := ToolEnv{
-		WebBrowser:      mock,
-		VisionProcessor: nil, // no vision capability
+		WebBrowser: mock,
 	}
 	args := map[string]any{
 		"url":             "https://example.com",
@@ -951,8 +945,8 @@ func TestBrowseURLHandler_ScreenshotSkipsAttachWhenVisionDisabled(t *testing.T) 
 	result, err := h.Execute(ctx, env, args)
 	requireNoError(t, err)
 	requireFalse(t, result.IsError, "IsError")
-	if len(result.Images) != 0 {
-		t.Errorf("expected no images when VisionProcessor is nil, got %d", len(result.Images))
+	if len(result.Images) != 1 {
+		t.Errorf("expected 1 image without VisionProcessor, got %d", len(result.Images))
 	}
 }
 
@@ -965,8 +959,7 @@ func TestBrowseURLHandler_MissingScreenshotFileDoesNotError(t *testing.T) {
 
 	ctx := context.Background()
 	env := ToolEnv{
-		WebBrowser:      mock,
-		VisionProcessor: makeVisionProcessorForTests(),
+		WebBrowser: mock,
 	}
 	args := map[string]any{
 		"url":             "https://example.com",
@@ -987,8 +980,7 @@ func TestBrowseURLHandler_NonScreenshotActionDoesNotAttach(t *testing.T) {
 	h := &browseURLHandler{}
 	ctx := context.Background()
 	env := ToolEnv{
-		WebBrowser:      &mockWebBrowserForBrowseURL{returnResult: "page text"},
-		VisionProcessor: makeVisionProcessorForTests(),
+		WebBrowser: &mockWebBrowserForBrowseURL{returnResult: "page text"},
 	}
 
 	for _, action := range []string{"text", "dom", "inspect"} {

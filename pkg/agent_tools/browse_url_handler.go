@@ -36,7 +36,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 		Description: "Open a URL in a headless browser for debugging, scraping, or UI verification. Supports screenshots, DOM capture, interaction steps, and assertions. Activate the 'browse-debugging' skill for detailed patterns.",
 		Required:    []string{"url"},
 		Parameters: []ParameterDef{
-			{Name: "url", Type: "string", Required: true, Description: "URL to browse (works with localhost)"},
+			{Name: "url", Type: "string", Required: true, Description: "URL to browse (works with localhost). A file:// URL (or a malformed file:// URL like file://design/mockup.html, which is resolved against the working directory) is allowed with allow_file_url=true."},
 			{Name: "action", Type: "string", Description: "Output: screenshot, dom, text (default), inspect, or interact", Enum: webcontent.BrowseActions()},
 			{Name: "steps", Type: "array", Description: stepsParameterDescription(),
 				Items: map[string]any{
@@ -52,7 +52,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 						"value":           map[string]any{"type": "string", "description": "Value to fill or URL to navigate to"},
 						"key":             map[string]any{"type": "string", "description": "Key to press (e.g. Enter, Tab, Control+A)"},
 						"millis":          map[string]any{"type": "integer", "description": "Wait duration in milliseconds"},
-						"script":          map[string]any{"type": "string", "description": "JavaScript to evaluate (action=eval)"},
+						"script":          map[string]any{"type": "string", "description": "JavaScript to evaluate (action=eval / wait_for_function). Must be a plain expression or statement — a top-level return is not allowed. An arrow function is returned as-is and serializes as {}; prefer the expression form (e.g. document.title) or call it (e.g. (() => document.title)())."},
 						"expect":          map[string]any{"type": "string", "description": "Expected text/condition to wait for"},
 						"screenshot_path": map[string]any{"type": "string", "description": "File path for action=screenshot_selector"},
 					},

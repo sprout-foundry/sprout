@@ -16,7 +16,6 @@
         "write_structured_file",
         "patch_structured_file",
         "search",
-        "analyze_ui_screenshot",
         "browse_url",
         "web_search",
         "fetch_url",

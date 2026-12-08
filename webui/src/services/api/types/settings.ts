@@ -47,6 +47,7 @@ export interface SproutSettings {
   /** Absolute live-context size (tokens) at which compaction fires, regardless of how
    *  large the model's window is. 0 or absent = the built-in default applies. */
   compaction_ceiling_tokens?: number;
+  compaction_continuation_share?: number;
   /** Computer Use configuration (SP-063) — gates the computer_user persona's desktop-control tools. */
   computer_use?: {
     enabled: boolean;

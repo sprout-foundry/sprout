@@ -180,6 +180,9 @@ func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 		// Compaction ceiling: the absolute live-context size at which
 		// compaction fires. 0 means the built-in default applies.
 		"compaction_ceiling_tokens": cfg.CompactionCeilingTokens,
+		// Where a summary compaction settles, as a share of its trigger;
+		// 0 means the built-in small target.
+		"compaction_continuation_share": cfg.CompactionContinuationShare,
 		// SP-076: display verbosity for inter-tool narration filtering.
 		"output_verbosity": cfg.OutputVerbosity,
 	}

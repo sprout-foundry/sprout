@@ -218,3 +218,37 @@ func TestParseBrowseSteps_BrowseStepTypeFields(t *testing.T) {
 		t.Errorf("expected selector '#image', got %q", steps[0].Selector)
 	}
 }
+
+func TestNumericArg_IntAndFloat(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		args map[string]interface{}
+		want float64
+		ok   bool
+	}{
+		{"float64", map[string]interface{}{"v": float64(1.5)}, 1.5, true},
+		{"int", map[string]interface{}{"v": 42}, 42, true},
+		{"int64", map[string]interface{}{"v": int64(42)}, 42, true},
+		{"int32", map[string]interface{}{"v": int32(42)}, 42, true},
+		{"uint", map[string]interface{}{"v": uint(42)}, 42, true},
+		{"uint64", map[string]interface{}{"v": uint64(42)}, 42, true},
+		{"float32", map[string]interface{}{"v": float32(1.5)}, 1.5, true},
+		{"string rejected", map[string]interface{}{"v": "42"}, 0, false},
+		{"missing rejected", map[string]interface{}{}, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := numericArg(tc.args, "v")
+			if tc.ok {
+				if !ok || got != tc.want {
+					t.Errorf("numericArg(%v) = (%v, %v), want (%v, true)", tc.args, got, ok, tc.want)
+				}
+				return
+			}
+			if ok {
+				t.Errorf("numericArg(%v) = (%v, true), want not-ok", tc.args, got)
+			}
+		})
+	}
+}

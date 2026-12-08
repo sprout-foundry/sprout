@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { ExternalLink, CheckCircle, XCircle, Circle, Loader2, Minus, Wrench, Bot, Terminal, BookOpen, Pencil, FileEdit, Search, Eye, FlaskConical, Globe, ArrowDown, ClipboardList, ScrollText, RotateCcw } from 'lucide-react';
+import { ExternalLink, CheckCircle, XCircle, Circle, Loader2, Minus, Wrench, Bot, Terminal, BookOpen, Pencil, FileEdit, Search, FlaskConical, Globe, ArrowDown, ClipboardList, ScrollText, RotateCcw } from 'lucide-react';
 import { parseMessageSegments, type MessageSegment } from '../utils/messageSegments';
 import { stripAnsiCodes } from '../utils/ansi';
 import MessageContent from './MessageContent';
@@ -27,7 +27,6 @@ const getToolIcon = (toolName: string): ReactNode => {
     'write_file': <Pencil size={14} />,
     'edit_file': <FileEdit size={14} />,
     'search_files': <Search size={14} />,
-    'analyze_ui_screenshot': <Eye size={14} />,
     'analyze_image_content': <FlaskConical size={14} />,
     'web_search': <Globe size={14} />,
     'fetch_url': <ArrowDown size={14} />,
@@ -48,7 +47,6 @@ const SHORT_TOOL_NAMES: { [key: string]: string } = {
   'edit_file': 'edit',
   'shell_command': 'shell',
   'search_files': 'search',
-  'analyze_ui_screenshot': 'UI screenshot',
   'analyze_image_content': 'analyze image',
   'web_search': 'web search',
   'fetch_url': 'fetch url',

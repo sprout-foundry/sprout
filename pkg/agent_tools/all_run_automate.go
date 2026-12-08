@@ -11,7 +11,7 @@ package tools
 // Excluded from WASM builds via all_run_automate_js.go, which returns
 // nil. WASM has no agent integration; the function pointer is never
 // set, and the tool's Execute() would always return "not available".
-// Mirrors the all_vision_js.go pattern (SP-112-6) and all_browse_url_wasm.go.
+// Mirrors the all_browse_url_wasm.go pattern.
 //
 // SP-112-8.
 func registerRunAutomateTool() []ToolHandler {

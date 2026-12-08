@@ -26,7 +26,6 @@ func TestAllToolsRegistered(t *testing.T) {
 		"web_search",
 		"fetch_url",
 		"browse_url",
-		"analyze_ui_screenshot",
 		"view_history",
 		"rollback_changes",
 		"list_skills",

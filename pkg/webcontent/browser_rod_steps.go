@@ -309,6 +309,9 @@ func browseStepEval(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 	if strings.TrimSpace(step.Script) == "" {
 		return fmt.Errorf("browse step eval requires script")
 	}
+	if err := validateEvalScript(step.Script); err != nil {
+		return err
+	}
 	value, err := evalToJSONString(page, step.Script)
 	evalResult := EvalResult{Script: step.Script}
 	if err != nil {
@@ -330,6 +333,9 @@ func browseStepEval(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 func browseStepWaitForFunction(page *rod.Page, step BrowseStep, timeout time.Duration, record func(string), result *BrowseResult) error {
 	if strings.TrimSpace(step.Script) == "" {
 		return fmt.Errorf("browse step wait_for_function requires script")
+	}
+	if err := validateEvalScript(step.Script); err != nil {
+		return err
 	}
 	if err := page.Timeout(timeout).Wait(rod.Eval(scriptAsStatement(step.Script))); err != nil {
 		return fmt.Errorf("wait_for_function: %w", err)

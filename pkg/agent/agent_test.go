@@ -2155,36 +2155,6 @@ func TestSP079_BrowseURL_AdapterPassThrough(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// 5. analyze_ui_screenshot — handler calls tools.AnalyzeImage
-//
-// Legacy pkg/agent handleAnalyzeUIScreenshot deleted with the SP-137 B4
-// dead-code pass; the interface-based handler is the only path.
-// ============================================================================
-
-func TestSP079_AnalyzeUIScreenshot_HandlerBehavior(t *testing.T) {
-	// NOTE: cannot use t.Parallel() — newIsolatedTestAgent uses t.Setenv()
-	ctx := context.Background()
-
-	imagePath := "/tmp/sp079-nonexistent-test-screenshot-12345.png"
-
-	env := tools.ToolEnv{}
-	newHandler := fetchNewHandler(t, "analyze_ui_screenshot")
-	newArgs := map[string]any{
-		"image_path":      imagePath,
-		"analysis_prompt": "check layout",
-	}
-	newResult, newExecErr := newHandler.Execute(ctx, env, newArgs)
-
-	haveNewError := newExecErr != nil || newResult.IsError || newResult.Output == ""
-	if haveNewError {
-		// The error should be about the missing file, not a missing dependency.
-		if strings.Contains(newResult.Output, "not configured") {
-			t.Errorf("handler error suggests missing dependency rather than missing file: %s", newResult.Output)
-		}
-	}
-}
-
 // TestAgent_EnableChangeTracking_SubagentSkipsShellPrime pins the memory
 // guard: subagents must not eagerly prime the shell snapshot cache at
 // EnableChangeTracking time. Each primed cache holds up to the 32 MiB

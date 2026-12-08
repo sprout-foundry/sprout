@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Smoke test: builds the WASM target and asserts the tool roster excludes
-# vision, run_automate, browse_url, codegraph (the SP-112-7/6/8 exclusions)
-# and asserts every design tool is on the roster (SP-140 invariant 7 as
-# amended by SP-158: rendering goes through the host page in WASM).
+# run_automate, browse_url, codegraph (the SP-112-7/8 exclusions; the vision
+# tool was removed in the analyze_ui_screenshot deprecation) and asserts
+# every design tool is on the roster (SP-140 invariant 7 as amended by
+# SP-158: rendering goes through the host page in WASM).
 #
 # Runs as part of CI's make build-all verification (added in .github/workflows/
 # build.yml by SP-112-9; extended by SP-140-2 item 2.10). Also runnable
@@ -10,7 +11,7 @@
 #   bash scripts/wasm-tool-roster-smoke.sh
 #
 # The smoke test verifies that the WASM build correctly excludes platform-specific
-# tools at registration time, as specified in SP-112-6, SP-112-7, SP-112-8,
+# tools at registration time, as specified in SP-112-7, SP-112-8,
 # and SP-140 invariant 7.
 
 set -euo pipefail
@@ -38,14 +39,6 @@ echo "→ Checking WASM tool roster via go list..."
 WASMFILES=$(GOOS=js GOARCH=wasm go list -f '{{range .GoFiles}}{{.}}{{"\n"}}{{end}}' ./pkg/agent_tools/ 2>/dev/null || echo "")
 
 # Verify WASM includes stub files (these are the WASM-specific versions)
-# SP-112-6: Vision tools - should include all_vision_js.go (stub), NOT all_vision.go (native)
-if echo "$WASMFILES" | grep -q "^all_vision_js\.go$"; then
-    echo "✓ WASM includes all_vision_js.go (vision stub - SP-112-6)"
-else
-    echo "FAIL: WASM build missing all_vision_js.go"
-    exit 1
-fi
-
 # SP-112-8: run_automate - should include all_run_automate_js.go (stub), NOT all_run_automate.go (native)
 if echo "$WASMFILES" | grep -q "^all_run_automate_js\.go$"; then
     echo "✓ WASM includes all_run_automate_js.go (run_automate stub - SP-112-8)"
@@ -72,7 +65,7 @@ fi
 
 # 3. Verify that native files are NOT included in WASM build
 # (negative test - these files should be excluded)
-NATIVE_FILES="all_vision.go all_run_automate.go all_browse_url.go all_codegraph.go"
+NATIVE_FILES="all_run_automate.go all_browse_url.go all_codegraph.go"
 
 for file in $NATIVE_FILES; do
     if echo "$WASMFILES" | grep -q "^${file}$"; then
@@ -84,12 +77,12 @@ done
 echo "✓ WASM correctly excludes native platform files"
 
 # 4. Verify we have the expected number of WASM-specific files
-WASM_STUB_COUNT=$(echo "$WASMFILES" | grep -E "^(all_vision_js|all_run_automate_js|all_browse_url_wasm|all_codegraph_wasm)\.go$" | wc -l)
-if [ "$WASM_STUB_COUNT" -ne 4 ]; then
-    echo "FAIL: Expected 4 WASM stub files, found $WASM_STUB_COUNT"
+WASM_STUB_COUNT=$(echo "$WASMFILES" | grep -E "^(all_run_automate_js|all_browse_url_wasm|all_codegraph_wasm)\.go$" | wc -l)
+if [ "$WASM_STUB_COUNT" -ne 3 ]; then
+    echo "FAIL: Expected 3 WASM stub files, found $WASM_STUB_COUNT"
     exit 1
 fi
-echo "✓ Found all 4 expected WASM stub files"
+echo "✓ Found all 3 expected WASM stub files"
 
 # 5. SP-140: draw_mockup is the design tool, and it ships to every build.
 #

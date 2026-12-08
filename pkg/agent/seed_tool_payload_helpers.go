@@ -134,12 +134,7 @@ func buildDisplayName(toolName string, payload map[string]interface{}) string {
 		if name, ok := payload["name"].(string); ok && name != "" {
 			return fmt.Sprintf("%s %s", toolName, name)
 		}
-	case "analyze_ui_screenshot":
-		if imgPath, ok := payload["image_path"].(string); ok && imgPath != "" {
-			return fmt.Sprintf("%s %s", toolName, imgPath)
-		}
 	}
-
 	return toolName
 }
 

@@ -3,10 +3,8 @@ package tools
 // AllTools returns all available tool handlers for registration.
 // This is the central registration point for the interface-based tool system.
 //
-// browse_url, vision tools and run_automate are registered conditionally via
-// build-tagged registrars (reduced or nil on WASM). The design tools are
-// shared: in the browser build design_render rasterizes through the host
-// page (pkg/webcontent/browser_page_js.go).
+// browse_url, check_app, run_automate, codegraph and search are registered
+// conditionally via build-tagged registrars (reduced or nil on WASM).
 //
 // To register all tools with a registry:
 //
@@ -63,7 +61,6 @@ func AllTools() []ToolHandler {
 	// Platform-specific tools (nil on WASM via build-tagged stubs).
 	tools = append(tools, registerBrowseURLTool()...)
 	tools = append(tools, registerCheckAppTool()...)
-	tools = append(tools, registerVisionTools()...)
 	tools = append(tools, registerRunAutomateTool()...)
 	tools = append(tools, registerCodegraphTools()...)
 	return append(tools, registerSearchTool()...)

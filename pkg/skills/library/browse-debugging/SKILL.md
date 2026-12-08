@@ -75,7 +75,7 @@ A step's `action` must be one of these 20 verbs:
 | `wait_for_function` | wait for the JS `script` to return truthy |
 | `assert_selector`, `assert_text`, `assert_title`, `assert_url` | assert page state; failure fails the step |
 | `scroll_to` | scroll to `selector`, or to the `millis` y-offset when no selector |
-| `eval` | evaluate `script` and capture the result |
+| `eval` | evaluate `script` and capture the result — write a plain expression or statement (`document.title`); a top-level `return` is not allowed, and an arrow function is returned as-is and serializes as `{}` (call it, e.g. `(() => document.title)()`, to get the value) |
 | `screenshot_selector` | element screenshot to `screenshot_path` |
 | `sleep` | fixed delay of `millis` |
 

@@ -112,6 +112,28 @@ func evalToJSONString(page *rod.Page, script string) (string, error) {
 	return res.Value.JSON("", "  "), nil
 }
 
+// validateEvalScript rejects a script that is written as a statement block
+// with a top-level return. The eval step evaluates its script as a plain
+// statement, so a leading return is a SyntaxError that names rod's wrapping
+// rather than the problem; catching it here returns the actionable message.
+func validateEvalScript(script string) error {
+	trimmed := strings.TrimSpace(script)
+	lower := strings.ToLower(trimmed)
+	if !strings.HasPrefix(lower, "return") {
+		return nil
+	}
+	if len(trimmed) == len("return") {
+		return errTopLevelReturn
+	}
+	rc := rune(trimmed[len("return")])
+	if rc == ' ' || rc == '\t' || rc == '\n' || rc == '\r' || rc == ';' {
+		return errTopLevelReturn
+	}
+	return nil
+}
+
+var errTopLevelReturn = fmt.Errorf("the eval step evaluates the script as a statement, so a top-level return is not allowed: write an expression or a statement without a return, e.g. document.title or (() => document.title)()")
+
 // scriptAsStatement rewrites a user script into the function form rod
 // expects.
 //

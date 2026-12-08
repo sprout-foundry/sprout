@@ -44,13 +44,21 @@ func (h *todoReadHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 		return ToolResult{Output: "No todos"}, nil
 	}
 
-	var sb strings.Builder
-	for _, todo := range todos {
-		status := todo.Status
+	// Status can be empty for items restored by a non-coercing write path,
+	// so never slice the raw string before checking it.
+	statusInitial := func(status string) string {
 		if status == "in_progress" {
 			status = "active"
 		}
-		sb.WriteString(fmt.Sprintf("- [%s] %s\n", status[:1], todo.Content))
+		if status == "" {
+			return "?"
+		}
+		return status[:1]
+	}
+
+	var sb strings.Builder
+	for _, todo := range todos {
+		fmt.Fprintf(&sb, "- [%s] %s\n", statusInitial(todo.Status), todo.Content)
 	}
 	return ToolResult{Output: sb.String()}, nil
 }

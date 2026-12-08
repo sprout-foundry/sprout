@@ -33,7 +33,18 @@ fatal() {
 configure_git() {
     # HOME is a tmpfs in the container, so this global config lives only as
     # long as the workspace runs and never reaches the image or the volume.
-    git config --global credential.helper sprout
+    #
+    # The image sets HOME=/home/sprout for its non-root runtime user. When the
+    # image runs as root that home is usually owned by the non-root user —
+    # and under --cap-drop ALL it is unwritable even to root — so fall back
+    # to a home the current user can write. The fallback is inside /tmp,
+    # dies with the container and never reaches the volume.
+    if ! git config --global credential.helper sprout 2>/dev/null; then
+        log "home '$HOME' is not usable; falling back to /tmp/sprout-home"
+        export HOME=/tmp/sprout-home
+        mkdir -p "$HOME"
+        git config --global credential.helper sprout
+    fi
     # The bind-mounted directory is usually owned by the host user, whose
     # uid need not be 1000; git would otherwise refuse to work in it.
     git config --global --add safe.directory "$root"

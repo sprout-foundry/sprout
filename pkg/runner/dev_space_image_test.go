@@ -19,7 +19,7 @@ import (
 const imgRepoURL = "https://git.example.test/team/app.git"
 
 const imgStubSprout = `#!/bin/sh
-{ pwd; echo "$*"; } >"$STUB_SPROUT_OUT"
+{ pwd; echo "$*"; echo "HOME=$HOME"; } >"$STUB_SPROUT_OUT"
 `
 
 type imgRun struct {
@@ -87,11 +87,13 @@ func runEntrypoint(t *testing.T, root string, env map[string]string) imgRun {
 	cmd := exec.Command("sh", filepath.Join(dir, "entrypoint.sh")) //nolint:gosec // G204: the repo's entrypoint script under test
 	cmd.Env = []string{
 		"PATH=" + bin + string(os.PathListSeparator) + dir + string(os.PathListSeparator) + os.Getenv("PATH"),
-		"HOME=" + home,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
 		"SPROUT_WORKSPACE_ROOT=" + root,
 		"STUB_SPROUT_OUT=" + launched,
+	}
+	if _, hasHome := env["HOME"]; !hasHome {
+		cmd.Env = append(cmd.Env, "HOME="+home)
 	}
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
@@ -138,7 +140,7 @@ func assertDaemonLaunched(t *testing.T, r imgRun, root string) {
 		t.Fatalf("entrypoint failed: %v\n%s", r.err, r.out)
 	}
 	lines := strings.Split(strings.TrimSpace(r.launched), "\n")
-	if len(lines) != 2 {
+	if len(lines) < 2 {
 		t.Fatalf("daemon not launched; stub recorded %q\n%s", r.launched, r.out)
 	}
 	wantDir, _ := filepath.EvalSymlinks(root)
@@ -329,5 +331,51 @@ func TestDevSpaceImageGitCredentialsAreHostScoped(t *testing.T) {
 	out, err := fill.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "password=tok-123") {
 		t.Errorf("git credential fill through the configured helper: %v\n%s", err, out)
+	}
+}
+
+func TestDevSpaceImageFallsBackToWritableHomeWhenHomeUnusable(t *testing.T) {
+	// A 000-mode home is unwritable for anyone but root; the root path is
+	// covered by the docker image tests, this one covers the agent-side
+	// fallback.
+	if os.Geteuid() == 0 {
+		t.Skip("running as root — permission denial unreachable")
+	}
+	root := t.TempDir()
+	imgMust(t, os.MkdirAll(root, 0o755))
+	badHome := filepath.Join(t.TempDir(), "locked", "home")
+	imgMust(t, os.MkdirAll(filepath.Dir(badHome), 0o755))
+	// Untraversable even by root-owned files; git can neither read nor write
+	// the home, the same shape as --cap-drop ALL on a uid-1000 home.
+	imgMust(t, os.Chmod(filepath.Dir(badHome), 0o000))
+
+	fallback := "/tmp/sprout-home"
+	created, _ := os.Stat(fallback)
+	r := runEntrypoint(t, root, map[string]string{
+		"HOME":          badHome,
+		"WORKSPACE_DIR": "/workspace",
+	})
+	t.Cleanup(func() {
+		if created == nil {
+			os.RemoveAll(fallback) //nolint:gosec // G122: remove only what we created
+		}
+	})
+
+	// The daemon still starts: the entrypoint falls back and the workspace is
+	// never polluted (the fallback home lives in /tmp, not the workspace).
+	lines := strings.Split(strings.TrimSpace(r.launched), "\n")
+	if len(lines) < 3 || lines[2] != "HOME="+fallback {
+		t.Fatalf("daemon should launch using the /tmp fallback home; stub recorded %q\n%s", r.launched, r.out)
+	}
+	assertDaemonLaunched(t, r, root)
+	if !strings.Contains(r.out, "falling back to") {
+		t.Errorf("the fallback should be logged:\n%s", r.out)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("workspace unreadable: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("the workspace must stay clean: %v", entries)
 	}
 }

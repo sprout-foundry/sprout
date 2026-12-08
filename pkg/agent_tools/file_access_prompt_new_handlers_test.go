@@ -91,53 +91,6 @@ func TestReadFile_Image_HTTPSURL_SkipsGate(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_ui_screenshot_handler — deny on local path
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_Deny_LocalPath_ReturnsTypedError(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		ProjectFolder:        dir,
-		FileAccessClassifier: denyClassifier{},
-	}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "/etc/hostname",
-	})
-	require.Error(t, err, "Execute should return an error on deny")
-	require.True(t, result.IsError, "result.IsError should be true on deny")
-	require.Contains(t, result.Output, "blocked", "output should mention 'blocked'")
-	require.Contains(t, result.Output, "/etc/hostname", "output should include the path")
-}
-
-// ---------------------------------------------------------------------------
-// analyze_ui_screenshot_handler — http URL skips gate
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_HTTPURL_SkipsGate(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		ProjectFolder:        dir,
-		FileAccessClassifier: denyClassifier{},
-	}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/page.html",
-	})
-	// Must not trigger the deny error — the URL should skip the gate.
-	if err != nil {
-		require.NotContains(t, err.Error(), "blocked", "http URL must not trigger deny error")
-	}
-	require.NotContains(t, result.Output, "blocked", "http URL must not trigger deny error")
-}
-
-// ---------------------------------------------------------------------------
 // repo_map_handler — deny on explicit outside-project-folder directory
 // ---------------------------------------------------------------------------
 
@@ -468,30 +421,6 @@ func TestReadFile_Image_Prompt_Approved_Proceeds(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_ui_screenshot — prompt with approval on local path
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideProjectFolderTarget(t)
-	approved := &fakeFSPrompter{approve: true}
-	env := ToolEnv{
-		ProjectFolder:        t.TempDir(),
-		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
-		FileAccessPrompter:   approved,
-	}
-	h := &analyzeUIScreenshotHandler{}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
-	})
-	// With approval, the gate passes and AnalyzeImage runs.
-	require.NotContains(t, result.Output, "blocked", "approved prompt must not return deny error")
-	if err != nil {
-		require.NotContains(t, err.Error(), "blocked", "approved prompt must not return deny error")
-	}
-}
-
-// ---------------------------------------------------------------------------
 // read_file — prompt denial on local path blocks
 // ---------------------------------------------------------------------------
 
@@ -515,29 +444,6 @@ func TestReadFile_Image_Prompt_Denied_Blocks(t *testing.T) {
 	if !strings.Contains(err.Error(), "outside working directory") && !strings.Contains(result.Output, "outside working directory") {
 		require.Failf(t, "unexpected denial error", "err=%v output=%.120s", err, result.Output)
 	}
-	require.Equal(t, 1, denied.called, "prompter must have been consulted once")
-}
-
-// ---------------------------------------------------------------------------
-// analyze_ui_screenshot — prompt denial on local path blocks
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_Prompt_Denied_Blocks(t *testing.T) {
-	outside := outsideProjectFolderTarget(t)
-	denied := &fakeFSPrompter{}
-	env := ToolEnv{
-		ProjectFolder:        t.TempDir(),
-		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
-		FileAccessPrompter:   denied,
-	}
-	h := &analyzeUIScreenshotHandler{}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
-	})
-	require.Error(t, err, "prompt denial must block the operation")
-	require.True(t, result.IsError, "result.IsError should be true on prompt denial")
-	require.Contains(t, result.Output, "not approved", "prompt denial must surface the not-approved error")
 	require.Equal(t, 1, denied.called, "prompter must have been consulted once")
 }
 
@@ -625,13 +531,6 @@ func TestNewHandlers_PassReadMode(t *testing.T) {
 	_, _ = h.Execute(context.Background(), env, map[string]any{"path": "/etc/hosts"})
 	require.Equal(t, "read", cc.gotMode, "read_file should pass read mode")
 
-	// analyze_ui_screenshot
-	cc = &captureModeClassifier{}
-	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
-	h2 := &analyzeUIScreenshotHandler{}
-	h2.Execute(context.Background(), env, map[string]any{"image_path": "/etc/hosts"})
-	require.Equal(t, "read", cc.gotMode, "analyze_ui_screenshot should pass read mode")
-
 	// repo_map
 	cc = &captureModeClassifier{}
 	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
@@ -683,23 +582,6 @@ func TestReadFile_Image_HTTPURL_NoClassifierCall(t *testing.T) {
 		"path": "https://example.com/image.png",
 	})
 	require.False(t, ncc.called, "classifier must NOT be called for http URL")
-}
-
-func TestAnalyzeUIScreenshot_HTTPURL_NoClassifierCall(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	ncc := &neverCallClassifier{}
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		ProjectFolder:        dir,
-		FileAccessClassifier: ncc,
-	}
-
-	_, _ = h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/page.html",
-	})
-	require.False(t, ncc.called, "classifier must NOT be called for https URL")
 }
 
 // ---------------------------------------------------------------------------

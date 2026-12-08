@@ -78,7 +78,6 @@ func TestFilterToolsByNameFromConversation(t *testing.T) {
 		makeTool("read_file"),
 		makeTool("write_file"),
 		makeTool("shell_command"),
-		makeTool("analyze_ui_screenshot"),
 	}
 
 	t.Run("empty allowed returns empty result", func(t *testing.T) {
@@ -113,10 +112,10 @@ func TestFilterToolsByNameFromConversation(t *testing.T) {
 	})
 
 	t.Run("all allowed returns all", func(t *testing.T) {
-		allowed := makeAllowedToolSet([]string{"read_file", "write_file", "shell_command", "analyze_ui_screenshot"})
+		allowed := makeAllowedToolSet([]string{"read_file", "write_file", "shell_command"})
 		got := filterToolsByName(tools, allowed)
-		if len(got) != 4 {
-			t.Fatalf("got %d tools, want 4", len(got))
+		if len(got) != 3 {
+			t.Fatalf("got %d tools, want 3", len(got))
 		}
 	})
 

@@ -96,8 +96,8 @@ jobs:
     - name: Install dependencies
       run: go mod download
 
-    - name: Install Chromium (headless browser for design_render / analyze_ui_screenshot)
-      # The render-tier tests (pkg/agent/design_e2e_test.go) rasterize real SVG
+    - name: Install Chromium (headless browser for the render path)
+      # The render-tier tests (e.g. pkg/agent/design_e2e_test.go) rasterize real SVG
       # and HTML through webcontent's headless browser. Without a browser the
       # rod launcher self-provisions one: a slow, network-dependent download
       # inside a test run. Installing it here keeps that deterministic, and

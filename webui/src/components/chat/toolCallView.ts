@@ -13,7 +13,6 @@ const TOOL_LABELS: Record<string, string> = {
   TodoRead: 'Plan',
   view_history: 'History',
   rollback_changes: 'Rollback',
-  analyze_ui_screenshot: 'Screenshot',
   analyze_image_content: 'Image',
 };
 

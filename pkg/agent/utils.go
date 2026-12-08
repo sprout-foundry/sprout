@@ -390,8 +390,6 @@ func (a *Agent) suggestCorrectToolName(invalidName string) string {
 		"download":                    "fetch_url",
 		"url":                         "fetch_url",
 		"fetch_urljson":               "fetch_url",
-		"screenshot":                  "analyze_ui_screenshot",
-		"ui":                          "analyze_ui_screenshot",
 		"image":                       "read_file",
 		"vision":                      "read_file",
 		"history":                     "view_history",

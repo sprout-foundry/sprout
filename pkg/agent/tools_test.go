@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
-	"github.com/sprout-foundry/sprout/pkg/configuration"
 )
 
 // TestGetOptimizedToolDefinitions verifies that the agent gets both standard and MCP tools
@@ -283,64 +282,6 @@ func TestExecuteToolRoutesJSONWritesAndEditsThroughStructuredValidation(t *testi
 	}
 	if val, ok := parsed["x"].(float64); !ok || val != 2 {
 		t.Fatalf("expected x=2 after failed edit (file unchanged), got: %s", string(restored))
-	}
-}
-
-func TestGetOptimizedToolDefinitions_DeepInfraIncludesAnalyzeUIScreenshot(t *testing.T) {
-	t.Setenv("CI", "1")
-	t.Setenv("OPENROUTER_API_KEY", "test-key-for-tools-long-enough")
-
-	agent, err := NewAgent()
-	if err != nil {
-		t.Skipf("Failed to create agent: %v", err)
-	}
-
-	agent.clientType = api.DeepInfraClientType
-	agent.state.SetActivePersona("orchestrator")
-
-	tools := agent.getOptimizedToolDefinitions(nil)
-	found := false
-	for _, tool := range tools {
-		if tool.Function.Name == "analyze_ui_screenshot" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected analyze_ui_screenshot in deepinfra/orchestrator tool set")
-	}
-}
-
-func TestGetOptimizedToolDefinitions_CustomProviderAllowlistCanExcludeAnalyzeUIScreenshot(t *testing.T) {
-	t.Setenv("CI", "1")
-	t.Setenv("OPENROUTER_API_KEY", "test-key-for-tools-long-enough")
-
-	agent, err := NewAgent()
-	if err != nil {
-		t.Skipf("Failed to create agent: %v", err)
-	}
-
-	if err := agent.GetConfigManager().UpdateConfigNoSave(func(cfg *configuration.Config) error {
-		if cfg.CustomProviders == nil {
-			cfg.CustomProviders = make(map[string]configuration.CustomProviderConfig)
-		}
-		cfg.CustomProviders["deepinfra"] = configuration.CustomProviderConfig{
-			Name:      "deepinfra",
-			ToolCalls: []string{"read_file", "shell_command"},
-		}
-		return nil
-	}); err != nil {
-		t.Fatalf("failed to configure custom provider: %v", err)
-	}
-
-	agent.clientType = api.DeepInfraClientType
-	agent.state.SetActivePersona("orchestrator")
-
-	tools := agent.getOptimizedToolDefinitions(nil)
-	for _, tool := range tools {
-		if tool.Function.Name == "analyze_ui_screenshot" {
-			t.Fatalf("did not expect analyze_ui_screenshot when deepinfra custom provider allowlist excludes it")
-		}
 	}
 }
 

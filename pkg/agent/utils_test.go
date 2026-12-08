@@ -120,7 +120,6 @@ func TestSuggestCorrectToolName(t *testing.T) {
 		{"todos", "todo_write"},
 		{"web", "web_search"},
 		{"fetch", "fetch_url"},
-		{"screenshot", "analyze_ui_screenshot"},
 		{"history", "view_history"},
 		{"rollback", "rollback_changes"},
 		{"unknown", ""},

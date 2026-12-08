@@ -19,7 +19,6 @@ vi.mock('lucide-react', () => {
     'BookOpen',
     'Pencil',
     'Search',
-    'Eye',
     'FlaskConical',
     'Globe',
     'ArrowDown',
@@ -204,12 +203,6 @@ describe('getToolIcon', () => {
   it('returns non-null JSX for rollback_changes (RotateCcw)', () => {
     const { container } = render(<div>{getToolIcon('rollback_changes')}</div>);
     const icon = container.querySelector('[data-testid="rotateccw"]');
-    expect(icon).toBeTruthy();
-  });
-
-  it('returns non-null JSX for analyze_ui_screenshot (Eye)', () => {
-    const { container } = render(<div>{getToolIcon('analyze_ui_screenshot')}</div>);
-    const icon = container.querySelector('[data-testid="eye"]');
     expect(icon).toBeTruthy();
   });
 

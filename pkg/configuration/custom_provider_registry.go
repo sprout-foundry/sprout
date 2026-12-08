@@ -364,7 +364,9 @@ func DiscoverCustomProviderModelsWithKey(cfg CustomProviderConfig, apiKey string
 		return nil, fmt.Errorf("endpoint URL cannot be empty")
 	}
 
-	url := strings.TrimSuffix(normalized.Endpoint, "/") + "/models"
+	// The normalized endpoint is the full chat endpoint (.../v1/chat/completions);
+	// the models endpoint lives at the same base, not under the chat path.
+	url := normalized.ModelsEndpoint()
 
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {

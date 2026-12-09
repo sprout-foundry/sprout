@@ -36,7 +36,6 @@ pkg/agent_providers/generic_provider_messages.go 513
 pkg/agent_providers/provider_config.go 514
 pkg/agent_tools/background_process_pty.go 504
 pkg/agent_tools/deploy_handler.go 590
-pkg/agent_tools/handler.go 520
 pkg/agent_tools/manage_settings_handler.go 502
 pkg/agent_tools/read_file.go 633
 pkg/agent_tools/shell_native_password.go 501

@@ -313,3 +313,56 @@ func TestSkillAllowed(t *testing.T) {
 		t.Error("a wildcard must allow everything")
 	}
 }
+
+func TestActivateSkillHandler_UsesActivateSkillCallback(t *testing.T) {
+	t.Parallel()
+	h := &activateSkillHandler{}
+	called := ""
+	env := ToolEnv{
+		ActivateSkill: func(skillID string) (string, error) {
+			called = skillID
+			return "Activated skill 'X' (y).\n\nDescription: d\n\nInstructions loaded into context.", nil
+		},
+	}
+
+	result, err := h.Execute(
+		context.Background(),
+		env,
+		map[string]any{"skill_id": "qa-review"},
+	)
+	requireNoError(t, err)
+
+	if called != "qa-review" {
+		t.Fatalf("ActivateSkill callback not called with the skill_id: got %q", called)
+	}
+	if result.IsError {
+		t.Fatalf("IsError should be false on success, output: %s", result.Output)
+	}
+	if !strings.Contains(result.Output, "Instructions loaded into context.") {
+		t.Errorf("Output should come from the activation core: %s", result.Output)
+	}
+}
+
+func TestActivateSkillHandler_ActivateSkillCallbackError(t *testing.T) {
+	t.Parallel()
+	h := &activateSkillHandler{}
+	env := ToolEnv{
+		ActivateSkill: func(string) (string, error) {
+			return "", fmt.Errorf("load failed")
+		},
+	}
+
+	result, err := h.Execute(
+		context.Background(),
+		env,
+		map[string]any{"skill_id": "qa-review"},
+	)
+	requireNoError(t, err)
+
+	if !result.IsError {
+		t.Fatal("IsError should be true when the activation core fails")
+	}
+	if !strings.Contains(result.Output, "load failed") {
+		t.Errorf("Output should carry the core's error: %s", result.Output)
+	}
+}

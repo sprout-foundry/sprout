@@ -6,13 +6,13 @@ import (
 	"time"
 )
 
-// activateSkillHandler activates a skill by loading its instructions via
-// the SkillLoader dependency. It is a thin tool that returns formatted
-// skill instructions — it does NOT mutate agent state directly.
-//
-// The agent-state side effects (adding to ActiveSkills, folding content
-// into systemPrompt) remain in the legacy handleActivateSkill and will
-// be migrated in a follow-up phase.
+// activateSkillHandler activates a skill. When the caller wired the
+// agent-context callback (env.ActivateSkill) it routes the activation
+// through the same core the legacy handleActivateSkill uses — load the
+// skill, add its ID to ActiveSkills, and fold its instructions into the
+// system prompt — so every activate_skill call reaches the model the
+// same way regardless of dispatch path. Standalone callers (no agent
+// context) fall back to loading the body and echoing it back.
 type activateSkillHandler struct{}
 
 func (h *activateSkillHandler) Name() string { return "activate_skill" }
@@ -46,6 +46,17 @@ func (h *activateSkillHandler) Execute(ctx context.Context, env ToolEnv, args ma
 	// A persona that names its skills may activate only those (SP-175).
 	if !skillAllowed(env.AllowedSkills, skillID) {
 		return ToolResult{Output: fmt.Sprintf("skill '%s' is not available to this persona", skillID), IsError: true}, nil
+	}
+
+	// The agent-context path (load + set ActiveSkills + fold into system prompt)
+	// — the legacy behavior — when the caller wired it. Fall back to a
+	// load-and-echo below when no agent context is available.
+	if env.ActivateSkill != nil {
+		out, err := env.ActivateSkill(skillID)
+		if err != nil {
+			return ToolResult{Output: err.Error(), IsError: true}, nil
+		}
+		return ToolResult{Output: out}, nil
 	}
 
 	// Check if SkillLoader is available

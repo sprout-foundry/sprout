@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { fetchRuntimeConfig } from '../bootstrapAdapter';
 import type { RuntimeConfig } from '../types/runtimeConfig';
 import './UpdateAvailableBanner.css';
@@ -33,12 +33,30 @@ const UpdateAvailableBanner: React.FC = () => {
     };
   }, []);
 
-  const handleDismiss = () => {
+  const handleDismiss = useCallback(() => {
     if (update) {
       localStorage.setItem(`${DISMISSAL_KEY}:${update.latest}`, Date.now().toString());
     }
     setUpdate(undefined);
-  };
+  }, [update]);
+
+  useEffect(() => {
+    if (!update) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Let whatever surface holds focus (editor, popover, palette) win the
+      // Escape — the banner only reacts when nothing focused swallows it.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="listbox"]')
+      ) {
+        return;
+      }
+      handleDismiss();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [update, handleDismiss]);
 
   if (!update) return null;
 

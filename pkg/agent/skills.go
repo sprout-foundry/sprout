@@ -207,6 +207,10 @@ func handleListSkills(ctx context.Context, a *Agent, args map[string]interface{}
 // skill whose fold is present gets a short note; one whose fold was lost is
 // folded again.
 //
+// This read-modify-write of a.systemPrompt is not locked: it is safe because
+// turns run one at a time per agent, and prompt rebuilds (persona switch,
+// model refresh) only happen between turns.
+//
 // Errors are returned unwrapped: the tool path wraps them in a user-facing
 // tool error, while best-effort callers (auto-activation) log and continue.
 func (a *Agent) activateSkillByID(skillID string) (string, error) {

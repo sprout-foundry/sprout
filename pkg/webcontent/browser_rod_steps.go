@@ -80,12 +80,14 @@ func browseStepFill(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 		return fmt.Errorf("requireElement for fill: %w", err)
 	}
 	if _, err := el.Eval(`value => {
+		if (!(this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement)) {
+			throw new Error('fill requires an <input> or <textarea>, got <' + this.tagName.toLowerCase() + '>');
+		}
 		this.focus();
-		const nativeInputValueProperty = Object.getOwnPropertyDescriptor(
-			HTMLInputElement.prototype, 'value'
-		).set;
-		if (nativeInputValueProperty) {
-			nativeInputValueProperty.call(this, value);
+		const proto = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+		const nativeValueProperty = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
+		if (nativeValueProperty) {
+			nativeValueProperty.call(this, value);
 		} else {
 			this.value = value;
 		}

@@ -73,7 +73,7 @@ For each path, batch the whole journey into one `steps` array:
 Rules for the walk:
 
 - **Wait, never sleep.** `wait_for` (selector) or `wait_for_text` (text) after every navigation or submit. A `sleep` step is a finding about the test, not the app.
-- **`fill` vs `type`**: `fill` for plain inputs; `type` for React controlled inputs and autocomplete fields where `fill` appears to do nothing.
+- **`fill` vs `type`**: `fill` for inputs and textareas — it sets the native value and dispatches `input`/`change` events, so the app sees the change. `type` for autocomplete/keystroke-sensitive fields where per-key events matter.
 - **Screenshots for major states** — landing, filled form, success, error, empty. Whole page: top-level `action: "screenshot"` with `screenshot_path` (or `screenshot_path` alongside any action). One element: step `screenshot_selector` with `selector` + `screenshot_path`. Every screenshot the run takes attaches inline.
 - **Capture at each state**: console errors, network failures (non-2xx, failed fetches), and the visible/bounding-box state of the elements that matter (`capture_selectors`). A button that is present but zero-height or covered is a finding.
 - **Negative paths count**: empty submit, invalid input, 404 route, back button. Errors shown to the user are part of QA.
@@ -99,7 +99,7 @@ minor — 404 route renders blank page
 
 ## 5. Make it durable — one `qa_record` call
 
-A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
+**`qa_record` is a built-in tool registered in your tool roster — call it directly, as `qa_record`. Do NOT search for it via `mcp_tools` or `list_skills`; it is not an MCP tool.** A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
 
 ```json
 {

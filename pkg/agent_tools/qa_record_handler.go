@@ -197,7 +197,7 @@ func (h *qaRecordHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	if err != nil {
 		if !errors.Is(err, planstore.ErrNoPlan) {
 			_ = qaFinishReport(reportFile, reportPath, title, now, findings, nil, 0)
-			b.WriteString(fmt.Sprintf("\nqa_record: could not read the existing plan, checks were not recorded (the report was kept): %v", err))
+			fmt.Fprintf(&b, "\nqa_record: could not read the existing plan, checks were not recorded (the report was kept): %v", err)
 			return ToolResult{Output: b.String(), IsError: true, StructuredOut: structured}, nil
 		}
 		goal := ""
@@ -216,7 +216,7 @@ func (h *qaRecordHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	stored, err := store.Save(root, plan)
 	if err != nil {
 		_ = qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, 0)
-		b.WriteString(fmt.Sprintf("\nThe report was kept, but recording the checks failed:\n%s", pasSaveError(err)))
+		fmt.Fprintf(&b, "\nThe report was kept, but recording the checks failed:\n%s", pasSaveError(err))
 		return ToolResult{Output: b.String(), IsError: true, StructuredOut: structured}, nil
 	}
 
@@ -395,7 +395,7 @@ func qaCreateReportFile(root string, now time.Time, title string) (string, *os.F
 			name = fmt.Sprintf("%s-%d.md", base, i)
 		}
 		path := filepath.Join(dir, name)
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err == nil {
 			return path, f, nil
 		}

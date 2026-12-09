@@ -19,6 +19,10 @@ import (
 )
 
 func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (*BrowseResult, error) {
+	// The record is keyed by the caller's ctx, not the timeout-wrapped one:
+	// the adapter clears and takes with the caller's ctx, so a key mismatch
+	// would leave the screenshots unreachable.
+	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
 	defer cancel()
 	page, sessionID, cleanup, err := r.navigate(ctx, url, opts)
@@ -31,7 +35,7 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 		return nil, err
 	}
 	result.SessionID = sessionID
-	recordLastBrowseResult(ctx, result)
+	recordLastBrowseResult(callerCtx, result)
 	return result, nil
 }
 
@@ -45,6 +49,14 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 		sessionID string
 		cleanup   func()
 	)
+	var removeInstrumentation func() error
+	unhook := func() {
+		if removeInstrumentation != nil {
+			_ = removeInstrumentation()
+			removeInstrumentation = nil
+		}
+	}
+
 	if persistentSession {
 		r.reapSessions(time.Now())
 		session, err := r.acquireSession(ctx, opts.SessionID)
@@ -54,6 +66,7 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 		page = session.page
 		sessionID = session.id
 		cleanup = func() {
+			unhook()
 			session.lastUsed = time.Now()
 			session.mu.Unlock()
 			if opts.CloseSession {
@@ -67,42 +80,42 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 		}
 		page = tempPage
 		cleanup = func() {
+			unhook()
 			_ = page.Close()
 			_ = incognito.Close()
 		}
 	}
-	defer cleanup()
 
 	if err := applyViewportAndUA(page, opts.ViewportWidth, opts.ViewportHeight, opts.UserAgent); err != nil {
+		cleanup()
 		return nil, "", nil, fmt.Errorf("apply viewport settings: %w", err)
 	}
 
-	var removeInstrumentation func() error
 	if opts.IncludeConsole || opts.CaptureNetwork {
 		hook, err := page.EvalOnNewDocument(browserInstrumentationScript)
 		if err != nil {
+			cleanup()
 			return nil, "", nil, fmt.Errorf("install browser instrumentation: %w", err)
 		}
 		removeInstrumentation = hook
-		defer func() {
-			if removeInstrumentation != nil {
-				_ = removeInstrumentation()
-			}
-		}()
 	}
 
 	if err := injectCookiesAndHeaders(page, url, opts); err != nil {
+		cleanup()
 		return nil, "", nil, fmt.Errorf("inject cookies/headers: %w", err)
 	}
 
 	if err := navigateWithRetry(page, url); err != nil {
+		cleanup()
 		return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
 	}
 	if err := page.WaitStable(stableDuration); err != nil {
+		cleanup()
 		return nil, "", nil, fmt.Errorf("wait stable: %w", err)
 	}
 
 	if err := waitForSelectorIfNeeded(page, opts.WaitForSelector, opts.WaitTimeoutMs); err != nil {
+		cleanup()
 		return nil, "", nil, fmt.Errorf("wait for selector: %w", err)
 	}
 

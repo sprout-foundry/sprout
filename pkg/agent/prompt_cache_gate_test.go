@@ -65,7 +65,19 @@ func TestNonCacheProviderSkipsContinuationSummary(t *testing.T) {
 		t.Fatalf("processQueryWithSeed: %v", err)
 	}
 
-	for i, req := range client.GetSentRequests() {
+	requests := client.GetSentRequests()
+	if len(requests) == 0 {
+		t.Fatal("expected the turn to send at least one request; nothing was sent")
+	}
+	// The capture must be a real compaction, not a no-op run: every message of
+	// the oversized history must not reach the loop verbatim.
+	for i, req := range requests {
+		if len(req) >= len(history) {
+			t.Errorf("request %d carried the full %d-message history; expected the compaction cascade to shrink it", i, len(history))
+		}
+	}
+
+	for i, req := range requests {
 		for _, m := range req {
 			if strings.Contains(m.Content, "The conversation so far is about to be compacted") {
 				t.Errorf("request %d carries the whole-session continuation instruction: %q", i, truncateForTest(m.Content, 80))

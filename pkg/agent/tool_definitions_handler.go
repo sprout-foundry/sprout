@@ -212,7 +212,7 @@ func buildToolEnvFromAgent(agent *Agent) tools.ToolEnv {
 		return c != nil && api.ResolveVisionCapability(c).AcceptsImages
 	}
 	env.ProviderType = func() api.ClientType { return agent.getClientType() }
-	env.SkillLoader = newSkillLoaderAdapter(agent)
+	wireSkills(&env, agent)
 	env.AllowedSkills = agent.activePersonaSkills()
 	env.SearchEngine = newSearchEngineAdapter(agent)
 	env.RepoMapDefaultDepth = agent.contextProfile.RepoMapDefaultDepth

@@ -261,7 +261,7 @@ func ExecuteTool(ctx context.Context, toolName string, args map[string]interface
 		// Wire new ToolEnv fields for vision and subsystem interfaces.
 		env.VisionProcessor = agent.GetVisionProcessor()
 		env.WebBrowser = tools.NewBrowserAdapter()
-		env.SkillLoader = newSkillLoaderAdapter(agent)
+		wireSkills(&env, agent)
 		env.AllowedSkills = agent.activePersonaSkills()
 		env.SearchEngine = newSearchEngineAdapter(agent)
 		// Pass the raw JSON args so handlers can recover key insertion order.

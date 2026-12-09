@@ -99,7 +99,7 @@ minor — 404 route renders blank page
 
 ## 5. Make it durable — one `qa_record` call
 
-A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
+**`qa_record` is a built-in tool registered in your tool roster — call it directly, as `qa_record`. Do NOT search for it via `mcp_tools` or `list_skills`; it is not an MCP tool.** A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
 
 ```json
 {

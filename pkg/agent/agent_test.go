@@ -1908,9 +1908,10 @@ func fetchNewHandler(t *testing.T, name string) tools.ToolHandler {
 // handler exercises the same underlying logic as the legacy handler.
 func buildToolEnvWithAgent(a *Agent) tools.ToolEnv {
 	return tools.ToolEnv{
-		SkillLoader:  newSkillLoaderAdapter(a),
-		SearchEngine: newSearchEngineAdapter(a),
-		WebBrowser:   tools.NewBrowserAdapter(),
+		SkillLoader:   newSkillLoaderAdapter(a),
+		ActivateSkill: a.activateSkillByID,
+		SearchEngine:  newSearchEngineAdapter(a),
+		WebBrowser:    tools.NewBrowserAdapter(),
 	}
 }
 

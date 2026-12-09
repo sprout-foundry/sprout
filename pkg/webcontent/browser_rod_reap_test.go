@@ -12,7 +12,7 @@ import (
 )
 
 // newReapTestSession builds a session with no page or incognito browser, so a
-// sweep's teardown exercises the closeSessionByID path without Chromium.
+// sweep's teardown runs without Chromium.
 func newReapTestSession(id string, lastUsed time.Time) *browserSession {
 	return &browserSession{id: id, createdAt: lastUsed, lastUsed: lastUsed}
 }

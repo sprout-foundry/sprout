@@ -27,56 +27,70 @@ const (
 // called synchronously before a Run acquires a session: the map is tiny, so a
 // sweep per call is cheaper than a background goroutine to own.
 //
-// A session currently serving a Run holds its mu, so it is skipped rather
-// than closed underneath the caller; the next sweep picks it up. Closing goes
-// through closeSessionByID so eviction and an explicit close_session share one
-// teardown path.
+// The whole sweep holds r.mu: every mutation of r.sessions — the reaper's
+// deletes below and acquireSession's insertions/finds — runs under it, so a
+// deleted session is unreachable no matter when the sweep finishes. A busy
+// session (one a Run is serving) is skipped rather than closed underneath
+// the caller; the next sweep picks it up. lastUsed is only read while holding
+// the session mutex, since a concurrent Run refreshes it inside that critical
+// section.
 func (r *rodRenderer) reapSessions(now time.Time) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	if len(r.sessions) == 0 {
-		r.mu.Unlock()
 		return
 	}
 	type candidate struct {
-		id       string
+		session  *browserSession
 		lastUsed time.Time
 	}
-	var (
-		stale []string
-		idle  []candidate
-	)
-	for id, session := range r.sessions {
+	var victims []*browserSession
+	var idle []candidate
+	for _, session := range r.sessions {
+		if !session.mu.TryLock() {
+			continue
+		}
 		lastUsed := session.lastUsed
-		if session.mu.TryLock() {
-			session.mu.Unlock()
-		} else {
-			// Busy: in use by a Run, so it is neither idle nor a fair LRU
-			// victim. Its lastUsed will be refreshed when the Run finishes.
-			continue
-		}
 		if now.Sub(lastUsed) > browserSessionTTL {
-			stale = append(stale, id)
+			// Session locked; the victims loop closes and unlocks it.
+			victims = append(victims, session)
 			continue
 		}
-		idle = append(idle, candidate{id: id, lastUsed: lastUsed})
-	}
-	r.mu.Unlock()
-
-	for _, id := range stale {
-		_ = r.closeSessionByID(id)
+		idle = append(idle, candidate{session: session, lastUsed: lastUsed})
 	}
 
-	remaining := len(idle)
-	if remaining <= maxBrowserSessions {
-		return
-	}
-	sort.Slice(idle, func(i, j int) bool {
-		if idle[i].lastUsed.Equal(idle[j].lastUsed) {
-			return idle[i].id < idle[j].id
+	var lruVictim map[*browserSession]bool
+	if len(idle) > maxBrowserSessions {
+		sort.Slice(idle, func(i, j int) bool {
+			if idle[i].lastUsed.Equal(idle[j].lastUsed) {
+				return idle[i].session.id < idle[j].session.id
+			}
+			return idle[i].lastUsed.Before(idle[j].lastUsed)
+		})
+		lruVictim = make(map[*browserSession]bool)
+		for _, victim := range idle[:len(idle)-maxBrowserSessions] {
+			victims = append(victims, victim.session)
+			lruVictim[victim.session] = true
 		}
-		return idle[i].lastUsed.Before(idle[j].lastUsed)
-	})
-	for _, victim := range idle[:remaining-maxBrowserSessions] {
-		_ = r.closeSessionByID(victim.id)
+	}
+
+	// Unlock the idle sessions we are keeping; victims stay locked and are
+	// unlocked by the victims loop after their teardown.
+	for _, v := range idle {
+		if lruVictim == nil || !lruVictim[v.session] {
+			v.session.mu.Unlock()
+		}
+	}
+	for _, session := range victims {
+		delete(r.sessions, session.id)
+		// The map entry is gone, so acquireSession cannot reach this session;
+		// only the delete could have, and it is holding r.mu right now.
+		if session.page != nil {
+			_ = session.page.Close()
+		}
+		if session.incognito != nil {
+			_ = session.incognito.Close()
+		}
+		session.mu.Unlock()
 	}
 }

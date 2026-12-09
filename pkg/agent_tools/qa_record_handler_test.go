@@ -410,3 +410,45 @@ func TestQARecord_NoProjectFolder(t *testing.T) {
 		t.Errorf("without a project folder the write must be refused, got: %s", res.Output)
 	}
 }
+
+// The report must not stamp failed checks as recorded. When the plan write
+// fails, the durable report renders the prepared checks as unrecorded rather
+// than inventing a revision — the next real record overwrites it anyway, and
+// the tool output names the failure.
+func TestQARecord_FailedPlanWriteKeepsReportHonest(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	pasWritePlanFile(t, dir, pasFixturePlanJSON)
+
+	// Force the plan write to fail: a directory at the plan JSON path.
+	planJSON := planstore.PlanJSONPath(dir)
+	if err := os.Remove(planJSON); err != nil {
+		t.Fatalf("remove fixture plan: %v", err)
+	}
+	if err := os.MkdirAll(planJSON, 0o755); err != nil {
+		t.Fatalf("plant plan dir: %v", err)
+	}
+
+	res := qaExecute(t, dir, qaValidArgs())
+	if !res.IsError {
+		t.Fatalf("a failed plan write must IsError, got: %s", res.Output)
+	}
+	if !strings.Contains(res.Output, "checks were not recorded") {
+		t.Errorf("output must name the failed checks write, got: %s", res.Output)
+	}
+	body, err := os.ReadFile(qaReportPath(t, dir))
+	if err != nil {
+		t.Fatalf("read report: %v", err)
+	}
+	text := string(body)
+	if !strings.Contains(text, "Not recorded") {
+		t.Errorf("report must say the checks were not recorded, got:\n%s", text)
+	}
+	if strings.Contains(text, "Plan revision:") {
+		t.Errorf("report must not invent a revision for a failed write, got:\n%s", text)
+	}
+	so := res.StructuredOut.(map[string]any)
+	if _, claimed := so["revision"]; claimed {
+		t.Errorf("StructuredOut must not claim a revision for a failed write, got: %v", so["revision"])
+	}
+}

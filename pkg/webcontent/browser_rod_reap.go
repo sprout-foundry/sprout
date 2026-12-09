@@ -36,8 +36,8 @@ const (
 // section.
 func (r *rodRenderer) reapSessions(now time.Time) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if len(r.sessions) == 0 {
+		r.mu.Unlock()
 		return
 	}
 	type candidate struct {
@@ -52,7 +52,7 @@ func (r *rodRenderer) reapSessions(now time.Time) {
 		}
 		lastUsed := session.lastUsed
 		if now.Sub(lastUsed) > browserSessionTTL {
-			// Session locked; the victims loop closes and unlocks it.
+			// Locked; the sweep deletes and closes it below.
 			victims = append(victims, session)
 			continue
 		}
@@ -74,23 +74,30 @@ func (r *rodRenderer) reapSessions(now time.Time) {
 		}
 	}
 
-	// Unlock the idle sessions we are keeping; victims stay locked and are
-	// unlocked by the victims loop after their teardown.
+	// Unlock the idle sessions we are keeping; victims stay locked until the
+	// delete below releases them.
 	for _, v := range idle {
 		if lruVictim == nil || !lruVictim[v.session] {
 			v.session.mu.Unlock()
 		}
 	}
+	// Erase the victims from the map while both r.mu (map mutation) and each
+	// victim's session mutex (use) are held — a sweep holding r.mu blocks
+	// every acquireSession at the map lock, so a deleted victim is
+	// unreachable. Then release the mutexes and close the pages outside the
+	// lock: the entry is already gone, so nothing can reach the pages, and
+	// the renderer lock is not held across blocking browser teardown.
 	for _, session := range victims {
 		delete(r.sessions, session.id)
-		// The map entry is gone, so acquireSession cannot reach this session;
-		// only the delete could have, and it is holding r.mu right now.
+		session.mu.Unlock()
+	}
+	r.mu.Unlock()
+	for _, session := range victims {
 		if session.page != nil {
 			_ = session.page.Close()
 		}
 		if session.incognito != nil {
 			_ = session.incognito.Close()
 		}
-		session.mu.Unlock()
 	}
 }

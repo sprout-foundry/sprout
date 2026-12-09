@@ -363,6 +363,9 @@ func browseStepScreenshotSelector(page *rod.Page, step BrowseStep, timeout time.
 	if err := os.WriteFile(step.ScreenshotPath, data, 0644); err != nil {
 		return fmt.Errorf("write screenshot %q: %w", step.ScreenshotPath, err)
 	}
+	if result != nil {
+		result.ElementScreenshots = append(result.ElementScreenshots, step.ScreenshotPath)
+	}
 	record(fmt.Sprintf("screenshot_selector %s -> %s", step.Selector, step.ScreenshotPath))
 	return nil
 }

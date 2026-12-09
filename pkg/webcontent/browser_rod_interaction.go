@@ -21,7 +21,24 @@ import (
 func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (*BrowseResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
 	defer cancel()
+	page, sessionID, cleanup, err := r.navigate(ctx, url, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	result, err := r.collectResult(page, opts)
+	if err != nil {
+		return nil, err
+	}
+	result.SessionID = sessionID
+	recordLastBrowseResult(ctx, result)
+	return result, nil
+}
 
+// navigate opens a page (a persistent session's page when requested),
+// applies the options and navigates. The caller runs cleanup when done with
+// the page.
+func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptions) (*rod.Page, string, func(), error) {
 	persistentSession := opts.PersistSession || strings.TrimSpace(opts.SessionID) != "" || opts.CloseSession
 	var (
 		page      *rod.Page
@@ -29,9 +46,10 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 		cleanup   func()
 	)
 	if persistentSession {
+		r.reapSessions(time.Now())
 		session, err := r.acquireSession(ctx, opts.SessionID)
 		if err != nil {
-			return nil, fmt.Errorf("acquire browser session: %w", err)
+			return nil, "", nil, fmt.Errorf("acquire browser session: %w", err)
 		}
 		page = session.page
 		sessionID = session.id
@@ -45,7 +63,7 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 	} else {
 		incognito, tempPage, err := r.openIncognitoPage(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("open browser page: %w", err)
+			return nil, "", nil, fmt.Errorf("open browser page: %w", err)
 		}
 		page = tempPage
 		cleanup = func() {
@@ -56,14 +74,14 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 	defer cleanup()
 
 	if err := applyViewportAndUA(page, opts.ViewportWidth, opts.ViewportHeight, opts.UserAgent); err != nil {
-		return nil, fmt.Errorf("apply viewport settings: %w", err)
+		return nil, "", nil, fmt.Errorf("apply viewport settings: %w", err)
 	}
 
 	var removeInstrumentation func() error
 	if opts.IncludeConsole || opts.CaptureNetwork {
 		hook, err := page.EvalOnNewDocument(browserInstrumentationScript)
 		if err != nil {
-			return nil, fmt.Errorf("install browser instrumentation: %w", err)
+			return nil, "", nil, fmt.Errorf("install browser instrumentation: %w", err)
 		}
 		removeInstrumentation = hook
 		defer func() {
@@ -74,21 +92,27 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 	}
 
 	if err := injectCookiesAndHeaders(page, url, opts); err != nil {
-		return nil, fmt.Errorf("inject cookies/headers: %w", err)
+		return nil, "", nil, fmt.Errorf("inject cookies/headers: %w", err)
 	}
 
 	if err := navigateWithRetry(page, url); err != nil {
-		return nil, fmt.Errorf("navigate to %s: %w", url, err)
+		return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
 	}
 	if err := page.WaitStable(stableDuration); err != nil {
-		return nil, fmt.Errorf("wait stable: %w", err)
+		return nil, "", nil, fmt.Errorf("wait stable: %w", err)
 	}
 
 	if err := waitForSelectorIfNeeded(page, opts.WaitForSelector, opts.WaitTimeoutMs); err != nil {
-		return nil, fmt.Errorf("wait for selector: %w", err)
+		return nil, "", nil, fmt.Errorf("wait for selector: %w", err)
 	}
 
-	result := &BrowseResult{SessionID: sessionID}
+	return page, sessionID, cleanup, nil
+}
+
+// collectResult runs the steps on the navigated page and assembles the
+// structured result Run returns.
+func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
+	result := &BrowseResult{}
 
 	for i, step := range opts.Steps {
 		if err := executeBrowseStep(page, step, opts.WaitTimeoutMs, result); err != nil {

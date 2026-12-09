@@ -119,23 +119,26 @@ type NetworkRequest struct {
 
 // BrowseResult contains structured browser inspection output.
 type BrowseResult struct {
-	SessionID        string            `json:"session_id,omitempty"`
-	FinalURL         string            `json:"final_url"`
-	Title            string            `json:"title,omitempty"`
-	ReadyState       string            `json:"ready_state,omitempty"`
-	VisibleText      string            `json:"visible_text,omitempty"`
-	DOM              string            `json:"dom,omitempty"`
-	ScreenshotPath   string            `json:"screenshot_path,omitempty"`
-	SelectorCaptures []SelectorCapture `json:"selector_captures,omitempty"`
-	ConsoleMessages  []string          `json:"console_messages,omitempty"`
-	PageErrors       []string          `json:"page_errors,omitempty"`
-	NetworkRequests  []NetworkRequest  `json:"network_requests,omitempty"`
-	CORSIssues       []string          `json:"cors_issues,omitempty"`
-	Cookies          map[string]string `json:"cookies,omitempty"`
-	LocalStorage     map[string]string `json:"local_storage,omitempty"`
-	SessionStorage   map[string]string `json:"session_storage,omitempty"`
-	EvalResults      []EvalResult      `json:"eval_results,omitempty"`
-	Actions          []string          `json:"actions,omitempty"`
+	SessionID      string `json:"session_id,omitempty"`
+	FinalURL       string `json:"final_url"`
+	Title          string `json:"title,omitempty"`
+	ReadyState     string `json:"ready_state,omitempty"`
+	VisibleText    string `json:"visible_text,omitempty"`
+	DOM            string `json:"dom,omitempty"`
+	ScreenshotPath string `json:"screenshot_path,omitempty"`
+	// ElementScreenshots lists the files written by screenshot_selector
+	// steps, in execution order. The handler attaches them inline.
+	ElementScreenshots []string          `json:"element_screenshots,omitempty"`
+	SelectorCaptures   []SelectorCapture `json:"selector_captures,omitempty"`
+	ConsoleMessages    []string          `json:"console_messages,omitempty"`
+	PageErrors         []string          `json:"page_errors,omitempty"`
+	NetworkRequests    []NetworkRequest  `json:"network_requests,omitempty"`
+	CORSIssues         []string          `json:"cors_issues,omitempty"`
+	Cookies            map[string]string `json:"cookies,omitempty"`
+	LocalStorage       map[string]string `json:"local_storage,omitempty"`
+	SessionStorage     map[string]string `json:"session_storage,omitempty"`
+	EvalResults        []EvalResult      `json:"eval_results,omitempty"`
+	Actions            []string          `json:"actions,omitempty"`
 }
 
 // BrowseOptions configures browser-based URL browsing.
@@ -148,7 +151,8 @@ type BrowseOptions struct {
 	ViewportHeight int
 	// UserAgent overrides the browser user-agent string
 	UserAgent string
-	// Action determines what to do: "screenshot", "dom", "text", or "inspect" (default: "text")
+	// Action determines what to do: "screenshot", "dom", "text", "inspect",
+	// "interact", or "snapshot" (default: "text")
 	Action string
 	// ScreenshotPath is the file path for screenshot output (required for action="screenshot")
 	ScreenshotPath string

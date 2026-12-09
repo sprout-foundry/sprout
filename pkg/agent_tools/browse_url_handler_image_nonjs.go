@@ -5,28 +5,61 @@ package tools
 import (
 	"context"
 	"os"
+
+	"github.com/sprout-foundry/sprout/pkg/webcontent"
 )
 
-// attachScreenshotIfRequested is the nonjs path: when the user asked for a
-// screenshot and the file exists, attach it inline exactly the way read_file
-// attaches an image — the same pixels through the same inline-attachment
-// path — so a vision-capable primary sees the screenshot without a separate
-// read_file call. Best-effort: never fails the tool.
+// maxBrowseAttachments bounds how many screenshots one browse_url call
+// attaches, so a long step list cannot flood the model's context.
+const maxBrowseAttachments = 3
+
+// attachScreenshotIfRequested is the nonjs path: every screenshot the run
+// produced — the top-level screenshot_path (whatever the action) and each
+// screenshot_selector step's file — is attached inline exactly the way
+// read_file attaches an image, so a vision-capable primary sees them without
+// a separate read_file call. Best-effort: never fails the tool, and a file
+// that cannot be stat-ed is skipped.
 func attachScreenshotIfRequested(ctx context.Context, env ToolEnv, args map[string]any, result *ToolResult) {
-	action, ok := args["action"].(string)
-	if !ok || action != "screenshot" {
-		return
+	for _, path := range browseScreenshotPaths(args, result.StructuredOut) {
+		if len(result.Images) >= maxBrowseAttachments {
+			return
+		}
+		if _, statErr := os.Stat(path); statErr != nil {
+			continue
+		}
+		attachment := buildImageAttachment(ctx, path)
+		result.Images = append(result.Images, attachment.Images...)
 	}
-	sp, ok := args["screenshot_path"].(string)
-	if !ok || sp == "" {
-		return
+}
+
+// browseScreenshotPaths lists the screenshot files a run reported, in
+// execution order: the top-level screenshot first, then the element
+// screenshots. It reads the structured browse result when the caller
+// supplied one, and otherwise falls back to the screenshot_path argument.
+func browseScreenshotPaths(args map[string]any, structured any) []string {
+	var paths []string
+	add := func(p string) {
+		if p == "" {
+			return
+		}
+		for _, seen := range paths {
+			if seen == p {
+				return
+			}
+		}
+		paths = append(paths, p)
 	}
-	if _, statErr := os.Stat(sp); statErr != nil {
-		return
+
+	if browse, ok := structured.(*webcontent.BrowseResult); ok && browse != nil {
+		add(browse.ScreenshotPath)
+		for _, p := range browse.ElementScreenshots {
+			add(p)
+		}
 	}
-	attachment := buildImageAttachment(ctx, sp)
-	if len(attachment.Images) == 0 {
-		return
+	if len(paths) == 0 {
+		if sp, ok := args["screenshot_path"].(string); ok {
+			add(sp)
+		}
 	}
-	result.Images = append(result.Images, attachment.Images...)
+	return paths
 }

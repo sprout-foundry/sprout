@@ -10,7 +10,22 @@ import (
 )
 
 // browserAdapter adapts the webcontent.BrowseURL function to the WebBrowser interface.
-type browserAdapter struct{}
+type browserAdapter struct {
+	lastResult *webcontent.BrowseResult
+}
+
+// structuredBrowseResult is implemented by a WebBrowser that keeps the
+// structured result of its most recent BrowseURL call, so the handler can
+// attach the screenshot files the run wrote without parsing output text.
+type structuredBrowseResult interface {
+	LastBrowseResult() *webcontent.BrowseResult
+}
+
+// LastBrowseResult returns the structured result of the most recent
+// BrowseURL call, or nil when the action produced none.
+func (a *browserAdapter) LastBrowseResult() *webcontent.BrowseResult {
+	return a.lastResult
+}
 
 // buildBrowseOptions converts a flexible map[string]any options map into
 // webcontent.BrowseOptions. Field extraction mirrors the legacy handler in
@@ -162,7 +177,15 @@ func (a *browserAdapter) BrowseURL(ctx context.Context, url string, opts map[str
 		return "", err
 	}
 	browseOpts.Ctx = ctx
-	return webcontent.BrowseURL(url, browseOpts)
+	a.lastResult = nil
+	// The record is keyed by ctx, so a concurrent browse_url call in the
+	// same process cannot hand this one another run's screenshots.
+	webcontent.ClearLastBrowseResult(ctx)
+	out, err := webcontent.BrowseURL(url, browseOpts)
+	if result, ok := webcontent.TakeLastBrowseResult(ctx); ok {
+		a.lastResult = result
+	}
+	return out, err
 }
 
 // parseBrowseSteps converts []interface{} to []webcontent.BrowseStep.

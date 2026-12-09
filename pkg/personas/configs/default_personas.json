@@ -45,7 +45,8 @@
         "run_automate",
         "list_automate_workflows",
         "request_clarification",
-        "ask_user"
+        "ask_user",
+        "qa_record"
       ],
       "capabilities": [
         "git_write"
@@ -88,7 +89,8 @@
         "list_directory",
         "request_clarification",
         "register_preview_port",
-        "ask_user"
+        "ask_user",
+        "qa_record"
       ],
       "delegatable": true,
       "description": "General-purpose persona for tasks that do not require deep specialization",

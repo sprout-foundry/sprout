@@ -9,6 +9,10 @@ Use this skill when asked to QA, smoke-test, or review a running app — a dev s
 
 The output is a **report** whose every finding is backed by a capture, plus **replayable checks** that turn the pass into a test running on every future turn. Both are recorded in one `qa_record` call (step 5) — the report file is the deliverable you point the user at.
 
+## Close-out — mandatory, do not skip
+
+The report is the deliverable. After the walk, **call `qa_record` exactly once in this session** (do NOT delegate the record step to a subagent — the subagent can't reach this tool reliably — and do NOT hand-write the report file), then stop and point the user at the returned `report_path`. A QA pass that never reaches `qa_record` failed.
+
 ## 1. Boot and confirm it is up
 
 - Start the dev server (or confirm it is already listening). Navigate to the root URL.
@@ -99,7 +103,7 @@ minor — 404 route renders blank page
 
 ## 5. Make it durable — one `qa_record` call
 
-**`qa_record` is a built-in tool registered in your tool roster — call it directly, as `qa_record`. Do NOT search for it via `mcp_tools` or `list_skills`; it is not an MCP tool.** A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
+**`qa_record` is a built-in tool registered in your tool roster — call it directly, as `qa_record`. Do NOT search for it via `mcp_tools` or `list_skills`; it is not an MCP tool. Do NOT delegate the record step to a subagent — call it yourself, in your own session.** A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
 
 ```json
 {

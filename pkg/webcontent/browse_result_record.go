@@ -16,8 +16,8 @@ import "sync"
 const lastBrowseResultCap = 64
 
 var (
-	lastBrowseMu  sync.Mutex
-	lastBrowseMap map[any]*BrowseResult
+	lastBrowseMu    sync.Mutex
+	lastBrowseMap   map[any]*BrowseResult
 	lastBrowseOrder []any
 )
 

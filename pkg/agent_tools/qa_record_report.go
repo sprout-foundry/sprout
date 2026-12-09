@@ -41,9 +41,10 @@ func qaCreateReportFile(root string, now time.Time, title string) (string, *os.F
 
 // qaFinishReport writes the report body to the open file and closes it.
 // revision is the plan revision the checks landed in (0 when none); recorded
-// reports whether the checks actually landed in the plan.
-func qaFinishReport(f *os.File, path, title string, now time.Time, findings []qaFinding, checks []plancontract.Acceptance, revision int, recorded bool) error {
-	_, werr := f.WriteString(qaRenderReport(title, now, findings, checks, revision, recorded))
+// reports whether the checks actually landed in the plan; failure is the
+// reason the checks were not recorded (empty for a clean-pass report).
+func qaFinishReport(f *os.File, path, title string, now time.Time, findings []qaFinding, checks []plancontract.Acceptance, revision int, recorded bool, failure string) error {
+	_, werr := f.WriteString(qaRenderReport(title, now, findings, checks, revision, recorded, failure))
 	cerr := f.Close()
 	if werr != nil {
 		return fmt.Errorf("qa_record: writing %s: %w", path, werr)
@@ -77,7 +78,7 @@ func qaSlug(title string) string {
 
 // qaRenderReport renders the report body: title, timestamp, findings in
 // severity order with their evidence, a count line, and the recorded checks.
-func qaRenderReport(title string, now time.Time, findings []qaFinding, checks []plancontract.Acceptance, revision int, recorded bool) string {
+func qaRenderReport(title string, now time.Time, findings []qaFinding, checks []plancontract.Acceptance, revision int, recorded bool, failure string) string {
 	counts := qaSeverityCounts(findings)
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n", title)
@@ -113,6 +114,9 @@ func qaRenderReport(title string, now time.Time, findings []qaFinding, checks []
 	}
 	if !recorded {
 		b.WriteString("Not recorded: the checks were prepared, but the plan write-back failed. The checks below are listed for reference only.\n\n")
+		if failure != "" {
+			fmt.Fprintf(&b, "Reason: %s\n\n", failure)
+		}
 		for _, a := range checks {
 			summary := a.Check
 			if summary == "" {

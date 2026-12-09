@@ -303,6 +303,7 @@ const TESTIDS = {
   "theme-toggle": "theme-toggle",
   "ui-scale-select": "ui-scale-select",
   "disconnected-overlay": "disconnected-overlay",
+  "not-found": "not-found",
 
   // Notifications
   "notification-center": "notification-center",

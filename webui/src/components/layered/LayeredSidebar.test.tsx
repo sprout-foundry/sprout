@@ -252,6 +252,23 @@ describe('LayeredSidebar', () => {
     expect(menuItems()).toEqual(['Delete conversation']);
   });
 
+  it('shows the active sibling label in full at the default sidebar width', () => {
+    renderSidebar();
+    click(itemByText('Source control'));
+
+    const active = container.querySelector('.project-nav-sibling.active');
+    expect(active?.getAttribute('aria-label')).toBe('Source control');
+    // The label is a real text node, not a clipped/ellipsized fragment.
+    const label = active?.querySelector('span');
+    expect(label?.textContent).toBe('Source control');
+    expect(label?.className ?? '').not.toContain('truncate');
+
+    // The other siblings stay icon-only, so the active label has room.
+    const others = Array.from(container.querySelectorAll('.project-nav-sibling:not(.active)'));
+    expect(others.length).toBeGreaterThan(0);
+    for (const tab of others) expect(tab.querySelector('span')).toBeNull();
+  });
+
   it('shows a project switcher in place of the title when given one', () => {
     renderSidebar({ projectSwitcher: <button data-testid="switcher">my-app ▾</button> });
     expect(container.querySelector('[data-testid="switcher"]')).toBeTruthy();

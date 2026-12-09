@@ -39,7 +39,7 @@ func (ws *ReactWebServer) handleAPIPreviewSource(w http.ResponseWriter, r *http.
 	projectFolder := ws.getProjectFolderForRequest(r)
 	canonical, err := canonicalizePath(relPath, projectFolder, false)
 	if err != nil {
-		writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %v", err))
+		writeJSONErr(w, http.StatusNotFound, "file_not_found", "File not found: "+relPath)
 		return
 	}
 	if !isWithinProjectFolder(canonical, projectFolder) {

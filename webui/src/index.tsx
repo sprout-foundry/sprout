@@ -7,9 +7,11 @@ import * as ReactDOMClient from 'react-dom/client';
 import './index.css';
 import './spaces/ship-mode'; // Registers the Ship mode through the public mode API
 import App from './App';
+import { NotFound } from './components/NotFound';
 import { checkContractCompat, ContractRefusal } from './config/contractCompat';
-import { applyShellAttribute, isStudioShellSync, resolveShellIdentity } from './config/shell';
 import './config/mode'; // Imported early so it regs the host-capability hook before the host is set
+import { isKnownRoute } from './config/routes';
+import { applyShellAttribute, isStudioShellSync, resolveShellIdentity } from './config/shell';
 import { HostProvider, localHost, productName, setActiveHost, upsertActiveHostCapabilities } from './host';
 import { applyHostCapabilities } from './host/applyHostCapabilities';
 // The cloud host is a platform implementation detail (not part of the public
@@ -123,6 +125,20 @@ function insideAnotherEditor(): boolean {
   if (compat.warning) {
     // eslint-disable-next-line no-console
     console.warn(`[sprout] ${compat.warning}`);
+  }
+
+  // The daemon's SPA fallback answers every unknown path with index.html, so
+  // an unknown client route (a typo'd URL) would otherwise boot the whole
+  // workspace with no hint that the route is wrong. The mount base is
+  // stripped first so a deployment under /webui/ still resolves its root.
+  const mountBase = (window.SPROUT_PROXY_BASE || '').replace(/\/+$/, '');
+  if (!isKnownRoute(window.location.pathname, mountBase)) {
+    root.render(
+      <HostProvider host={host}>
+        <NotFound pathname={window.location.pathname} homeHref={`${mountBase}/`} />
+      </HostProvider>,
+    );
+    return;
   }
 
   root.render(

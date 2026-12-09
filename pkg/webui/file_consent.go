@@ -35,7 +35,7 @@ func (ws *ReactWebServer) handleAPIFileConsent(w http.ResponseWriter, r *http.Re
 
 	canonicalPath, err := canonicalizePath(req.Path, projectFolder, operation == "write")
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", "Invalid file path: "+req.Path)
 		return
 	}
 

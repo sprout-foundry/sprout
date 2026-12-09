@@ -182,7 +182,7 @@ func (h *qaRecordHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 		counts[qaSeverityBlocker], counts[qaSeverityMajor], counts[qaSeverityMinor], counts[qaSeverityCosmetic])
 
 	if !hasChecks {
-		if err := qaFinishReport(reportFile, reportPath, title, now, findings, nil, 0, false); err != nil {
+		if err := qaFinishReport(reportFile, reportPath, title, now, findings, nil, 0, false, ""); err != nil {
 			return ToolResult{Output: err.Error(), IsError: true}, nil
 		}
 		b.WriteString("\nNo scope/checks provided: the report was recorded, the plan was left untouched.")
@@ -194,7 +194,7 @@ func (h *qaRecordHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	plan, err := store.Load(root)
 	if err != nil {
 		if !errors.Is(err, planstore.ErrNoPlan) {
-			_ = qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, 0, false)
+			_ = qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, 0, false, "could not read the existing plan: "+err.Error())
 			fmt.Fprintf(&b, "\nqa_record: could not read the existing plan, checks were not recorded (the report was kept): %v", err)
 			return ToolResult{Output: b.String(), IsError: true, StructuredOut: structured}, nil
 		}
@@ -213,14 +213,14 @@ func (h *qaRecordHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 
 	stored, err := store.Save(root, plan)
 	if err != nil {
-		_ = qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, 0, false)
+		_ = qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, 0, false, err.Error())
 		fmt.Fprintf(&b, "\nThe report was kept, but recording the checks failed:\n%s", pasSaveError(err))
 		return ToolResult{Output: b.String(), IsError: true, StructuredOut: structured}, nil
 	}
 
 	// The report is still open (not yet closed) and ours: fill in the checks
 	// section with the revision they landed in.
-	if err := qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, stored.Revision, true); err != nil {
+	if err := qaFinishReport(reportFile, reportPath, title, now, findings, acceptance, stored.Revision, true, ""); err != nil {
 		return ToolResult{Output: err.Error(), IsError: true}, nil
 	}
 

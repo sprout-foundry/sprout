@@ -69,10 +69,14 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 	canonicalPath, err := canonicalizePath(path, projectFolder, false)
 	if err != nil {
 		if _, notExist := err.(*pathNotExistError); notExist {
-			writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %v", err))
+			// The message names the requested path as the client sent it:
+			// the resolved absolute path must never reach the response.
+			writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %s", strings.TrimSpace(path)))
 			return
 		}
-		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %v", err))
+		// Other canonicalize failures wrap OS errors that embed the resolved
+		// path (e.g. "lstat /abs/..."), so report only the request path.
+		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -83,7 +87,9 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 		// file" — the §4d feedback flow depends on a missing file yielding
 		// the empty document, not a transport error. A missing file is a
 		// normal state for optional sidecars (design/feedback/*).
-		writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %v", err))
+		// The stat error embeds the resolved absolute path, so it is not
+		// echoed; the client-supplied path is.
+		writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -198,7 +204,9 @@ func (ws *ReactWebServer) handleFileWrite(w http.ResponseWriter, r *http.Request
 
 	canonicalPath, err := canonicalizePath(path, projectFolder, true)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %v", err))
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
+		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %s", strings.TrimSpace(path)))
 		return
 	}
 

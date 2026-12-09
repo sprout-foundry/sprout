@@ -7,7 +7,7 @@ description: Systematic human-like QA pass over a running app with browse_url, w
 
 Use this skill when asked to QA, smoke-test, or review a running app — a dev server, a local web UI, or any URL — rather than debug one specific known bug (that is `browse-debugging`).
 
-The output is a **report** whose every finding is backed by a capture, plus **replayable checks** that turn the pass into a test running on every future turn.
+The output is a **report** whose every finding is backed by a capture, plus **replayable checks** that turn the pass into a test running on every future turn. Both are recorded in one `qa_record` call (step 5) — the report file is the deliverable you point the user at.
 
 ## 1. Boot and confirm it is up
 
@@ -97,18 +97,21 @@ minor — 404 route renders blank page
   evidence: network GET /nope → 200 (SPA fallback), capture_text empty
 ```
 
-## 5. Make it durable — convert findings into plan checks
+## 5. Make it durable — one `qa_record` call
 
-A QA pass that lives only in chat is wasted. After the pass, add the important findings to the project plan as acceptance items via `plan_add_scope`:
-
-- **`kind: "interaction"`** with a non-empty `steps` array — the replayable check. Steps use the same vocabulary as `browse_url` (`click`, `fill`, `type`, `wait_for`, `wait_for_text`, `assert_text`, `assert_url`, `assert_selector`, `press`, `screenshot_selector`, ...). Encode the golden path that must keep working, and an assertion for each fixed finding.
-- **`kind: "page"`** with the route as `check` when the check is just "this page renders".
-- **`kind: "manual"`** for things a script cannot assert (visual polish, copy tone). Manual items are **listed, never gated** — they are a checklist, not a blocker.
+A QA pass that lives only in chat is wasted. Record it with **`qa_record`**: one call writes a durable report under `.sprout/qa/<file>.md` (title, timestamp, findings in severity order, counts) **and** — when you pass `scope` + `checks` — records the replayable checks as plan acceptance items (revision bumped). Then point the user at the returned `report_path`; do not hand-craft a plan update.
 
 ```json
 {
+  "title": "QA: item CRUD on :3000",
+  "findings": [
+    {"severity": "major", "title": "Save button does nothing on empty name",
+     "evidence": "console \"TypeError: cannot read 'trim' of undefined\"", "path": "/tmp/qa/create-empty.png"},
+    {"severity": "minor", "title": "404 route renders blank page",
+     "evidence": "network GET /nope -> 200 (SPA fallback), capture_text empty"}
+  ],
   "scope": {"id": "qa-items", "title": "Item CRUD passes QA"},
-  "acceptance": [
+  "checks": [
     {"id": "qa-create", "kind": "interaction", "check": "create an item end to end",
      "steps": [
        {"action": "click", "selector": "nav a[href='/items/new']"},
@@ -127,7 +130,17 @@ A QA pass that lives only in chat is wasted. After the pass, add the important f
 }
 ```
 
-Keep step selectors stable (ids, roles, `data-testid`) — a check that breaks on a CSS refactor is noise.
+Rules for the call:
+
+- **`findings`** — one per finding, severity first (`blocker|major|minor|cosmetic`), each backed by evidence (screenshot path, console message, failed request) and optionally a `path`. A clean pass is a valid record: omit `findings` or pass `[]`.
+- **`checks`** (requires `scope`) — what becomes durable plan acceptance:
+  - **`kind: "interaction"`** with a non-empty `steps` array — the replayable check. Steps use the same vocabulary as `browse_url` (`click`, `fill`, `type`, `wait_for`, `wait_for_text`, `assert_text`, `assert_url`, `assert_selector`, `press`, `screenshot_selector`, ...). Encode the golden path that must keep working, and an assertion for each fixed finding.
+  - **`kind: "page"`** with the route as `check` when the check is just "this page renders".
+  - **`kind: "manual"`** for things a script cannot assert (visual polish, copy tone). Manual items are **listed, never gated** — a checklist, not a blocker.
+- Inputs are validated first: a bad call (unknown severity, missing `title`, a scope without `checks`, an interaction check without `steps`) writes nothing. The report is always written once validation passes; only the plan write can fail loudly, and the report is kept if it does.
+- Keep step selectors stable (ids, roles, `data-testid`) — a check that breaks on a CSS refactor is noise.
+
+**Fallback:** when you only need to add checks to an existing plan (no report to record), `plan_add_scope` takes `{"scope": {...}, "acceptance": [...]}` with the same check shapes.
 
 ## 6. Re-verify after fixes
 

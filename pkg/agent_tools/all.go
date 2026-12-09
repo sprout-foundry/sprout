@@ -56,6 +56,7 @@ func AllTools() []ToolHandler {
 		&deployHandler{},
 		&writePlanHandler{},
 		&planAddScopeHandler{},
+		&qaRecordHandler{},
 		&drawMockupHandler{},
 	}
 	// Platform-specific tools (nil on WASM via build-tagged stubs).

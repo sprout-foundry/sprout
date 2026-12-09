@@ -5,6 +5,7 @@ package commands
 import (
 	"bytes"
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,10 +19,9 @@ import (
 // picks a model in /model, the CLI announces the size, downloads it, and
 // the model then loads and answers. SPROUT_LIVE_DOWNLOAD=1 enables it.
 func TestLiveModelSelectionDownload(t *testing.T) {
-	if testing.Short() {
-		t.Skip("live download")
+	if os.Getenv("SPROUT_LIVE_DOWNLOAD") != "1" {
+		t.Skip("SPROUT_LIVE_DOWNLOAD not set")
 	}
-	t.Setenv("SPROUT_LIVE_DOWNLOAD", "1")
 	old := localmodel.DefaultModelsDir
 	localmodel.DefaultModelsDir = t.TempDir()
 	t.Cleanup(func() { localmodel.DefaultModelsDir = old })

@@ -37,7 +37,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 		Required:    []string{"url"},
 		Parameters: []ParameterDef{
 			{Name: "url", Type: "string", Required: true, Description: "URL to browse (works with localhost). A file:// URL (or a malformed file:// URL like file://design/mockup.html, which is resolved against the working directory) is allowed with allow_file_url=true."},
-			{Name: "action", Type: "string", Description: "Output: screenshot, dom, text (default), inspect, or interact", Enum: webcontent.BrowseActions()},
+			{Name: "action", Type: "string", Description: "Output: screenshot, dom, text (default), inspect, interact, or snapshot (a compact accessibility-style inventory of interactive/landmark elements with clickable selectors — call it once to map the page)", Enum: webcontent.BrowseActions()},
 			{Name: "steps", Type: "array", Description: stepsParameterDescription(),
 				Items: map[string]any{
 					"type": "object",
@@ -65,7 +65,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 			{Name: "persist_session", Type: "boolean", Description: "Keep browser alive and return session_id"},
 			{Name: "session_id", Type: "string", Description: "Reuse a persistent browser session"},
 			{Name: "close_session", Type: "boolean", Description: "Close the persistent session"},
-			{Name: "screenshot_path", Type: "string", Description: "File path for action=screenshot"},
+			{Name: "screenshot_path", Type: "string", Description: "File path for the whole-page screenshot. With any action, the screenshot is attached inline; with action=snapshot it is captured alongside the inventory."},
 			{Name: "include_console", Type: "boolean", Description: "Include console messages in inspect output"},
 			{Name: "capture_network", Type: "boolean", Description: "Include network requests in inspect"},
 			{Name: "capture_cookies", Type: "boolean", Description: "Include cookies in inspect output"},
@@ -146,10 +146,18 @@ func (h *browseURLHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	}
 
 	toolResult := ToolResult{Output: result}
+	// The adapter returns the structured browse result for actions that
+	// produce one; it is where the screenshot files the run wrote are
+	// reported, so attachment does not have to parse the output text.
+	if structured, ok := env.WebBrowser.(structuredBrowseResult); ok {
+		if browse := structured.LastBrowseResult(); browse != nil {
+			toolResult.StructuredOut = browse
+		}
+	}
 
-	// Best-effort multimodal attachment for screenshots — see
-	// browse_url_handler_image_nonjs.go for the !js implementation.
-	// In WASM mode the stub returns immediately (vision APIs unavailable).
+	// Best-effort multimodal attachment for every screenshot the run
+	// produced — see browse_url_handler_image_nonjs.go for the !js
+	// implementation. In WASM mode the stub returns immediately.
 	attachScreenshotIfRequested(ctx, env, args, &toolResult)
 
 	return toolResult, nil

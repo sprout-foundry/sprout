@@ -117,6 +117,13 @@ func TestBrowseURLHandler_Definition_ActionEnum(t *testing.T) {
 		if got, want := p.Enum, webcontent.BrowseActions(); !equalStrings(got, want) {
 			t.Errorf("top-level 'action' enum = %v, want %v", got, want)
 		}
+		// The description is the only place the model reads what each action
+		// does, so it must name every action, snapshot included.
+		for _, action := range webcontent.BrowseActions() {
+			if !contains(p.Description, action) {
+				t.Errorf("top-level 'action' description must name %q, got: %s", action, p.Description)
+			}
+		}
 		return
 	}
 	t.Fatal("browse_url Definition has no 'action' parameter")

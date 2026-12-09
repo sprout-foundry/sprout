@@ -47,7 +47,7 @@ var browseStepActions = []string{
 // browseActions is the canonical set of top-level browse actions (the
 // browse_url `action` parameter), sorted alphabetically. The empty action
 // resolves to "text" (see NormalizeBrowseAction).
-var browseActions = []string{"dom", "inspect", "interact", "screenshot", "text"}
+var browseActions = []string{"dom", "inspect", "interact", "screenshot", "snapshot", "text"}
 
 // BrowseStepActions returns the canonical browse step verbs, sorted. The
 // result is a defensive copy: callers (tool schemas, docs) may keep or sort

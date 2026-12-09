@@ -781,8 +781,8 @@ func TestAllToolsRegistration(t *testing.T) {
 	if tools == nil {
 		t.Fatal("AllTools() returned nil")
 	}
-	if len(tools) != 51 {
-		t.Fatalf("AllTools() returned %d tools, want 51", len(tools))
+	if len(tools) != 52 {
+		t.Fatalf("AllTools() returned %d tools, want 52", len(tools))
 	}
 
 	expectedNames := map[string]string{
@@ -832,6 +832,7 @@ func TestAllToolsRegistration(t *testing.T) {
 		"register_preview_port": "register_preview_port",
 		"write_plan":            "write_plan",     // structured plan write path
 		"plan_add_scope":        "plan_add_scope", // plan scope write-back
+		"qa_record":             "qa_record",      // QA pass record + checks
 		"draw_mockup":           "draw_mockup",    // streamed planner mockup
 		"get_callers":           "get_callers",
 		"get_callees":           "get_callees",

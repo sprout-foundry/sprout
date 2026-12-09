@@ -120,6 +120,9 @@ func BrowseURL(url string, opts BrowseOptions) (string, error) {
 		}
 		return string(encoded), nil
 
+	case "snapshot":
+		return browseSnapshot(ctx, browser, url, opts)
+
 	default:
 		return "", fmt.Errorf("unknown action: %s (valid: %s)", opts.Action, strings.Join(BrowseActions(), ", "))
 	}

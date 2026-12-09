@@ -44,7 +44,7 @@ func TestBrowseActions_CanonicalSet(t *testing.T) {
 	t.Parallel()
 
 	actions := BrowseActions()
-	assert.Equal(t, []string{"dom", "inspect", "interact", "screenshot", "text"}, actions)
+	assert.Equal(t, []string{"dom", "inspect", "interact", "screenshot", "snapshot", "text"}, actions)
 
 	actions[0] = "mutated"
 	assert.Equal(t, "dom", BrowseActions()[0], "BrowseActions must return a copy")

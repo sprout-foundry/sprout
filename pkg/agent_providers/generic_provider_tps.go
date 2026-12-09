@@ -101,6 +101,22 @@ type MaxTokensHinter interface {
 	SetMaxTokensHint(tokens int)
 }
 
+// PromptCacheCapable reports whether the provider serves the prompt-prefix
+// cache. Consumers that spend the live prefix as a request (e.g.
+// continuation compaction) must not do so unchecked: on a provider without
+// cache support the prefix is reprocessed from scratch on every request.
+type PromptCacheCapable interface {
+	SupportsPromptCaching() bool
+}
+
+// SupportsPromptCaching reports whether the provider's responses carry
+// cache_control markers and the endpoint honors them.
+func (p *GenericProvider) SupportsPromptCaching() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.config != nil && p.config.Conversion.CacheControl
+}
+
 // ReasoningHistoryReplayer reports whether the provider replays historical
 // assistant ReasoningContent on the wire (flat reasoning_content_field or
 // structured reasoning_details). Token estimation that runs against the

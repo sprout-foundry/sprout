@@ -333,7 +333,13 @@ func (ws *ReactWebServer) handleAPIProjectFolderBrowse(w http.ResponseWriter, r 
 
 	canonicalDir, err := canonicalizePath(dir, resolvedDaemonRoot, false)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", fmt.Sprintf("Invalid directory: %v", err))
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied dir when one was supplied.
+		msg := "Invalid directory"
+		if dir != "" {
+			msg = fmt.Sprintf("Invalid directory: %s", dir)
+		}
+		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", msg)
 		return
 	}
 	if canonicalDir != resolvedDaemonRoot && !isWithinProjectFolder(canonicalDir, resolvedDaemonRoot) {

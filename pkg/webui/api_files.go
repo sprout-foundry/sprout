@@ -45,8 +45,10 @@ func (ws *ReactWebServer) handleAPIFiles(w http.ResponseWriter, r *http.Request)
 	}
 	canonicalDir, err := canonicalizePath(dir, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied dir.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid directory: %v", err),
+			"error": fmt.Sprintf("Invalid directory: %s", dir),
 			"code":  "invalid_directory",
 		})
 		return

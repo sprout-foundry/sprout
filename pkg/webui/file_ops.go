@@ -52,8 +52,10 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 	// Canonicalize and validate the path
 	canonicalPath, err := canonicalizePath(targetPath, projectFolder, true)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid path: %v", err),
+			"error": fmt.Sprintf("Invalid path: %s", strings.TrimSpace(targetPath)),
 			"code":  "invalid_path",
 		})
 		return
@@ -147,8 +149,10 @@ func (ws *ReactWebServer) handleAPIDeleteItem(w http.ResponseWriter, r *http.Req
 	// Canonicalize and validate the path
 	canonicalPath, err := canonicalizePath(req.Path, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid path: %v", err),
+			"error": fmt.Sprintf("Invalid path: %s", strings.TrimSpace(req.Path)),
 			"code":  "invalid_path",
 		})
 		return
@@ -209,8 +213,10 @@ func (ws *ReactWebServer) handleAPIRenameItem(w http.ResponseWriter, r *http.Req
 
 	oldCanonicalPath, err := canonicalizePath(req.OldPath, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid source path: %v", err),
+			"error": fmt.Sprintf("Invalid source path: %s", strings.TrimSpace(req.OldPath)),
 			"code":  "invalid_old_path",
 		})
 		return
@@ -218,8 +224,10 @@ func (ws *ReactWebServer) handleAPIRenameItem(w http.ResponseWriter, r *http.Req
 
 	newCanonicalPath, err := canonicalizePath(req.NewPath, projectFolder, true)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid target path: %v", err),
+			"error": fmt.Sprintf("Invalid target path: %s", strings.TrimSpace(req.NewPath)),
 			"code":  "invalid_new_path",
 		})
 		return

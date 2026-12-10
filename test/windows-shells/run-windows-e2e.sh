@@ -57,9 +57,12 @@ for s in "${shells[@]}"; do
       # MSYS rewrites the literal /c switch into C:/ before spawning — suppress
       # path conversion for this spawn only (the .cmd file itself still uses
       # Windows-native paths throughout).
+      # Spaceless paths execute fine unquoted. The checkout and temp dirs
+      # are guaranteed spaceless on the runner (C:\a\<repo>\<repo> and
+      # RUNNER_TEMP), so the simple quoted-path form is the robust one.
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
       HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
-        cmd.exe /c "call \"$cmd_file\"" &
+        cmd.exe /c "$cmd_file" &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

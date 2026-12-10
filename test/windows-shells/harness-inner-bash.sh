@@ -1,18 +1,17 @@
 #!/bin/bash
-# Per-shell inner harness. Invoked by the driver with the shell name it is
-# being spawned through as argument 1 (powershell|cmd|bash). The driver
-# launches this once per shell — through powershell.exe, cmd.exe and Git Bash
-# respectively — and each invocation spawns real `sprout agent` against the
-# example repo: twice, explore+write then follow-up+update.
+# Per-shell inner harness for the Git Bash lane. Invoked by the driver via a
+# plain bash invocation. Reads the same env vars as the other per-shell
+# lanes: HARNESS_WORK_DIR, SPROUT_BIN, EXAMPLE_REPO, HARNESS_SHELL_NAME.
 #
 # Each shell gets an isolated clone ($HARNESS_WORK_DIR/clone-<shell>), its own
 # SPROUT_CONFIG dir and its own logs ($HARNESS_WORK_DIR/logs-<shell>).
 # Nothing is written outside $HARNESS_WORK_DIR.
 #
 # Env (required):
-#   HARNESS_WORK_DIR — base temp dir for this run (already created)
-#   SPROUT_BIN       — path to the sprout executable
-#   EXAMPLE_REPO     — https URL of the public example repo
+#   HARNESS_WORK_DIR  — base temp dir for this run (already created)
+#   SPROUT_BIN        — path to the sprout executable
+#   EXAMPLE_REPO      — https URL of the public example repo
+#   HARNESS_SHELL_NAME — shell name (bash in this lane)
 #   DEEPINFRA_API_KEY — the DeepInfra key (inherited from CI)
 # Per-shell exits:
 #   0 — phase 1 wrote SUMMARY.md and phase 2 updated it (asserted markers present)
@@ -20,8 +19,8 @@
 set -u
 set -o pipefail
 
-shell="${1:?usage: harness-inner.sh <shell>}"
-work="${HARNESS_WORK_DIR:?}"
+shell="${HARNESS_SHELL_NAME:?HARNESS_SHELL_NAME is required}"
+work="${HARNESS_WORK_DIR:?HARNESS_WORK_DIR is required}"
 bin="${SPROUT_BIN:?}"
 repo="${EXAMPLE_REPO:?}"
 

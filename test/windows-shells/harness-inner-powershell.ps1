@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
   Per-shell inner harness for the PowerShell lane. Invoked by the driver via
-  powershell.exe with env vars: HARNESS_WORK_DIR, SPROUT_BIN, EXAMPLE_REPO,
-  HARNESS_SHELL_NAME. Mirrors the bash/cmd lanes: isolated clone, isolation
-  config dir, phase 1 (explore + write SUMMARY.md), phase 2 (update with a
-  follow-up), asserting both markers at both stages.
+  powershell.exe with env vars: HARNESS_WORK_DIR_WIN, SPROUT_BIN_WIN,
+  EXAMPLE_REPO, HARNESS_SHELL_NAME. Mirrors the bash/cmd lanes: isolated
+  clone, isolation config dir, phase 1 (explore + write SUMMARY.md),
+  phase 2 (update with a follow-up), asserting both markers at both stages.
 .EXIT 0 on success, 1 on failure.
 #>
 $ErrorActionPreference = "Continue"
 
-$work = $env:HARNESS_WORK_DIR
-$bin = $env:SPROUT_BIN
+$work = $env:HARNESS_WORK_DIR_WIN
+$bin = $env:SPROUT_BIN_WIN
 $repo = $env:EXAMPLE_REPO
 $shell = $env:HARNESS_SHELL_NAME
 

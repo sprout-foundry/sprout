@@ -1,7 +1,7 @@
 #!/bin/bash
-# Nightly Windows E2E harness. Drives REAL sprout (via the thin CLI) through
-# three shells at once on a Windows-latest GitHub runner: PowerShell, cmd.exe
-# and Git Bash. Each lane spawns its own native inner script, which:
+# Nightly Windows E2E harness. Drives REAL sprout through three shells at once
+# on a Windows-latest GitHub runner: PowerShell, cmd.exe and Git Bash. Each
+# lane spawns its own native inner script, which:
 #   1. git clones the example repo into an isolated dir
 #   2. asks sprout to explore files and write SUMMARY.md (phase 1)
 #   3. asks sprout to update SUMMARY.md with a follow-up section (phase 2)
@@ -10,11 +10,15 @@
 # listing any lane that failed.
 #
 # Required env:
-#   SPROUT_BIN        — path to the sprout executable
+#   SPROUT_BIN        — path to the sprout executable (POSIX or Windows form)
 #   DEEPINFRA_API_KEY — the DeepInfra API key (from CI secrets)
 #   EXAMPLE_REPO      — https URL of the public example repo
 # Optional env:
-#   HARNESS_WORK_DIR  — base temp dir (default: mktemp under TMPDIR/TMP)
+#   HARNESS_WORK_DIR  — explicit POSIX workdir (default: mktemp under TMPDIR)
+#
+# The native lanes (PowerShell, CMD) need Windows-native paths; the bash lane
+# needs POSIX. The driver computes both forms and hands each lane what it
+# understands.
 set -u
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,24 +27,37 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${DEEPINFRA_API_KEY:?DEEPINFRA_API_KEY is required (DeepInfra key)}"
 : "${EXAMPLE_REPO:?EXAMPLE_REPO is required (https URL of the example repo)}"
 
-TMP_ROOT="${TMPDIR:-${TMP:-/tmp}}"
-workdir="${HARNESS_WORK_DIR:-$(mktemp -d "$TMP_ROOT/sprout-windows-e2e.XXXXXX")}"
-mkdir -p "$workdir"
-
 shells=(powershell cmd bash)
-export HARNESS_WORK_DIR="$workdir" SPROUT_BIN EXAMPLE_REPO
+
+TMP_ROOT="${TMPDIR:-${TMP:-/tmp}}"
+if [ -n "${HARNESS_WORK_DIR:-}" ]; then
+  workdir_win="$(cygpath -w "$HARNESS_WORK_DIR" 2>/dev/null || echo "$HARNESS_WORK_DIR")"
+else
+  if [ -n "${RUNNER_TEMP:-}" ]; then
+    workdir_win="$RUNNER_TEMP/windows-e2e"
+  else
+    workdir_win="$TMP_ROOT/sprout-windows-e2e.$$"
+  fi
+  mkdir -p "$workdir_win"
+fi
+HARNESS_WORK_DIR="$(cygpath -u "$workdir_win" 2>/dev/null || echo "$workdir_win")"
+SPROUT_BIN_WIN="$(cygpath -w "$SPROUT_BIN" 2>/dev/null || echo "$SPROUT_BIN")"
+export HARNESS_WORK_DIR HARNESS_WORK_DIR_WIN="$workdir_win" SPROUT_BIN SPROUT_BIN_WIN EXAMPLE_REPO
 
 pids=()
 for s in "${shells[@]}"; do
   case "$s" in
     powershell)
+      # -File resolves the path literally — pass Windows form.
+      ps_file="$(cygpath -w "$root/harness-inner-powershell.ps1" 2>/dev/null || echo "$root/harness-inner-powershell.ps1")"
       HARNESS_SHELL_NAME=powershell \
-        powershell.exe -NoProfile -NonInteractive \
-          -File "$root/harness-inner-powershell.ps1" &
+        powershell.exe -NoProfile -NonInteractive -File "$ps_file" &
       ;;
     cmd)
+      # `call` bypasses MSYS argument rewriting — pass Windows form.
+      cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
       HARNESS_SHELL_NAME=cmd \
-        cmd.exe /c "call \"$root/harness-inner-cmd.cmd\"" &
+        cmd.exe /c "call \"$cmd_file\"" &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &
@@ -56,13 +73,13 @@ for i in "${!shells[@]}"; do
     echo "=== $s: exit 0"
   else
     code=$?
-    echo "=== $s: FAILED (exit $code) — see $workdir/logs-$s"
+    echo "=== $s: FAILED (exit $code) — see logs-$s"
     fail=1
   fi
 done
 
 echo
-echo "workdir: $workdir"
+echo "workdir: $workdir_win"
 if [ "$fail" -eq 0 ]; then
   echo "ALL THREE LANES PASSED"
 else

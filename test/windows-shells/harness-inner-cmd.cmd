@@ -2,11 +2,12 @@
 rem Per-shell inner harness for the CMD lane. Invoked by the driver via cmd.exe.
 rem Mirrors the bash/PowerShell lanes: isolated clone, isolation config dir,
 rem phase 1 (explore + write SUMMARY.md), phase 2 (update with a follow-up),
-rem asserting both markers at both stages.
+rem asserting both markers at both stages. Reads HARNESS_WORK_DIR_WIN,
+rem SPROUT_BIN_WIN, EXAMPLE_REPO, HARNESS_SHELL_NAME from the environment.
 rem Exit code 0 on success, 1 on failure.
 setlocal
-set "WORK=%HARNESS_WORK_DIR%"
-set "BIN=%SPROUT_BIN%"
+set "WORK=%HARNESS_WORK_DIR_WIN%"
+set "BIN=%SPROUT_BIN_WIN%"
 set "REPO=%EXAMPLE_REPO%"
 set "SHELL=%HARNESS_SHELL_NAME%"
 

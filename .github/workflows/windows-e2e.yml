@@ -43,6 +43,9 @@ jobs:
           go mod download
           bash scripts/prepare-grammars.sh
           go build -tags grammar_blobs_external -o "$SPROUT_BIN" .
+          # Hand the harness POSIX-style paths throughout; the driver
+          # converts to Windows form for the native lanes.
+          echo "SPROUT_BIN=$(cygpath -u "$SPROUT_BIN")" >> "$GITHUB_ENV"
           "$SPROUT_BIN" --version
 
       - name: Run the harness (PowerShell + CMD + Git Bash, concurrently)

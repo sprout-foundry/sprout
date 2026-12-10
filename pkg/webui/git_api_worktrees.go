@@ -55,7 +55,8 @@ func (ws *ReactWebServer) handleAPIGitWorktrees(w http.ResponseWriter, r *http.R
 	// Format: worktree path | branch branch-name (HEAD detached at abc123...)
 	worktreesOutput, err := gitOutputStringForProjectFolder(ws, projectFolder, "worktree", "list", "--porcelain")
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_list_worktrees", fmt.Sprintf("Failed to list worktrees: %v", err))
+		// git stderr echoes the project folder; echo nothing back.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_list_worktrees", "Failed to list worktrees")
 		return
 	}
 
@@ -194,7 +195,7 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCreate(w http.ResponseWriter, r *h
 	// misplaced every relative worktree path.
 	absPath, err := filepathAbsEvalFrom(req.Path, projectFolder)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -235,7 +236,8 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCreate(w http.ResponseWriter, r *h
 			})
 			return
 		}
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_worktree", fmt.Sprintf("Failed to create worktree: %v\nOutput: %s", err, outputStr))
+		// git stderr echoes the absolute worktree path; echo only the client path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_worktree", fmt.Sprintf("Failed to create worktree: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -279,7 +281,7 @@ func (ws *ReactWebServer) handleAPIGitWorktreeRemove(w http.ResponseWriter, r *h
 	// Resolve relative to the project folder (see the create handler).
 	absPath, err := filepathAbsEvalFrom(req.Path, projectFolder)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -300,7 +302,8 @@ func (ws *ReactWebServer) handleAPIGitWorktreeRemove(w http.ResponseWriter, r *h
 	cmd := ws.gitCommandForProjectFolder(projectFolder, "worktree", "remove", "--force", absPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_remove_worktree", fmt.Sprintf("Failed to remove worktree: %v\nOutput: %s", err, string(output)))
+		// git stderr echoes the absolute worktree path; echo only the client path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_remove_worktree", fmt.Sprintf("Failed to remove worktree: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -350,7 +353,7 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCheckout(w http.ResponseWriter, r 
 	// Resolve relative to the project folder (see the create handler).
 	absPath, err := filepathAbsEvalFrom(req.Path, projectFolder)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -358,7 +361,7 @@ func (ws *ReactWebServer) handleAPIGitWorktreeCheckout(w http.ResponseWriter, r 
 	checkCmd := ws.gitCommandForProjectFolder(projectFolder, "worktree", "list", "--porcelain")
 	checkOutput, err := checkCmd.CombinedOutput()
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_list_worktrees", fmt.Sprintf("Failed to list worktrees: %v", err))
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_list_worktrees", fmt.Sprintf("Failed to list worktrees: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 

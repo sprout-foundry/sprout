@@ -1,0 +1,61 @@
+name: Windows E2E (nightly)
+
+# Nightly real-provider end-to-end across the CLI shells users actually
+# invoke sprout from: PowerShell, CMD and Git Bash, exercised concurrently
+# on a Windows runner. Not wired into the required PR gate — scheduled and
+# manual only (same pattern as build.yml's OS-specific lanes).
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-e2e
+  cancel-in-progress: false
+
+jobs:
+  windows-shells-e2e:
+    name: Real agent across shells (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      SPROUT_BIN: ${{ github.workspace }}/sprout.exe
+      DEEPINFRA_API_KEY: ${{ secrets.DEEPINFRA_API_KEY }}
+      EXAMPLE_REPO: https://github.com/sprout-foundry/sprout-example.git
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26
+
+      - name: Build the sprout binary
+        run: |
+          go mod download
+          bash scripts/prepare-grammars.sh
+          go build -tags grammar_blobs_external -o "$SPROUT_BIN" .
+          # Hand the harness POSIX-style paths throughout; the driver
+          # converts to Windows form for the native lanes.
+          echo "SPROUT_BIN=$(cygpath -u "$SPROUT_BIN")" >> "$GITHUB_ENV"
+          "$SPROUT_BIN" --version
+
+      - name: Run the harness (PowerShell + CMD + Git Bash, concurrently)
+        run: bash test/windows-shells/run-windows-e2e.sh
+
+      - name: Upload harness logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-e2e-logs
+          path: ${{ runner.temp }}/**/logs-*
+          if-no-files-found: warn
+          retention-days: 14

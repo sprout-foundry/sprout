@@ -351,8 +351,6 @@ func (ws *ReactWebServer) handleAPIChatSessionCreateInWorktree(w http.ResponseWr
 	var err error
 	worktreePath, err = filepathAbsEval(worktreePath)
 	if err != nil {
-		// filepathAbsEval embeds the computed (server-side) worktree path;
-		// echo only the client-supplied branch name.
 		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path for branch %q", req.Branch))
 		return
 	}

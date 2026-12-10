@@ -6,9 +6,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/sprout-foundry/sprout/pkg/credentials"
+	"github.com/sprout-foundry/sprout/pkg/mcp"
 	"github.com/sprout-foundry/sprout/pkg/runner"
 )
 
@@ -116,6 +120,136 @@ func TestPollLoginOutcomes(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Errorf("%d: %v, want %v", status, err, want)
 		}
+	}
+}
+
+// writeLegacySignIn writes a sign-in the way a directory-scoped sprout
+// would: marker and token both under the directory isolated-config mode
+// points at.
+func writeLegacySignIn(t *testing.T, legacyDir string, email string) {
+	t.Helper()
+	legacyPath := filepath.Join(legacyDir, "platform", "login.json")
+	if err := os.MkdirAll(filepath.Dir(legacyPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.MarshalIndent(Login{PlatformURL: "https://app.example.com", Email: email}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := credentials.SetForDir(legacyDir, credentialKey, "spt_legacy"); err != nil {
+		t.Fatalf("seeding legacy token: %v", err)
+	}
+	if err := credentials.SetForDir(legacyDir, mcp.HeaderCredentialKey(MCPServerName, mcpAuthHeader), "Bearer spt_legacy"); err != nil {
+		t.Fatalf("seeding legacy MCP token: %v", err)
+	}
+}
+
+// TestAdoptedLegacySignIn_LoadsGlobally pins the migration: a sign-in
+// stored under the project-folder directory (the directory-scoped layout
+// before the sign-in moved to the user-scoped global config dir) is read
+// through Load() and lands in the global scope — marker, sign-in token and
+// the MCP token the sign-in also saved.
+func TestAdoptedLegacySignIn_LoadsGlobally(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	repo := t.TempDir()
+	legacyDir := filepath.Join(repo, ".sprout")
+	globalDir := filepath.Join(home, ".config", "sprout")
+	t.Setenv("SPROUT_CONFIG", legacyDir)
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	// GlobalConfigDir reads SPROUT_CONFIG_DIR before HOME; a developer
+	// shell with it set must not leak into the test.
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	credentials.ResetStorageBackend()
+	t.Cleanup(credentials.ResetStorageBackend)
+
+	writeLegacySignIn(t, legacyDir, "me@example.com")
+
+	// A signed-in CLI must read the sign-in from the global scope.
+	l, token, ok := Load()
+	if !ok {
+		t.Fatalf("Load() = ok=false, wants the adopted sign-in")
+	}
+	if token != "spt_legacy" || l.Email != "me@example.com" || l.PlatformURL != "https://app.example.com" {
+		t.Fatalf("Load() = %+v token=%q", l, token)
+	}
+
+	// The marker now lives in the global config dir, not the project folder.
+	if _, err := os.Stat(filepath.Join(globalDir, "platform", "login.json")); err != nil {
+		t.Errorf("global marker missing: %v", err)
+	}
+
+	// The tokens moved out of the project folder's store and into the global one.
+	if _, err := os.Stat(filepath.Join(legacyDir, "platform", "login.json")); !os.IsNotExist(err) {
+		t.Errorf("legacy marker survived adoption (err=%v)", err)
+	}
+	legacyStore, err := credentials.LoadStoreFromDir(legacyDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyStore[credentialKey] != "" || legacyStore[mcp.HeaderCredentialKey(MCPServerName, mcpAuthHeader)] != "" {
+		t.Errorf("legacy store still holds tokens: %v", legacyStore)
+	}
+	globalStore, err := credentials.LoadStoreFromDir(globalDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if globalStore[credentialKey] != "spt_legacy" {
+		t.Errorf("global sign-in token = %q, want spt_legacy", globalStore[credentialKey])
+	}
+	if globalStore[mcp.HeaderCredentialKey(MCPServerName, mcpAuthHeader)] != "Bearer spt_legacy" {
+		t.Errorf("global MCP token = %q, want Bearer spt_legacy", globalStore[mcp.HeaderCredentialKey(MCPServerName, mcpAuthHeader)])
+	}
+}
+
+// TestSave_LandsInGlobalDirOutsideTheProjectFolder pins the re-registration
+// half of the fix: with an isolated project-folder config, Save() writes the
+// marker and token to the user's global config dir and leaves the project
+// folder's store empty.
+func TestSave_LandsInGlobalDirOutsideTheProjectFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	repo := t.TempDir()
+	legacyDir := filepath.Join(repo, ".sprout")
+	globalDir := filepath.Join(home, ".config", "sprout")
+	t.Setenv("SPROUT_CONFIG", legacyDir)
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	// GlobalConfigDir reads SPROUT_CONFIG_DIR before HOME; a developer
+	// shell with it set must not leak into the test.
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	credentials.ResetStorageBackend()
+	t.Cleanup(credentials.ResetStorageBackend)
+
+	if _, err := Save(&Login{PlatformURL: "https://app.example.com", Email: "me@example.com"}, "spt_new"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(globalDir, "platform", "login.json")); err != nil {
+		t.Errorf("global marker missing: %v", err)
+	}
+	globalStore, err := credentials.LoadStoreFromDir(globalDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if globalStore[credentialKey] != "spt_new" {
+		t.Errorf("global token = %q, want spt_new", globalStore[credentialKey])
+	}
+	legacyStore, err := credentials.LoadStoreFromDir(legacyDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyStore[credentialKey] != "" {
+		t.Errorf("project folder store holds the token: %v", legacyStore[credentialKey])
+	}
+
+	// And Load() sees it, through the same user-scoped read path.
+	l, token, ok := Load()
+	if !ok || token != "spt_new" || l.Email != "me@example.com" {
+		t.Fatalf("Load() = %+v token=%q ok=%v", l, token, ok)
 	}
 }
 
@@ -257,5 +391,61 @@ func TestLoadPlatformClientSignedIn(t *testing.T) {
 	}
 	if credits.Plan != "pro" {
 		t.Errorf("plan = %q, want pro", credits.Plan)
+	}
+}
+
+// TestAdoptLegacySignIn_GlobalMarkerPresent pins the marker-exists branch:
+// when the marker already lives globally but a stale legacy marker and store
+// remain in the project folder, Load() must drop the stale legacy marker and
+// scrub the legacy copies of the sign-in/MCP tokens so a later Remove()
+// cannot resurrect them.
+func TestAdoptLegacySignIn_GlobalMarkerPresent(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	repo := t.TempDir()
+	legacyDir := filepath.Join(repo, ".sprout")
+	globalDir := filepath.Join(home, ".config", "sprout")
+	t.Setenv("SPROUT_CONFIG", legacyDir)
+	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	t.Setenv("SPROUT_CONFIG_DIR", "")
+	credentials.ResetStorageBackend()
+	t.Cleanup(credentials.ResetStorageBackend)
+
+	// Global sign-in in place.
+	if _, err := Save(&Login{PlatformURL: "https://app.example.com", Email: "me@example.com"}, "spt_global"); err != nil {
+		t.Fatal(err)
+	}
+	// A stale legacy marker + store — as if the pre-fix login was written
+	// after the global one.
+	writeLegacySignIn(t, legacyDir, "me@example.com")
+
+	l, token, ok := Load()
+	if !ok {
+		t.Fatalf("Load() = ok=false, want the adopted sign-in")
+	}
+	if l.Email != "me@example.com" || token != "spt_global" {
+		t.Fatalf("Load() = %+v token=%q, want the global sign-in", l, token)
+	}
+	if _, err := os.Stat(filepath.Join(legacyDir, "platform", "login.json")); !os.IsNotExist(err) {
+		t.Errorf("legacy marker survived (err=%v)", err)
+	}
+	legacyStore, err := credentials.LoadStoreFromDir(legacyDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyStore[credentialKey] != "" || legacyStore[mcp.HeaderCredentialKey(MCPServerName, mcpAuthHeader)] != "" {
+		t.Errorf("legacy store still holds tokens: %v", legacyStore)
+	}
+	// The global scope still holds the fresh token and marker.
+	if _, err := os.Stat(filepath.Join(globalDir, "platform", "login.json")); err != nil {
+		t.Errorf("global marker missing: %v", err)
+	}
+	globalStore, err := credentials.LoadStoreFromDir(globalDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if globalStore[credentialKey] != "spt_global" {
+		t.Errorf("global sign-in token = %q, want spt_global", globalStore[credentialKey])
 	}
 }

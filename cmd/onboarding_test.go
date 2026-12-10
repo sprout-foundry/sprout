@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sprout-foundry/sprout/pkg/configuration"
+	"github.com/sprout-foundry/sprout/pkg/providercatalog"
 )
 
 // writeTestConfig writes a minimal config.json into dir with the given
@@ -203,5 +204,73 @@ func TestNeedsOnboarding_DeepinfraNoKey(t *testing.T) {
 	got := needsOnboarding()
 	if got {
 		t.Error("needsOnboarding() = true, want false for known provider (deepinfra) without creds")
+	}
+}
+
+// setPlatformSignedIn registers the CLI sign-in state for the check the guided
+// onboarding menu reads. It returns a restore closure.
+func setPlatformSignedIn(t *testing.T, signedIn bool) {
+	t.Helper()
+	t.Cleanup(func() { configuration.SetPlatformSignInChecker(nil) })
+	configuration.SetPlatformSignInChecker(func() bool { return signedIn })
+}
+
+func testCatalog() providercatalog.Catalog {
+	return providercatalog.Catalog{
+		Providers: []providercatalog.Provider{
+			{ID: "openrouter", Name: "OpenRouter", Recommended: true, DefaultModel: "qwen/qwen3-coder"},
+			{ID: "deepinfra", Name: "DeepInfra", Recommended: false, DefaultModel: "deepseek-ai/deepseek-v3"},
+		},
+	}
+}
+
+func TestProviderMenuItems_SignedIn_PlatformFirst(t *testing.T) {
+	setPlatformSignedIn(t, true)
+	items := providerMenuItems(testCatalog())
+	if len(items) == 0 {
+		t.Fatal("menu is empty, want platform first and skip last")
+	}
+	if items[0].Value != "platform" {
+		t.Errorf("first item = %q, want platform (signed in, no key needed)", items[0].Value)
+	}
+	if items[len(items)-1].Value != "skip" {
+		t.Errorf("last item = %q, want skip", items[len(items)-1].Value)
+	}
+	// The platform item appears exactly once.
+	count := 0
+	for _, item := range items {
+		if item.Value == "platform" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("platform appears %d times, want exactly 1", count)
+	}
+}
+
+func TestProviderMenuItems_SignedOut_NoPlatform(t *testing.T) {
+	setPlatformSignedIn(t, false)
+	items := providerMenuItems(testCatalog())
+	for _, item := range items {
+		if item.Value == "platform" {
+			t.Error("menu offers platform while the CLI is signed out")
+		}
+	}
+	if items[0].Value != "openrouter" {
+		t.Errorf("first item = %q, want the recommended provider openrouter", items[0].Value)
+	}
+}
+
+func TestProviderMenuItems_SignedInEmptyCatalog_PlatformFirst(t *testing.T) {
+	setPlatformSignedIn(t, true)
+	items := providerMenuItems(providercatalog.Catalog{})
+	if items[0].Value != "platform" {
+		t.Errorf("first item = %q, want platform (signed in, empty catalog)", items[0].Value)
+	}
+	if items[1].Value != "__type__" {
+		t.Errorf("second item = %q, want the manual-type sentinel", items[1].Value)
+	}
+	if items[len(items)-1].Value != "skip" {
+		t.Errorf("last item = %q, want skip", items[len(items)-1].Value)
 	}
 }

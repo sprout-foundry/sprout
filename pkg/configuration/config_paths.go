@@ -38,11 +38,12 @@ func DefaultConfigDir() (string, error) {
 	return getDefaultConfigDir()
 }
 
-// globalConfigDir is where global things such as custom providers live: a
-// relocated config home (SPROUT_CONFIG_DIR, as a runner's dev space or a
-// task container sets) or the home/XDG default. SPROUT_CONFIG is never
-// read: isolated-config mode points it at a project folder.
-func globalConfigDir() (string, error) {
+// GlobalConfigDir is where global things such as custom providers and the
+// platform sign-in live: a relocated config home (SPROUT_CONFIG_DIR, as a
+// runner's dev space or a task container sets) or the home/XDG default.
+// SPROUT_CONFIG is never read: isolated-config mode points it at a project
+// folder.
+func GlobalConfigDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
 		return filepath.Clean(dir), nil
 	}

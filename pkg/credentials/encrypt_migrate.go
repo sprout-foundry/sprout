@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"filippo.io/age"
 	"github.com/gofrs/flock"
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 )
@@ -128,8 +129,17 @@ func saveToPath(path string, configDir string, store Store) error {
 		}
 	} else {
 		// Machine-key mode or no mode with no passphrase (new file) —
-		// always auto-set machine-key mode
-		encrypted, err = EncryptStore(data)
+		// always auto-set machine-key mode. An explicit config dir encrypts
+		// with that dir's own key, matching what LoadStoreFromDir decrypts.
+		if configDir != "" {
+			var identity *age.X25519Identity
+			identity, err = LoadOrCreateMachineKeyFromDir(configDir)
+			if err == nil {
+				encrypted, err = encryptWithIdentity(identity, data)
+			}
+		} else {
+			encrypted, err = EncryptStore(data)
+		}
 		if err == nil && mode == "" {
 			if configDir != "" {
 				_ = SetEncryptionModeForDir(configDir, "machine-key")
@@ -207,12 +217,13 @@ func AtomicModifyForDir(configDir string, fn func(Store) error) error {
 	// A first-ever write to a fresh config root has no file yet. Treat a
 	// missing file as an empty store rather than an error, matching Load()
 	// and LoadFromDir() — otherwise the very first `--global`/`--local`
-	// set fails on a clean install.
+	// set fails on a clean install. The read is dir-scoped: the file is
+	// encrypted with the machine key in this config dir, not the ambient one.
 	var store Store
 	if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 		store = Store{}
 	} else {
-		store, err = loadFromPath(path)
+		store, err = LoadStoreFromDir(configDir)
 		if err != nil {
 			return fmt.Errorf("failed to load credentials for atomic modify: %w", err)
 		}

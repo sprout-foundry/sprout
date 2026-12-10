@@ -45,26 +45,59 @@ func GetProjectFolderCredentialDir() string {
 	return projectFolderCredDir
 }
 
+// Global-store credential fallback.
+//
+// The platform sign-in and its MCP token are user-scoped, not directory-scoped:
+// a project-folder-scoped process must still find them. The agent registers the
+// global config dir here; resolution then falls back to it when the process's
+// own store and the project folder store both hold nothing for the key.
+var (
+	globalCredDirMu sync.Mutex
+	globalCredDir   string
+)
+
+// SetGlobalCredentialDir registers the global config directory whose store is
+// consulted as the final fallback when neither the process's own store nor the
+// project folder store holds a referenced key. An empty argument clears it.
+func SetGlobalCredentialDir(dir string) {
+	globalCredDirMu.Lock()
+	defer globalCredDirMu.Unlock()
+	globalCredDir = dir
+}
+
+// GetGlobalCredentialDir returns the registered global credential directory, or
+// "" when none was set.
+func GetGlobalCredentialDir() string {
+	globalCredDirMu.Lock()
+	defer globalCredDirMu.Unlock()
+	return globalCredDir
+}
+
 // getMCPHeaderCredential looks up a credential key, first in the process's
-// active backend and then in the registered project folder store. It returns the
-// value and where it came from ("stored" or "project_folder"); both are empty
-// when neither scope holds the key.
+// active backend, then in the registered project folder store, then in the
+// registered global store. It returns the value and where it came from
+// ("stored", "project_folder" or "global"); both are empty when none scope
+// holds the key.
 func getMCPHeaderCredential(key string) (string, string) {
 	value, source, err := credentials.GetFromActiveBackend(key)
 	if err == nil && value != "" {
 		return value, source
 	}
-	dir := GetProjectFolderCredentialDir()
-	if dir == "" {
-		return "", ""
+	if dir := GetProjectFolderCredentialDir(); dir != "" {
+		store, loadErr := credentials.LoadStoreFromDir(dir)
+		if loadErr != nil {
+			log.Printf("[mcp] project folder credential store %s unreadable: %v", dir, loadErr)
+		} else if v, ok := store[key]; ok && v != "" {
+			return v, "project_folder"
+		}
 	}
-	store, loadErr := credentials.LoadStoreFromDir(dir)
-	if loadErr != nil {
-		log.Printf("[mcp] project folder credential store %s unreadable: %v", dir, loadErr)
-		return "", ""
-	}
-	if v, ok := store[key]; ok && v != "" {
-		return v, "project_folder"
+	if dir := GetGlobalCredentialDir(); dir != "" && dir != GetProjectFolderCredentialDir() {
+		store, loadErr := credentials.LoadStoreFromDir(dir)
+		if loadErr != nil {
+			log.Printf("[mcp] global credential store %s unreadable: %v", dir, loadErr)
+		} else if v, ok := store[key]; ok && v != "" {
+			return v, "global"
+		}
 	}
 	return "", ""
 }

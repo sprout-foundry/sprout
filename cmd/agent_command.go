@@ -116,10 +116,7 @@ func runStartupPermissionCheck() error {
 // SPROUT_CONFIG_DIR still wins, and otherwise $XDG_CONFIG_HOME/sprout or
 // ~/.config/sprout — the same place the isolated config was seeded from.
 func resolveGlobalConfigDir() string {
-	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
-		return dir
-	}
-	dir, err := configuration.DefaultConfigDir()
+	dir, err := configuration.GlobalConfigDir()
 	if err != nil {
 		return ""
 	}

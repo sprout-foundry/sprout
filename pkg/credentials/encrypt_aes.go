@@ -50,7 +50,13 @@ func EncryptStore(plaintext []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return encryptWithIdentity(identity, plaintext)
+}
 
+// encryptWithIdentity encrypts plaintext data with the given machine key.
+// Callers pick the key that matches the store they write — the dir-scoped
+// store encrypts with the key stored next to it.
+func encryptWithIdentity(identity *age.X25519Identity, plaintext []byte) ([]byte, error) {
 	buf := &bytes.Buffer{}
 	w, err := age.Encrypt(buf, identity.Recipient())
 	if err != nil {

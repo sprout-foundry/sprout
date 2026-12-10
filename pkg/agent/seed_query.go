@@ -415,17 +415,17 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 		opts.Pruner = pruner
 	}
 	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider(), logCompactionSummaryUsage), a)
-	// The file-change record is rendered by seed after it merges the summary,
-	// so it appears once per pass even when the layered split makes three
-	// summarizer calls.
+	// The file-change record renders once per pass (seed merges the summary).
 	opts.CompactionArtifacts = CompactionArtifactBlock
 
-	// When to compact and where to settle: seed's budget for this model's
-	// window (window share, the output floor's edge, the live-context ceiling).
+	// When to compact and where to settle: seed's budget for this window.
 	budget := a.compactionBudgetFor(a.getModelContextLimit())
 	opts.CompactionTriggerFraction = budget.TriggerFraction
 	opts.CompactionSettleMargin = budget.SettleMargin
-	opts.ContinuationCompaction = budget.Continuation
+	// Whole-session summary: cheap only when the provider serves the prefix from cache.
+	if supportsPromptCaching(clientSnap) {
+		opts.ContinuationCompaction = budget.Continuation
+	}
 	opts.SubstitutionTargetFraction = 0.50
 
 	// When the project's starter manifest names a starter, its

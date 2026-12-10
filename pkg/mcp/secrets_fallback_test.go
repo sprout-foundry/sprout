@@ -131,3 +131,27 @@ func TestBuildFullEnvForServer_ProjectFolderFallback(t *testing.T) {
 	assert.Equal(t, "ghp_ws", env["GITHUB_TOKEN"],
 		"the env credential must resolve from the project folder store")
 }
+
+// The global-store fallback, the user-scoped home of the platform sign-in's
+// MCP token: a token written through SetForDir (the production write path,
+// dir-scoped key) must be readable through getMCPHeaderCredential with the
+// global dir registered, with the ambient scope empty.
+func TestGetMCPHeaderCredential_GlobalFallback(t *testing.T) {
+	isolateCredentials(t)
+	clearProjectFolderCredDir(t)
+	prev := GetGlobalCredentialDir()
+	SetGlobalCredentialDir("")
+	t.Cleanup(func() { SetGlobalCredentialDir(prev) })
+
+	global := t.TempDir()
+	require.NoError(t, credentials.SetForDir(global, foundryAuthKey, "Bearer global-token"))
+	SetGlobalCredentialDir(global)
+
+	ambient, _, err := credentials.GetFromActiveBackend(foundryAuthKey)
+	require.NoError(t, err)
+	assert.Empty(t, ambient, "ambient scope must not hold the key")
+
+	value, source := getMCPHeaderCredential(foundryAuthKey)
+	assert.Equal(t, "Bearer global-token", value)
+	assert.Equal(t, "global", source)
+}

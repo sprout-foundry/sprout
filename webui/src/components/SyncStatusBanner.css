@@ -5,11 +5,12 @@
 
 .sync-status-banner {
   position: fixed;
-  /* Bottom-left over the sidebar, clear of the status bar and terminal
-     strip. Centred or wide, it covered the chat composer's model/cost
-     line; kept to about the sidebar's width, the actions wrap below. */
-  bottom: 64px;
-  left: 16px;
+  /* Bottom-right of the main view, clear of the status bar and terminal
+     strip. It must not sit over the left side: the layered layout's project
+     rail (Activity, Settings) and the sidebar drawer live there, and a
+     banner on top of them swallows their clicks. */
+  bottom: calc(var(--sprout-bottom-reserved-height) + var(--space-4));
+  right: var(--space-4);
   z-index: 1500;
   display: flex;
   flex-wrap: wrap;
@@ -21,7 +22,7 @@
   border: 1px solid var(--border-default);
   border-left: 3px solid var(--accent-warning);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-elevated, 0 4px 16px rgba(0, 0, 0, 0.25));
+  box-shadow: var(--shadow-elevated);
   animation: sync-banner-in 0.2s ease-out;
 }
 
@@ -132,9 +133,9 @@
   }
 }
 
-/* Without the sidebar (tablet, phone) the bottom-left corner is the chat
-   composer; sit below the menu bar and the tab row / phone toolbar instead,
-   which are the navigation there. */
+/* Without the sidebar (tablet) the bottom-left corner is the chat composer,
+   and the left edge is the drawer toggle's; sit below the menu bar and the
+   tab row instead, which are the navigation there. */
 @media (max-width: 1024px) {
   .sync-status-banner {
     top: 76px;
@@ -142,14 +143,15 @@
   }
 }
 
-/* Phones: the top holds the toolbar and chat picker (and its open list),
-   so sit at the very bottom over the status row and terminal strip. */
+/* Phones: the top holds the toolbar and chat picker (and its open list), and
+   the bottom-left is the menu button — sit at the very bottom, right-aligned,
+   beside it and above the status row and terminal strip. */
 @media (max-width: 768px) {
   .sync-status-banner {
     top: auto;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
-    max-width: none;
+    bottom: calc(var(--sprout-bottom-reserved-height) + var(--space-2));
+    left: auto;
+    right: var(--space-2);
+    max-width: calc(100vw - 64px);
   }
 }

@@ -260,6 +260,9 @@ const TESTIDS = {
   "phone-tab-bar": "phone-tab-bar",
   "header-search": "header-search",
   "project-nav": "project-nav",
+  "project-nav-conversation-active": "project-nav-conversation-active",
+  "project-nav-section-files": "project-nav-section-files",
+  "project-nav-sibling-files": "project-nav-sibling-files",
   "project-rail": "project-rail",
   "chat-open-repo": "chat-open-repo",
   "chat-project-repo": "chat-project-repo",
@@ -303,6 +306,7 @@ const TESTIDS = {
   "theme-toggle": "theme-toggle",
   "ui-scale-select": "ui-scale-select",
   "disconnected-overlay": "disconnected-overlay",
+  "not-found": "not-found",
 
   // Notifications
   "notification-center": "notification-center",

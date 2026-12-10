@@ -42,7 +42,9 @@ func (ws *ReactWebServer) handleAPIBrowse(w http.ResponseWriter, r *http.Request
 	}
 	canonicalDir, err := canonicalizePath(dir, projectFolder, false)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", fmt.Sprintf("Invalid directory: %v", err))
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied dir.
+		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", fmt.Sprintf("Invalid directory: %s", dir))
 		return
 	}
 	if !isWithinProjectFolder(canonicalDir, projectFolder) {
@@ -60,7 +62,9 @@ func (ws *ReactWebServer) handleAPIBrowse(w http.ResponseWriter, r *http.Request
 	// Read directory
 	entries, err := os.ReadDir(canonicalDir)
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_directory", fmt.Sprintf("Failed to read directory: %v", err))
+		// os.ReadDir embeds the resolved absolute path; echo only the
+		// client-supplied dir.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_directory", fmt.Sprintf("Failed to read directory: %s", dir))
 		return
 	}
 
@@ -133,7 +137,9 @@ func (ws *ReactWebServer) handleAPIOpenInFileBrowser(w http.ResponseWriter, r *h
 
 	canonicalPath, err := canonicalizePath(req.Path, projectFolder, false)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"error": fmt.Sprintf("invalid path: %v", err)})
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"error": fmt.Sprintf("invalid path: %s", strings.TrimSpace(req.Path))})
 		return
 	}
 

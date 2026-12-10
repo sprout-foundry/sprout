@@ -19,6 +19,21 @@ func LoadOrCreateMachineKey() (*age.X25519Identity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get machine key path: %w", err)
 	}
+	return loadOrCreateMachineKeyAt(keyPath)
+}
+
+// LoadOrCreateMachineKeyFromDir is the config-dir-scoped counterpart of
+// LoadOrCreateMachineKey: the machine key lives in the same directory as the
+// store it encrypts. Used by the explicit-dir file store.
+func LoadOrCreateMachineKeyFromDir(configDir string) (*age.X25519Identity, error) {
+	keyPath, err := GetMachineKeyPathFromDir(configDir)
+	if err != nil {
+		return nil, err
+	}
+	return loadOrCreateMachineKeyAt(keyPath)
+}
+
+func loadOrCreateMachineKeyAt(keyPath string) (*age.X25519Identity, error) {
 
 	// Track whether we already warned about corruption on the fast path,
 	// so the double-check inside the lock doesn't produce a duplicate warning
@@ -90,7 +105,10 @@ func loadMachineKey() (*age.X25519Identity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get machine key path: %w", err)
 	}
+	return loadMachineKeyAt(keyPath)
+}
 
+func loadMachineKeyAt(keyPath string) (*age.X25519Identity, error) {
 	data, err := os.ReadFile(keyPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read machine key: %w", err)

@@ -94,6 +94,17 @@ describe('LayeredSidebar', () => {
     expect(itemByText('Fix CI')?.querySelector('.project-nav-running')).toBeTruthy();
   });
 
+  it('renders stable testids for section rows and the drill siblings', () => {
+    renderSidebar();
+    for (const id of ['files', 'search', 'git', 'automations', 'settings', 'logs']) {
+      expect(container.querySelector(`[data-testid="project-nav-section-${id}"]`)).toBeTruthy();
+    }
+    click(itemByText('Files'));
+    for (const id of ['files', 'search', 'git']) {
+      expect(container.querySelector(`[data-testid="project-nav-sibling-${id}"]`)).toBeTruthy();
+    }
+  });
+
   it('trusts live working state over a stale list flag', () => {
     const props = renderSidebar();
     renderSidebar({ conversations: { ...props.conversations!, isWorking: (id) => id === 'c1' } });
@@ -250,6 +261,23 @@ describe('LayeredSidebar', () => {
       itemByText('Fix CI')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     });
     expect(menuItems()).toEqual(['Delete conversation']);
+  });
+
+  it('shows the active sibling label in full at the default sidebar width', () => {
+    renderSidebar();
+    click(itemByText('Source control'));
+
+    const active = container.querySelector('.project-nav-sibling.active');
+    expect(active?.getAttribute('aria-label')).toBe('Source control');
+    // The label is a real text node, not a clipped/ellipsized fragment.
+    const label = active?.querySelector('span');
+    expect(label?.textContent).toBe('Source control');
+    expect(label?.className ?? '').not.toContain('truncate');
+
+    // The other siblings stay icon-only, so the active label has room.
+    const others = Array.from(container.querySelectorAll('.project-nav-sibling:not(.active)'));
+    expect(others.length).toBeGreaterThan(0);
+    for (const tab of others) expect(tab.querySelector('span')).toBeNull();
   });
 
   it('shows a project switcher in place of the title when given one', () => {

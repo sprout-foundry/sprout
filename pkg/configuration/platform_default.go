@@ -28,6 +28,13 @@ func SetPlatformSignInChecker(fn func() bool) {
 	platformSignInChecker = fn
 }
 
+// PlatformSignedIn reports whether the CLI is signed in to the platform —
+// the same check the implicit default and provider listing use. The
+// platform's managed models are available without any local API key.
+func PlatformSignedIn() bool {
+	return platformSignInCheckerHook()
+}
+
 func platformSignInCheckerHook() bool {
 	platformSignInCheckerMu.RLock()
 	defer platformSignInCheckerMu.RUnlock()

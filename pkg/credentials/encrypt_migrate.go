@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"filippo.io/age"
 	"github.com/gofrs/flock"
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 )
@@ -31,7 +32,7 @@ func loadUnlocked() (Store, error) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return Store{}, nil
 	}
-	return loadFromPath(path)
+	return loadFromPath(path, "")
 }
 
 // saveUnlocked encrypts and writes the API keys file without acquiring a lock.
@@ -128,8 +129,17 @@ func saveToPath(path string, configDir string, store Store) error {
 		}
 	} else {
 		// Machine-key mode or no mode with no passphrase (new file) —
-		// always auto-set machine-key mode
-		encrypted, err = EncryptStore(data)
+		// always auto-set machine-key mode. An explicit config dir encrypts
+		// with that dir's own key, matching what LoadStoreFromDir decrypts.
+		if configDir != "" {
+			var identity *age.X25519Identity
+			identity, err = LoadOrCreateMachineKeyFromDir(configDir)
+			if err == nil {
+				encrypted, err = encryptWithIdentity(identity, data)
+			}
+		} else {
+			encrypted, err = EncryptStore(data)
+		}
 		if err == nil && mode == "" {
 			if configDir != "" {
 				_ = SetEncryptionModeForDir(configDir, "machine-key")
@@ -207,12 +217,13 @@ func AtomicModifyForDir(configDir string, fn func(Store) error) error {
 	// A first-ever write to a fresh config root has no file yet. Treat a
 	// missing file as an empty store rather than an error, matching Load()
 	// and LoadFromDir() — otherwise the very first `--global`/`--local`
-	// set fails on a clean install.
+	// set fails on a clean install. The read is dir-scoped: the file is
+	// encrypted with the machine key in this config dir, not the ambient one.
 	var store Store
 	if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 		store = Store{}
 	} else {
-		store, err = loadFromPath(path)
+		store, err = LoadStoreFromDir(configDir)
 		if err != nil {
 			return fmt.Errorf("failed to load credentials for atomic modify: %w", err)
 		}
@@ -224,100 +235,6 @@ func AtomicModifyForDir(configDir string, fn func(Store) error) error {
 		return err
 	}
 	return saveToPath(path, configDir, store)
-}
-
-// Load loads the API keys store from disk.
-//
-// This function reads the API keys file from the configured location, decrypts
-// it if necessary (supporting both machine-key and passphrase encryption modes),
-// and unmarshals the JSON into a Store.
-//
-// If the file does not exist, an empty Store is returned without error.
-// This allows the application to start cleanly even if no API keys have been
-// configured yet.
-//
-// Uses flock-based locking to prevent race conditions when multiple processes
-// read the file concurrently.
-func Load() (Store, error) {
-	path, err := GetAPIKeysPath()
-	if err != nil {
-		return nil, fmt.Errorf("get API keys directory: %w", err)
-	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return Store{}, nil
-	}
-
-	// Acquire shared lock for reading (allows concurrent reads)
-	lockPath := path + ".lock"
-	fileLock := flock.New(lockPath)
-	locked, err := tryLock(fileLock, true, 15*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("failed to acquire lock for load: %w", err)
-	}
-	if !locked {
-		return nil, fmt.Errorf("timed out waiting for load lock — another process may be saving (lock timeout is generous to allow for slow encryption)")
-	}
-	defer fileLock.Unlock()
-
-	return loadFromPath(path)
-}
-
-// loadFromPath loads the API keys store from a specific path without acquiring a lock.
-// The caller MUST hold a lock on the file if needed.
-// This is a helper that both Load() and LoadFromDir() use to avoid code duplication.
-func loadFromPath(path string) (Store, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read API keys file: %w", err)
-	}
-
-	// Decrypt if encrypted
-	data, err = DecryptStore(data)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt API keys: %w", err)
-	}
-
-	var store Store
-	if err := json.Unmarshal(data, &store); err != nil {
-		return nil, fmt.Errorf("failed to parse API keys file: %w", err)
-	}
-	if store == nil {
-		store = Store{}
-	}
-	return store, nil
-}
-
-// LoadFromDir loads the API keys store from a specific config directory.
-//
-// This function is like Load() but takes an explicit config directory instead
-// of reading from environment variables. It's useful for test environments and
-// other scenarios where you want to load from a specific location without
-// mutating process state.
-//
-// Uses flock-based locking to prevent race conditions when multiple processes
-// read the file concurrently.
-func LoadFromDir(configDir string) (Store, error) {
-	path, err := GetAPIKeysPathFromDir(configDir)
-	if err != nil {
-		return nil, fmt.Errorf("get API keys path: %w", err)
-	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return Store{}, nil
-	}
-
-	// Acquire shared lock for reading (allows concurrent reads)
-	lockPath := path + ".lock"
-	fileLock := flock.New(lockPath)
-	locked, err := tryLock(fileLock, true, 15*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("failed to acquire lock for load: %w", err)
-	}
-	if !locked {
-		return nil, fmt.Errorf("timed out waiting for load lock — another process may be saving (lock timeout is generous to allow for slow encryption)")
-	}
-	defer fileLock.Unlock()
-
-	return loadFromPath(path)
 }
 
 // Save saves the API keys store to disk, encrypting it first.

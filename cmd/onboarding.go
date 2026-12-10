@@ -148,73 +148,10 @@ func runGuidedOnboarding() bool {
 // user skips. Uses console.SelectList for arrow-key navigation and
 // type-to-filter; it has a built-in non-TTY fallback so no extra bufio is
 // needed.
-//
-// Empty-catalog fallback: if the catalog has no providers, we still show a
-// SelectList with a "Type provider ID" item and the skip option. The typed
-// value is treated as the provider ID so the user can still manually pick
-// (e.g. "openrouter") when the embedded catalog hasn't been loaded yet.
 func selectProviderInteractive() (string, bool) {
 	providercatalog.RefreshFromRemoteWithin(3 * time.Second)
 	catalog := providercatalog.Current()
-
-	var items []console.SelectItem
-
-	if len(catalog.Providers) == 0 {
-		// Catalog load failed or is empty — give the user a manual entry
-		// option plus skip. The manual entry item's value is a sentinel we
-		// detect below.
-		items = []console.SelectItem{
-			{Label: "Type provider ID manually", Detail: "e.g. openrouter, deepinfra", Value: "__type__"},
-			{Label: "Skip (editor-only mode)", Detail: "set up AI later", Value: "skip"},
-		}
-	} else {
-		// Recommended first, then the rest. The local provider is listed
-		// only when this build can run it.
-		providers := make([]providercatalog.Provider, 0, len(catalog.Providers))
-		for _, p := range catalog.OnboardingProviders() {
-			if p.ID == "sprout-local" && !localAIAvailable() {
-				continue
-			}
-			providers = append(providers, p)
-		}
-		for _, p := range providers {
-			if p.Recommended {
-				models := ""
-				if p.DefaultModel != "" {
-					models = p.DefaultModel
-				} else if len(p.Models) > 0 {
-					models = p.Models[0].ID
-				}
-				items = append(items, console.SelectItem{
-					Label:  p.Name,
-					Detail: "recommended · " + models,
-					Value:  p.ID,
-				})
-			}
-		}
-		for _, p := range providers {
-			if p.Recommended {
-				continue
-			}
-			models := ""
-			if p.DefaultModel != "" {
-				models = p.DefaultModel
-			} else if len(p.Models) > 0 {
-				models = p.Models[0].ID
-			}
-			items = append(items, console.SelectItem{
-				Label:  p.Name,
-				Detail: models,
-				Value:  p.ID,
-			})
-		}
-		// Skip option at the end.
-		items = append(items, console.SelectItem{
-			Label:  "Skip (editor-only mode)",
-			Detail: "set up AI later",
-			Value:  "skip",
-		})
-	}
+	items := providerMenuItems(catalog)
 
 	sl := console.NewSelectList(console.SelectListOptions{
 		Title:      "Pick a provider",
@@ -246,6 +183,83 @@ func selectProviderInteractive() (string, bool) {
 		return input, true
 	}
 	return value, true
+}
+
+// providerMenuItems builds the guided onboarding menu. When the CLI is
+// signed in, the platform's managed models lead the list — the sign-in is
+// the credential, so no API key is needed. Otherwise the list is the
+// recommended catalog providers first, the rest after, then skip.
+//
+// Empty-catalog fallback: if the catalog has no providers, we still show a
+// "Type provider ID" sentinel item plus skip, so the user can type a
+// provider ID manually even when the embedded catalog hasn't been loaded.
+func providerMenuItems(catalog providercatalog.Catalog) []console.SelectItem {
+	var items []console.SelectItem
+
+	// A signed-in CLI gets the platform's managed models first.
+	if configuration.PlatformSignedIn() {
+		items = append([]console.SelectItem{{
+			Label:  "Platform",
+			Detail: "managed models · your sign-in, no key needed",
+			Value:  "platform",
+		}}, items...)
+	}
+
+	if len(catalog.Providers) == 0 {
+		items = append(items,
+			console.SelectItem{Label: "Type provider ID manually", Detail: "e.g. openrouter, deepinfra", Value: "__type__"},
+			console.SelectItem{Label: "Skip (editor-only mode)", Detail: "set up AI later", Value: "skip"},
+		)
+		return items
+	}
+
+	// Recommended first, then the rest. The local provider is listed
+	// only when this build can run it.
+	providers := make([]providercatalog.Provider, 0, len(catalog.Providers))
+	for _, p := range catalog.OnboardingProviders() {
+		if p.ID == "sprout-local" && !localAIAvailable() {
+			continue
+		}
+		providers = append(providers, p)
+	}
+	for _, p := range providers {
+		if p.Recommended {
+			models := ""
+			if p.DefaultModel != "" {
+				models = p.DefaultModel
+			} else if len(p.Models) > 0 {
+				models = p.Models[0].ID
+			}
+			items = append(items, console.SelectItem{
+				Label:  p.Name,
+				Detail: "recommended · " + models,
+				Value:  p.ID,
+			})
+		}
+	}
+	for _, p := range providers {
+		if p.Recommended {
+			continue
+		}
+		models := ""
+		if p.DefaultModel != "" {
+			models = p.DefaultModel
+		} else if len(p.Models) > 0 {
+			models = p.Models[0].ID
+		}
+		items = append(items, console.SelectItem{
+			Label:  p.Name,
+			Detail: models,
+			Value:  p.ID,
+		})
+	}
+	// Skip option at the end.
+	items = append(items, console.SelectItem{
+		Label:  "Skip (editor-only mode)",
+		Detail: "set up AI later",
+		Value:  "skip",
+	})
+	return items
 }
 
 // collectAndValidateAPIKey handles the API key prompt → validate → retry

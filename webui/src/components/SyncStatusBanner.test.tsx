@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -153,5 +155,25 @@ describe('SyncStatusBanner', () => {
 
     expect(container.querySelector('.sync-status-banner')).toBeNull();
     expect(sessionStorage.getItem('sprout:sync-banner-dismissed')).toBe('1');
+  });
+
+  it('is fixed to the right of the viewport, clear of the project rail on the left', async () => {
+    // The layered layout's rail (Activity, Settings) is pinned to the left
+    // edge; a banner anchored there sits on top of it and swallows its
+    // clicks. The banner stays fixed (it floats over the content), but on
+    // the right, so the rail keeps its full hit area. jsdom does not load
+    // CSS modules, so read the authored rule.
+    clientFetchMock.mockResolvedValue(okBody(DIRTY_REPORT));
+    renderBanner();
+    await act(async () => {});
+
+    expect(container.querySelector('.sync-status-banner')).not.toBeNull();
+    const css = readFileSync(path.resolve(__dirname, 'SyncStatusBanner.css'), 'utf-8');
+    const baseStart = css.indexOf('.sync-status-banner {');
+    const baseEnd = css.indexOf('}', baseStart);
+    const base = css.slice(baseStart, baseEnd);
+    expect(base).toMatch(/position:\s*fixed/);
+    expect(base).toMatch(/right:\s*var\(/);
+    expect(base).not.toMatch(/(^|\n)\s*left:/);
   });
 });

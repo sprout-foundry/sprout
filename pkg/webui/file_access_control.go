@@ -106,8 +106,10 @@ type pathNotExistError struct {
 	path string
 }
 
+// Error deliberately omits path: the resolved path is absolute, and this
+// string reaches HTTP clients through the file API's 404 body.
 func (e *pathNotExistError) Error() string {
-	return fmt.Sprintf("path does not exist: %s", e.path)
+	return "path does not exist"
 }
 
 func canonicalizePath(path string, projectFolder string, forWrite bool) (string, error) {

@@ -133,6 +133,13 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 		}
 	}
 
+	// Let the render settle before capturing: a click can leave the app
+	// animating or fetching, and capturing mid-transition records a frame
+	// that never matches the steady state the next call will see.
+	if opts.ScreenshotPath != "" && len(opts.Steps) > 0 {
+		waitStableTolerant(page)
+	}
+
 	info, err := page.Info()
 	if err != nil {
 		return nil, fmt.Errorf("page info: %w", err)

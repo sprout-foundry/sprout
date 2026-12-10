@@ -27,9 +27,9 @@ type ProviderDiscoveryModel struct {
 }
 
 // GetGlobalProvidersDir returns the providers directory in the global config
-// home (globalConfigDir), where every custom provider is read and written.
+// home (GlobalConfigDir), where every custom provider is read and written.
 func GetGlobalProvidersDir() (string, error) {
-	configDir, err := globalConfigDir()
+	configDir, err := GlobalConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("failed to get global config directory: %w", err)
 	}
@@ -107,7 +107,7 @@ func LoadCustomProviders() (map[string]CustomProviderConfig, error) {
 // live in one place, the global providers dir; it also answers the global
 // config dir.
 func loadCustomProviderFiles() (map[string]CustomProviderConfig, string, error) {
-	globalDir, err := globalConfigDir()
+	globalDir, err := GlobalConfigDir()
 	if err != nil {
 		return nil, "", fmt.Errorf("get default config directory: %w", err)
 	}
@@ -268,7 +268,7 @@ func DeleteCustomProvider(name string) error {
 	// A legacy inline entry of the same provider would bring it back on the
 	// next load: remove it from the global config and the session's own.
 	paths := []string{}
-	if globalDir, err := globalConfigDir(); err == nil {
+	if globalDir, err := GlobalConfigDir(); err == nil {
 		paths = append(paths, filepath.Join(globalDir, ConfigFileName))
 	}
 	if active, err := GetConfigPath(); err == nil && (len(paths) == 0 || !samePath(active, paths[0])) {

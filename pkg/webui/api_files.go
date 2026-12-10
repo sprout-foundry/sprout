@@ -45,8 +45,10 @@ func (ws *ReactWebServer) handleAPIFiles(w http.ResponseWriter, r *http.Request)
 	}
 	canonicalDir, err := canonicalizePath(dir, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied dir.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid directory: %v", err),
+			"error": fmt.Sprintf("Invalid directory: %s", dir),
 			"code":  "invalid_directory",
 		})
 		return
@@ -62,8 +64,10 @@ func (ws *ReactWebServer) handleAPIFiles(w http.ResponseWriter, r *http.Request)
 	// Read directory
 	entries, err := os.ReadDir(canonicalDir)
 	if err != nil {
+		// os.ReadDir embeds the resolved absolute path; echo only the
+		// client-supplied dir.
 		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-			"error": fmt.Sprintf("Failed to read directory: %v", err),
+			"error": fmt.Sprintf("Failed to read directory: %s", dir),
 			"code":  "failed_to_read_directory",
 		})
 		return

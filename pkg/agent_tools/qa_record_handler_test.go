@@ -444,6 +444,9 @@ func TestQARecord_FailedPlanWriteKeepsReportHonest(t *testing.T) {
 	if !strings.Contains(text, "Not recorded") {
 		t.Errorf("report must say the checks were not recorded, got:\n%s", text)
 	}
+	if !strings.Contains(text, "Reason:") {
+		t.Errorf("report must name why the write-back failed, got:\n%s", text)
+	}
 	if strings.Contains(text, "Plan revision:") {
 		t.Errorf("report must not invent a revision for a failed write, got:\n%s", text)
 	}

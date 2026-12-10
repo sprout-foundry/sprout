@@ -159,6 +159,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
                     role="tab"
                     aria-selected={active}
                     className={`project-nav-sibling${active ? ' active' : ''}`}
+                    data-testid={`project-nav-sibling-${e.target.id}`}
                     title={e.label}
                     aria-label={e.label}
                     onClick={() => !active && onNavigate(e.target)}
@@ -184,6 +185,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
       key={`${entry.target.kind}:${entry.target.id}`}
       type="button"
       className={`project-nav-item${same(current, entry.target) ? ' active' : ''}`}
+      data-testid={`project-nav-section-${entry.target.id}`}
       onClick={() => onNavigate(entry.target)}
     >
       <entry.icon size={15} />
@@ -216,6 +218,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
             <button
               type="button"
               className={`project-nav-item${conversationInMain ? ' active' : ''}`}
+              data-testid="project-nav-conversation-active"
               onClick={() => onNavigate({ kind: 'conversation', id: conversations?.activeId ?? '' })}
             >
               <MessageSquare size={15} />
@@ -227,6 +230,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
               key={s.id}
               type="button"
               className={`project-nav-item${conversationInMain && s.id === conversations?.activeId ? ' active' : ''}`}
+              data-testid={`project-nav-conversation-${s.id}`}
               onClick={() => onNavigate({ kind: 'conversation', id: s.id })}
               onContextMenu={(e) => {
                 if (!conversations?.onRename && !conversations?.onDelete && !conversations?.onClear) return;

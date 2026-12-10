@@ -275,7 +275,9 @@ func (ws *ReactWebServer) handleAPIProjectFolderSet(w http.ResponseWriter, r *ht
 
 	projectFolder, err := ws.setClientProjectFolder(clientID, req.Path)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "project_folder_update_failed", fmt.Sprintf("Failed to set project folder: %v", err))
+		// setClientProjectFolder wraps OS errors carrying the resolved
+		// absolute path; echo only the client-supplied path.
+		writeJSONErr(w, http.StatusBadRequest, "project_folder_update_failed", fmt.Sprintf("Failed to set project folder: %s", strings.TrimSpace(req.Path)))
 		return
 	}
 
@@ -326,14 +328,21 @@ func (ws *ReactWebServer) handleAPIProjectFolderBrowse(w http.ResponseWriter, r 
 	if evaled, err := filepath.EvalSymlinks(daemonRoot); err == nil {
 		resolvedDaemonRoot = evaled
 	}
-	dir := strings.TrimSpace(r.URL.Query().Get("path"))
+	clientDir := strings.TrimSpace(r.URL.Query().Get("path"))
+	dir := clientDir
 	if dir == "" {
 		dir = resolvedDaemonRoot
 	}
 
 	canonicalDir, err := canonicalizePath(dir, resolvedDaemonRoot, false)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", fmt.Sprintf("Invalid directory: %v", err))
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied dir when one was supplied.
+		msg := "Invalid directory"
+		if clientDir != "" {
+			msg = fmt.Sprintf("Invalid directory: %s", clientDir)
+		}
+		writeJSONErr(w, http.StatusBadRequest, "invalid_directory", msg)
 		return
 	}
 	if canonicalDir != resolvedDaemonRoot && !isWithinProjectFolder(canonicalDir, resolvedDaemonRoot) {
@@ -343,7 +352,13 @@ func (ws *ReactWebServer) handleAPIProjectFolderBrowse(w http.ResponseWriter, r 
 
 	entries, err := os.ReadDir(canonicalDir)
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "directory_read_failed", fmt.Sprintf("Failed to read directory: %v", err))
+		// os.ReadDir embeds the resolved absolute path; echo the client-supplied
+		// dir when one was supplied, otherwise a static message.
+		msg := "Failed to read directory"
+		if clientDir != "" {
+			msg = fmt.Sprintf("Failed to read directory: %s", clientDir)
+		}
+		writeJSONErr(w, http.StatusInternalServerError, "directory_read_failed", msg)
 		return
 	}
 

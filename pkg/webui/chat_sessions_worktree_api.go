@@ -86,7 +86,7 @@ func (ws *ReactWebServer) handleAPIChatSessionWorktreeSet(w http.ResponseWriter,
 	if req.WorktreePath != "" {
 		absPath, err := filepathAbsEval(req.WorktreePath)
 		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+			writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %s", strings.TrimSpace(req.WorktreePath)))
 			return
 		}
 
@@ -189,7 +189,7 @@ func (ws *ReactWebServer) handleAPIChatSessionWorktreeSwitch(w http.ResponseWrit
 
 	absPath, err := filepathAbsEval(req.WorktreePath)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %s", strings.TrimSpace(req.WorktreePath)))
 		return
 	}
 
@@ -351,7 +351,7 @@ func (ws *ReactWebServer) handleAPIChatSessionCreateInWorktree(w http.ResponseWr
 	var err error
 	worktreePath, err = filepathAbsEval(worktreePath)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path: %v", err))
+		writeJSONErr(w, http.StatusBadRequest, "invalid_worktree_path", fmt.Sprintf("Invalid worktree path for branch %q", req.Branch))
 		return
 	}
 
@@ -400,7 +400,7 @@ func (ws *ReactWebServer) handleAPIChatSessionCreateInWorktree(w http.ResponseWr
 			})
 			return
 		}
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_worktree", fmt.Sprintf("Failed to create worktree: %v\nOutput: %s", err, outputStr))
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_worktree", fmt.Sprintf("Failed to create worktree for branch %q", req.Branch))
 		return
 	}
 

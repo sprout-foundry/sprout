@@ -89,6 +89,12 @@ func selectInitialProvider(apiKeys *APIKeys, cfg *Config) (string, error) {
 	// upsert a new remote provider mid-onboarding.
 	providerNames := KnownProviderNames()
 
+	// A signed-in CLI gets the platform's managed models — no API key, the
+	// sign-in is the credential — so it leads the list.
+	if PlatformSignedIn() {
+		providerNames = append([]string{"platform"}, providerNames...)
+	}
+
 	// Check which providers have API keys already (from file)
 	for _, name := range providerNames {
 		metadata, err := GetProviderAuthMetadata(name)
@@ -111,7 +117,11 @@ func selectInitialProvider(apiKeys *APIKeys, cfg *Config) (string, error) {
 		for i, providerName := range providersWithKeys {
 			fmt.Printf("  %d. %s", i+1, GetProviderDisplayName(providerName))
 			if !RequiresAPIKey(providerName) {
-				fmt.Print(" (no API key needed)")
+				if providerName == "platform" {
+					fmt.Print(" (signed in)")
+				} else {
+					fmt.Print(" (no API key needed)")
+				}
 			}
 			fmt.Println()
 		}
@@ -133,6 +143,8 @@ func selectInitialProvider(apiKeys *APIKeys, cfg *Config) (string, error) {
 			status = " (needs API key)"
 		} else if metadata.RequiresAPIKey && HasProviderAuth(name) {
 			status = " [OK]"
+		} else if name == "platform" {
+			status = " (signed in)"
 		} else {
 			status = " (local, no key needed)"
 		}

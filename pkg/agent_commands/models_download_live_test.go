@@ -22,6 +22,15 @@ func TestLiveModelSelectionDownload(t *testing.T) {
 	if os.Getenv("SPROUT_LIVE_DOWNLOAD") != "1" {
 		t.Skip("SPROUT_LIVE_DOWNLOAD not set")
 	}
+	// The test's final step loads the model through the real provider; that
+	// is impossible when this machine can't hold the weights (the SP-134
+	// RAM gate refuses to load them), so skip rather than fail on the
+	// hardware instead of the download path.
+	if st, err := localmodel.ResolveModelID("gemma4-e2b"); err == nil && st.DownloadBytes > 0 &&
+		st.DownloadBytes*2 > int64(localmodel.TotalSystemRAM()) {
+		t.Skipf("machine too small for gemma4-e2b (%.1f GB weights vs %.1f GB RAM)",
+			float64(st.DownloadBytes)/(1024*1024*1024), float64(localmodel.TotalSystemRAM())/(1024*1024*1024))
+	}
 	old := localmodel.DefaultModelsDir
 	localmodel.DefaultModelsDir = t.TempDir()
 	t.Cleanup(func() { localmodel.DefaultModelsDir = old })

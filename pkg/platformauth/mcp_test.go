@@ -27,6 +27,11 @@ func isolate(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SPROUT_CONFIG", filepath.Join(home, ".sprout"))
 	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	// The global config dir also honors XDG_CONFIG_HOME / SPROUT_CONFIG_DIR;
+	// clear both so a developer shell (or a CI runner with XDG_CONFIG_HOME
+	// set) cannot leak the real global store into the sign-in tests.
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 	credentials.ResetStorageBackend()
 	t.Cleanup(credentials.ResetStorageBackend)
 }

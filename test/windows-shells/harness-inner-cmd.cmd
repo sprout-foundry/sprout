@@ -25,6 +25,7 @@ if errorlevel 1 (
   exit /b 1
 )
 cd /d "%CLONE%"
+set "SPROUT_CONFIG_DIR=%CONFIG%"
 set "SPROUT_CONFIG=%CONFIG%"
 set "SPROUT_DATA_DIR=%DATA%"
 set "SPROUT_STATE_DIR=%WORK%\state-%SHELL%"

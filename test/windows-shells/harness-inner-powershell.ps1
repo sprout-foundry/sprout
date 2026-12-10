@@ -27,6 +27,7 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 Set-Location $cloneDir
+$env:SPROUT_CONFIG_DIR = $configDir
 $env:SPROUT_CONFIG = $configDir
 $env:SPROUT_DATA_DIR = $dataDir
 $env:SPROUT_STATE_DIR = Join-Path $work "state-$shell"

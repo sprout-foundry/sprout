@@ -64,9 +64,14 @@ Three sources, in priority order:
    optional summaries: the model summarizes what happened, it does not
    invent.
 2. **Deterministic template** when no summarizer is configured — derived
-   from the session's own signals: files touched, tools used, the plan's
+   from the session's own signals: files touched, commands run, the plan's
    scope if one exists. No model call, no invented detail. This is the
    default, and it must be genuinely useful, not a placeholder.
+   (Retired 2026-12: the tools-used list the template used to fill in when
+   no other signal existed. The same basic tools appear in every session,
+   so the list was worthless. Signal-less sessions now fall straight to the
+   ask — the first user message — and stored values matching the retired
+   "Used a, b" pattern are skipped at display time.)
 3. **Fallback**: the existing first-message preview, so a session with no
    summary still renders something.
 
@@ -115,9 +120,14 @@ its own.
       not as "hi").
       Test: `TestTopicSummaryDescribesTopicNotFirstMessage`.
 - [x] With no summarizer role configured, the deterministic template produces
-      a useful summary from session signals (test over a fixture session).
+      a useful summary from session signals (test over a fixture session),
+      and returns empty — falling back to the ask — when the session carries
+      no work signals.
       Tests: `TestTopicSummaryTemplateFromSessionSignals`,
-      `TestTopicSummaryPlanGoalSignal`, `TestTemplateToolsOnlyFallback`,
+      `TestTopicSummaryPlanGoalSignal`,
+      `TestTemplateReturnsEmptyWithoutWorkSignals`,
+      `TestResolveSessionTopicSummarySkipsStoredToolsOnlySummary`,
+      `TestSessionDisplayLabelSkipsStoredToolsOnlySummary`,
       `TestTopicSummaryNewClientNilWithoutSummarizerRole`.
 - [x] With a summarizer configured, a model failure falls back to the
       template (test).

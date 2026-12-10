@@ -21,12 +21,11 @@ const topicSummaryMaxRunes = 120
 
 // topicSignals are the conversation's own signals a deterministic topic
 // summary is built from. Nothing here is invented: every field comes from
-// recorded actions, invoked tool names, or the project plan's goal.
+// recorded actions or the project plan's goal.
 type topicSignals struct {
 	filesCreated  []string
 	filesModified []string
 	commands      []string
-	toolsUsed     []string
 	planGoal      string
 }
 
@@ -34,31 +33,11 @@ type topicSignals struct {
 // before it collapses the rest into a count.
 const topicSummaryMaxNames = 3
 
-// topicSummaryMaxTools bounds the tool-name list in a summary.
-const topicSummaryMaxTools = 5
-
-// topicSignalsFromConversation derives summary signals from a conversation's
-// messages and recorded task actions. Tool names come from assistant tool
-// calls; file paths and commands come from the task actions the tools record.
-func topicSignalsFromConversation(messages []api.Message, actions []TaskAction, planGoal string) topicSignals {
+// topicSignalsFromConversation derives summary signals from recorded task
+// actions. File paths and command lines come from the actions; the project
+// plan's goal is passed in by the caller.
+func topicSignalsFromConversation(actions []TaskAction, planGoal string) topicSignals {
 	s := topicSignals{planGoal: strings.TrimSpace(planGoal)}
-	seenTools := make(map[string]struct{})
-	for _, msg := range messages {
-		if msg.Role != "assistant" {
-			continue
-		}
-		for _, call := range msg.ToolCalls {
-			name := strings.TrimSpace(call.Function.Name)
-			if name == "" {
-				continue
-			}
-			if _, ok := seenTools[name]; ok {
-				continue
-			}
-			seenTools[name] = struct{}{}
-			s.toolsUsed = append(s.toolsUsed, name)
-		}
-	}
 
 	seenFiles := make(map[string]struct{})
 	seenCmds := make(map[string]struct{})
@@ -96,9 +75,11 @@ func topicSignalsFromConversation(messages []api.Message, actions []TaskAction, 
 }
 
 // template renders the deterministic topic summary: the plan goal when one
-// exists, then what was created/updated, then what was run, then which tools
-// were used. It returns "" when the conversation carries no work signals —
-// the caller then falls back to the first-message preview.
+// exists, then what was created/updated, then what was run. It returns ""
+// when the conversation carries no work signals — the caller then falls back
+// to the first user message, the one line that disambiguates the session;
+// the tools used in a conversation are the same in almost every session and
+// say nothing.
 func (s topicSignals) template() string {
 	var parts []string
 	if s.planGoal != "" {
@@ -110,13 +91,9 @@ func (s topicSignals) template() string {
 	if phrase := s.commandPhrase(); phrase != "" {
 		parts = append(parts, phrase)
 	}
-	if len(parts) == 0 && len(s.toolsUsed) > 0 {
-		tools := s.toolsUsed
-		if len(tools) > topicSummaryMaxTools {
-			tools = tools[:topicSummaryMaxTools]
-		}
-		parts = append(parts, "Used "+strings.Join(tools, ", "))
-	}
+	// No plan, files, or commands: the tools used are the same in almost
+	// every session, so they say nothing — the summary returns empty and the
+	// caller falls back to the first user message (the ask).
 	return capRunes(strings.Join(parts, " — "), topicSummaryMaxRunes)
 }
 
@@ -161,19 +138,58 @@ func capRunes(s string, max int) string {
 	return string(runes[:max-1]) + "…"
 }
 
+// looksLikeToolsOnlySummary reports whether s has the exact shape of the old
+// tools-only fallback ("Used web_search, read_file") — the pattern the
+// deterministic summary used before it was replaced. That pattern names the
+// same tools in almost every session, so the stored value is skipped and the
+// summary is recomputed from the ask.
+func looksLikeToolsOnlySummary(s string) bool {
+	const prefix = "Used "
+	if !strings.HasPrefix(s, prefix) {
+		return false
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(s, prefix))
+	if rest == "" {
+		return false
+	}
+	for _, tok := range strings.Split(rest, ", ") {
+		if !isToolToken(tok) {
+			return false
+		}
+	}
+	return true
+}
+
+// isToolToken reports whether tok is a valid tool name: lowercase letters,
+// digits, and underscores. Anything else (spaces, punctuation, capitals)
+// means this is a real summary line, not the old pattern.
+func isToolToken(tok string) bool {
+	if tok == "" {
+		return false
+	}
+	for _, r := range tok {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 // ResolveSessionTopicSummary returns the one-line topic summary to display
 // for a session: the stored summary when present, else the deterministic
 // template computed from the session's own signals, else the first-message
 // preview. An absent stored field is the normal state for sessions saved
-// before summaries existed — resolution degrades, never fails.
+// before summaries existed — resolution degrades, never fails. A stored value
+// matching the retired tools-only pattern is treated as absent, since every
+// variant of it is worthless.
 func ResolveSessionTopicSummary(state *ConversationState) string {
 	if state == nil {
 		return ""
 	}
-	if stored := strings.TrimSpace(state.TopicSummary); stored != "" {
+	if stored := strings.TrimSpace(state.TopicSummary); stored != "" && !looksLikeToolsOnlySummary(stored) {
 		return stored
 	}
-	signals := topicSignalsFromConversation(state.Messages, state.TaskActions, loadPlanGoal(state.WorkingDirectory))
+	signals := topicSignalsFromConversation(state.TaskActions, loadPlanGoal(state.WorkingDirectory))
 	if templated := signals.template(); templated != "" {
 		return templated
 	}
@@ -196,7 +212,7 @@ func SessionTopicSummaryForDisplayScoped(sessionID, workingDir string) string {
 // listed session: the stored summary when present, else the deterministic
 // template loaded from the session's file (the lazy backfill).
 func SessionTopicSummaryForDisplay(info SessionInfo) string {
-	if stored := strings.TrimSpace(info.TopicSummary); stored != "" {
+	if stored := strings.TrimSpace(info.TopicSummary); stored != "" && !looksLikeToolsOnlySummary(stored) {
 		return stored
 	}
 	return SessionTopicSummaryForDisplayScoped(info.SessionID, info.WorkingDirectory)
@@ -242,7 +258,7 @@ func GetSessionLabelScoped(sessionID, workingDir string) string {
 // kept in preference of a preview-derived fallback. Resolution is
 // best-effort and falls back rather than failing.
 func SessionDisplayLabel(info SessionInfo) string {
-	if summary := strings.TrimSpace(info.TopicSummary); summary != "" {
+	if summary := strings.TrimSpace(info.TopicSummary); summary != "" && !looksLikeToolsOnlySummary(summary) {
 		return summary
 	}
 	if label := strings.TrimSpace(SessionTopicSummaryForDisplayScoped(info.SessionID, info.WorkingDirectory)); label != "" {
@@ -423,12 +439,12 @@ func (a *Agent) generateTopicSummary(ctx context.Context) string {
 		// The template path: the plan goal is only consulted when the
 		// model is not, so the no-summarizer default costs no avoidable
 		// work and a model failure degrades straight to the template.
-		signals := topicSignalsFromConversation(messages, actions, loadPlanGoal(a.currentProjectFolder()))
+		signals := topicSignalsFromConversation(actions, loadPlanGoal(a.currentProjectFolder()))
 		return signals.template()
 	}
 	if summary := writeTopicSummary(ctx, client, messages); summary != "" {
 		return summary
 	}
-	signals := topicSignalsFromConversation(messages, actions, loadPlanGoal(a.currentProjectFolder()))
+	signals := topicSignalsFromConversation(actions, loadPlanGoal(a.currentProjectFolder()))
 	return signals.template()
 }

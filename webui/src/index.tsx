@@ -130,8 +130,10 @@ function insideAnotherEditor(): boolean {
   // The daemon's SPA fallback answers every unknown path with index.html, so
   // an unknown client route (a typo'd URL) would otherwise boot the whole
   // workspace with no hint that the route is wrong. The mount base is
-  // stripped first so a deployment under /webui/ still resolves its root.
-  const mountBase = (window.SPROUT_PROXY_BASE || '').replace(/\/+$/, '');
+  // stripped first so a deployment under /webui/ (cloud build's base path,
+  // import.meta.env.BASE_URL) still resolves its root; SPROUT_PROXY_BASE
+  // (SSH-proxy deployments) wins when present.
+  const mountBase = (window.SPROUT_PROXY_BASE || import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
   if (!isKnownRoute(window.location.pathname, mountBase)) {
     root.render(
       <HostProvider host={host}>

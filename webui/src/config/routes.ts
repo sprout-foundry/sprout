@@ -9,10 +9,10 @@
  * an unknown route and gets the not-found screen.
  *
  * A deployment may mount the app under a base path (`/webui/`, a studio
- * host's prefix); the server strips that prefix before routing, so the
- * browser's pathname can carry it. The optional `basePath` (the client's
- * `SPROUT_PROXY_BASE`) is stripped before matching, so `/webui/` still
- * resolves to the app root.
+ * host's prefix); the browser's pathname carries it. The optional `basePath`
+ * — the entry point's SSH-proxy base (`SPROUT_PROXY_BASE`) or the build's
+ * base path (`import.meta.env.BASE_URL`) — is stripped before matching, so
+ * `/webui/` still resolves to the app root.
  */
 
 /** The SSH proxy base. Paths under it are real app routes, not unknown ones. */

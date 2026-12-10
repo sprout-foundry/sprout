@@ -62,7 +62,9 @@ func (ws *ReactWebServer) handleAPIBrowse(w http.ResponseWriter, r *http.Request
 	// Read directory
 	entries, err := os.ReadDir(canonicalDir)
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_directory", fmt.Sprintf("Failed to read directory: %v", err))
+		// os.ReadDir embeds the resolved absolute path; echo only the
+		// client-supplied dir.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_directory", fmt.Sprintf("Failed to read directory: %s", dir))
 		return
 	}
 

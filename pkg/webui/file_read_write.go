@@ -150,7 +150,9 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 	// Read file content
 	content, err := os.ReadFile(canonicalPath)
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_file", fmt.Sprintf("Failed to read file: %v", err))
+		// os.ReadFile embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_file", fmt.Sprintf("Failed to read file: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -301,13 +303,17 @@ func (ws *ReactWebServer) handleFileWrite(w http.ResponseWriter, r *http.Request
 	// Create directory if it doesn't exist
 	dir := filepath.Dir(canonicalPath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_directory", fmt.Sprintf("Failed to create directory: %v", err))
+		// os.MkdirAll embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_directory", fmt.Sprintf("Failed to create directory: %s", strings.TrimSpace(path)))
 		return
 	}
 
 	// Write file
 	if err := os.WriteFile(canonicalPath, content, 0644); err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_write_file", fmt.Sprintf("Failed to write file: %v", err))
+		// os.WriteFile embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_write_file", fmt.Sprintf("Failed to write file: %s", strings.TrimSpace(path)))
 		return
 	}
 

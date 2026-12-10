@@ -213,10 +213,14 @@ func (ws *ReactWebServer) handleAPIStartersInstantiate(w http.ResponseWriter, r 
 	target, err := resolveStarterTargetPath(req.Path)
 	if err != nil {
 		code := "invalid_path"
+		msg := "Invalid path: " + req.Path
 		if errors.Is(err, errPathNotAbsolute) {
 			code = "path_must_be_absolute"
+			msg = "path must be an absolute path"
 		}
-		writeJSONErr(w, http.StatusBadRequest, code, err.Error())
+		// canonicalizePath's error wraps an OS error that embeds the
+		// resolved absolute path; echo only the client-supplied path.
+		writeJSONErr(w, http.StatusBadRequest, code, msg)
 		return
 	}
 
@@ -245,9 +249,15 @@ func (ws *ReactWebServer) handleAPIStartersInstantiate(w http.ResponseWriter, r 
 			writeJSONErr(w, http.StatusBadRequest, "invalid_starter_id", err.Error())
 		case errors.Is(err, starters.ErrNonEmptyDestination):
 			// Nothing was written; the directory is left exactly as it was.
-			writeJSONErr(w, http.StatusBadRequest, "destination_not_empty", err.Error())
+			// The error embeds the resolved target path; echo the
+			// client-supplied path instead.
+			writeJSONErr(w, http.StatusBadRequest, "destination_not_empty",
+				fmt.Sprintf("destination directory is not empty: %s", req.Path))
 		default:
-			writeJSONErr(w, http.StatusBadRequest, "instantiate_failed", err.Error())
+			// The instantiate error can embed the resolved target path;
+			// echo only the client-supplied path.
+			writeJSONErr(w, http.StatusBadRequest, "instantiate_failed",
+				fmt.Sprintf("failed to instantiate starter: %s", req.Path))
 		}
 		return
 	}

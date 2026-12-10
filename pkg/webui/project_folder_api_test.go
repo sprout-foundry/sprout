@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -166,5 +167,28 @@ func TestHandleAPIProjectFolderSetRejectsDuringActiveQuery(t *testing.T) {
 	// Project folder should NOT have changed
 	if got := server.GetProjectFolder(); got != root {
 		t.Fatalf("project folder should not have changed, got %q", got)
+	}
+}
+
+// TestHandleAPIProjectFolderBrowseDefaultDoesNotLeakDaemonRoot stops the
+// daemon-root browse path from echoing the resolved daemon root when the
+// client supplies no path and canonicalization fails (the default is the
+// daemon root, and a broken root must not reach the response body).
+func TestHandleAPIProjectFolderBrowseDefaultDoesNotLeakDaemonRoot(t *testing.T) {
+	ghost := filepath.Join(t.TempDir(), "ghost")
+	server := &ReactWebServer{
+		daemonRoot:    ghost,
+		projectFolder: ghost,
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/project-folder/browse", nil)
+	rec := httptest.NewRecorder()
+	server.handleAPIProjectFolderBrowse(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), ghost) {
+		t.Fatalf("error body echoes the daemon root path: %s", rec.Body.String())
 	}
 }

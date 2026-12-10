@@ -42,6 +42,8 @@ cd "$clone_dir" || { echo "cannot cd $clone_dir" >&2; exit 1; }
 # Isolate sprout's config/state per shell.
 export SPROUT_CONFIG="$config_dir"
 export SPROUT_DATA_DIR="$data_dir"
+export SPROUT_STATE_DIR="$work/state-$shell"
+export SPROUT_CACHE_DIR="$work/cache-$shell"
 export SPROUT_DAEMON="0"
 export EXAMPLE_REPO="$repo"
 

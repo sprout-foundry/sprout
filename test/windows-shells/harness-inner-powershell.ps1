@@ -29,6 +29,8 @@ if ($LASTEXITCODE -ne 0) {
 Set-Location $cloneDir
 $env:SPROUT_CONFIG = $configDir
 $env:SPROUT_DATA_DIR = $dataDir
+$env:SPROUT_STATE_DIR = Join-Path $work "state-$shell"
+$env:SPROUT_CACHE_DIR = Join-Path $work "cache-$shell"
 $env:SPROUT_DAEMON = "0"
 
 $model = "deepinfra:deepseek-ai/DeepSeek-V4.1-Flash-1017"

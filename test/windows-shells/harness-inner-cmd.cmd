@@ -27,6 +27,8 @@ if errorlevel 1 (
 cd /d "%CLONE%"
 set "SPROUT_CONFIG=%CONFIG%"
 set "SPROUT_DATA_DIR=%DATA%"
+set "SPROUT_STATE_DIR=%WORK%\state-%SHELL%"
+set "SPROUT_CACHE_DIR=%WORK%\cache-%SHELL%"
 set "SPROUT_DAEMON=0"
 
 set "MODEL=deepinfra:deepseek-ai/DeepSeek-V4.1-Flash-1017"

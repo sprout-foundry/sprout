@@ -29,6 +29,7 @@ if ($LASTEXITCODE -ne 0) {
 Set-Location $cloneDir
 $env:SPROUT_CONFIG = $configDir
 $env:SPROUT_DATA_DIR = $dataDir
+$env:SPROUT_DAEMON = "0"
 
 $model = "deepinfra:deepseek-ai/DeepSeek-V4.1-Flash-1017"
 $phase1 = "Explore the repository at the current directory: read README.md and a couple of source files, then write a file called SUMMARY.md at the repository root. The summary should say what this repository is about and which files you read. Include the literal string HARNESS-PHASE-1 somewhere in SUMMARY.md."

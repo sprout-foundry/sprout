@@ -26,6 +26,7 @@ repo="${EXAMPLE_REPO:?}"
 
 clone_dir="$work/clone-$shell"
 config_dir="$work/config-$shell"
+data_dir="$work/data-$shell"
 log_dir="$work/logs-$shell"
 mkdir -p "$log_dir"
 cd "$work" || { echo "cannot cd $work" >&2; exit 1; }
@@ -40,6 +41,7 @@ cd "$clone_dir" || { echo "cannot cd $clone_dir" >&2; exit 1; }
 
 # Isolate sprout's config/state per shell.
 export SPROUT_CONFIG="$config_dir"
+export SPROUT_DATA_DIR="$data_dir"
 export EXAMPLE_REPO="$repo"
 
 model="deepinfra:deepseek-ai/DeepSeek-V4.1-Flash-1017"
@@ -50,7 +52,7 @@ phase2="Read SUMMARY.md at the repository root. Add a new section at the very en
 run_step() {
 	local phase="$1" prompt="$2"
 	local out="$log_dir/$phase.log"
-	"$bin" agent --skip-prompt --model "$model" "$prompt" > "$out" 2>&1
+	"$bin" agent --skip-prompt --no-daemon --model "$model" "$prompt" > "$out" 2>&1
 	echo $?
 }
 

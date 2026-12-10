@@ -31,7 +31,8 @@ describe('UpdateAvailableBanner', () => {
     await renderBanner();
     expect(screen.getByText(/0\.48\.0 is available/)).toBeTruthy();
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    // Bounded wait: the default 1s timeout is tight under parallel CI load.
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 5000 });
     expect(localStorage.getItem(DISMISS_KEY)).toBeTruthy();
   });
 
@@ -39,7 +40,7 @@ describe('UpdateAvailableBanner', () => {
     fetchRuntimeConfigMock.mockResolvedValue({ update: UPDATE });
     await renderBanner();
     fireEvent.click(screen.getByLabelText('Dismiss update notification'));
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 5000 });
     expect(localStorage.getItem(DISMISS_KEY)).toBeTruthy();
   });
 

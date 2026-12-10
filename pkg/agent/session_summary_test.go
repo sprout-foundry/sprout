@@ -380,17 +380,50 @@ func TestTopicSummaryPlanGoalSignal(t *testing.T) {
 	}
 }
 
-func TestTemplateToolsOnlyFallback(t *testing.T) {
-	s := topicSignalsFromConversation(
-		[]api.Message{{Role: "assistant", ToolCalls: []api.ToolCall{
-			{Function: api.ToolCallFunction{Name: "web_search"}},
-			{Function: api.ToolCallFunction{Name: "web_search"}},
-			{Function: api.ToolCallFunction{Name: "read_file"}},
-		}}},
-		nil, "")
-	got := s.template()
-	if got != "Used web_search, read_file" {
-		t.Errorf("template() = %q, want the tools-only phrasing", got)
+func TestTemplateReturnsEmptyWithoutWorkSignals(t *testing.T) {
+	// No plan goal, files, or commands: the template must return empty —
+	// the tools used in the conversation are the same in almost every
+	// session, so they must not become the summary. The caller falls back
+	// to the first user message, the ask.
+	s := topicSignalsFromConversation(nil, "")
+	if got := s.template(); got != "" {
+		t.Errorf("template() = %q, want empty", got)
+	}
+}
+
+func TestResolveSessionTopicSummarySkipsStoredToolsOnlySummary(t *testing.T) {
+	// Summaries stored by the old producer — "Used web_search, read_file" —
+	// are worthless and must be skipped in favour of the ask.
+	got := ResolveSessionTopicSummary(&ConversationState{
+		TopicSummary: "Used web_search, read_file",
+		Messages:     []api.Message{{Role: "user", Content: "why does the build break?"}},
+	})
+	if got != "why does the build break?" {
+		t.Errorf("ResolveSessionTopicSummary() = %q, want the first-message fallback", got)
+	}
+}
+
+func TestSessionTopicSummaryForDisplaySkipsStoredToolsOnlySummary(t *testing.T) {
+	_, workingDir := writeSummaryTestSession(t, "stale", &ConversationState{
+		TopicSummary: "Used web_search, read_file",
+		Messages:     []api.Message{{Role: "user", Content: "why does the build break?"}},
+	})
+
+	got := SessionTopicSummaryForDisplay(SessionInfo{SessionID: "stale", WorkingDirectory: workingDir, TopicSummary: "Used web_search, read_file"})
+	if got != "why does the build break?" {
+		t.Errorf("SessionTopicSummaryForDisplay() = %q, want the first-message preview", got)
+	}
+}
+
+func TestSessionDisplayLabelSkipsStoredToolsOnlySummary(t *testing.T) {
+	_, workingDir := writeSummaryTestSession(t, "stale-label", &ConversationState{
+		TopicSummary: "Used shell_command, read_file",
+		Messages:     []api.Message{{Role: "user", Content: "why does the build break?"}},
+	})
+
+	got := SessionDisplayLabel(SessionInfo{SessionID: "stale-label", WorkingDirectory: workingDir, TopicSummary: "Used shell_command, read_file"})
+	if got != "why does the build break?" {
+		t.Errorf("SessionDisplayLabel() = %q, want the first-message preview, not the stale summary", got)
 	}
 }
 

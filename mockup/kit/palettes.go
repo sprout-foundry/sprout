@@ -61,9 +61,9 @@ func FamilyOf(c string) string {
 			h -= 360
 		}
 	case max == gf:
-		h = 60 * ((bf - rf) / d + 2)
+		h = 60 * ((bf-rf)/d + 2)
 	default:
-		h = 60 * ((rf - gf) / d + 4)
+		h = 60 * ((rf-gf)/d + 4)
 	}
 	h = math.Mod(h+360, 360)
 	if s < 0.12 {

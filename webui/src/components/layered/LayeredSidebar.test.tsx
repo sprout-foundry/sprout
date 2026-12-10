@@ -94,6 +94,17 @@ describe('LayeredSidebar', () => {
     expect(itemByText('Fix CI')?.querySelector('.project-nav-running')).toBeTruthy();
   });
 
+  it('renders stable testids for section rows and the drill siblings', () => {
+    renderSidebar();
+    for (const id of ['files', 'search', 'git', 'automations', 'settings', 'logs']) {
+      expect(container.querySelector(`[data-testid="project-nav-section-${id}"]`)).toBeTruthy();
+    }
+    click(itemByText('Files'));
+    for (const id of ['files', 'search', 'git']) {
+      expect(container.querySelector(`[data-testid="project-nav-sibling-${id}"]`)).toBeTruthy();
+    }
+  });
+
   it('trusts live working state over a stale list flag', () => {
     const props = renderSidebar();
     renderSidebar({ conversations: { ...props.conversations!, isWorking: (id) => id === 'c1' } });

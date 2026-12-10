@@ -50,7 +50,7 @@ Keep the `session_id` from this call: every path reuses the same browser, so coo
 {"url": "http://localhost:3000", "session_id": "<id>", "action": "snapshot"}
 ```
 
-Call it **once** before walking golden paths (it names the buttons, links and inputs and their selectors), and again **whenever you are lost** — after a navigation, a modal, or a step whose selector stopped matching. Use the selectors it reports (`#id`, `[data-testid="…"]`, `tag.class`) directly in `steps`; prefer those over hand-written CSS. It is textual: for sight, still take `action: "screenshot"`. Screenshots from any action — and from `screenshot_selector` steps — now attach inline.
+Call it **once** before walking golden paths (it names the buttons, links and inputs and their selectors), and again **whenever you are lost** — after a navigation, a modal, or a step whose selector stopped matching. Use the selectors it reports (`#id`, `[data-testid="…"]`, `tag.class`) directly in `steps`; prefer those over hand-written CSS. It is textual: for sight, take a screenshot whose `steps` also run — `screenshot_path` alongside an `inspect`/`interact` call, or the `screenshot_selector` step — so the capture is of the state you are inspecting. Screenshots from any action — and from `screenshot_selector` steps — attach inline.
 
 ## 3. Walk each golden path like a user
 
@@ -78,7 +78,9 @@ Rules for the walk:
 
 - **Wait, never sleep.** `wait_for` (selector) or `wait_for_text` (text) after every navigation or submit. A `sleep` step is a finding about the test, not the app.
 - **`fill` vs `type`**: `fill` for inputs and textareas — it sets the native value and dispatches `input`/`change` events, so the app sees the change. `type` for autocomplete/keystroke-sensitive fields where per-key events matter.
-- **Screenshots for major states** — landing, filled form, success, error, empty. Whole page: top-level `action: "screenshot"` with `screenshot_path` (or `screenshot_path` alongside any action). One element: step `screenshot_selector` with `selector` + `screenshot_path`. Every screenshot the run takes attaches inline.
+- **Screenshots for major states** — landing, filled form, success, error, empty. Whole page: `screenshot_path` alongside any action. One element: step `screenshot_selector` with `selector` + `screenshot_path`. Every screenshot the run takes attaches inline.
+- **The capture follows the steps, never replaces them.** A screenshot taken without steps is a freshly-navigated boot of the page — it re-renders the same landing screen no matter which buttons you clicked before, so screenshots taken that way for "different" states come out byte-identical and prove nothing. For any state after an interaction, pass everything in ONE call — `steps` first, `screenshot_path` alongside: the steps run, then the capture fires on the settled screen. Pair each capture with a `wait_for`/`wait_for_text` step so the page has rendered what you claim to be looking at.
+- **Distinct states need distinct captures.** Before recording a finding, compare the captures: if `search-clicked.png` and `automations.png` hash identically, you captured the boot screen twice — not what you clicked. Check the DOM/text of the supposedly-changed state before claiming it changed.
 - **Capture at each state**: console errors, network failures (non-2xx, failed fetches), and the visible/bounding-box state of the elements that matter (`capture_selectors`). A button that is present but zero-height or covered is a finding.
 - **Negative paths count**: empty submit, invalid input, 404 route, back button. Errors shown to the user are part of QA.
 
@@ -156,4 +158,5 @@ After the fixes land, **re-run the same golden paths** with the same steps and c
 2. **Fixed `sleep` polling** instead of `wait_for` / `wait_for_text` — slow, flaky, and captures mid-transition states.
 3. **Findings without evidence** — "the form seems broken" is not a finding; a screenshot path, a console message, or a failed request is.
 4. **Forgetting `session_id`** — each call without it is a fresh browser, so login state and created objects vanish between steps.
-5. **Leaving the session open** — persistent sessions leak Chromium processes; close the session when the pass is done.
+5. **Screenshotting the same URL hoping to see different states** — a bare `action: "screenshot"` call re-navigates and captures the same boot screen every time; two captures of "different" states come out byte-identical and prove nothing. Screenshots belong to the call that also ran the steps that produced the state (and need a `wait_for`/`wait_for_text` before them).
+6. **Leaving the session open** — persistent sessions leak Chromium processes; close the session when the pass is done.

@@ -50,13 +50,15 @@ for s in "${shells[@]}"; do
     powershell)
       # -File resolves the path literally — pass Windows form.
       ps_file="$(cygpath -w "$root/harness-inner-powershell.ps1" 2>/dev/null || echo "$root/harness-inner-powershell.ps1")"
-      HARNESS_SHELL_NAME=powershell \
+      HARNESS_SHELL_NAME=powershell MSYS_NO_PATHCONV=1 \
         powershell.exe -NoProfile -NonInteractive -File "$ps_file" &
       ;;
     cmd)
-      # `call` bypasses MSYS argument rewriting — pass Windows form.
+      # MSYS rewrites the literal /c switch into C:/ before spawning — suppress
+      # path conversion for this spawn only (the .cmd file itself still uses
+      # Windows-native paths throughout).
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
-      HARNESS_SHELL_NAME=cmd \
+      HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
         cmd.exe /c "call \"$cmd_file\"" &
       ;;
     bash)

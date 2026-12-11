@@ -2,6 +2,16 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.48.4] - 2026-12-11
+
+- fix: delete created files on rollback; ship changelog in release tag (1bc938159)
+- feat(webcontent): surface missing browser system libraries on launch failure (c71ad82ca)
+- docs: clarify Docker install containment (fc943a33f)
+- docs: recommend the published Docker image in install docs (793a624c5)
+- feat: add hardened docker workspace launcher (47d24d6be)
+- docs(skills): tighten qa-review with stack-vs-plan and assertion-surface checks (c3d7909fa)
+- feat(ci): nightly Windows E2E harness driving real sprout from PowerShell, CMD and Git Bash (dc04f60dd)
+
 ## [Unreleased]
 
 - feat(commit): AI-assistance attribution is on by default: commits sprout creates — `sprout commit` and `/commit`, the agent's commit tool, the git tool's commit operation and web UI commits — end with an `Assisted-by: sprout/<version> (<provider>/<model>)` trailer (plus the model that wrote the message when one did), without needing `commit_attribution: "trailer"` to be set. Set `commit_attribution: "off"` (Settings → Advanced → Commit & Review, or `sprout config set commit_attribution off`) to opt out.

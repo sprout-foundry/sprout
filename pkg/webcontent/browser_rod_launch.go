@@ -301,28 +301,26 @@ func (r *rodRenderer) launchAndProbe(ctx context.Context, disableGPU bool) (*rod
 	}
 	applyProxyLaunchFlags(l, r.directMode, proxyURL)
 
-	// Try common system browser paths before auto-download.
-	// This allows running on systems with pre-installed Chromium/Chrome.
+	// Prefer a system browser over rod's auto-download.
+	var resolvedSystemBin string
 	for _, bin := range systemBrowserPaths() {
 		if _, err := os.Stat(bin); err == nil {
 			l = l.Bin(bin)
+			resolvedSystemBin = bin
 			break
 		}
 	}
 
 	u, err := l.Launch()
 	if err != nil {
-		return nil, false, fmt.Errorf("browser launch: %w", err)
+		return nil, false, enrichLaunchError(fmt.Errorf("browser launch: %w", err), resolvedSystemBin)
 	}
 	browser := rod.New().ControlURL(u)
 	if err := browser.Connect(); err != nil {
 		return nil, false, fmt.Errorf("browser connect: %w", err)
 	}
 
-	// If GPU support hasn't been probed yet, test whether screenshots work.
-	// In environments without a functional GPU (WSL2, some Docker containers),
-	// PageCaptureScreenshot hangs indefinitely. A quick probe lets us detect
-	// this and fall back to --disable-gpu.
+	// Probe screenshots once; a hang means fall back to --disable-gpu.
 	if !disableGPU && !gpuProbeDone() {
 		if probeGPUSupport(ctx, browser) {
 			markGPUProbe(true)

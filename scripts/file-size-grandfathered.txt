@@ -55,7 +55,7 @@ pkg/personas/custom.go 564
 pkg/runner/relay/mux.go 521
 pkg/testutil/vtscreen/vtscreen.go 667
 pkg/verify/quality.go 519
-pkg/webcontent/browser_rod_launch.go 544
+pkg/webcontent/browser_rod_launch.go 542
 pkg/webui/api_query_shared.go 597
 pkg/webui/chat_sessions.go 934
 pkg/webui/chat_sessions_worktree_api.go 513

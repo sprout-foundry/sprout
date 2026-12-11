@@ -20,6 +20,7 @@ import { useProjectFolderFileTree } from '../views/useProjectFolderFileTree';
 import GitHubRepoPicker from './GitHubRepoPicker';
 import { showThemedAlert, showThemedPrompt } from './ThemedDialog';
 import ProjectFolderCwdBar from './ProjectFolderCwdBar';
+import { copy } from '../config/copy';
 
 export interface FileTreeHandle {
   refresh: (options?: FileTreeRefreshOptions) => void;
@@ -288,7 +289,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                 <span className="repo-import-spinner" />
                 <div className="repo-import-text">
                   <strong>Loading {importRepoName}…</strong>
-                  <span>Cloning repo and preparing shell</span>
+                  <span>{copy('cloning.repo.and.preparing.shell')}</span>
                 </div>
               </>
             )}
@@ -299,7 +300,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                 </span>
                 <div className="repo-import-text">
                   <strong>{importRepoName} ready</strong>
-                  <span>Files loaded into the browser</span>
+                  <span>{copy('files.loaded.into.the.browser')}</span>
                 </div>
               </>
             )}
@@ -309,7 +310,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                   <TriangleAlert size={16} />
                 </span>
                 <div className="repo-import-text">
-                  <strong>Import failed</strong>
+                  <strong>{copy('import.failed')}</strong>
                   <span>{importError}</span>
                 </div>
                 <button className="repo-import-dismiss" onClick={() => setImportStatus('idle')}>

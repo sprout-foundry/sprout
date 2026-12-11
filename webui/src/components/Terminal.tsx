@@ -13,6 +13,7 @@ import {
   clampTerminalHeight,
 } from './terminalPref';
 import { TerminalWorkbench } from './TerminalWorkbench';
+import { copy } from '../config/copy';
 
 /** @deprecated Re-exported for backward compatibility with existing tests. */
 export { nextActiveAfterClose } from '../hooks/useTerminalPanes';
@@ -173,9 +174,9 @@ function Terminal({
             tabIndex={0}
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize terminal"
+            aria-label={copy('resize.terminal')}
             aria-valuenow={Math.round(terminalHeight)}
-            title="Drag to resize terminal"
+            title={copy('drag.to.resize.terminal')}
           />
         )}
 

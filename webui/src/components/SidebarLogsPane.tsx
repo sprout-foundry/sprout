@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react';
 import { memo, useRef, useEffect, useCallback, useMemo } from 'react';
 import type { ProviderLogEntry } from '../providers/types';
+import { copy, formatCopy } from '../config/copy';
 
 const MAX_LOG_ROWS = 1000;
 
@@ -158,21 +159,21 @@ function SidebarLogsPane({ logs }: SidebarLogsPaneProps): JSX.Element {
   };
 
   if (rows.length === 0) {
-    return <div className="empty">No logs yet</div>;
+    return <div className="empty">{copy('no.logs.yet')}</div>;
   }
 
   return (
     <div className="logs-pane">
       <div className="logs-toolbar">
         <div className="logs-toolbar-summary">
-          <span>{rows.length} rows</span>
-          <span>showing last {MAX_LOG_ROWS}</span>
+          <span>{formatCopy('rows.count', { count: rows.length })}</span>
+          <span>{formatCopy('showing.last.count', { count: MAX_LOG_ROWS })}</span>
         </div>
         <div className="logs-toolbar-actions">
           <button
             className="logs-toolbar-btn"
             onClick={() => downloadLogs('txt')}
-            title="Download visible logs as text"
+            title={copy('download.visible.logs.as.text')}
           >
             <Download size={13} />
             TXT
@@ -180,7 +181,7 @@ function SidebarLogsPane({ logs }: SidebarLogsPaneProps): JSX.Element {
           <button
             className="logs-toolbar-btn"
             onClick={() => downloadLogs('json')}
-            title="Download visible logs as JSON"
+            title={copy('download.visible.logs.as.json')}
           >
             <Download size={13} />
             JSON

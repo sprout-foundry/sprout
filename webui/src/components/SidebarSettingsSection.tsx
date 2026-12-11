@@ -21,6 +21,7 @@ import { getStoredUser } from '../services/githubService';
 import type { GitHubUser } from '../services/githubService';
 import type { AgentConfigProps } from './settings/types';
 import type { UIScale } from '../hooks/useUIScale';
+import { copy } from '../config/copy';
 
 // SettingsPanel pulls in CredentialsSettingsTab, ProviderSettingsTab, and a
 // few other heavy dependencies. It only
@@ -147,7 +148,7 @@ function CloudProviderModelSection({
   return (
     <>
       <div className="config-item">
-        <label htmlFor="provider-select">Provider:</label>
+        <label htmlFor="provider-select">{copy('provider')}</label>
         <div className="theme-picker-row">
           <select
             id="provider-select"
@@ -169,7 +170,7 @@ function CloudProviderModelSection({
         )}
       </div>
       <div className="config-item">
-        <label htmlFor="model-select">Model:</label>
+        <label htmlFor="model-select">{copy('model')}</label>
         <div className="theme-picker-row">
           <select
             id="model-select"
@@ -349,7 +350,7 @@ export default function SidebarSettingsSection({
       <div className="section">
         <h4>Appearance</h4>
         <div className="config-item">
-          <label htmlFor="theme-select">Theme Pack:</label>
+          <label htmlFor="theme-select">{copy('theme.pack')}</label>
           <div className="theme-picker-row">
             <select
               id="theme-select"
@@ -369,7 +370,7 @@ export default function SidebarSettingsSection({
               className="theme-picker-btn"
               onClick={() => fileInputRef.current?.click()}
               title="Import VSCode theme (.json)"
-              aria-label="Import VSCode theme"
+              aria-label={copy('import.vscode.theme')}
             >
               <Upload size={14} />
             </button>
@@ -378,8 +379,8 @@ export default function SidebarSettingsSection({
                 type="button"
                 className="theme-picker-btn theme-picker-btn--danger"
                 onClick={() => removeTheme(themePack.id)}
-                title="Remove this imported theme"
-                aria-label="Remove imported theme"
+                title={copy('remove.this.imported.theme')}
+                aria-label={copy('remove.imported.theme')}
               >
                 <Trash2 size={14} />
               </button>
@@ -397,7 +398,7 @@ export default function SidebarSettingsSection({
         {/* UI Size: density control — scales text+spacing tokens via
             data-ui-scale on <html>. Tablet first run defaults to Large. */}
         <div className="config-item">
-          <label htmlFor="ui-scale-select">UI Size:</label>
+          <label htmlFor="ui-scale-select">{copy('ui.size')}</label>
           <select
             id="ui-scale-select"
             value={uiScale}
@@ -408,7 +409,7 @@ export default function SidebarSettingsSection({
             <option value="compact">Compact</option>
             <option value="default">Default</option>
             <option value="large">Large</option>
-            <option value="xlarge">Extra Large</option>
+            <option value="xlarge">{copy('extra.large')}</option>
           </select>
         </div>
         {/* Presets and custom bindings are stored by the daemon; browser
@@ -416,7 +417,7 @@ export default function SidebarSettingsSection({
         {localTerminal && (
           <>
             <div className="config-item">
-              <label htmlFor="hotkey-preset-select">Apply Hotkey Preset:</label>
+              <label htmlFor="hotkey-preset-select">{copy('apply.hotkey.preset')}</label>
               <select
                 id="hotkey-preset-select"
                 defaultValue=""
@@ -426,7 +427,7 @@ export default function SidebarSettingsSection({
                 <option value="" disabled>
                   Choose a preset…
                 </option>
-                <option value="vscode">VS Code</option>
+                <option value="vscode">{copy('vs.code')}</option>
                 <option value="webstorm">WebStorm</option>
                 <option value="sprout">Sprout (Legacy)</option>
               </select>
@@ -472,7 +473,7 @@ export default function SidebarSettingsSection({
                 />
               </div>
               <div className="section">
-                <h4>API Key</h4>
+                <h4>{copy('api.key.2')}</h4>
                 <p className="settings-section-desc">
                   Add your LLM provider API key to enable AI chat in the browser. Your key is encrypted and stored
                   securely on the server.

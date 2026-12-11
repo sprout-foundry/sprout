@@ -90,63 +90,63 @@ export type SettingsSubsection =
 
 export interface SectionDef {
   id: SettingsSection;
-  label: string;
+  labelKey: import('../../config/copy').CopyKey;
   scope: 'session' | 'project_folder' | 'global' | 'runtime';
-  description: string;
-  subsections: { id: SettingsSubsection; label: string }[];
+  descriptionKey: import('../../config/copy').CopyKey;
+  subsections: { id: SettingsSubsection; labelKey: import('../../config/copy').CopyKey }[];
 }
 
 export const SECTION_GROUPS: SectionDef[] = [
   {
     id: 'agent',
-    label: 'Agent',
+    labelKey: 'section.agent',
     scope: 'session',
-    description: 'How the agent behaves this session',
+    descriptionKey: 'how.the.agent.behaves.this.session',
     subsections: [
-      { id: 'agent-general', label: 'General' },
-      { id: 'agent-behavior', label: 'Security' },
-      { id: 'agent-subagents', label: 'Subagents' },
-      { id: 'agent-skills', label: 'Skills' },
+      { id: 'agent-general', labelKey: 'general' },
+      { id: 'agent-behavior', labelKey: 'subsection.security' },
+      { id: 'agent-subagents', labelKey: 'subsection.subagents' },
+      { id: 'agent-skills', labelKey: 'subsection.skills' },
     ],
   },
   {
     id: 'project_folder',
-    label: 'Project folder',
+    labelKey: 'project.folder',
     scope: 'project_folder',
-    description: 'Settings for this project directory',
+    descriptionKey: 'settings.for.this.project.directory',
     subsections: [
-      { id: 'project-folder-mcp', label: 'MCP Servers' },
-      { id: 'project-folder-lsp', label: 'Language Servers' },
+      { id: 'project-folder-mcp', labelKey: 'mcp.servers' },
+      { id: 'project-folder-lsp', labelKey: 'language.servers' },
     ],
   },
   {
     id: 'environment',
-    label: 'Environment',
+    labelKey: 'section.environment',
     scope: 'global',
-    description: 'Global infrastructure config (~/.config/sprout)',
+    descriptionKey: 'global.infrastructure.config.config.sprout',
     subsections: [
-      { id: 'env-providers', label: 'Providers' },
-      { id: 'env-local-llm', label: 'Local LLM' },
-      { id: 'env-github', label: 'GitHub' },
-      { id: 'env-advanced', label: 'Advanced' },
+      { id: 'env-providers', labelKey: 'subsection.providers' },
+      { id: 'env-local-llm', labelKey: 'local.llm' },
+      { id: 'env-github', labelKey: 'subsection.github' },
+      { id: 'env-advanced', labelKey: 'subsection.advanced' },
     ],
   },
   {
     id: 'editor',
-    label: 'Editor',
+    labelKey: 'editor',
     scope: 'runtime',
-    description: 'Editor display preferences (this session only)',
+    descriptionKey: 'editor.display.preferences.this.session.only',
     subsections: [
-      { id: 'editor-preferences', label: 'Display' },
-      { id: 'editor-notifications', label: 'Notifications' },
+      { id: 'editor-preferences', labelKey: 'subsection.display' },
+      { id: 'editor-notifications', labelKey: 'subsection.notifications' },
     ],
   },
   {
     id: 'experimental',
-    label: 'Experimental',
+    labelKey: 'section.experimental',
     scope: 'global',
-    description: 'Preview features — use at your own risk',
-    subsections: [{ id: 'experimental-computer-use', label: 'Computer Use' }],
+    descriptionKey: 'preview.features.use.at.your.own.risk',
+    subsections: [{ id: 'experimental-computer-use', labelKey: 'computer.use' }],
   },
 ];
 

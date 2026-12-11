@@ -2,6 +2,7 @@ import type { TodoItem } from '@sprout/ui';
 import { Check, Circle, ClipboardList, Loader2, Minus, ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import './TodoPanel.css';
+import { copy } from '../config/copy';
 
 interface TodoPanelProps {
   todos: TodoItem[];
@@ -62,7 +63,7 @@ function TodoPanel({ todos, isLoading = false }: TodoPanelProps): JSX.Element {
           <span className="todo-title">
             <ClipboardList size={14} /> Tasks
           </span>
-          <span className="todo-count-summary">Loading...</span>
+          <span className="todo-count-summary">{copy('loading')}</span>
         </div>
         <div className="todo-progress-bar">
           <div className="todo-progress-fill todo-progress-loading" />
@@ -72,7 +73,7 @@ function TodoPanel({ todos, isLoading = false }: TodoPanelProps): JSX.Element {
             <span className="todo-status-icon">
               <Loader2 size={14} className="todo-loader-spin" />
             </span>
-            <span className="todo-content">Loading tasks...</span>
+            <span className="todo-content">{copy('loading.tasks')}</span>
           </div>
         </div>
       </div>
@@ -93,7 +94,7 @@ function TodoPanel({ todos, isLoading = false }: TodoPanelProps): JSX.Element {
         </div>
         <div className="todo-list">
           <div className="todo-empty-state">
-            <span>Tasks created by the agent will appear here.</span>
+            <span>{copy('tasks.created.by.the.agent.will.appear.here')}</span>
           </div>
         </div>
       </div>

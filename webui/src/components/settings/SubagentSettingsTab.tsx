@@ -2,6 +2,7 @@ import type { SproutSettings, ProviderOption } from '../../services/api';
 import type { SubagentTypeInfo } from '../../services/api/types';
 import { getNestedValue } from './settingsHelpers';
 import type { FieldRenderers } from './useSettingsFieldRenderers';
+import { copy } from '../../config/copy';
 
 interface SubagentSettingsTabProps {
   settings: SproutSettings;
@@ -35,7 +36,7 @@ export default function SubagentSettingsTab({
 
   return (
     <div className="section" data-testid="settings-subagent-tab">
-      <h4>Default Subagent</h4>
+      <h4>{copy('default.subagent')}</h4>
 
       <div className="config-item">
         <label htmlFor="subagent-provider-select">Provider</label>
@@ -72,7 +73,7 @@ export default function SubagentSettingsTab({
       </div>
 
       <div className="settings-section-spaced-bordered">
-        <h4>Parallel Subagents</h4>
+        <h4>{copy('parallel.subagents')}</h4>
         {renderToggle('subagent_parallel_enabled', 'Enable parallel subagent execution')}
 
         {Boolean(getNestedValue(settings, 'subagent_parallel_enabled')) && (
@@ -110,11 +111,13 @@ export default function SubagentSettingsTab({
       <div className="settings-section-spaced">
         <h4>Personas</h4>
         <div className="config-help settings-help-spaced">
-          Sprout&apos;s personas are immutable. Create your own in <code>~/.config/sprout/personas/</code>, or accept a
-          repository&apos;s from <code>.sprout/personas/</code>. Each row shows where its persona came from.
+          Sprout&apos;s personas are immutable. Create your own in <code>~/.config/sprout/personas/</code>
+          {copy('or.accept.a')}
+          repository&apos;s from <code>.sprout/personas/</code>
+          {copy('each.row.shows.where.its.persona.came.from')}
         </div>
 
-        {personaEntries.length === 0 && <div className="settings-empty">No personas available</div>}
+        {personaEntries.length === 0 && <div className="settings-empty">{copy('no.personas.available')}</div>}
 
         <div className="persona-mapping-list">
           {personaEntries.map(([personaId, persona]) => {
@@ -127,9 +130,11 @@ export default function SubagentSettingsTab({
                 </span>
                 <span className="persona-mapping-source">{persona.source || 'core'}</span>
                 <span className="persona-mapping-value">
-                  {personaProvider ? personaProvider : <em>default provider</em>}
+                  {personaProvider ? personaProvider : <em>{copy('default.provider')}</em>}
                 </span>
-                <span className="persona-mapping-value">{personaModel ? personaModel : <em>default model</em>}</span>
+                <span className="persona-mapping-value">
+                  {personaModel ? personaModel : <em>{copy('default.model')}</em>}
+                </span>
               </div>
             );
           })}

@@ -1,6 +1,7 @@
 import { getBootstrapConfig } from '../../bootstrapAdapter';
 import type { EditorPreferences } from './types';
 import type { FieldRenderers } from './useSettingsFieldRenderers';
+import { copy } from '../../config/copy';
 
 interface GeneralSettingsTabProps {
   editorPreferences: EditorPreferences | null | undefined;
@@ -21,7 +22,7 @@ export default function GeneralSettingsTab({
   renderLocalToggle,
 }: GeneralSettingsTabProps) {
   if (!editorPreferences || !onEditorPreferenceChanged) {
-    return <div className="settings-empty">Editor preferences not available</div>;
+    return <div className="settings-empty">{copy('editor.preferences.not.available')}</div>;
   }
 
   // Fallback for callers that haven't wired renderLocalToggle yet —
@@ -47,7 +48,7 @@ export default function GeneralSettingsTab({
     <div className="section">
       <h4>About</h4>
       <div className="config-item">
-        <label>Sprout version</label>
+        <label>{copy('sprout.version')}</label>
         <span className="config-help">
           {buildVersion}
           {update ? ` — ${update.latest} is available` : ''}
@@ -76,7 +77,7 @@ export default function GeneralSettingsTab({
         'Show how many times each function, class and interface is referenced, above its definition',
       )}
       <div className="config-item">
-        <label htmlFor="whitespace-rendering-select">Render whitespace</label>
+        <label htmlFor="whitespace-rendering-select">{copy('render.whitespace')}</label>
         <select
           id="whitespace-rendering-select"
           className="styled-select"

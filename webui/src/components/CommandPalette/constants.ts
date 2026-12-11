@@ -2,62 +2,69 @@ import { capability } from '../../config/mode';
 import { getActiveHost } from '../../host';
 import { isAppShell } from '../../services/commandHandlers';
 import type { CommandDef } from './CommandPalette';
+import { copy, type CopyKey } from '../../config/copy';
 
 // ── Command definitions ────────────────────────────────────────────────────
 
-export const COMMAND_DEFINITIONS: CommandDef[] = [
-  { id: 'quick_open', label: 'Go to File...', category: 'File' },
-  { id: 'new_file', label: 'New File', category: 'File' },
-  { id: 'save_file', label: 'Save File', category: 'File' },
-  { id: 'save_all_files', label: 'Save All Files', category: 'File' },
-  { id: 'close_editor', label: 'Close Editor', category: 'File' },
-  { id: 'close_all_editors', label: 'Close All Editors', category: 'File' },
-  { id: 'close_other_editors', label: 'Close Other Editors', category: 'File' },
-  { id: 'toggle_pin_tab', label: 'Toggle Pin Tab', category: 'File' },
-  { id: 'command_palette', label: 'Show All Commands', category: 'General' },
-  { id: 'toggle_explorer', label: 'Toggle File Explorer', category: 'View' },
-  { id: 'toggle_sidebar', label: 'Toggle Sidebar', category: 'View' },
-  { id: 'toggle_terminal', label: 'Toggle Terminal', category: 'View' },
-  { id: 'toggle_preview', label: 'Toggle Preview Panel', category: 'View' },
-  { id: 'split_editor_vertical', label: 'Split Editor Vertical', category: 'View' },
-  { id: 'split_editor_horizontal', label: 'Split Editor Horizontal', category: 'View' },
-  { id: 'focus_split_1', label: 'Focus Editor Split 1', category: 'View' },
-  { id: 'focus_split_2', label: 'Focus Editor Split 2', category: 'View' },
-  { id: 'focus_split_3', label: 'Focus Editor Split 3', category: 'View' },
-  { id: 'focus_split_4', label: 'Focus Editor Split 4', category: 'View' },
-  { id: 'focus_split_5', label: 'Focus Editor Split 5', category: 'View' },
-  { id: 'focus_split_6', label: 'Focus Editor Split 6', category: 'View' },
-  { id: 'split_terminal_vertical', label: 'Split Terminal Vertical', category: 'View' },
-  { id: 'split_terminal_horizontal', label: 'Split Terminal Horizontal', category: 'View' },
-  { id: 'editor_toggle_word_wrap', label: 'Toggle Word Wrap', category: 'View' },
-  { id: 'toggle_minimap', label: 'Toggle Minimap', category: 'View' },
-  { id: 'editor_cycle_whitespace_rendering', label: 'Cycle Whitespace Rendering', category: 'View' },
-  { id: 'editor_toggle_relative_line_numbers', label: 'Toggle Relative Line Numbers', category: 'View' },
-  { id: 'editor_toggle_inlay_hints', label: 'Toggle Inlay Hints', category: 'View' },
-  { id: 'editor_toggle_code_lens', label: 'Toggle Reference Counts', category: 'View' },
-  { id: 'editor_toggle_signature_help', label: 'Toggle Signature Help', category: 'View' },
-  { id: 'editor_cycle_tab_size', label: 'Cycle Indent Size', category: 'View' },
-  { id: 'editor_zoom_in', label: 'Editor: Zoom In', category: 'View' },
-  { id: 'editor_zoom_out', label: 'Editor: Zoom Out', category: 'View' },
-  { id: 'editor_reset_zoom', label: 'Editor: Reset Zoom', category: 'View' },
-  { id: 'toggle_linked_scroll', label: 'Toggle Linked Scrolling', category: 'View' },
-  { id: 'editor_toggle_format_on_save', label: 'Toggle Format on Save', category: 'Editor' },
-  { id: 'editor_reveal_in_explorer', label: 'Reveal Active File in Explorer', category: 'Editor' },
-  { id: 'editor_copy_relative_path', label: 'Copy Active File Path (Relative)', category: 'Editor' },
-  { id: 'editor_copy_absolute_path', label: 'Copy Active File Path (Absolute)', category: 'Editor' },
-  { id: 'editor_open_live_preview', label: 'Open Live Preview (SVG / HTML)', category: 'Editor' },
-  { id: 'editor_toggle_markdown_preview', label: 'Toggle Markdown Preview', category: 'Editor' },
-  { id: 'reset_saved_layout', label: 'Reset Saved Layout', category: 'View' },
-  { id: 'focus_next_tab', label: 'Focus Next Tab', category: 'Navigation' },
-  { id: 'focus_prev_tab', label: 'Focus Previous Tab', category: 'Navigation' },
-  { id: 'switch_to_chat', label: 'Switch to Chat', category: 'Navigation' },
-  { id: 'switch_to_editor', label: 'Switch to Editor', category: 'Navigation' },
-  { id: 'switch_to_git', label: 'Switch to Git', category: 'Navigation' },
-  { id: 'open_hotkeys_config', label: 'Edit Keyboard Shortcuts', category: 'Preferences' },
-  { id: 'format_document', label: 'Format Document', category: 'Editor' },
-  { id: 'editor_find_all_references', label: 'Find All References', category: 'Editor' },
-  { id: 'editor_workspace_symbol', label: 'Go to Symbol in Workspace', category: 'Editor' },
-  { id: 'editor_goto_symbol', label: 'Go to Symbol in File', category: 'Editor' },
+interface CmdDefEntry {
+  id: string;
+  labelKey: CopyKey;
+  categoryKey: CopyKey;
+}
+
+export const COMMAND_DEFINITIONS: CmdDefEntry[] = [
+  { id: 'quick_open', labelKey: 'go.to.file', categoryKey: 'file' },
+  { id: 'new_file', labelKey: 'new.file', categoryKey: 'file' },
+  { id: 'save_file', labelKey: 'save.file', categoryKey: 'file' },
+  { id: 'save_all_files', labelKey: 'save.all.files.2', categoryKey: 'file' },
+  { id: 'close_editor', labelKey: 'close.editor.2', categoryKey: 'file' },
+  { id: 'close_all_editors', labelKey: 'close.all.editors', categoryKey: 'file' },
+  { id: 'close_other_editors', labelKey: 'close.other.editors', categoryKey: 'file' },
+  { id: 'toggle_pin_tab', labelKey: 'toggle.pin.tab', categoryKey: 'file' },
+  { id: 'command_palette', labelKey: 'show.all.commands', categoryKey: 'general' },
+  { id: 'toggle_explorer', labelKey: 'toggle.file.explorer', categoryKey: 'view' },
+  { id: 'toggle_sidebar', labelKey: 'toggle.sidebar', categoryKey: 'view' },
+  { id: 'toggle_terminal', labelKey: 'toggle.terminal', categoryKey: 'view' },
+  { id: 'toggle_preview', labelKey: 'toggle.preview.panel.2', categoryKey: 'view' },
+  { id: 'split_editor_vertical', labelKey: 'split.editor.vertical', categoryKey: 'view' },
+  { id: 'split_editor_horizontal', labelKey: 'split.editor.horizontal', categoryKey: 'view' },
+  { id: 'focus_split_1', labelKey: 'focus.editor.split.1', categoryKey: 'view' },
+  { id: 'focus_split_2', labelKey: 'focus.editor.split.2', categoryKey: 'view' },
+  { id: 'focus_split_3', labelKey: 'focus.editor.split.3', categoryKey: 'view' },
+  { id: 'focus_split_4', labelKey: 'focus.editor.split.4', categoryKey: 'view' },
+  { id: 'focus_split_5', labelKey: 'focus.editor.split.5', categoryKey: 'view' },
+  { id: 'focus_split_6', labelKey: 'focus.editor.split.6', categoryKey: 'view' },
+  { id: 'split_terminal_vertical', labelKey: 'split.terminal.vertical', categoryKey: 'view' },
+  { id: 'split_terminal_horizontal', labelKey: 'split.terminal.horizontal', categoryKey: 'view' },
+  { id: 'editor_toggle_word_wrap', labelKey: 'toggle.word.wrap', categoryKey: 'view' },
+  { id: 'toggle_minimap', labelKey: 'toggle.minimap', categoryKey: 'view' },
+  { id: 'editor_cycle_whitespace_rendering', labelKey: 'cycle.whitespace.rendering', categoryKey: 'view' },
+  { id: 'editor_toggle_relative_line_numbers', labelKey: 'toggle.relative.line.numbers', categoryKey: 'view' },
+  { id: 'editor_toggle_inlay_hints', labelKey: 'toggle.inlay.hints', categoryKey: 'view' },
+  { id: 'editor_toggle_code_lens', labelKey: 'toggle.reference.counts', categoryKey: 'view' },
+  { id: 'editor_toggle_signature_help', labelKey: 'toggle.signature.help', categoryKey: 'view' },
+  { id: 'editor_cycle_tab_size', labelKey: 'cycle.indent.size', categoryKey: 'view' },
+  { id: 'editor_zoom_in', labelKey: 'editor.zoom.in', categoryKey: 'view' },
+  { id: 'editor_zoom_out', labelKey: 'editor.zoom.out', categoryKey: 'view' },
+  { id: 'editor_reset_zoom', labelKey: 'editor.reset.zoom', categoryKey: 'view' },
+  { id: 'toggle_linked_scroll', labelKey: 'toggle.linked.scrolling', categoryKey: 'view' },
+  { id: 'editor_toggle_format_on_save', labelKey: 'toggle.format.on.save', categoryKey: 'editor' },
+  { id: 'editor_reveal_in_explorer', labelKey: 'reveal.active.file.in.explorer', categoryKey: 'editor' },
+  { id: 'editor_copy_relative_path', labelKey: 'copy.active.file.path.relative', categoryKey: 'editor' },
+  { id: 'editor_copy_absolute_path', labelKey: 'copy.active.file.path.absolute', categoryKey: 'editor' },
+  { id: 'editor_open_live_preview', labelKey: 'open.live.preview.svg.html', categoryKey: 'editor' },
+  { id: 'editor_toggle_markdown_preview', labelKey: 'toggle.markdown.preview.2', categoryKey: 'editor' },
+  { id: 'reset_saved_layout', labelKey: 'reset.saved.layout', categoryKey: 'view' },
+  { id: 'focus_next_tab', labelKey: 'focus.next.tab', categoryKey: 'navigation' },
+  { id: 'focus_prev_tab', labelKey: 'focus.previous.tab', categoryKey: 'navigation' },
+  { id: 'switch_to_chat', labelKey: 'switch.to.chat.2', categoryKey: 'navigation' },
+  { id: 'switch_to_editor', labelKey: 'switch.to.editor.2', categoryKey: 'navigation' },
+  { id: 'switch_to_git', labelKey: 'switch.to.git', categoryKey: 'navigation' },
+  { id: 'open_hotkeys_config', labelKey: 'edit.keyboard.shortcuts', categoryKey: 'preferences' },
+  { id: 'format_document', labelKey: 'format.document.2', categoryKey: 'editor' },
+  { id: 'editor_find_all_references', labelKey: 'find.all.references', categoryKey: 'editor' },
+  { id: 'editor_workspace_symbol', labelKey: 'go.to.symbol.in.workspace', categoryKey: 'editor' },
+  { id: 'editor_goto_symbol', labelKey: 'go.to.symbol.in.file', categoryKey: 'editor' },
 ];
 
 // Terminal commands are filtered at USE time, not module scope: the capability
@@ -77,7 +84,11 @@ export function visibleCommands(): CommandDef[] {
       return false;
     }
     return true;
-  });
+  }).map((cmd) => ({
+    id: cmd.id,
+    label: copy(cmd.labelKey),
+    category: copy(cmd.categoryKey),
+  }));
 }
 
 // ── File browsing constants ────────────────────────────────────────────────

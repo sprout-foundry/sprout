@@ -4,6 +4,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { allLanguageEntries } from '../extensions/languageRegistry';
 import './LanguageSwitcher.css';
+import { copy, formatCopy } from '../config/copy';
 
 interface LanguageSwitcherProps {
   currentLanguageId: string | null;
@@ -31,10 +32,10 @@ function LanguageSwitcher({ currentLanguageId, isAutoDetected, onLanguageChange 
 
   // Resolve display label
   const displayName = useMemo(() => {
-    if (!currentLanguageId) return 'Auto';
+    if (!currentLanguageId) return copy('auto');
     const entry = allLanguageEntries.find((e) => e.id === currentLanguageId);
-    if (!entry) return 'Auto';
-    return isAutoDetected ? `Auto (${entry.name})` : entry.name;
+    if (!entry) return copy('auto');
+    return isAutoDetected ? formatCopy('auto.entry.name', { name: entry.name }) : entry.name;
   }, [currentLanguageId, isAutoDetected]);
 
   // Filtered list
@@ -222,7 +223,7 @@ function LanguageSwitcher({ currentLanguageId, isAutoDetected, onLanguageChange 
             style={popupStyle}
             ref={popupRef}
             role="listbox"
-            aria-label="Select language mode"
+            aria-label={copy('select.language.mode')}
             data-testid="language-switcher-popup"
           >
             <div className="language-switcher-search">
@@ -232,7 +233,7 @@ function LanguageSwitcher({ currentLanguageId, isAutoDetected, onLanguageChange 
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Filter languages..."
+                placeholder={copy('filter.languages')}
                 className="language-switcher-search-input"
               />
             </div>
@@ -246,7 +247,7 @@ function LanguageSwitcher({ currentLanguageId, isAutoDetected, onLanguageChange 
                 role="option"
                 aria-selected={selectedIndex === autoDetectIndex}
               >
-                <span className="language-switcher-item-name">Auto-detect</span>
+                <span className="language-switcher-item-name">{copy('auto.detect')}</span>
                 {(currentLanguageId == null || isAutoDetected) && (
                   <Check size={14} className="language-switcher-check" />
                 )}
@@ -271,11 +272,11 @@ function LanguageSwitcher({ currentLanguageId, isAutoDetected, onLanguageChange 
               })}
 
               {items.length === 0 && query.trim() && (
-                <div className="language-switcher-no-results">No matching languages</div>
+                <div className="language-switcher-no-results">{copy('no.matching.languages')}</div>
               )}
             </div>
 
-            <div className="language-switcher-footer">↑↓ Navigate · Enter Select · Esc Close</div>
+            <div className="language-switcher-footer">{copy('navigate.enter.select.esc.close')}</div>
           </div>,
           document.body,
         )}

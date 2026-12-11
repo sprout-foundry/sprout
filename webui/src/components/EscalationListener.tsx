@@ -36,6 +36,7 @@ import { startDevSpace, useDevSpacesAvailable } from '../services/cloudDevSpace'
 import { onPlatformLinkClick, openPlatformPage } from '../services/homeView';
 import { RunHostPicker } from './RunHostPicker';
 import './EscalationToast.css';
+import { copy } from '../config/copy';
 
 interface EscalationState {
   trigger: EscalationTriggerEvent;
@@ -399,7 +400,7 @@ export function EscalationListener() {
             <Rocket size={24} />
           </div>
           <div className="escalation-toast-content">
-            <h3 className="escalation-toast-title">Browser limitation reached</h3>
+            <h3 className="escalation-toast-title">{copy('browser.limitation.reached')}</h3>
             <p className="escalation-toast-message">{escalation.trigger.message}</p>
 
             {txn ? (
@@ -434,7 +435,9 @@ export function EscalationListener() {
                       <span className="escalation-toast-txn-duration">
                         {(txn.result.duration_ms / 1000).toFixed(1)}s
                       </span>
-                      {txn.result.timed_out ? <span className="escalation-toast-txn-flag">timed out</span> : null}
+                      {txn.result.timed_out ? (
+                        <span className="escalation-toast-txn-flag">{copy('timed.out')}</span>
+                      ) : null}
                     </p>
                     {txn.result.stdout ? <pre className="escalation-toast-txn-pre">{txn.result.stdout}</pre> : null}
                     {txn.result.stderr ? (
@@ -504,10 +507,11 @@ export function EscalationListener() {
                 className="escalation-toast-confirm"
                 data-testid="escalation-cloud-task-confirm"
                 role="group"
-                aria-label="Confirm running a cloud task"
+                aria-label={copy('confirm.running.a.cloud.task')}
               >
                 <p className="escalation-toast-confirm-lead">
-                  Run an agent on <strong>{repoURL}</strong> as your cloud task?
+                  Run an agent on <strong>{repoURL}</strong>
+                  {copy('as.your.cloud.task')}
                 </p>
                 <label className="escalation-toast-confirm-label" htmlFor="escalation-cloud-task-prompt">
                   Prompt
@@ -568,7 +572,7 @@ export function EscalationListener() {
                 className="escalation-toast-confirm"
                 data-testid="escalation-toast-txn-confirm"
                 role="group"
-                aria-label="Confirm running this command on another machine"
+                aria-label={copy('confirm.running.this.command.on.another.mach')}
               >
                 <p className="escalation-toast-confirm-lead">
                   Run <code>{escalation.trigger.command}</code> on{' '}

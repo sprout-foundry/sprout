@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getActiveHost, HOST_UPDATED_EVENT } from '../../host/accessor';
 import { useProviderCatalog } from '../../contexts/ProviderCatalogContext';
 import './ChatMetricsStrip.css';
+import { copy } from '../../config/copy';
 
 /**
  * Per-chat LLM metrics strip, rendered inside the chat shell under the
@@ -153,7 +154,7 @@ export function ChatMetricsStrip({
       <span
         key="conn"
         className="chat-metrics-item chat-metrics-conn chat-metrics-conn--off"
-        title="WebSocket disconnected — events will resume on reconnect"
+        title={copy('websocket.disconnected.events.will.resume.on')}
       >
         <span className="chat-metrics-conn-dot" aria-hidden="true" />
         disconnected
@@ -204,20 +205,20 @@ export function ChatMetricsStrip({
   // the pair is incomplete.
   if (Number.isFinite(currentCtx) && Number.isFinite(maxCtx) && maxCtx > 0) {
     segments.push(
-      <span key="ctx" className="chat-metrics-item" title="Context usage">
+      <span key="ctx" className="chat-metrics-item" title={copy('context.usage')}>
         {formatTokens(currentCtx)}/{formatTokens(maxCtx)} ctx
       </span>,
     );
   } else if (Number.isFinite(contextPercent)) {
     segments.push(
-      <span key="ctxpct" className="chat-metrics-item" title="Context usage">
+      <span key="ctxpct" className="chat-metrics-item" title={copy('context.usage')}>
         {contextPercent.toFixed(1)}%
       </span>,
     );
   }
   if (Number.isFinite(totalTokens)) {
     segments.push(
-      <span key="tok" className="chat-metrics-item" title="Total tokens">
+      <span key="tok" className="chat-metrics-item" title={copy('total.tokens')}>
         {formatTokens(totalTokens)} tok
       </span>,
     );
@@ -231,7 +232,7 @@ export function ChatMetricsStrip({
         key="cost"
         className="chat-metrics-item chat-metrics-cost"
         data-testid="status-bar-cost"
-        title="This chat's usage"
+        title={copy('this.chat.s.usage')}
       >
         {hostUsage}
       </span>,
@@ -242,7 +243,7 @@ export function ChatMetricsStrip({
         key="cost"
         className={`chat-metrics-item chat-metrics-cost ${costClass(totalCost)}`}
         data-testid="status-bar-cost"
-        title="Session cost"
+        title={copy('session.cost')}
       >
         {formatCost(totalCost)}
       </span>,
@@ -250,7 +251,7 @@ export function ChatMetricsStrip({
   }
 
   segments.push(
-    <span key="link" className="chat-metrics-item chat-metrics-link" title="Connection state">
+    <span key="link" className="chat-metrics-item chat-metrics-link" title={copy('connection.state')}>
       Link: {connectionPhase}
     </span>,
   );

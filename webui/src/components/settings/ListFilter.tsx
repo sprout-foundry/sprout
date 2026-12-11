@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
+import { copy } from '../../config/copy';
 
 interface ListFilterProps {
   value: string;
@@ -26,8 +27,8 @@ export default function ListFilter({ value, onChange, placeholder, ariaLabel }: 
           type="button"
           className="settings-list-filter-clear"
           onClick={() => onChange('')}
-          title="Clear filter"
-          aria-label="Clear filter"
+          title={copy('clear.filter')}
+          aria-label={copy('clear.filter')}
         >
           <X size={11} />
         </button>

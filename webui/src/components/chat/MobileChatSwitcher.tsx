@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import './MobileChatSwitcher.css';
+import { copy } from '../../config/copy';
 
 export interface MobileChatSwitcherProps {
   chats: Array<{ id: string; name?: string; active_query?: boolean }>;
@@ -68,7 +69,7 @@ export function MobileChatSwitcher({ chats, activeChatId, onSelect, onCreate }: 
               }}
             >
               <Plus size={14} aria-hidden="true" />
-              <span>New chat</span>
+              <span>{copy('new.chat')}</span>
             </button>
           )}
         </div>

@@ -29,6 +29,7 @@ import { catchIfAsync, getBufferIcon, getChatId, getFileIcon, getFileIconColor }
 import { closeBuffersMatching } from './closeBuffers';
 import { showThemedConfirm } from './ThemedDialog';
 import './EditorTabs.css';
+import { copy } from '../config/copy';
 
 interface EditorTabsProps {
   paneId?: string;
@@ -473,7 +474,7 @@ function EditorTabs({
             <span className="no-tabs-icon">
               <FolderOpen size={20} />
             </span>
-            <span className="no-tabs-text">No open tabs</span>
+            <span className="no-tabs-text">{copy('no.open.tabs')}</span>
           </div>
         ) : (
           <div
@@ -535,7 +536,7 @@ function EditorTabs({
                       <span className="chat-tab-activity-dot" />
                     )}
                     {buffer.metadata?.creating ? (
-                      <Loader2 size={13} className="tab-creating-spinner" aria-label="Creating chat" />
+                      <Loader2 size={13} className="tab-creating-spinner" aria-label={copy('creating.chat')} />
                     ) : (
                       <span className="tab-icon" style={{ color: getFileIconColor(buffer.file.ext) }}>
                         {getBufferIcon(buffer)}
@@ -563,14 +564,14 @@ function EditorTabs({
                       </span>
                     )}
                     {buffer.isModified && (
-                      <span className="tab-modified" aria-label="Unsaved changes">
+                      <span className="tab-modified" aria-label={copy('unsaved.changes')}>
                         <span className="tab-modified-dot" />
                       </span>
                     )}
                     {buffer.externallyModified && (
                       <button
                         className="tab-externally-modified"
-                        title="File changed on disk — click to reload from disk"
+                        title={copy('file.changed.on.disk.click.to.reload.from.di')}
                         aria-label={`Reload ${buffer.file.name} from disk (changed externally)`}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -584,13 +585,13 @@ function EditorTabs({
                     {buffer.kind !== 'chat' && (
                       <button
                         className="pin-indicator"
-                        aria-label={buffer.isPinned ? 'Unpin tab' : 'Pin tab'}
+                        aria-label={buffer.isPinned ? copy('unpin.tab') : copy('pin.tab')}
                         aria-pressed={!!buffer.isPinned}
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleBufferPin(buffer.id);
                         }}
-                        title={buffer.isPinned ? 'Unpin tab' : 'Pin tab'}
+                        title={buffer.isPinned ? copy('unpin.tab') : copy('pin.tab')}
                         disabled={!buffer.isPinned && buffer.isClosable === false}
                       >
                         <Pin size={12} fill={buffer.isPinned ? 'currentColor' : 'none'} />
@@ -615,9 +616,9 @@ function EditorTabs({
               <button
                 className="tab new-chat"
                 onClick={handleNewChat}
-                title="New chat"
+                title={copy('new.chat')}
                 type="button"
-                aria-label="New chat"
+                aria-label={copy('new.chat')}
               >
                 <Plus size={14} />
               </button>
@@ -627,9 +628,9 @@ function EditorTabs({
               <button
                 className="tab new-worktree"
                 onClick={handleNewWorktreeChat}
-                title="New chat in worktree"
+                title={copy('new.chat.in.worktree')}
                 type="button"
-                aria-label="New chat in worktree"
+                aria-label={copy('new.chat.in.worktree')}
               >
                 <GitBranch size={14} />
               </button>
@@ -675,7 +676,7 @@ function EditorTabs({
               }
             >
               <Eye size={14} />
-              <span>Reveal tab</span>
+              <span>{copy('reveal.tab')}</span>
             </button>
             {/* ── File-path actions (file tabs only) ──────────────── */}
             {activeContextBuffer.kind === 'file' && !activeContextBuffer.file.path.startsWith('__workspace/') && (
@@ -685,21 +686,21 @@ function EditorTabs({
                   onClick={() => handleContextAction(() => handleRevealInFileTree(activeContextBuffer))}
                 >
                   <FolderTree size={14} />
-                  <span>Open in file list</span>
+                  <span>{copy('open.in.file.list')}</span>
                 </button>
                 <button
                   className="context-menu-item"
                   onClick={() => handleContextAction(() => handleCopyRelativePath(activeContextBuffer))}
                 >
                   <Copy size={14} />
-                  <span>Copy relative path</span>
+                  <span>{copy('copy.relative.path')}</span>
                 </button>
                 <button
                   className="context-menu-item"
                   onClick={() => handleContextAction(() => handleCopyAbsolutePath(activeContextBuffer))}
                 >
                   <CopyPlus size={14} />
-                  <span>Copy absolute path</span>
+                  <span>{copy('copy.absolute.path')}</span>
                 </button>
               </>
             )}
@@ -716,7 +717,10 @@ function EditorTabs({
                   onClick={() => handleContextAction(() => void reloadFromDisk(activeContextBuffer.id))}
                 >
                   <RefreshCw size={14} />
-                  <span>Reload from disk{activeContextBuffer.isModified ? ' (discard my changes)' : ''}</span>
+                  <span>
+                    {copy('reload.from.disk')}
+                    {activeContextBuffer.isModified ? ' (discard my changes)' : ''}
+                  </span>
                 </button>
               )}
             {availablePaneTargets.map((pane, index) => (
@@ -734,7 +738,10 @@ function EditorTabs({
                 }
               >
                 <ArrowRightLeft size={14} />
-                <span>Move to split {paneOrder.get(pane.id) ?? index + 1}</span>
+                <span>
+                  {copy('move.to.split')}
+                  {paneOrder.get(pane.id) ?? index + 1}
+                </span>
               </button>
             ))}
             {/* Chat tabs aren't pinnable: every chat already stays in the
@@ -746,7 +753,7 @@ function EditorTabs({
                 disabled={!activeContextBuffer.isPinned && activeContextBuffer.isClosable === false}
               >
                 <Pin size={14} fill={activeContextBuffer.isPinned ? 'currentColor' : 'none'} />
-                <span>{activeContextBuffer.isPinned ? 'Unpin tab' : 'Pin tab'}</span>
+                <span>{activeContextBuffer.isPinned ? copy('unpin.tab') : copy('pin.tab')}</span>
               </button>
             )}
 
@@ -775,7 +782,7 @@ function EditorTabs({
               }
             >
               <PanelRightOpen size={14} />
-              <span>Close other tabs</span>
+              <span>{copy('close.other.tabs')}</span>
             </button>
             <button
               className="context-menu-item"
@@ -788,7 +795,7 @@ function EditorTabs({
               }
             >
               <PanelRightOpen size={14} />
-              <span>Close other tabs in split</span>
+              <span>{copy('close.other.tabs.in.split')}</span>
             </button>
             {activeContextBuffer.isClosable !== false &&
             (activeContextBuffer.kind === 'chat' || !activeContextBuffer.isPinned) ? (
@@ -811,8 +818,8 @@ function EditorTabs({
                     const hasWorktree = contextHasWorktree === true;
                     const confirmed = await showThemedConfirm(
                       hasWorktree
-                        ? 'This will permanently delete the chat session and remove the git worktree directory from disk. Are you sure?'
-                        : 'This will permanently delete the chat session and its messages. Are you sure?',
+                        ? copy('this.will.permanently.delete.the.chat.sessio')
+                        : copy('this.will.permanently.delete.the.chat.sessio.2'),
                       { type: 'danger' },
                     );
                     if (!confirmed) return;
@@ -821,7 +828,7 @@ function EditorTabs({
                 }
               >
                 <Trash2 size={14} />
-                <span>{contextHasWorktree ? 'Delete Chat and Worktree' : 'Delete Chat'}</span>
+                <span>{contextHasWorktree ? copy('delete.chat.and.worktree') : copy('delete.chat')}</span>
               </button>
             )}
             {/* Delete Chat and Worktree — legacy callback shape, for
@@ -843,7 +850,7 @@ function EditorTabs({
                 }
               >
                 <Trash2 size={14} />
-                <span>Delete Chat and Worktree</span>
+                <span>{copy('delete.chat.and.worktree')}</span>
               </button>
             )}
           </>
@@ -870,7 +877,7 @@ function EditorTabs({
                 }}
               >
                 <Plus size={14} />
-                <span>New Chat</span>
+                <span>{copy('new.chat.2')}</span>
               </button>
             )}
             {!compact && onCreateChatInWorktree && !isSharedMode() && (
@@ -882,7 +889,7 @@ function EditorTabs({
                 }}
               >
                 <GitBranch size={14} />
-                <span>New Chat in Worktree</span>
+                <span>{copy('new.chat.in.worktree.2')}</span>
               </button>
             )}
             <div className="context-menu-divider" />
@@ -898,7 +905,7 @@ function EditorTabs({
               }}
             >
               <X size={14} />
-              <span>Close All Tabs</span>
+              <span>{copy('close.all.tabs')}</span>
             </button>
             {onDeleteAllChats && (
               <button
@@ -914,7 +921,7 @@ function EditorTabs({
                 }}
               >
                 <Trash2 size={14} />
-                <span>Close All Chats</span>
+                <span>{copy('close.all.chats')}</span>
               </button>
             )}
           </>

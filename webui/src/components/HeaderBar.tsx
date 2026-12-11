@@ -13,6 +13,7 @@ import { CreditsChip } from './CreditsChip';
 import { UsageChip } from './UsageChip';
 import { UserMenu } from './UserMenu';
 import DevSpaceBar from './ProjectFolderBar';
+import { copy } from '../config/copy';
 
 export interface HeaderBarProps {
   isMobile: boolean;
@@ -129,7 +130,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             className="btn btn-sm btn-accent start-building-btn"
             onClick={handleStartBuilding}
             disabled={busy}
-            title="Upgrade to a dev space with real compute, persistent storage, and git push."
+            title={copy('upgrade.to.a.dev.space.with.real.compute.per')}
           >
             {busy ? 'Starting…' : 'Start Building'}
           </button>
@@ -147,9 +148,9 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             className="header-context-toggle-btn"
             data-testid="preview-panel-toggle"
             onClick={onTogglePreviewPanel}
-            aria-label="Toggle preview panel"
+            aria-label={copy('toggle.preview.panel')}
             aria-pressed={previewPanelOpen}
-            title="Toggle preview panel"
+            title={copy('toggle.preview.panel')}
           >
             <MonitorPlay size={14} />
           </button>

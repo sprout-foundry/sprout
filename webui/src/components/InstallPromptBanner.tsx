@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { productName } from '../host/branding';
 import { useHost } from '../host/useHost';
 import './InstallPromptBanner.css';
+import { copy, formatCopy } from '../config/copy';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -63,11 +64,15 @@ const InstallPromptBanner: React.FC = () => {
   return (
     <div className="install-prompt-banner" role="banner">
       <Download size={16} className="install-prompt-icon" />
-      <span className="install-prompt-text">Install {name} for offline access and a native app experience.</span>
+      <span className="install-prompt-text">{formatCopy('install.name.offline.access', { name })}</span>
       <button className="install-prompt-btn install-prompt-btn-primary" onClick={handleInstall}>
-        Install
+        {copy('install')}
       </button>
-      <button className="install-prompt-btn install-prompt-btn-dismiss" onClick={handleDismiss} aria-label="Dismiss">
+      <button
+        className="install-prompt-btn install-prompt-btn-dismiss"
+        onClick={handleDismiss}
+        aria-label={copy('dismiss')}
+      >
         <X size={14} />
       </button>
     </div>

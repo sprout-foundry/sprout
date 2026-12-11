@@ -1,4 +1,5 @@
 import './ProviderKeySourceField.css';
+import { copy } from '../../config/copy';
 
 export type ProviderKeySource = 'api_key' | 'env_var';
 
@@ -33,8 +34,8 @@ export default function ProviderKeySourceField({
 }: ProviderKeySourceFieldProps) {
   return (
     <fieldset className="provider-key-source">
-      <legend>API key source</legend>
-      <div className="provider-key-source-options" role="radiogroup" aria-label="API key source">
+      <legend>{copy('api.key.source')}</legend>
+      <div className="provider-key-source-options" role="radiogroup" aria-label={copy('api.key.source')}>
         {OPTIONS.map((opt) => (
           <label key={opt.value} className={`provider-key-source-option${keySource === opt.value ? ' selected' : ''}`}>
             <input
@@ -52,7 +53,7 @@ export default function ProviderKeySourceField({
 
       {keySource === 'api_key' ? (
         <div className="form-row">
-          <label htmlFor="provider-api-key">API key</label>
+          <label htmlFor="provider-api-key">{copy('api.key')}</label>
           <input
             id="provider-api-key"
             type="password"
@@ -68,7 +69,7 @@ export default function ProviderKeySourceField({
         </div>
       ) : (
         <div className="form-row">
-          <label htmlFor="provider-env-var">Environment variable name</label>
+          <label htmlFor="provider-env-var">{copy('environment.variable.name')}</label>
           <input
             id="provider-env-var"
             type="text"

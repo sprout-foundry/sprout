@@ -6,6 +6,7 @@ import { showThemedConfirm } from '../ThemedDialog';
 import ListFilter from './ListFilter';
 import ProviderKeySourceField, { type ProviderKeySource } from './ProviderKeySourceField';
 import RoleModelsSection from './RoleModelsSection';
+import { copy } from '../../config/copy';
 
 const PROVIDER_FILTER_THRESHOLD = 4;
 
@@ -159,11 +160,11 @@ export default function ProviderSettingsTab({
   return (
     <div className="section" data-testid="settings-providers-tab">
       <div className="current-provider-section" data-testid="settings-current-provider">
-        <h4>Current Provider</h4>
+        <h4>{copy('current.provider')}</h4>
         {loadingProviderInfo ? (
-          <div className="settings-skeleton" role="status" aria-label="Loading provider info">
+          <div className="settings-skeleton" role="status" aria-label={copy('loading.provider.info')}>
             <SkeletonText lines={3} gap="12px" lineHeight="20px" />
-            <span className="sr-only">Loading provider info...</span>
+            <span className="sr-only">{copy('loading.provider.info.2')}</span>
           </div>
         ) : currentProviderInfo ? (
           <div className="current-provider-info">
@@ -179,7 +180,7 @@ export default function ProviderSettingsTab({
                     disabled={primarySaving !== null}
                     data-testid="settings-primary-provider"
                   >
-                    {!currentProviderId && <option value="">Not configured</option>}
+                    {!currentProviderId && <option value="">{copy('not.configured')}</option>}
                     {availableProviders!.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -200,7 +201,7 @@ export default function ProviderSettingsTab({
                     {currentModelId && !availableModelsForCurrent.includes(currentModelId) && (
                       <option value={currentModelId}>{currentModelId}</option>
                     )}
-                    {availableModelsForCurrent.length === 0 && <option value="">No models available</option>}
+                    {availableModelsForCurrent.length === 0 && <option value="">{copy('no.models.available')}</option>}
                     {availableModelsForCurrent.map((m) => (
                       <option key={m} value={m}>
                         {m}
@@ -209,7 +210,7 @@ export default function ProviderSettingsTab({
                   </select>
                 </div>
                 <div className="current-provider-detail">
-                  <span className="label">Credential:</span>
+                  <span className="label">{copy('credential')}</span>
                   <span className={`value ${currentProviderInfo.hasCredential ? 'configured' : 'missing'}`}>
                     {currentProviderInfo.hasCredential ? (
                       <>
@@ -224,15 +225,15 @@ export default function ProviderSettingsTab({
             ) : (
               <>
                 <div className="current-provider-detail">
-                  <span className="label">Provider:</span>
+                  <span className="label">{copy('provider')}</span>
                   <span className="value">{currentProviderInfo.provider || 'Not configured'}</span>
                 </div>
                 <div className="current-provider-detail">
-                  <span className="label">Model:</span>
+                  <span className="label">{copy('model')}</span>
                   <span className="value">{currentProviderInfo.model || '—'}</span>
                 </div>
                 <div className="current-provider-detail">
-                  <span className="label">Credential:</span>
+                  <span className="label">{copy('credential')}</span>
                   <span className={`value ${currentProviderInfo.hasCredential ? 'configured' : 'missing'}`}>
                     {currentProviderInfo.hasCredential ? (
                       <>
@@ -249,7 +250,7 @@ export default function ProviderSettingsTab({
               type="button"
               className="onboarding-reopen-btn"
               onClick={() => onRequestProviderSetup?.()}
-              title="Change provider, model, or API key via guided setup"
+              title={copy('change.provider.model.or.api.key.via.guided')}
             >
               <Cog size={14} />
               Provider Setup
@@ -286,11 +287,14 @@ export default function ProviderSettingsTab({
       )}
 
       {providerEntries.length === 0 && !editingProvider && (
-        <div className="settings-empty">No custom providers configured</div>
+        <div className="settings-empty">{copy('no.custom.providers.configured')}</div>
       )}
 
       {normalizedProviderFilter && filteredProviderEntries.length === 0 && (
-        <div className="settings-empty">No providers match “{providerFilter}”</div>
+        <div className="settings-empty">
+          {copy('no.providers.match')}
+          {providerFilter}”
+        </div>
       )}
 
       <div className="crud-list">
@@ -302,7 +306,7 @@ export default function ProviderSettingsTab({
               <button
                 type="button"
                 className="crud-btn"
-                title="Edit provider"
+                title={copy('edit.provider')}
                 onClick={() => {
                   setEditingProvider({ mode: 'edit', originalName: name });
                   setProviderName(name);
@@ -332,7 +336,7 @@ export default function ProviderSettingsTab({
               <button
                 type="button"
                 className="crud-btn danger"
-                title="Delete provider"
+                title={copy('delete.provider')}
                 onClick={async () => {
                   const confirmed = await showThemedConfirm(
                     `Delete custom provider "${name}"? This removes its config.`,
@@ -362,7 +366,7 @@ export default function ProviderSettingsTab({
               />
             </div>
             <div className="form-row">
-              <label>API Base URL</label>
+              <label>{copy('api.base.url')}</label>
               <input
                 type="text"
                 className="styled-input"
@@ -372,7 +376,7 @@ export default function ProviderSettingsTab({
               />
             </div>
             <div className="form-row">
-              <label>Default Model</label>
+              <label>{copy('default.model.2')}</label>
               <input
                 type="text"
                 className="styled-input"
@@ -401,10 +405,10 @@ export default function ProviderSettingsTab({
                 onChange={(e) => setProviderModelContextSizes(e.target.value)}
                 placeholder="model1:8192,model2:131072,model3:2097152"
               />
-              <small className="config-help">Format: model_name:context_size, separated by commas</small>
+              <small className="config-help">{copy('format.model.name.context.size.separated.by')}</small>
             </div>
             <div className="form-row">
-              <label>Billing Type</label>
+              <label>{copy('billing.type')}</label>
               <select
                 className="styled-select"
                 value={providerBillingType}
@@ -438,7 +442,7 @@ export default function ProviderSettingsTab({
                 onChange={(e) => setProviderSupportsVision(e.target.checked)}
               />
               <span className="toggle-track" />
-              <span className="toggle-label">Supports Vision</span>
+              <span className="toggle-label">{copy('supports.vision')}</span>
             </label>
             {providerSupportsVision && (
               <div className="form-row">
@@ -448,7 +452,7 @@ export default function ProviderSettingsTab({
                   className="styled-input"
                   value={providerVisionModel}
                   onChange={(e) => setProviderVisionModel(e.target.value)}
-                  placeholder="Leave empty to use default model"
+                  placeholder={copy('leave.empty.to.use.default.model')}
                 />
               </div>
             )}
@@ -482,7 +486,8 @@ export default function ProviderSettingsTab({
               setProviderModelContextSizes('');
             }}
           >
-            <Plus size={14} /> Add provider
+            <Plus size={14} />
+            {copy('add.provider')}
           </button>
         )}
       </div>
@@ -546,14 +551,14 @@ function ProviderPrioritySection({ settings, availableProviders, updateSetting }
 
   return (
     <div className="settings-block-spaced">
-      <h4>Provider Priority</h4>
+      <h4>{copy('provider.priority')}</h4>
       <div className="config-help settings-help-spaced">
         Default provider preference for new sessions. Sessions start on the first configured provider in this list; the
         list does not switch providers automatically at runtime. Empty list means the active provider is always used.
       </div>
 
       {priority.length === 0 ? (
-        <div className="settings-empty">No providers in priority list</div>
+        <div className="settings-empty">{copy('no.providers.in.priority.list')}</div>
       ) : (
         <ol className="settings-list">
           {priority.map((id, idx) => {
@@ -566,7 +571,7 @@ function ProviderPrioritySection({ settings, availableProviders, updateSetting }
                   <button
                     type="button"
                     aria-label={`Move ${id} up`}
-                    title="Move up"
+                    title={copy('move.up')}
                     className="settings-icon-btn"
                     disabled={idx === 0}
                     onClick={() => moveUp(idx)}
@@ -576,7 +581,7 @@ function ProviderPrioritySection({ settings, availableProviders, updateSetting }
                   <button
                     type="button"
                     aria-label={`Move ${id} down`}
-                    title="Move down"
+                    title={copy('move.down')}
                     className="settings-icon-btn"
                     disabled={idx === priority.length - 1}
                     onClick={() => moveDown(idx)}
@@ -586,7 +591,7 @@ function ProviderPrioritySection({ settings, availableProviders, updateSetting }
                   <button
                     type="button"
                     aria-label={`Remove ${id}`}
-                    title="Remove from priority list"
+                    title={copy('remove.from.priority.list')}
                     className="settings-icon-btn danger"
                     onClick={async () => {
                       const confirmed = await showThemedConfirm(

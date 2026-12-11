@@ -4,6 +4,7 @@ import { ApiService } from '../services/api';
 import type { ProviderModel } from '../services/api/types';
 import { debugLog } from '../utils/log';
 import './ThemedDialog.css';
+import { copy } from '../config/copy';
 
 // normalizeModels tolerates both the rich object shape and a legacy plain-string
 // list, so the modal renders correctly regardless of server/adapter variation.
@@ -116,12 +117,14 @@ function ModelSelectionModal({
   const title = isWarning ? 'Model Not Available' : 'Choose a model';
   const description = isWarning ? (
     <>
-      The configured model is not available for provider <strong>{provider}</strong>. Please select a different model to
+      The configured model is not available for provider <strong>{provider}</strong>
+      {copy('please.select.a.different.model.to')}
       continue.
     </>
   ) : (
     <>
-      Select a model available on <strong>{provider}</strong>. The change applies immediately and is saved to your
+      Select a model available on <strong>{provider}</strong>
+      {copy('the.change.applies.immediately.and.is.saved')}
       session.
     </>
   );
@@ -240,7 +243,7 @@ function ModelSelectionModal({
         <div className="model-selection-body">
           <div className="model-selection-message">{description}</div>
 
-          {loading && <div className="model-selection-loading">Loading available models...</div>}
+          {loading && <div className="model-selection-loading">{copy('loading.available.models')}</div>}
 
           {error && <div className="model-selection-error">{error}</div>}
 
@@ -266,17 +269,22 @@ function ModelSelectionModal({
                 ref={searchRef}
                 type="text"
                 className="model-selection-search"
-                placeholder="Filter models…"
+                placeholder={copy('filter.models.2')}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                aria-label="Filter models"
+                aria-label={copy('filter.models')}
               />
               {visibleModels.length === 0 && (
                 <div className="model-selection-empty">No models match &quot;{filter}&quot;.</div>
               )}
               {visibleModels.length > 0 && (
                 <div className="model-selection-list-wrapper">
-                  <ul ref={listRef} className="model-selection-list" role="listbox" aria-label="Available models">
+                  <ul
+                    ref={listRef}
+                    className="model-selection-list"
+                    role="listbox"
+                    aria-label={copy('available.models')}
+                  >
                     {visibleModels.map((model) => {
                       const recommended = model.recommended_roles ?? [];
                       const eligible = model.eligible_roles ?? [];
@@ -308,7 +316,7 @@ function ModelSelectionModal({
                               {notDownloaded && !downloading && (
                                 <span
                                   className="model-selection-badge model-selection-badge--notdl"
-                                  title="Not downloaded yet"
+                                  title={copy('not.downloaded.yet')}
                                 >
                                   not downloaded
                                 </span>

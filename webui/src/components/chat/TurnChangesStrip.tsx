@@ -7,6 +7,7 @@ import { classifyChangeOp, describeRevertOutcome } from '../../utils/changes';
 import { useLog } from '../../utils/log';
 import { showThemedConfirm } from '../ThemedDialog';
 import './TurnChangesStrip.css';
+import { copy } from '../../config/copy';
 
 /** Safety margin subtracted from the first event's server timestamp before
  * using it as a revert-since floor: the tracker records its timestamp
@@ -84,8 +85,8 @@ function TurnChangesStripInner({ fileEdits, queryId, isLatestTurn, onReviewChang
       return;
     }
     const scopeNote = isLatestTurn
-      ? 'the files changed in this turn'
-      : 'every file changed in this turn AND every later turn';
+      ? copy('the.files.changed.in.this.turn')
+      : copy('every.file.changed.in.this.turn.and.every.la');
     const ok = await showThemedConfirm(
       `Restore ${scopeNote} to their state before the agent's first edit this session? Your own later edits are preserved (stale files are skipped).`,
       {
@@ -185,16 +186,18 @@ function TurnChangesStripInner({ fileEdits, queryId, isLatestTurn, onReviewChang
               className="tcs-btn tcs-revert"
               onClick={() => void handleRevert()}
               disabled={reverting || !firstServerTs}
-              title={isLatestTurn ? 'Restore this turn\u2019s files' : 'Restore this turn and all later turns'}
+              title={
+                isLatestTurn ? copy('restore.this.turn.u2019s.files') : copy('restore.this.turn.and.all.later.turns')
+              }
             >
               <Undo2 size={12} />
-              {reverting ? 'Reverting…' : isLatestTurn ? 'Revert this turn' : 'Revert from here'}
+              {reverting ? 'Reverting…' : isLatestTurn ? copy('revert.this.turn') : copy('revert.from.here')}
             </button>
             <button
               type="button"
               className="tcs-btn tcs-dismiss"
               onClick={() => setDismissedFor(queryId)}
-              title="Dismiss this summary"
+              title={copy('dismiss.this.summary')}
             >
               <X size={12} />
             </button>

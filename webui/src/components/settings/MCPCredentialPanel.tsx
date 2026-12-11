@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { copy } from '../../config/copy';
 
 interface MCPCredentialPanelProps {
   credentialServer: string | null;
@@ -37,10 +38,13 @@ export default function MCPCredentialPanel({
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <h4>Credentials — {credentialServer}</h4>
+      <h4>
+        {copy('credentials.2')}
+        {credentialServer}
+      </h4>
 
       {credentialLoading ? (
-        <div className="settings-empty">Loading credentials…</div>
+        <div className="settings-empty">{copy('loading.credentials.2')}</div>
       ) : (
         <div className="crud-inline-form">
           {credentialEntries.length > 0 && (
@@ -90,13 +94,13 @@ export default function MCPCredentialPanel({
                       updated[idx] = { ...updated[idx], value: e.target.value };
                       setCredentialEntries(updated);
                     }}
-                    placeholder="Leave empty to keep current"
+                    placeholder={copy('leave.empty.to.keep.current')}
                     style={{ flex: 1 }}
                   />
                   <button
                     type="button"
                     className="crud-btn danger"
-                    title="Delete credential"
+                    title={copy('delete.credential')}
                     onClick={() => handleDeleteCredential(entry.key)}
                     disabled={savingKey === 'mcp-credential-delete'}
                   >
@@ -108,7 +112,7 @@ export default function MCPCredentialPanel({
           )}
 
           <div className="form-row" style={{ marginTop: '8px' }}>
-            <label>Add credential</label>
+            <label>{copy('add.credential')}</label>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flex: 1 }}>
               <input
                 type="text"
@@ -123,7 +127,7 @@ export default function MCPCredentialPanel({
                 className="styled-input"
                 value={newCredentialValue}
                 onChange={(e) => setNewCredentialValue(e.target.value)}
-                placeholder="secret value"
+                placeholder={copy('secret.value')}
                 style={{ flex: 1 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleAddCredentialEntry();
@@ -132,7 +136,7 @@ export default function MCPCredentialPanel({
               <button
                 type="button"
                 className="crud-btn"
-                title="Add credential"
+                title={copy('add.credential')}
                 onClick={handleAddCredentialEntry}
                 disabled={!newCredentialKey.trim() || !newCredentialValue.trim()}
               >

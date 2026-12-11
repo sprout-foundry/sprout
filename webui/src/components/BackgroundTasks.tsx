@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { clientFetch } from '../services/clientSession';
 import { debugLog } from '../utils/log';
 import './BackgroundTasks.css';
+import { copy } from '../config/copy';
 
 const POLL_INTERVAL_OPEN_MS = 3000;
 const POLL_INTERVAL_IDLE_MS = 15000;
@@ -209,7 +210,7 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
         <div ref={popoverRef} className="background-tasks-popover" role="menu" data-testid="background-tasks-popover">
           <div className="background-tasks-popover-header">
             <div className="background-tasks-popover-title">
-              <span>Background Tasks</span>
+              <span>{copy('background.tasks.2')}</span>
               {count > 0 && <span className="background-tasks-badge">{count}</span>}
             </div>
             <button
@@ -219,7 +220,7 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
                 fetchSessions();
               }}
               title="Refresh"
-              aria-label="Refresh background tasks"
+              aria-label={copy('refresh.background.tasks')}
               type="button"
             >
               <RefreshCw size={12} className={isLoading ? 'background-tasks-spin' : ''} />
@@ -244,10 +245,10 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
               </div>
             )}
 
-            {isLoading && count === 0 && !error && <div className="background-tasks-empty">Loading...</div>}
+            {isLoading && count === 0 && !error && <div className="background-tasks-empty">{copy('loading')}</div>}
 
             {!error && count === 0 && !isLoading && (
-              <div className="background-tasks-empty">No background tasks running</div>
+              <div className="background-tasks-empty">{copy('no.background.tasks.running')}</div>
             )}
 
             {!error && count > 0 && (
@@ -266,7 +267,7 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
                       </div>
                       <div className="background-task-meta">
                         <span className={`background-task-status-text ${session.status}`}>
-                          {session.status === 'active' ? 'Running' : 'Exited'}
+                          {session.status === 'active' ? copy('running') : copy('exited')}
                         </span>
                         {session.started_at > 0 && (
                           <span className="background-task-duration">{formatDuration(session.started_at)}</span>
@@ -281,7 +282,7 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
                         className="background-task-btn background-task-btn-attach"
                         data-testid="background-task-attach"
                         onClick={() => attachSession(session.id, session.name)}
-                        title="Attach to terminal"
+                        title={copy('attach.to.terminal')}
                         type="button"
                         disabled={session.status === 'inactive'}
                         aria-label={`Attach ${session.name || session.id} to terminal`}
@@ -292,7 +293,7 @@ function BackgroundTasks({ onAttachSession }: BackgroundTasksProps): JSX.Element
                         className="background-task-btn background-task-btn-kill"
                         data-testid="background-task-kill"
                         onClick={() => killSession(session.id)}
-                        title="Kill task"
+                        title={copy('kill.task')}
                         type="button"
                         aria-label={`Kill ${session.name || session.id}`}
                       >

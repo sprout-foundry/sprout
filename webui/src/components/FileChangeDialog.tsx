@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import { AlertTriangle, X } from 'lucide-react';
 import { MergeViewWrapper } from './MergeViewWrapper';
 import './ThemedDialog.css';
+import { copy } from '../config/copy';
 
 /* ── Types ───────────────────────────────────────────────────── */
 
@@ -81,7 +82,7 @@ function FileChangeDialog({
             <span className="themed-dialog-icon themed-dialog-icon--error">
               <X size={16} />
             </span>
-            <h2 className="themed-dialog-title">File Deleted with Unsaved Changes</h2>
+            <h2 className="themed-dialog-title">{copy('file.deleted.with.unsaved.changes')}</h2>
           </div>
           <div className="themed-dialog-body" style={{ whiteSpace: 'pre-line' }}>
             {`This file has been deleted on disk and you have unsaved changes in the editor.\n\n${fileName}\n\nChoose "Keep Mine" to preserve your unsaved edits in the editor tab.\nChoose "Close" to dismiss this notice.`}
@@ -113,7 +114,7 @@ function FileChangeDialog({
             <span className="themed-dialog-icon themed-dialog-icon--error">
               <X size={16} />
             </span>
-            <h2 className="themed-dialog-title">File Deleted</h2>
+            <h2 className="themed-dialog-title">{copy('file.deleted')}</h2>
           </div>
           <div
             className="themed-dialog-body"
@@ -146,7 +147,7 @@ function FileChangeDialog({
             <span className="themed-dialog-icon themed-dialog-icon--warning">
               <AlertTriangle size={16} />
             </span>
-            <h2 className="themed-dialog-title">File Changed Externally</h2>
+            <h2 className="themed-dialog-title">{copy('file.changed.externally')}</h2>
           </div>
           <div className="themed-dialog-body" style={{ whiteSpace: 'pre-line' }}>
             {`This file has been changed by another process and you have unsaved changes.\n\n${fileName}\n\nHow do you want to resolve this?`}
@@ -198,7 +199,7 @@ function FileChangeDialog({
           <span className="themed-dialog-icon themed-dialog-icon--warning">
             <AlertTriangle size={16} />
           </span>
-          <h2 className="themed-dialog-title">File Changed Externally</h2>
+          <h2 className="themed-dialog-title">{copy('file.changed.externally')}</h2>
         </div>
         <div className="themed-dialog-body" style={{ whiteSpace: 'pre-line' }}>
           {`This file has been changed by another process.\n\n${fileName}\n\nThe file will be reloaded automatically.`}

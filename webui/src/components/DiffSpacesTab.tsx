@@ -5,6 +5,7 @@ import { parseUnifiedDiffToDocuments } from '../utils/diffParser';
 import { useLog } from '../utils/log';
 import DiffSurface from './DiffSurface';
 import { MergeViewWrapper } from './MergeViewWrapper';
+import { copy } from '../config/copy';
 
 interface GitDiffResponse {
   message: string;
@@ -200,7 +201,7 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
       {isLoading ? (
         <div className="spaces-tab-empty">
           <GitCompareArrows size={28} />
-          <p>Loading diff…</p>
+          <p>{copy('loading.diff')}</p>
         </div>
       ) : error ? (
         <div className="spaces-tab-empty spaces-tab-error">
@@ -218,7 +219,8 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
             {hasUnsavedEdits && mergeEditable && (
               <div className="spaces-diff-edit-bar" role="status">
                 <span className="spaces-diff-edit-bar-label">
-                  <Check size={13} /> Unsaved edits in this diff
+                  <Check size={13} />
+                  {copy('unsaved.edits.in.this.diff')}
                 </span>
                 <div className="spaces-diff-edit-bar-actions">
                   <button
@@ -226,7 +228,7 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
                     className="spaces-diff-edit-bar-btn discard"
                     onClick={handleDiscardEdits}
                     disabled={isSaving}
-                    title="Discard your edits and restore the diff view"
+                    title={copy('discard.your.edits.and.restore.the.diff.view')}
                   >
                     <RotateCcw size={13} /> Discard
                   </button>
@@ -237,7 +239,7 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
                     disabled={isSaving}
                     title="Write the edited file to disk (Cmd+S)"
                   >
-                    <Save size={13} /> {isSaving ? 'Saving…' : 'Save to disk'}
+                    <Save size={13} /> {isSaving ? copy('saving') : copy('save.to.disk')}
                   </button>
                 </div>
               </div>
@@ -247,11 +249,11 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
               <button
                 className={`spaces-diff-collapse-btn ${collapseUnchanged ? 'active' : ''}`}
                 onClick={() => setCollapseUnchanged(!collapseUnchanged)}
-                title={collapseUnchanged ? 'Expand unchanged regions' : 'Collapse unchanged regions'}
+                title={collapseUnchanged ? copy('expand.unchanged.regions') : copy('collapse.unchanged.regions')}
                 aria-pressed={collapseUnchanged}
               >
                 {collapseUnchanged ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                <span>{collapseUnchanged ? 'Collapse Unchanged' : 'Show All'}</span>
+                <span>{collapseUnchanged ? copy('collapse.unchanged') : copy('show.all')}</span>
               </button>
             </div>
             <MergeViewWrapper

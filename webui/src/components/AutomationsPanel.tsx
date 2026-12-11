@@ -7,6 +7,7 @@ import { WebSocketService } from '../services/websocket';
 import { debugLog } from '../utils/log';
 import AutomationsSessionDetail from './AutomationsSessionDetail';
 import './AutomationsPanel.css';
+import { copy } from '../config/copy';
 
 /* ── Type Interfaces ───────────────────────────────────────── */
 
@@ -523,7 +524,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
   return (
     <div className="automations-panel">
       {/* Tab Bar */}
-      <div className="automations-tab-bar" role="tablist" aria-label="Automation tabs">
+      <div className="automations-tab-bar" role="tablist" aria-label={copy('automation.tabs')}>
         {tabLabels.map((tab) => (
           <button
             key={tab.id}
@@ -560,11 +561,11 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
             )}
 
             {workflowsLoading && workflows.length === 0 && !workflowsError && (
-              <div className="automations-empty">Loading workflows...</div>
+              <div className="automations-empty">{copy('loading.workflows')}</div>
             )}
 
             {!workflowsError && workflows.length === 0 && !workflowsLoading && (
-              <div className="automations-empty">No automation workflows available</div>
+              <div className="automations-empty">{copy('no.automation.workflows.available')}</div>
             )}
 
             {workflows.length > 0 && (
@@ -602,11 +603,11 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
             )}
 
             {sessionsLoading && sessions.length === 0 && !sessionsError && (
-              <div className="automations-empty">Loading sessions...</div>
+              <div className="automations-empty">{copy('loading.sessions')}</div>
             )}
 
             {!sessionsError && runningSessions.length === 0 && !sessionsLoading && (
-              <div className="automations-empty">No sessions running</div>
+              <div className="automations-empty">{copy('no.sessions.running')}</div>
             )}
 
             {runningSessions.length > 0 && (
@@ -641,7 +642,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                       {session.budget_usd > 0 ? (
                         <BudgetBar spent={0} cap={session.budget_usd} />
                       ) : (
-                        <span className="automations-no-budget">No limit</span>
+                        <span className="automations-no-budget">{copy('no.limit')}</span>
                       )}
                     </span>
                     <span className="automations-col-actions">
@@ -652,7 +653,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                           handleStopSession(session.session_id);
                         }}
                         disabled={stoppingIds.has(session.session_id)}
-                        title="Stop session"
+                        title={copy('stop.session')}
                         aria-label={`Stop session ${truncateId(session.session_id)}`}
                       >
                         {stoppingIds.has(session.session_id) ? (
@@ -697,11 +698,11 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
             )}
 
             {sessionsLoading && sessions.length === 0 && !sessionsError && (
-              <div className="automations-empty">Loading sessions...</div>
+              <div className="automations-empty">{copy('loading.sessions')}</div>
             )}
 
             {!sessionsError && recentSessions.length === 0 && !sessionsLoading && (
-              <div className="automations-empty">No recent sessions</div>
+              <div className="automations-empty">{copy('no.recent.sessions')}</div>
             )}
 
             {recentSessions.length > 0 && (
@@ -728,7 +729,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                     <span className="automations-session-workflow">{session.workflow}</span>
                     <span className={`automations-status-badge ${session.status}`}>
                       <span className="automations-status-dot" />
-                      <span>{session.status === 'exited' ? 'Exited' : 'Stopped'}</span>
+                      <span>{session.status === 'exited' ? copy('exited') : copy('stopped')}</span>
                     </span>
                     <span className="automations-session-elapsed">{formatDuration(session.started_at)}</span>
                   </div>
@@ -762,7 +763,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
           <div className="automations-modal-overlay" onClick={closeRunModal} />
           <div className="automations-modal-content">
             <div className="automations-modal-header">
-              <h3 id="run-modal-title">Run Workflow</h3>
+              <h3 id="run-modal-title">{copy('run.workflow')}</h3>
               <button className="automations-modal-close" onClick={closeRunModal} title="Close" aria-label="Close">
                 <X size={16} />
               </button>
@@ -784,12 +785,12 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="No limit"
+                    placeholder={copy('no.limit')}
                     className="automations-input"
                     value={runModal.budgetUsd}
                     onChange={(e) => setRunModal((prev) => ({ ...prev, budgetUsd: e.target.value }))}
                   />
-                  <span className="automations-field-hint">Optional — max spend cap in USD</span>
+                  <span className="automations-field-hint">{copy('optional.max.spend.cap.in.usd')}</span>
                 </label>
 
                 <label className="automations-field" htmlFor="automation-heartbeat">
@@ -804,7 +805,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                     value={runModal.heartbeat}
                     onChange={(e) => setRunModal((prev) => ({ ...prev, heartbeat: e.target.value }))}
                   />
-                  <span className="automations-field-hint">Optional — heartbeat interval in seconds</span>
+                  <span className="automations-field-hint">{copy('optional.heartbeat.interval.in.seconds')}</span>
                 </label>
               </div>
             </div>
@@ -839,7 +840,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
           <div className="automations-modal-overlay" onClick={handleCancelApproval} />
           <div className="automations-modal-content">
             <div className="automations-modal-header">
-              <h3 id="approval-modal-title">Approve Workflow</h3>
+              <h3 id="approval-modal-title">{copy('approve.workflow')}</h3>
               <button
                 className="automations-modal-close"
                 onClick={handleCancelApproval}
@@ -858,11 +859,11 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                 )}
               </div>
 
-              <p className="automations-approval-note">This workflow requires confirmation before it starts.</p>
+              <p className="automations-approval-note">{copy('this.workflow.requires.confirmation.before.i')}</p>
 
               {approval.summary?.initial && (
                 <div className="automations-approval-section">
-                  <div className="automations-approval-section-title">Initial run</div>
+                  <div className="automations-approval-section-title">{copy('initial.run')}</div>
                   <ul className="automations-approval-list">
                     <li>
                       persona={approval.summary.initial.persona || 'default'} provider=
@@ -881,7 +882,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
                   </ul>
                   {(approval.summary.initial.subagent_overrides?.length ?? 0) > 0 && (
                     <>
-                      <div className="automations-approval-subtitle">Subagent overrides</div>
+                      <div className="automations-approval-subtitle">{copy('subagent.overrides')}</div>
                       <ul className="automations-approval-list">
                         {approval.summary.initial.subagent_overrides!.map((ov) => (
                           <li key={ov.persona}>
@@ -917,7 +918,7 @@ function AutomationsPanel({ onNavigateToSession }: AutomationsPanelProps): JSX.E
 
               {(approval.summary?.allowed_paths?.length ?? 0) > 0 && (
                 <div className="automations-approval-section">
-                  <div className="automations-approval-section-title">External paths</div>
+                  <div className="automations-approval-section-title">{copy('external.paths')}</div>
                   <ul className="automations-approval-list">
                     {approval.summary!.allowed_paths!.map((ap) => (
                       <li key={`${ap.path}-${ap.mode}`}>

@@ -2,6 +2,7 @@ import { FolderTree, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { repoDir } from '../services/projectFolderFs/projectFolderGit';
+import { copy } from '../config/copy';
 
 /**
  * ProjectFolderCwdBar — the Files project folder row: one select that shows and
@@ -93,9 +94,9 @@ export default function ProjectFolderCwdBar({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             title={cwd === '' ? 'Project folder' : cwd}
-            aria-label="Working directory"
+            aria-label={copy('working.directory')}
           >
-            <option value="">Project folder</option>
+            <option value="">{copy('project.folder')}</option>
             {options.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -115,12 +116,12 @@ export default function ProjectFolderCwdBar({
           data-testid="project-folder-add-repo-btn"
           onClick={onAddRepo}
           disabled={addRepoDisabled}
-          aria-label="Add a project folder from a repository"
-          title="Add a project folder from a repository"
+          aria-label={copy('add.a.project.folder.from.a.repository')}
+          title={copy('add.a.project.folder.from.a.repository')}
         >
           <Plus size={13} aria-hidden="true" />
           {/* Alone on the row, a bare "+" reads as a stray control. */}
-          {!showSelector && <span>Add repository</span>}
+          {!showSelector && <span>{copy('add.repository')}</span>}
         </button>
       )}
     </div>

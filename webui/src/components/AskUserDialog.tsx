@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import './ThemedDialog.css';
+import { copy } from '../config/copy';
 
 export interface AskUserDialogOption {
   label: string;
@@ -167,7 +168,7 @@ function AskUserDialog({
       : response.trim().length === 0 && !defaultValue;
 
   return (
-    <div className="ask-user-overlay" role="dialog" aria-modal="true" aria-label="User input required">
+    <div className="ask-user-overlay" role="dialog" aria-modal="true" aria-label={copy('user.input.required')}>
       <div className="ask-user-card" onClick={(e) => e.stopPropagation()}>
         <div className="ask-user-accent-bar" />
 
@@ -216,7 +217,7 @@ function AskUserDialog({
             <div
               className={`ask-user-options ${isMulti ? 'ask-user-options--multi' : 'ask-user-options--single'}`}
               role={isMulti ? 'group' : 'radiogroup'}
-              aria-label="Available responses"
+              aria-label={copy('available.responses')}
             >
               {options!.map((opt, idx) => {
                 const value = optionValue(opt);
@@ -266,7 +267,7 @@ function AskUserDialog({
                   spellCheck={false}
                   value={response}
                   onChange={(e) => setResponse(e.target.value)}
-                  placeholder="Paste the value — it is stored securely, never shown or sent to the model"
+                  placeholder={copy('paste.the.value.it.is.stored.securely.never')}
                 />
               ) : (
                 <textarea
@@ -280,10 +281,11 @@ function AskUserDialog({
               )}
               {sensitive ? (
                 <span className="ask-user-hint">
-                  Stored to <code>{credentialKey}</code> — the value is never visible in the conversation.
+                  Stored to <code>{credentialKey}</code>
+                  {copy('the.value.is.never.visible.in.the.conversati')}
                 </span>
               ) : (
-                <span className="ask-user-hint">Enter to submit · Shift+Enter for newline</span>
+                <span className="ask-user-hint">{copy('enter.to.submit.shift.enter.for.newline')}</span>
               )}
             </div>
           )}
@@ -291,7 +293,7 @@ function AskUserDialog({
 
         <div className="ask-user-footer">
           {hasOptions && !isMulti ? (
-            <span className="ask-user-footer-hint">Click an option to submit</span>
+            <span className="ask-user-footer-hint">{copy('click.an.option.to.submit')}</span>
           ) : (
             <button
               type="button"

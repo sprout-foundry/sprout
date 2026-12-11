@@ -2,6 +2,7 @@ import { useEffect, useCallback, useRef } from 'react';
 import { Check, Eye, TriangleAlert, X } from 'lucide-react';
 import type { SecurityApprovalAction } from '../hooks/useSecurityHandlers';
 import './ThemedDialog.css';
+import { copy } from '../config/copy';
 
 export interface SecurityApprovalDialogProps {
   requestId: string;
@@ -24,7 +25,7 @@ export interface SecurityApprovalDialogProps {
   fsFolder?: string;
   fsPath?: string;
   // SP-124-2: LLM-generated analysis. Rendered above the command block when present.
-  // SP-124b Phase 2: when chainLength > 1, also renders a per-subcommand
+  // SP-124b Phase 2: when chainLength >{copy('1.also.renders.a.per.subcommand.2')}
   // stepper with tone-coded risk dots.
   securityAnalysis?: {
     summary: string;
@@ -202,7 +203,12 @@ function SecurityApprovalDialog({
   }, [risk, allowOptions, isFilesystem]);
 
   return (
-    <div className="security-approval-overlay" role="dialog" aria-modal="true" aria-label="Security approval required">
+    <div
+      className="security-approval-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy('security.approval.required')}
+    >
       <div className="security-approval-card" onClick={(e) => e.stopPropagation()}>
         {/* Accent bar */}
         <div className={`security-approval-accent-bar security-approval-accent-bar--${risk}`} />
@@ -211,7 +217,7 @@ function SecurityApprovalDialog({
         <div className="security-approval-header">
           <span className={`security-approval-shield security-approval-shield--${risk}`}>{RISK_ICON[risk]}</span>
           <div className="security-approval-header-row">
-            <h2 className="security-approval-title">Security Approval Required</h2>
+            <h2 className="security-approval-title">{copy('security.approval.required.2')}</h2>
             <span className={`security-approval-risk-badge security-approval-risk-badge--${risk}`}>
               {RISK_LABEL[risk]}
             </span>
@@ -273,7 +279,7 @@ function SecurityApprovalDialog({
               {/* Modifies line */}
               {securityAnalysis.modifies && (
                 <p className="security-approval-analysis-modifies">
-                  <span className="security-approval-analysis-modifies-label">Modifies: </span>
+                  <span className="security-approval-analysis-modifies-label">{copy('modifies')}</span>
                   {securityAnalysis.modifies}
                 </p>
               )}
@@ -386,9 +392,11 @@ function SecurityApprovalDialog({
         {/* SP-058: disclaimer for the Elevate action, shown only in 4-option mode */}
         {allowOptions && !isFilesystem && (
           <div className="security-approval-elevate-note" role="note">
-            <strong>Elevate</strong> bumps this session to the <code>permissive</code> risk profile — you won&apos;t see
-            high-risk prompts again until restart. Critical operations (rm&nbsp;-rf&nbsp;/, fork bombs) still block. Run{' '}
-            <code>/risk-profile&nbsp;permissive</code> to make this persistent.
+            <strong>Elevate</strong>
+            {copy('bumps.this.session.to.the')}
+            <code>permissive</code> risk profile — you won&apos;t see high-risk prompts again until restart. Critical
+            operations (rm&nbsp;-rf&nbsp;/, fork bombs) still block. Run <code>/risk-profile&nbsp;permissive</code>
+            {copy('to.make.this.persistent')}
           </div>
         )}
         {/* Filesystem sensitive-tier note: explain why "Allow folder this session" is missing */}
@@ -428,7 +436,7 @@ function SecurityApprovalDialog({
                 type="button"
                 className="security-approval-btn security-approval-btn--allow security-approval-btn--allow--caution"
                 onClick={handleAllowFolder}
-                title="Auto-approve every file under this folder for the rest of this session"
+                title={copy('auto.approve.every.file.under.this.folder.fo')}
               >
                 Allow folder this session
               </button>
@@ -474,7 +482,7 @@ function SecurityApprovalDialog({
                 type="button"
                 className="security-approval-btn security-approval-btn--allow"
                 onClick={handleAlways}
-                title="Persist this exact command to your allowlist so it won't prompt again"
+                title={copy('persist.this.exact.command.to.your.allowlist')}
               >
                 Always approve
               </button>
@@ -482,7 +490,7 @@ function SecurityApprovalDialog({
                 type="button"
                 className="security-approval-btn security-approval-btn--allow security-approval-btn--allow--caution"
                 onClick={handleAlwaysAsk}
-                title="Always prompt before this command — overrides risk profile auto-approve"
+                title={copy('always.prompt.before.this.command.overrides')}
               >
                 Always ask
               </button>
@@ -490,7 +498,7 @@ function SecurityApprovalDialog({
                 type="button"
                 className="security-approval-btn security-approval-btn--allow security-approval-btn--allow--caution"
                 onClick={handleElevate}
-                title="Bump this session to 'permissive' — no more high-risk prompts until restart"
+                title={copy('bump.this.session.to.permissive.no.more.high')}
               >
                 Elevate (session)
               </button>

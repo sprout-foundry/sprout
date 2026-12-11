@@ -11,6 +11,7 @@ import { useHost } from '../../host/useHost';
 import { getActiveRepoURL } from '../../services/activeRepo';
 import { closeHome, getHomeView, searchForRepo, syncHomePath, useHomeView } from '../../services/homeView';
 import { homePageLabel } from './HomeNav';
+import { copy } from '../../config/copy';
 
 type EmbedMessage = { type: 'sprout:open-editor'; href: string } | { type: 'sprout:platform-route'; path: string };
 
@@ -62,10 +63,10 @@ export default function PlatformHome({ isMobile, onOpenMenu }: PlatformHomeProps
       setTop(0);
       return;
     }
-    // Descendant, not direct-child: the space's <main> now sits inside the
+    // Descendant, not direct-child: the space's <main>{copy('now.sits.inside.the')}
     // `SproutSpaces` root (`.app > .sprout-spaces > main`), so
     // `.app > main .header-bar` would no longer match and `top` would drop to
-    // 0, hiding Home under the editor bar. The only <main> in the app is the
+    // 0, hiding Home under the editor bar. The only <main>{copy('in.the.app.is.the')}
     // space shell's (see components/layered/Layered.css for the CSS twin).
     const bar = document.querySelector<HTMLElement>('.app main .header-bar');
     setTop(bar?.offsetHeight ?? 0);
@@ -134,7 +135,7 @@ export default function PlatformHome({ isMobile, onOpenMenu }: PlatformHomeProps
     >
       {isMobile && (
         <div className="platform-home-mobile-bar">
-          <button type="button" className="project-nav-back" onClick={onOpenMenu} aria-label="Open navigation">
+          <button type="button" className="project-nav-back" onClick={onOpenMenu} aria-label={copy('open.navigation')}>
             <Menu size={18} />
           </button>
           <span>
@@ -146,7 +147,12 @@ export default function PlatformHome({ isMobile, onOpenMenu }: PlatformHomeProps
           </span>
         </div>
       )}
-      <iframe ref={frameRef} title="Project home" src={embedSrc(initialPath ?? path)} className="platform-home-frame" />
+      <iframe
+        ref={frameRef}
+        title={copy('project.home')}
+        src={embedSrc(initialPath ?? path)}
+        className="platform-home-frame"
+      />
     </div>
   );
 }

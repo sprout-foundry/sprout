@@ -10,6 +10,7 @@ import { useGitProjectFolder } from '../hooks/useGitProjectFolder';
 import type { GitDiffResponse, UseGitProjectFolderResult } from '../hooks/useGitProjectFolder';
 import { useHostCapabilities } from '../host';
 import { requestOpenInEditor } from './openInEditor';
+import { copy } from '../config/copy';
 import '../components/Sidebar.css';
 import './SpacesGitView.css';
 
@@ -69,7 +70,10 @@ export function SpacesGitView({ className, onOpenFile, gitPanel }: SpacesGitView
   if (!git) {
     return (
       <div className={rootClass} data-testid="spaces-git">
-        <GitEmptyState title="Source control isn't available" detail="This project folder has no git backend." />
+        <GitEmptyState
+          title={copy('source.control.isn.t.available')}
+          detail={copy('this.project.folder.has.no.git.backend')}
+        />
       </div>
     );
   }
@@ -139,8 +143,8 @@ function ConnectedGitView({
               <button
                 type="button"
                 className="git-toolbar-icon-btn"
-                title="Open file"
-                aria-label="Open file"
+                title={copy('open.file')}
+                aria-label={copy('open.file')}
                 data-testid="spaces-git-diff-open"
                 onClick={() => diff.path && onOpenFile(diff.path)}
               >
@@ -150,15 +154,15 @@ function ConnectedGitView({
             <button
               type="button"
               className="git-toolbar-icon-btn"
-              title="Close diff"
-              aria-label="Close diff"
+              title={copy('close.diff')}
+              aria-label={copy('close.diff')}
               onClick={() => setDiff(null)}
             >
               <X size={14} />
             </button>
           </header>
           <div className="sprout-spaces-git__diff-body">
-            {diff.text ? <DiffView diff={diff.text} /> : <div className="empty">No textual changes</div>}
+            {diff.text ? <DiffView diff={diff.text} /> : <div className="empty">{copy('no.textual.changes')}</div>}
           </div>
         </section>
       )}
@@ -183,8 +187,8 @@ function noRepositoryState(projectFolder: UseGitProjectFolderResult): JSX.Elemen
 function MissingRepositoryState({ projectFolder }: { projectFolder: UseGitProjectFolderResult }): JSX.Element {
   return (
     <GitEmptyState
-      title="No git repository"
-      detail={projectFolder.gitActionError ?? 'This project folder is not a git repository.'}
+      title={copy('no.git.repository')}
+      detail={projectFolder.gitActionError ?? copy('this.project.folder.is.not.a.git.repository')}
       onRefresh={() => void projectFolder.refreshGitStatus()}
     />
   );
@@ -229,7 +233,7 @@ function GitEmptyState({
       {onRefresh && (
         <button type="button" className="sidebar-action-btn" onClick={onRefresh}>
           <RefreshCw size={13} />
-          Refresh
+          {copy('refresh')}
         </button>
       )}
     </div>

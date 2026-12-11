@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback, type ReactElement } from 'react';
 import { ApiService } from '../../services/api';
 import { clientFetch } from '../../services/clientSession';
 import type { LocalLLMStatus, LocalLLMModel } from '../../services/api/types/common';
+import { copy } from '../../config/copy';
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -90,7 +91,7 @@ export function LocalLLMSettingsTab(): ReactElement {
       `Local LLM requires Apple Silicon (M-series Mac). Your platform (${status?.platform || 'unknown'}) is not supported.`;
     return (
       <div className="settings-section">
-        <h3 className="settings-section-title">Local LLM</h3>
+        <h3 className="settings-section-title">{copy('local.llm')}</h3>
         <p className="settings-description">{hint}</p>
       </div>
     );
@@ -98,7 +99,7 @@ export function LocalLLMSettingsTab(): ReactElement {
 
   return (
     <div className="settings-section">
-      <h3 className="settings-section-title">Local LLM</h3>
+      <h3 className="settings-section-title">{copy('local.llm')}</h3>
       <p className="settings-description">
         Run inference fully on-device using Apple MLX. No API key, no network required.
       </p>
@@ -157,7 +158,8 @@ export function LocalLLMSettingsTab(): ReactElement {
       {message && <div className="settings-message">{message}</div>}
 
       <div className="settings-info-note">
-        Models are stored in <code>{status.model_dir}</code>. Quantized models use ~2–20 GB of disk space depending on
+        Models are stored in <code>{status.model_dir}</code>
+        {copy('quantized.models.use.2.20.gb.of.disk.space.d')}
         model size.
       </div>
     </div>
@@ -237,7 +239,7 @@ function ModelCard({
             <XCircle size={12} /> {dl.error || 'Download failed'}
           </div>
         )}
-        {dl?.status === 'canceled' && <div className="local-llm-download-error">Download canceled</div>}
+        {dl?.status === 'canceled' && <div className="local-llm-download-error">{copy('download.canceled')}</div>}
       </div>
       <div className="local-llm-model-actions">
         {model.present ? (
@@ -255,7 +257,8 @@ function ModelCard({
             >
               {starting ? (
                 <>
-                  <Loader2 size={14} className="spin" /> Starting...
+                  <Loader2 size={14} className="spin" />
+                  {copy('starting')}
                 </>
               ) : (
                 'Use'

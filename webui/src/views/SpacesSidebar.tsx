@@ -20,6 +20,7 @@ import { PanelLeftOpen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import ProjectNav, { NAV_ICONS } from '../components/layered/ProjectNav';
+import { copy, type CopyKey } from '../config/copy';
 import type { ProjectNavConversations, ProjectNavTarget } from '../components/layered/ProjectNav';
 import ResizeHandle from '../components/ResizeHandle';
 import { useSpacesKeyDown } from '../contexts/HotkeyContext';
@@ -34,10 +35,10 @@ import '../components/Sidebar.css';
 
 const CODE_SIDEBAR_COMMANDS: readonly string[] = ['open_search', 'toggle_sidebar', 'toggle_explorer'];
 
-const SECTION_TITLES: Record<string, string> = {
-  files: 'Files',
-  search: 'Search',
-  git: 'Source control',
+const SECTION_TITLES: Record<string, CopyKey> = {
+  files: 'files',
+  search: 'search',
+  git: 'source.control',
 };
 
 export interface SpacesSidebarProps {
@@ -136,10 +137,10 @@ export function SpacesSidebar({
     icon: NAV_ICONS[id],
   });
   const codeEntries = [
-    entry('section', 'files', 'Files'),
-    entry('section', 'search', 'Search'),
-    ...(git ? [entry('section', 'git', 'Source control')] : []),
-    ...(onToggleTerminal ? [entry('section', 'terminal', 'Terminal')] : []),
+    entry('section', 'files', copy('files')),
+    entry('section', 'search', copy('search')),
+    ...(git ? [entry('section', 'git', copy('source.control'))] : []),
+    ...(onToggleTerminal ? [entry('section', 'terminal', copy('terminal'))] : []),
   ];
 
   if (collapsed) {
@@ -149,8 +150,8 @@ export function SpacesSidebar({
           type="button"
           className="project-nav-back"
           onClick={() => onCollapsedChange(false)}
-          title="Expand sidebar"
-          aria-label="Expand sidebar"
+          title={copy('expand.sidebar')}
+          aria-label={copy('expand.sidebar')}
         >
           <PanelLeftOpen size={15} />
         </button>
@@ -164,7 +165,7 @@ export function SpacesSidebar({
         <ProjectNav
           title={title}
           onHide={() => onCollapsedChange(true)}
-          hideLabel="Collapse sidebar"
+          hideLabel={copy('collapse.sidebar')}
           conversations={conversations}
           conversationInMain={conversations.inMain && !open}
           current={open}
@@ -175,7 +176,7 @@ export function SpacesSidebar({
           drill={
             open
               ? {
-                  title: SECTION_TITLES[open.id] ?? open.id,
+                  title: copy(SECTION_TITLES[open.id] ?? open.id),
                   content: (
                     <SidebarSection
                       id={open.id}
@@ -199,7 +200,7 @@ export function SpacesSidebar({
         onResizeEnd={() => setIsResizing(false)}
         onDoubleClick={() => setWidth(SIDEBAR_DEFAULT_WIDTH)}
         className="sidebar-resize-handle"
-        ariaLabel="Resize sidebar"
+        ariaLabel={copy('resize.sidebar')}
       />
     </div>
   );

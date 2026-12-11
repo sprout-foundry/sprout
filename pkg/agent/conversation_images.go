@@ -399,7 +399,7 @@ func readImageAsImageData(filePath string, maxEdgePx int) (api.ImageData, int, e
 
 	_, mimeType := console.DetectImageMagic(data)
 	if mimeType == "" {
-		return api.ImageData{}, 0, agenterrors.NewInvalidInputError("unrecognised image format", nil)
+		return api.ImageData{}, 0, agenterrors.NewInvalidInputError("unrecognized image format", nil)
 	}
 
 	optimized, optMime, optErr := tools.OptimizeImageData(filePath, data)

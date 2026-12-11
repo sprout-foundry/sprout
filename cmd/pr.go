@@ -51,7 +51,7 @@ Examples:
   sprout pr --title "Fix login bug" --body "Resolved the OAuth redirect issue"
   sprout pr --base develop --draft
   sprout pr --web                       # Open gh's web UI for PR creation
-  sprout pr --yes                       # Use synthesised title/body without editor`,
+  sprout pr --yes                       # Use synthesized title/body without editor`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
@@ -89,7 +89,7 @@ Examples:
 		if title == "" {
 			title, err = synthesizeTitle(ctx, repoDir, base)
 			if err != nil {
-				return fmt.Errorf("synthesise title: %w", err)
+				return fmt.Errorf("synthesize title: %w", err)
 			}
 		}
 
@@ -127,12 +127,12 @@ func reportPRCreated(result *git.PullRequestResult) {
 }
 
 func init() {
-	prCmd.Flags().StringVar(&prTitle, "title", "", "PR title (synthesised from commits if omitted)")
-	prCmd.Flags().StringVar(&prBody, "body", "", "PR body (synthesised from commits if omitted)")
+	prCmd.Flags().StringVar(&prTitle, "title", "", "PR title (synthesized from commits if omitted)")
+	prCmd.Flags().StringVar(&prBody, "body", "", "PR body (synthesized from commits if omitted)")
 	prCmd.Flags().StringVar(&prBase, "base", "", "Target branch (defaults to repo default)")
 	prCmd.Flags().BoolVar(&prDraft, "draft", false, "Create as a draft PR")
 	prCmd.Flags().BoolVar(&prWeb, "web", false, "Open PR creation in browser via gh CLI")
-	prCmd.Flags().BoolVarP(&prSkipPrompt, "yes", "y", false, "Skip the editor; use the synthesised title/body")
+	prCmd.Flags().BoolVarP(&prSkipPrompt, "yes", "y", false, "Skip the editor; use the synthesized title/body")
 	boolFlagAlias(prCmd.Flags(), &prSkipPrompt, "skip-prompt", "yes", aliasDeprecated)
 }
 
@@ -231,7 +231,7 @@ func promptWithEditor(
 	if existingTitle == "" {
 		existingTitle, err = synthesizeTitle(ctx, repoDir, base)
 		if err != nil {
-			return "", "", fmt.Errorf("synthesise title: %w", err)
+			return "", "", fmt.Errorf("synthesize title: %w", err)
 		}
 	}
 

@@ -175,6 +175,7 @@ Full layout, data flow and the platform matrix (Linux/macOS/Windows/WASM/no-CGO)
 
 | Document | Description |
 |---|---|
+| [Localization](docs/LOCALIZATION.md) | Copy seam, embedded-text decision, US spelling + keeps-list |
 | [CLI Reference](docs/CLI_REFERENCE.md) | All commands, flags, slash commands, personas, tools |
 | [Onboarding](docs/onboarding.md) | First-run setup in more detail |
 | [Configuration & Fallbacks](docs/CONFIGURATION.md) | Config files, environment variables, CI/CD — [fallbacks](docs/FALLBACKS.md) |

@@ -340,6 +340,24 @@ func handleRevisionRollback(group RevisionGroup) error {
 
 		fmt.Printf("  Rolling back %s...\n", change.Filename)
 
+		// A created file's pre-change state was "file did not exist", so
+		// rollback deletes it rather than writing the (empty) original
+		// back as a zero-byte file.
+		if change.FileCreated {
+			AuditRevertWrite("handleRevisionRollback", change.Filename, "Delete")
+			if err := os.Remove(change.Filename); err != nil && !os.IsNotExist(err) {
+				fmt.Printf("  Failed to roll back %s: %v\n", change.Filename, err)
+				failed++
+				continue
+			}
+			if err := updateChangeStatus(change.FileRevisionHash, "reverted"); err != nil {
+				fmt.Printf("  Warning: %s rolled back but status update failed: %v\n", change.Filename, err)
+				AuditRevertSkip("handleRevisionRollback", change.Filename, "status update failed after write")
+			}
+			rolledBack++
+			continue
+		}
+
 		// Write content directly to avoid any encoding transformations
 		// Use filesystem.WriteFileWithDir which does raw binary write
 		AuditRevertWrite("handleRevisionRollback", change.Filename, "OriginalCode")

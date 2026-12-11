@@ -131,7 +131,12 @@ func PrintRevisionHistoryWithReader(inputReader *bufio.Reader) error {
 
 	for {
 		fmt.Print("\nEnter: Show next revision | b: Show previous revision | x: Exit | d: Show all diffs | revert: Rollback revision | restore: Restore revision | p: Show original prompt | l: Show LLM details -> ")
-		input, _ := reader.ReadString('\n')
+		input, err := reader.ReadString('\n')
+		if err != nil && strings.TrimSpace(input) == "" {
+			// EOF with nothing read — the caller is not interactive.
+			// Exit cleanly instead of spinning on an empty read.
+			return nil
+		}
 		input = strings.TrimSpace(strings.ToLower(input))
 
 		switch input {
@@ -185,7 +190,10 @@ func PrintRevisionHistoryWithReader(inputReader *bufio.Reader) error {
 			} else {
 				fmt.Print("No more revisions to show.\n")
 				fmt.Print("x: Exit | b: Show previous revision -> ")
-				exitInput, _ := reader.ReadString('\n')
+				exitInput, err := reader.ReadString('\n')
+				if err != nil && strings.TrimSpace(exitInput) == "" {
+					return nil
+				}
 				exitInput = strings.TrimSpace(strings.ToLower(exitInput))
 				if exitInput == "x" || exitInput == "exit" {
 					return nil

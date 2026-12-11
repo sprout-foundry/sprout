@@ -53,6 +53,7 @@ type ChangeMetadata struct {
 	OriginalPrompt   string    `json:"original_prompt,omitempty"` // Added: Original user prompt
 	LLMMessage       string    `json:"llm_message,omitempty"`     // Added: Full message sent to LLM
 	AgentModel       string    `json:"agent_model,omitempty"`     // Added: Editing model used
+	FileCreated      bool      `json:"file_created,omitempty"`     // True when the change created the file (original did not exist)
 }
 
 // ChangeLog represents a logged change, including context from the base revision.
@@ -76,6 +77,11 @@ type ChangeLog struct {
 	// including conversation.json) or "warm" (conversation.json
 	// dropped). Empty string is treated as hot for backward compat.
 	Tier string
+	// FileCreated records that the change created the file — the
+	// pre-change state was "file did not exist", so rollback must
+	// delete the file rather than write an empty one. Missing (false)
+	// for records written before this flag existed.
+	FileCreated bool
 }
 
 // InitializeHistoryPaths configures the history storage paths based on configuration
@@ -217,6 +223,15 @@ func RecordBaseRevision(requestHash, instructions, response string, conversation
 
 // RecordChangeWithDetails saves a specific file change against a base revision with additional details.
 func RecordChangeWithDetails(baseRevisionID string, filename, originalCode, newCode, description, note string, originalPrompt string, llmMessage string, editingModel string) error {
+	return RecordChangeWithState(baseRevisionID, filename, originalCode, newCode, description, note, originalPrompt, llmMessage, editingModel, false)
+}
+
+// RecordChangeWithState is RecordChangeWithDetails with an explicit
+// fileCreated signal: true when the pre-change state was "file did not
+// exist". Passing the flag is the only unambiguous way to distinguish a
+// create from a pre-existing empty file (an empty OriginalCode is
+// consistent with both).
+func RecordChangeWithState(baseRevisionID string, filename, originalCode, newCode, description, note string, originalPrompt string, llmMessage string, editingModel string, fileCreated bool) error {
 	if err := ensureChangesDirs(); err != nil {
 		return fmt.Errorf("ensure changes dirs: %w", err)
 	}
@@ -254,6 +269,7 @@ func RecordChangeWithDetails(baseRevisionID string, filename, originalCode, newC
 		OriginalPrompt:   originalPrompt,
 		LLMMessage:       llmMessage,
 		AgentModel:       editingModel,
+		FileCreated:      fileCreated,
 	}
 
 	metadataBytes, err := json.MarshalIndent(metadata, "", "  ")

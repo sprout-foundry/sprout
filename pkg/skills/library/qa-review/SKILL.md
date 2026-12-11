@@ -19,6 +19,9 @@ The report is the deliverable. After the walk, **call `qa_record` exactly once i
 - Confirm the app rendered: `final_url` is not an error page, `capture_text` is non-empty, and no `page_errors`.
 - If it does not come up, that is a **blocker** finding — report it and stop; do not QA a dead app.
 
+**Before walking, verify the plan's selector set against what rendered.** The stack you boot is chosen by the caller, and the plan's checks may target a different rendering than the one you just booted (a layout, a flag, a build variant). Navigate, then check that the plan's FIRST selector is visible. If it is not, that is a **stack-vs-plan mismatch, not an app failure**: stop and fix the stack or the plan before walking. Do not improvise alternative selectors and call the check broken.
+- **Check where the text you are about to assert actually renders.** Copy often renders in an input's `placeholder` attribute, a tooltip, or a `title` attribute — not in visible text. If the plan asserts `assert_text` against copy that only renders in one of those, that check cannot pass while the app is healthy — assert the right surface (or record it as a plan mismatch), not a product bug.
+
 ## 2. Lay of the land — ONE call
 
 Do not explore by clicking blindly. One inspect call gives you the map:
@@ -76,6 +79,7 @@ For each path, batch the whole journey into one `steps` array:
 
 Rules for the walk:
 
+- **When a check fails on what rendered vs. what the plan expects, classify it.** A planned assertion that cannot render in this environment (a condition the fixture or environment cannot satisfy — a state only a real user sees, a surface only available behind a flag, an environment fact the app can only report from a real checkout) is a **fixture/expectation mismatch**, not an app defect. Record it as such — the report's value lives in distinguishing app bugs from plan/fixture mismatches.
 - **Wait, never sleep.** `wait_for` (selector) or `wait_for_text` (text) after every navigation or submit. A `sleep` step is a finding about the test, not the app.
 - **`fill` vs `type`**: `fill` for inputs and textareas — it sets the native value and dispatches `input`/`change` events, so the app sees the change. `type` for autocomplete/keystroke-sensitive fields where per-key events matter.
 - **Screenshots for major states** — landing, filled form, success, error, empty. Whole page: `screenshot_path` alongside any action. One element: step `screenshot_selector` with `selector` + `screenshot_path`. Every screenshot the run takes attaches inline.

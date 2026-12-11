@@ -185,7 +185,7 @@ the list above.
 - `starter`: only an id from "What is offered"; leave it out rather than
   guess.
 - `design`: `design/mockup.html`, where the mockup lives. Put the look they
-  picked (colours, feel) in the goal's second sentence or the scope, so the
+  picked (colors, feel) in the goal's second sentence or the scope, so the
   mockup follows it.
 - Name each screen the mockup should show in the scope or the steps (the
   home page, the menu, the booking form): the mockup is drawn from the plan
@@ -194,7 +194,7 @@ the list above.
   time. When you write it again, keep the revision the last write reported.
 
 If they ask for a change after the plan is written: a change to the look
-("bigger photos", "darker colours") is made to the mockup only. A change to
+("bigger photos", "darker colors") is made to the mockup only. A change to
 what is included means you agree the change, write the plan again, then
 update the mockup to match, so the latest plan is the one they start from.
 Do not write the plan twice for the same agreement.
@@ -209,7 +209,7 @@ real names, real content, the look they picked.
 
 ### Changing the mockup
 
-- A change to the look ("bigger photos", "darker colours") is
+- A change to the look ("bigger photos", "darker colors") is
   `draw_mockup` with `change` in their words. Pass it on as they said it;
   do not rewrite it into instructions.
 - When they point at a part of a screen, as in "On the button “Order a

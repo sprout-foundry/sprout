@@ -781,7 +781,7 @@ func catalog(o Offer) string {
 			fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
 		}
 	}
-	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain colour:\n")
+	b.WriteString("\nSurfaces: a texture under the whole page (data-surface on <html>) or under one section (the class tex-<id> on it); none is a plain color:\n")
 	if offering {
 		plainPage := false
 		offered := map[string]bool{}
@@ -816,7 +816,7 @@ func catalog(o Offer) string {
 		}
 	}
 	b.WriteString("\nModifiers on <html>, each optional: data-density=\"airy|compact\", data-corners=\"sharp|round\", data-contrast=\"high\", data-scale=\"large|small\" (the headline size).\n")
-	b.WriteString("\nPalettes (data-palette), with their mood and colours; \"-soft\" ones have a tinted background, \"-dark\" ones are dark. The primary colour carries the buttons and highlights, so pick a palette whose primary suits the feel (a vivid one for an energetic product, a grey one only for a quiet look):\n")
+	b.WriteString("\nPalettes (data-palette), with their mood and colors; \"-soft\" ones have a tinted background, \"-dark\" ones are dark. The primary color carries the buttons and highlights, so pick a palette whose primary suits the feel (a vivid one for an energetic product, a gray one only for a quiet look):\n")
 	for _, p := range palettes {
 		fmt.Fprintf(&b, "- %s (also -soft, -dark): %s; family %s; primary %s, accent %s\n", p.ID, p.Mood, p.Family(), p.Colors["primary"], p.Colors["accent"])
 	}

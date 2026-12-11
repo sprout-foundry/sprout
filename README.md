@@ -5,7 +5,7 @@ An open-source AI coding agent for your terminal and browser. Point it at a proj
 ## Install
 
 **Prefer the published Docker image if you do not want to install Sprout on your machine.**
-It runs as a hardened local daemon bound to `127.0.0.1`:
+It runs as a hardened local daemon bound to `127.0.0.1` and includes the same `sprout` CLI.
 
 ```bash
 docker run --rm -it --name sprout-workspace \
@@ -22,14 +22,16 @@ docker run --rm -it --name sprout-workspace \
 ```
 
 Open <http://127.0.0.1:56000/> after it starts and configure a provider in settings.
-The same container also includes the `sprout` CLI. In a second terminal, use:
+
+This setup provides meaningful containment compared with running directly on the host: a read-only root filesystem, dropped privileges and capabilities, CPU/memory limits, and a loopback-only listener. It is not complete or VM-grade isolation. It is not a safe way to run untrusted commands and should not be treated as a perfect sandbox.
+
+The command above runs the daemon in the foreground. In a second terminal, use `docker exec` for CLI commands:
 
 ```bash
 docker exec -it sprout-workspace /usr/local/bin/sprout --version
 ```
 
-Note that the command above starts the daemon in the foreground; use `docker exec` from another terminal for CLI commands while it is running.
-The **default system install** is still the usual path when you want the CLI on your PATH:
+If you want the CLI on your PATH, use the default system install instead:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sprout-foundry/sprout/main/scripts/install.sh | sh

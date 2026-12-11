@@ -5,7 +5,7 @@ import path from 'path';
 // On Android/Termux, @swc/core native bindings are unavailable (no linux-arm64-gnu
 // binary for the android kernel). Fall back to the Babel-based React plugin.
 const useSwc = process.platform !== 'android' && !process.env.TERMUX_VERSION;
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const reactPlugin = useSwc ? require('@vitejs/plugin-react-swc').default : require('@vitejs/plugin-react').default;
 
 // https://vite.dev/config/

@@ -32,6 +32,12 @@ export interface GitStats {
   mtimeMs: number;
   ctime: Date;
   mtime: Date;
+  /**
+   * POSIX mode. isomorphic-git's normalizeStats defaults an undefined mode
+   * to a regular file (0o100644), so directory stats must carry 0o040000 —
+   * otherwise compareStats treats every directory as a stale blob.
+   */
+  mode: number;
 }
 
 type GitFsFile = Uint8Array | string;
@@ -211,6 +217,14 @@ export function createGitFs(fs: ProjectFolderFs): GitFs {
     async stat(path: string) {
       await flush();
       const p = normalizeFsPath(path);
+      // isomorphic-git walks the work tree from its root and stats `.`/`''`
+      // (GitWalkerFs.stat('wt/.') for dir 'wt'). The seam has no entry for the
+      // root itself, so report it as a directory rather than probing for a
+      // nonexistent leaf.
+      if (p === '' || p === '.') return toStats(true, 0);
+      // A `<dir>/.` probe (walker statting a repo dir) resolves to `<dir>`:
+      // stat the parent so a missing directory still surfaces ENOENT.
+      if (p.endsWith('/.')) return adapter.stat(p.slice(0, -2));
       const r = await fs.stat(p);
       if (r.ok) return toStats(r.isDir, r.size);
       // isomorphic-git probes paths that may legitimately not exist.
@@ -260,6 +274,7 @@ function toStats(isDir: boolean, size: number): GitStats {
     isDirectory: () => isDir,
     isSymbolicLink: () => false,
     size,
+    mode: isDir ? 0o040000 : 0o100644,
     // The git index records ctime/mtime; the seam doesn't carry them, so
     // stamp "now" (clones don't care; status staleness is acceptable).
     ctimeMs: now.getTime(),

@@ -29,7 +29,7 @@ import { getEditorKeymap, type EditorHotkeyActions } from '../utils/editorHotkey
 // Types
 // ---------------------------------------------------------------------------
 
-export interface KeymapActions extends EditorHotkeyActions {}
+export type KeymapActions = EditorHotkeyActions;
 
 export interface UseEditorKeymapsReturn {
   hotkeyActionsRef: React.MutableRefObject<KeymapActions | null>;

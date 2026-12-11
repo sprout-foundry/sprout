@@ -22,9 +22,7 @@ export interface UseTerminalResizeOptions {
   lastRestoreTimeRef: React.MutableRefObject<number>;
 }
 
-export interface UseTerminalResizeReturn {
-  // No return values - this is a side-effect-only hook
-}
+export type UseTerminalResizeReturn = Record<string, never>;
 
 export function useTerminalResize(options: UseTerminalResizeOptions): UseTerminalResizeReturn {
   const { isActive, paneConnected, sendResize, paneWrapperRef, xtermContainerRef, lastRestoreTimeRef } = options;

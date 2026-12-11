@@ -411,7 +411,7 @@ func (ct *ChangeTracker) Commit(llmResponse string, conversation []api.Message) 
 			revisionID := ct.revisionID
 			instructions := ct.instructions
 			ct.mu.Unlock()
-			err := history.RecordChangeWithDetails(
+			err := history.RecordChangeWithState(
 				revisionID,
 				change.FilePath,
 				change.OriginalCode,
@@ -421,6 +421,7 @@ func (ct *ChangeTracker) Commit(llmResponse string, conversation []api.Message) 
 				instructions,
 				llmResponse,
 				ct.getAgentModel(),
+				change.Operation == "create",
 			)
 			if err != nil {
 				return agenterrors.Wrap(err, fmt.Sprintf("failed to record change for %s", change.FilePath))

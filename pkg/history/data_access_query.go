@@ -107,6 +107,7 @@ func fetchAllChanges() ([]ChangeLog, error) {
 			AgentModel:       metadata.AgentModel,
 			HasConversation:  fileExists(filepath.Join(revisionPath, "conversation.json")),
 			Tier:             tier,
+			FileCreated:      metadata.FileCreated,
 		})
 	}
 
@@ -213,6 +214,7 @@ func GetAllChangesMetadata() ([]ChangeLog, error) {
 			AgentModel:       metadata.AgentModel,
 			HasConversation:  hasConversation,
 			Tier:             tier,
+			FileCreated:      metadata.FileCreated,
 		})
 	}
 

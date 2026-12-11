@@ -211,79 +211,95 @@ jobs:
         path: pkg/webui/static
         if-no-files-found: error
 
-    - name: Commit embedded UI assets and package version bumps to release tag
-      run: |
-        git config --local user.email "action@github.com"
-        git config --local user.name "GitHub Action"
-        git add pkg/webui/static/ packages/ui/package.json packages/events/package.json
-        git diff --cached --quiet || (
-          git commit -m "chore: embed UI assets and sync package versions for ${{ steps.get_version.outputs.VERSION }}"
-          git tag -f ${{ steps.get_version.outputs.VERSION }} HEAD
-          git push origin ${{ steps.get_version.outputs.VERSION }} --force
-        )
-
-    - name: Generate changelog
-      run: |
-        # Generate changelog from git history since last tag
-        VERSION=${GITHUB_REF#refs/tags/}
-        LAST_TAG=$(git describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo "")
-        
-        # Create temporary changelog for this release
-        TEMP_CHANGELOG=$(mktemp)
-        
-        echo "## [$VERSION] - $(date +%Y-%m-%d)" > $TEMP_CHANGELOG
-        echo "" >> $TEMP_CHANGELOG
-        
-        if [ -n "$LAST_TAG" ]; then
-          git log --pretty=format:"- %s (%h)" --abbrev-commit "$LAST_TAG..HEAD" >> $TEMP_CHANGELOG 2>/dev/null || \
-          echo "- No changes detected since last tag" >> $TEMP_CHANGELOG
-        else
-          echo "- Initial release" >> $TEMP_CHANGELOG
-        fi
-        echo "" >> $TEMP_CHANGELOG
-        
-        # If CHANGELOG.md exists, prepend new content; otherwise create fresh
-        if [ -f "CHANGELOG.md" ]; then
-          # Insert new release section at the top (after header)
-          HEADER=$(head -n 4 CHANGELOG.md)
-          TAIL=$(tail -n +5 CHANGELOG.md)
-          echo "$HEADER" > CHANGELOG.md.new
-          echo "" >> CHANGELOG.md.new
-          cat $TEMP_CHANGELOG >> CHANGELOG.md.new
-          echo "" >> CHANGELOG.md.new
-          echo "$TAIL" >> CHANGELOG.md.new
-          mv CHANGELOG.md.new CHANGELOG.md
-        else
-          # Create new changelog
-          echo "# Changelog" > CHANGELOG.md
-          echo "" >> CHANGELOG.md
-          echo "All notable changes to Sprout will be documented in this file." >> CHANGELOG.md
-          echo "" >> CHANGELOG.md
-          cat $TEMP_CHANGELOG >> CHANGELOG.md
-        fi
-        
-        rm -f $TEMP_CHANGELOG
-        echo "Generated changelog for $VERSION"
-        cat CHANGELOG.md
-
-    - name: Commit changelog
-      run: |
-        VERSION=${GITHUB_REF#refs/tags/}
-        git config --local user.email "action@github.com"
-        git config --local user.name "GitHub Action"
-        git add CHANGELOG.md
-        git commit -m "docs: Update changelog for $VERSION" || echo "No changes to commit"
-        git push origin HEAD:main || echo "Changelog push skipped (non-fast-forward; CHANGELOG.md stays in release commit only)"
-
-    - name: Update README with version
+    - name: Generate changelog and commit to release tag
       shell: bash
       run: |
+        set -e
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
         VERSION=${GITHUB_REF#refs/tags/}
-        if [ -f "README.md" ]; then
-          sed -i.bak -E "s/(Version: )[^ ]+/\1$VERSION/" README.md
-          rm -f README.md.bak
-          echo "Updated README with version $VERSION"
+
+        # Generate this release's changelog section. Carried in the release-tag
+        # commit (the previous separate commit-and-push-to-main attempt was
+        # silently lost to a non-fast-forward push).
+        SECTION_FILE=$(mktemp)
+        LAST_TAG=$(git describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo "")
+        {
+          echo "## [$VERSION] - $(date +%Y-%m-%d)"
+          echo ""
+          if [ -n "$LAST_TAG" ]; then
+            git log --pretty=format:"- %s (%h)" --abbrev-commit "$LAST_TAG..HEAD" 2>/dev/null || \
+              echo "- No changes detected since last tag"
+          else
+            echo "- Initial release"
+          fi
+          echo ""
+        } > $SECTION_FILE
+
+        # Skip the insert if this version is already in the file, so re-runs
+        # of the workflow on the same tag don't duplicate the section. The
+        # release body still uses the freshly generated section.
+        if ! grep -qF "## [$VERSION]" CHANGELOG.md 2>/dev/null; then
+          if [ -f "CHANGELOG.md" ]; then
+            # Insert new release section at the top (after header)
+            HEADER=$(head -n 4 CHANGELOG.md)
+            TAIL=$(tail -n +5 CHANGELOG.md)
+            {
+              echo "$HEADER"
+              echo ""
+              cat $SECTION_FILE
+              echo ""
+              echo "$TAIL"
+            } > CHANGELOG.md.new
+            mv CHANGELOG.md.new CHANGELOG.md
+          else
+            {
+              echo "# Changelog"
+              echo ""
+              echo "All notable changes to Sprout will be documented in this file."
+              echo ""
+              cat $SECTION_FILE
+            } > CHANGELOG.md
+          fi
         fi
+
+        # Release body = static skeleton + the generated section, so the
+        # release page carries what the tag's CHANGELOG.md carries.
+        {
+          echo "## Release $VERSION"
+          echo ""
+          echo "Multi-platform CLI binaries, plus a"
+          echo "cloud-mode web bundle for sprout-foundry vendoring."
+          echo ""
+          echo "### Version Information"
+          echo "Each binary includes:"
+          echo "- Version: $VERSION"
+          echo "- Git commit information"
+          echo "- Build timestamp"
+          echo ""
+          echo "Run \`sprout version\` to see detailed version information."
+          echo ""
+          echo "### What's changed"
+          echo ""
+          cat $SECTION_FILE
+          echo ""
+          echo "For installation instructions, please refer to the README.md documentation."
+        } > release-body.md
+
+        git add CHANGELOG.md
+        git add pkg/webui/static/ packages/ui/package.json packages/events/package.json
+        if ! git diff --cached --quiet; then
+          git commit -m "chore: embed UI assets, sync package versions, and update changelog for $VERSION"
+          git tag -f $VERSION HEAD
+          git push origin $VERSION --force
+        fi
+
+    - name: Upload release body
+      uses: actions/upload-artifact@v4
+      with:
+        name: release-body
+        path: release-body.md
+        if-no-files-found: error
 
     - name: Build multi-platform binaries
       run: |
@@ -591,21 +607,9 @@ jobs:
           sprout-webui-cloud.tar.gz
         name: Release ${{ steps.get_version.outputs.VERSION }}
         tag_name: ${{ steps.get_version.outputs.VERSION }}
-        body: |
-          ## Release ${{ steps.get_version.outputs.VERSION }}
-
-          Multi-platform CLI binaries, plus a
-          cloud-mode web bundle for sprout-foundry vendoring.
-
-          ### Version Information
-          Each binary includes:
-          - Version: ${{ steps.get_version.outputs.VERSION }}
-          - Git commit information
-          - Build timestamp
-
-          Run `sprout version` to see detailed version information.
-
-          For installation instructions, please refer to the README.md documentation.
+        # The release body is the build job's generated skeleton + this
+        # release's changelog section (uploaded as the release-body artifact).
+        body_path: ./release-body.md
         draft: false
         prerelease: false
 

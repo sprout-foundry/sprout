@@ -353,7 +353,8 @@ func TestRollbackBinaryFile(t *testing.T) {
 	}
 }
 
-// TestRollbackNonexistentFile tests rollback when original file didn't exist
+// TestRollbackNonexistentFile tests rollback when original file didn't exist:
+// a file created by the agent must be deleted, not restored to a zero-byte file.
 func TestRollbackNonexistentFile(t *testing.T) {
 	testDir := t.TempDir()
 	oldDir, _ := os.Getwd()
@@ -369,8 +370,8 @@ func TestRollbackNonexistentFile(t *testing.T) {
 	revisionID, _ := RecordBaseRevision("create-file", "Create new file", "Response", []APIMessage{})
 
 	filename := "newfile.js"
-	// File didn't exist originally (empty string for original)
-	RecordChangeWithDetails(revisionID, filename, "", "new content", "create new file", "", "", "", "test-model")
+	// File didn't exist originally — pass fileCreated=true
+	RecordChangeWithState(revisionID, filename, "", "new content", "create new file", "", "", "", "test-model", true)
 	// Create the file (simulating tool action)
 	os.WriteFile(filename, []byte("new content"), 0600)
 
@@ -380,10 +381,49 @@ func TestRollbackNonexistentFile(t *testing.T) {
 		t.Fatalf("Rollback failed: %v", err)
 	}
 
-	// File should still exist but with empty content (since we write empty string)
-	content, _ := os.ReadFile(filename)
-	if len(content) != 0 {
-		t.Errorf("File should have empty content after rollback, got: %s", string(content))
+	// File should be gone, not restored to a zero-byte file
+	if _, err := os.Stat(filename); !os.IsNotExist(err) {
+		t.Errorf("Created file should be deleted after rollback, err=%v", err)
+	}
+}
+
+// TestRollbackPreexistingEmptyFile tests that a pre-existing empty file is
+// NOT deleted on rollback — it is restored byte-for-byte (the distinction
+// from a create is the fileCreated flag, since original content is empty in
+// both cases).
+func TestRollbackPreexistingEmptyFile(t *testing.T) {
+	testDir := t.TempDir()
+	oldDir, _ := os.Getwd()
+	if err := os.Chdir(testDir); err != nil {
+		t.Fatalf("Failed to change to test directory: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(oldDir); err != nil {
+			t.Logf("Warning: Failed to restore original directory: %v", err)
+		}
+	}()
+
+	revisionID, _ := RecordBaseRevision("empty-file", "Edit empty file", "Response", []APIMessage{})
+
+	filename := ".gitkeep"
+	// File already existed and was empty — fileCreated=false
+	RecordChangeWithState(revisionID, filename, "", "content", "edit empty file", "", "", "", "test-model", false)
+	os.WriteFile(filename, []byte(""), 0600)
+
+	// Apply the new content (simulating tool action)
+	os.WriteFile(filename, []byte("content"), 0600)
+
+	err := RevertChangeByRevisionID(revisionID)
+	if err != nil {
+		t.Fatalf("Rollback failed: %v", err)
+	}
+
+	content, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatalf("Pre-existing empty file should still exist after rollback: %v", err)
+	}
+	if string(content) != "" {
+		t.Errorf("Pre-existing empty file should be restored to empty, got: %q", string(content))
 	}
 }
 

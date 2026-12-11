@@ -54,6 +54,27 @@ in your OS keyring (or encrypted file). Replace `deepinfra` with your chosen pro
 
 If you don't specify a provider, you'll get an interactive menu.
 
+**Scope (file backend).** Inside a git repo the key lands in the machine-wide
+central store by default, so every repo on the machine can use it — configure
+once, never re-onboard. `--local` keeps the key in that repo's
+`.sprout/credentials/` store instead (an override); `--global` forces the
+central store from anywhere:
+
+```bash
+sprout keys set deepinfra --local   # this repo only (overrides the central store)
+sprout keys set deepinfra --global  # the machine-wide central store
+```
+
+**Linux note.** Most Linux boxes (headless servers, SSH sessions, WSL,
+containers) have no Secret Service/DBus keyring, so the encrypted file store
+is the de-facto credential store — and it is the central store described
+above: one `keys set`, every repo. Env vars remain the path for CI. On a
+desktop session with a working keyring you can opt in explicitly:
+
+```bash
+export SPROUT_CREDENTIAL_BACKEND=keyring
+```
+
 ### Web UI
 
 1. Run `sprout agent -d` to start only the web UI, then open the address it

@@ -37,8 +37,11 @@ func (k *KeysCommand) Usage() string {
 	return strings.Join([]string{
 		"/keys                 Show credential status for all providers.",
 		"/keys list            List providers and their credential status.",
-		"/keys set <provider> [api_key]",
+		"/keys set <provider> [api_key] [--global|--local]",
 		"                      Set credential for a provider via argument.",
+		"                      --global stores in the machine-wide store;",
+		"                      --local stores in this repo's store (default:",
+		"                      --global inside a repo, else local).",
 		"/keys remove <provider>",
 		"                      Remove stored credential for a provider.",
 		"",
@@ -59,15 +62,28 @@ func (k *KeysCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	case "list":
 		return k.listKeys(configManager)
 	case "set":
-		if len(args) < 2 {
-			return fmt.Errorf("usage: /keys set <provider> [api_key]")
+		// Optional leading --global/--local flags pick the target store
+		// (file backend; the keyring is machine-wide). Default matches
+		// `sprout keys set`: the central store when repo-isolated.
+		rest := args[1:]
+		var target credentialsTarget
+		for len(rest) > 0 && (rest[0] == "--global" || rest[0] == "--local") {
+			if rest[0] == "--global" {
+				target.global = true
+			} else {
+				target.local = true
+			}
+			rest = rest[1:]
 		}
-		provider := strings.ToLower(strings.TrimSpace(args[1]))
+		if len(rest) < 1 {
+			return fmt.Errorf("usage: /keys set <provider> [api_key] [--global|--local]")
+		}
+		provider := strings.ToLower(strings.TrimSpace(rest[0]))
 		apiKey := ""
-		if len(args) > 2 {
-			apiKey = strings.TrimSpace(args[2])
+		if len(rest) > 1 {
+			apiKey = strings.TrimSpace(rest[1])
 		}
-		return k.setKey(configManager, provider, apiKey)
+		return k.setKey(configManager, provider, apiKey, target)
 	case "remove", "delete", "unset":
 		if len(args) < 2 {
 			return fmt.Errorf("usage: /keys remove <provider>")
@@ -152,6 +168,34 @@ type credentialStatus struct {
 	envVar  string
 }
 
+// credentialsTarget picks which credential store /keys set writes to,
+// mirroring `sprout keys set --global/--local`. dir() returns the config
+// root for the file backend, or "" for the ambient/active backend.
+type credentialsTarget struct {
+	global bool
+	local  bool
+}
+
+func (t credentialsTarget) dir() string {
+	switch {
+	case t.local:
+		return ""
+	case t.global:
+		if dir, err := credentials.GlobalConfigDir(); err == nil {
+			return dir
+		}
+		return ""
+	default:
+		// Default: central store when repo-isolated, ambient otherwise.
+		globalDir, gerr := credentials.GlobalConfigDir()
+		ambientDir, aerr := credentials.AmbientConfigRoot()
+		if gerr == nil && aerr == nil && globalDir != ambientDir {
+			return globalDir
+		}
+		return ""
+	}
+}
+
 // getCredentialStatus determines the credential status for a provider
 func (k *KeysCommand) getCredentialStatus(configManager *configuration.Manager, provider string) credentialStatus {
 	// Check if it's a custom provider with a defined env var
@@ -217,9 +261,13 @@ func (k *KeysCommand) getCredentialStatus(configManager *configuration.Manager, 
 	// Check stored credential
 	resolved, err := credentials.ResolveProvider(provider)
 	if err == nil && strings.TrimSpace(resolved.Value) != "" {
+		text := "stored credential available"
+		if resolved.Source == "stored-global" {
+			text = "global credential store"
+		}
 		return credentialStatus{
 			icon:    console.GlyphSuccess.Prefix(),
-			text:    "stored credential available",
+			text:    text,
 			missing: false,
 		}
 	}
@@ -234,7 +282,7 @@ func (k *KeysCommand) getCredentialStatus(configManager *configuration.Manager, 
 }
 
 // setKey stores a credential for a provider
-func (k *KeysCommand) setKey(configManager *configuration.Manager, provider string, apiKey string) error {
+func (k *KeysCommand) setKey(configManager *configuration.Manager, provider string, apiKey string, target credentialsTarget) error {
 	// Validate provider exists
 	providers := configManager.GetAvailableProviders()
 	valid := false
@@ -254,8 +302,8 @@ func (k *KeysCommand) setKey(configManager *configuration.Manager, provider stri
 		return fmt.Errorf("API key required. Usage: /keys set %s <api_key>\nAlternatively, set the environment variable: export %s=<key>", provider, envVar)
 	}
 
-	// Store the credential
-	if err := credentials.SetToActiveBackend(provider, apiKey); err != nil {
+	// Store the credential in the target dir ("" = ambient/active backend)
+	if err := credentials.SetToDirBackend(provider, apiKey, target.dir()); err != nil {
 		return fmt.Errorf("failed to store credential: %w", err)
 	}
 

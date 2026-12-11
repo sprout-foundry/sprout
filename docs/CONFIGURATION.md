@@ -2,6 +2,35 @@
 
 `sprout` is configured via a `config.json` file. It looks for this file first in `./.sprout/config.json` and then in `~/.config/sprout/config.json`. A default configuration is created on first run.
 
+## Config layers and scopes
+
+Configuration resolves as a layer stack (highest wins):
+
+1. **Project layer** — `./.sprout/workspace.json` (legacy: `config.json`) inside a git repo; auto-detected and bootstrapped on first run in a repo.
+2. **Global layer** — `~/.config/sprout/config.json` (or `$XDG_CONFIG_HOME/sprout`, or `SPROUT_CONFIG_DIR`). The machine-wide default.
+
+A provider configured once — deliberately — is the default in every repo on the machine: when a repo's project layer records a provider switch, `last_used_provider` (and that provider's `provider_models` entry) is mirrored up into the global config, so the global always holds the latest provider known to work and a fresh repo starts with it. A repo that pins a provider in its project layer keeps the pin — the project layer overrides the global on read.
+
+### Credentials resolution chain
+
+API keys (file backend) resolve per provider, highest priority first:
+
+1. Environment variable (`OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, …)
+2. Project store — `<repo>/.sprout/credentials/`
+3. Global store — `~/.config/sprout/credentials/` (the central, machine-wide store)
+
+The keyring backend (where available) is machine-wide by construction and unaffected by these scopes. Machine-wide state — the credential storage backend mode (`backend.mode`) and the keyring provider index — also lives in the global dir; a mode file persisted by an older version in a project dir is still read as a fallback.
+
+Write a key into the central store (the default inside a repo) or the repo store:
+
+```bash
+sprout keys set openai            # default: central store when repo-isolated
+sprout keys set openai --global   # force the central (machine-wide) store
+sprout keys set openai --local    # force this repo's <repo>/.sprout store
+```
+
+Revoking a key in the global store propagates to every repo without a local override; there are no copies between stores.
+
 ## API Keys
 
 API keys for services like DeepInfra, OpenAI, Ollama, etc., are stored securely in `~/.config/sprout/api_keys.json`. If a key is not found, `sprout` will prompt you to enter it. Set environment variables like `DEEPINFRA_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY` for convenience.

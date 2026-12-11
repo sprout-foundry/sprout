@@ -155,6 +155,26 @@ Show diagnostic information about configuration and environment.
 sprout diag [flags]
 ```
 
+### `sprout keys`
+
+Manage credentials: add/replace API keys (`set`), inspect encryption
+(`status`, `encrypt`, `migrate`, `rotate`), and control the storage backend
+(`backend`).
+
+**Basic Usage:**
+```bash
+sprout keys set <provider>           # prompt, validate against the live API, store
+sprout keys set <provider> --global  # store in the machine-wide central store
+sprout keys set <provider> --local   # store in this repo's .sprout store
+sprout keys status                    # encryption status
+sprout keys backend                   # storage backend status
+```
+
+`set` flags (file backend only — the OS keyring is already machine-wide):
+inside a git repo the default target is the central store, so one key serves
+every repo on the machine; `--local` keeps the key repo-scoped as an
+override, and `--global` forces the central store from anywhere.
+
 ### `sprout version`
 
 Print version, build, and platform information.

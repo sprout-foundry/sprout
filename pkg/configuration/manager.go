@@ -17,6 +17,12 @@ type Manager struct {
 	lastSaved *Config // Track last saved state, not initial snapshot
 	loaded    bool    // Track if config has been loaded
 	configDir string  // Explicit config directory for saves (empty = use env/default)
+	// globalDir is the machine-global config root when this manager knows it
+	// (NewManagerWithLayers receives it; NewManager/NewManagerSilent derive
+	// it). Empty means no global layer to promote into — hermetic managers
+	// (NewManagerWithDir) never promote, so test/webui per-client dirs can't
+	// leak a provider choice into the user's real global config.
+	globalDir string
 	// configFileName is the file written inside configDir. Workspace-layer
 	// managers write WorkspaceConfigFileName; everything else writes
 	// ConfigFileName. Empty means ConfigFileName.
@@ -90,6 +96,7 @@ func loadConfigSilently() (*Config, *APIKeys, error) {
 		if err := config.Save(); err != nil {
 			return nil, nil, fmt.Errorf("failed to save config: %w", err)
 		}
+		promoteProviderChoice(config.LastUsedProvider, config.ProviderModels[config.LastUsedProvider])
 	}
 
 	return config, apiKeys, nil
@@ -108,6 +115,7 @@ func NewManager() (*Manager, error) {
 		apiKeys:   apiKeys,
 		lastSaved: cloneConfig(config), // Track last saved state as the base
 		loaded:    true,
+		globalDir: derivedGlobalDir(),
 	}, nil
 }
 
@@ -124,7 +132,18 @@ func NewManagerSilent() (*Manager, error) {
 		apiKeys:   apiKeys,
 		lastSaved: cloneConfig(config),
 		loaded:    true,
+		globalDir: derivedGlobalDir(),
 	}, nil
+}
+
+// derivedGlobalDir returns the machine-global config root for promotion,
+// or "" when it cannot be resolved.
+func derivedGlobalDir() string {
+	dir, err := GlobalConfigDir()
+	if err != nil {
+		return ""
+	}
+	return dir
 }
 
 // NewManagerWithConfig creates a new configuration manager from an explicit
@@ -246,5 +265,6 @@ func NewManagerWithLayers(globalDir, workspaceDir string) (*Manager, error) {
 		loaded:         true,
 		configDir:      saveDir, // Store explicit dir for saves
 		configFileName: saveFileName,
+		globalDir:      globalDir,
 	}, nil
 }

@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/sprout-foundry/sprout/pkg/envutil"
 )
 
 // KeyPool manages multiple keys for a single provider.
@@ -97,6 +100,13 @@ const MaxPoolEntries = 100
 // Returns a pool with 0 keys if no keys are found (no error).
 // Returns an error only for backend failures (e.g., config dir inaccessible).
 // Falls back to direct Load() if the active backend is unavailable.
+//
+// File-backend resolution chain: ambient store (env-scoped config dir, which
+// isolated-config mode points at <repo>/.sprout) → global store (machine-global
+// config root, decrypted with that root's own machine key). The fallback only
+// runs when the two roots differ; a repo-local key always wins over the global
+// one, and revoking a key in the global store propagates to every repo that
+// has no local override.
 func LoadKeyPool(provider string) (*KeyPoolResult, error) {
 	provider = strings.TrimSpace(provider)
 	if provider == "" {
@@ -126,6 +136,14 @@ func LoadKeyPool(provider string) (*KeyPoolResult, error) {
 	}
 
 	if value == "" {
+		// Ambient store (or keyring) has nothing for this provider. For the
+		// file backend, retry against the machine-global store before
+		// declaring the pool empty.
+		if !isKeyring {
+			if result, ok := loadGlobalFilePool(provider); ok && len(result.Pool.Keys) > 0 {
+				return result, nil
+			}
+		}
 		return &KeyPoolResult{Pool: &KeyPool{Keys: []string{}}, Source: source}, nil
 	}
 
@@ -152,6 +170,43 @@ func LoadKeyPool(provider string) (*KeyPoolResult, error) {
 		return nil, err
 	}
 	return &KeyPoolResult{Pool: pool, Source: source}, nil
+}
+
+// loadGlobalFilePool loads a provider's pool from the machine-global file
+// store, skipping the fallback entirely when the ambient credentials root
+// already IS the global root (the non-isolated case — same store, no retry).
+// Returns ok=false when the global root is unavailable, identical to the
+// ambient root, or holds no key for the provider; a store that cannot be
+// read or decrypted degrades to ok=false (warning, not error) so one broken
+// global file can't break credential resolution in every repo.
+func loadGlobalFilePool(provider string) (*KeyPoolResult, bool) {
+	ambientRoot, err := ConfigDir()
+	if err != nil {
+		return nil, false
+	}
+	globalRoot, err := envutil.GlobalConfigDir()
+	if err != nil {
+		return nil, false
+	}
+	if filepath.Clean(ambientRoot) == filepath.Clean(globalRoot) {
+		return nil, false
+	}
+
+	store, err := LoadFromDir(globalRoot)
+	if err != nil {
+		log.Printf("[credentials] Warning: global credential store at %q unreadable, skipping: %v", globalRoot, err)
+		return nil, false
+	}
+	raw, ok := store[provider]
+	if !ok || strings.TrimSpace(raw) == "" {
+		return nil, false
+	}
+	pool, err := parseKeyArray(raw)
+	if err != nil {
+		log.Printf("[credentials] Warning: global credential for %q unparseable, skipping: %v", provider, err)
+		return nil, false
+	}
+	return &KeyPoolResult{Pool: pool, Source: "stored-global"}, true
 }
 
 // isKeyringBackend returns true if the backend is an OSKeyringBackend.

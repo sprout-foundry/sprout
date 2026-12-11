@@ -71,7 +71,7 @@ func TestKeysCommand_UsageSubcommandErrors(t *testing.T) {
 	k := &KeysCommand{}
 
 	// set without provider
-	err := k.setKey(mgr, "", "test-key")
+	err := k.setKey(mgr, "", "test-key", credentialsTarget{})
 	if err == nil {
 		t.Error("Expected error for empty provider")
 	}
@@ -89,7 +89,7 @@ func TestKeysCommand_SetUnknownProvider(t *testing.T) {
 		defer cleanup()
 	}
 	k := &KeysCommand{}
-	setErr := k.setKey(mgr, "nonexistent-provider-xyz", "test-key")
+	setErr := k.setKey(mgr, "nonexistent-provider-xyz", "test-key", credentialsTarget{})
 	if setErr == nil {
 		t.Error("Expected error for unknown provider")
 	}

@@ -204,9 +204,17 @@ func AtomicModifyForDir(configDir string, fn func(Store) error) error {
 		return fmt.Errorf("failed to get API keys path: %w", err)
 	}
 
-	store, err := loadFromPath(path)
-	if err != nil {
-		return fmt.Errorf("failed to load credentials for atomic modify: %w", err)
+	// A missing file is an empty store, matching Load()'s contract — the
+	// first-ever write into a fresh dir (e.g. `sprout keys set --global`
+	// seeding the central store) must not fail on read.
+	var store Store
+	if _, statErr := os.Stat(path); statErr == nil {
+		store, err = loadFromPath(path)
+		if err != nil {
+			return fmt.Errorf("failed to load credentials for atomic modify: %w", err)
+		}
+	} else if !os.IsNotExist(statErr) {
+		return fmt.Errorf("failed to stat API keys file: %w", statErr)
 	}
 	if store == nil {
 		store = Store{}

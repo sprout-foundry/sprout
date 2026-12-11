@@ -172,6 +172,7 @@ func Initialize() (*Config, *APIKeys, error) {
 		if err := config.Save(); err != nil {
 			return nil, nil, fmt.Errorf("failed to save config: %w", err)
 		}
+		promoteProviderChoice(config.LastUsedProvider, config.ProviderModels[config.LastUsedProvider])
 
 		fmt.Printf("[done] Setup complete! You can now use sprout.\n\n")
 
@@ -194,6 +195,7 @@ func Initialize() (*Config, *APIKeys, error) {
 		if err := config.Save(); err != nil {
 			return nil, nil, fmt.Errorf("failed to save config: %w", err)
 		}
+		promoteProviderChoice(provider, config.ProviderModels[provider])
 
 		if provider == "editor" {
 			fmt.Println("[done] Setup complete! Editor mode selected — AI features are not configured.")

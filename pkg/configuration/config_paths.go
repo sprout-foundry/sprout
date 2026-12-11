@@ -41,6 +41,17 @@ func DefaultConfigDir() (string, error) {
 	return getDefaultConfigDir()
 }
 
+// GlobalConfigDir returns the machine-global config root: SPROUT_CONFIG_DIR,
+// else XDG/HOME default. Unlike DefaultConfigDir, an explicit SPROUT_CONFIG_DIR
+// wins, so callers promoting machine-wide state (credentials, backend mode)
+// respect the user's override while still ignoring the ambient SPROUT_CONFIG
+// that isolated-config mode repoints at <repo>/.sprout. Delegates to
+// envutil.GlobalConfigDir so pkg/credentials can use the same resolution
+// without importing pkg/configuration (import cycle).
+func GlobalConfigDir() (string, error) {
+	return envutil.GlobalConfigDir()
+}
+
 // CredentialsDir returns the credentials subdirectory under the config
 // root, creating it with mode 0700 if missing.
 func CredentialsDir() (string, error) {

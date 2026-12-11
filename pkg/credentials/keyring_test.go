@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/sprout-foundry/sprout/pkg/envutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zalando/go-keyring"
@@ -142,8 +143,11 @@ func TestGetStorageBackend_AutoDetect(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("SPROUT_CONFIG", tmpDir)
 
-	// Clear any persisted mode
-	os.Remove(filepath.Join(tmpDir, "credentials", "backend.mode"))
+	// Clear any persisted mode (global root is the isolated HOME from TestMain)
+	globalRoot, err := envutil.GlobalConfigDir()
+	require.NoError(t, err)
+	_ = os.Remove(filepath.Join(globalRoot, "credentials", backendModeFileName))
+	_ = os.Remove(filepath.Join(tmpDir, "credentials", backendModeFileName))
 
 	// Mock keyring is available
 	keyring.MockInit()
@@ -303,6 +307,13 @@ func TestMigrateKeyringToFile(t *testing.T) {
 func TestKeyringProviderTracking(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("SPROUT_CONFIG", tmpDir)
+
+	// The tracking file is machine-global state; earlier tests in this
+	// package may have written entries there. Start from none.
+	globalRoot, err := envutil.GlobalConfigDir()
+	require.NoError(t, err)
+	_ = os.Remove(filepath.Join(globalRoot, "credentials", keyringProvidersFileName))
+	require.NoError(t, os.MkdirAll(filepath.Join(globalRoot, "credentials"), 0o700))
 
 	keyring.MockInit()
 
@@ -632,6 +643,12 @@ func TestSetStorageMode_InvalidMode(t *testing.T) {
 func TestGetStorageMode_NoModeFile(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("SPROUT_CONFIG", tmpDir)
+
+	// The mode file is machine-global state; earlier tests in this package
+	// may have persisted a mode there. Start from none.
+	globalRoot, err := envutil.GlobalConfigDir()
+	require.NoError(t, err)
+	_ = os.Remove(filepath.Join(globalRoot, "credentials", backendModeFileName))
 
 	mode, err := GetStorageMode()
 	require.NoError(t, err)

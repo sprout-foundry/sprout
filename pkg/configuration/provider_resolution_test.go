@@ -217,3 +217,148 @@ func TestBuildDisplayNameToClientType_AllBuiltinsCovered(t *testing.T) {
 		}
 	}
 }
+
+// withPlatformSignIn registers the sign-in checker for the duration of the
+// test and un-registers it afterwards (the hook defaults to signed-out).
+func withPlatformSignIn(t *testing.T, signedIn bool) {
+	t.Helper()
+	prev := platformSignInChecker
+	platformSignInCheckerMu.Lock()
+	platformSignInChecker = func() bool { return signedIn }
+	platformSignInCheckerMu.Unlock()
+	t.Cleanup(func() {
+		platformSignInCheckerMu.Lock()
+		platformSignInChecker = prev
+		platformSignInCheckerMu.Unlock()
+	})
+}
+
+func TestResolveProviderModel_PlatformImplicitDefault(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, true)
+
+	cfg := NewConfig() // nothing persisted: simulates a fresh signed-in CLI
+	clientType, model, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if clientType != api.PlatformClientType {
+		t.Fatalf("expected the platform to be the implicit default, got %s", clientType)
+	}
+	if model != "" {
+		t.Fatalf("model should stay empty so the provider picks the default, got %q", model)
+	}
+}
+
+func TestResolveProviderModel_PlatformImplicitDefaultUnsigned(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, false)
+
+	cfg := NewConfig()
+	_, _, err := ResolveProviderModel(cfg, "", "")
+	if err == nil {
+		t.Fatal("signed-out CLI should resolve no provider")
+	}
+}
+
+func TestResolveProviderModel_PlatformExplicitChoiceStillWins(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, true)
+
+	// A persisted last-used provider must keep precedence over the implicit
+	// platform default — signing in doesn't yank a configured CLI onto the
+	// platform.
+	cfg := NewConfig()
+	cfg.LastUsedProvider = "ollama-local"
+
+	clientType, _, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if clientType == api.PlatformClientType {
+		t.Fatal("implicit platform default must not outrank a persisted last-used provider")
+	}
+	if clientType != "ollama-local" {
+		t.Fatalf("expected ollama-local to win, got %s", clientType)
+	}
+}
+
+func TestResolveProviderModel_PlatformEnvChoiceStillWins(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "minimax")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, true)
+
+	cfg := NewConfig()
+	clientType, _, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if clientType == api.PlatformClientType {
+		t.Fatal("implicit platform default must not outrank an explicit env provider")
+	}
+	if clientType != "minimax" {
+		t.Fatalf("expected minimax to win, got %s", clientType)
+	}
+}
+
+// TestResolveProviderModel_PersistedPlatformSignedOut pins that a persisted
+// "platform" last-used-provider is treated as absent when the CLI signs out:
+// resolution falls through to the normal (signed-out) error path instead of
+// returning a provider that cannot be created.
+func TestResolveProviderModel_PersistedPlatformSignedOut(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, false)
+
+	cfg := NewConfig()
+	cfg.LastUsedProvider = "platform"
+
+	_, _, err := ResolveProviderModel(cfg, "", "")
+	if err == nil {
+		t.Fatal("signed-out CLI with a persisted platform provider should resolve no provider")
+	}
+}
+
+// TestResolveProviderModel_PersistedPlatformSignedIn pins that the same
+// persisted provider still resolves to the platform when the CLI IS signed in.
+func TestResolveProviderModel_PersistedPlatformSignedIn(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, true)
+
+	cfg := NewConfig()
+	cfg.LastUsedProvider = "platform"
+
+	clientType, _, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if clientType != api.PlatformClientType {
+		t.Fatalf("expected the platform provider, got %s", clientType)
+	}
+}
+
+// The browser agent's provider is a custom provider named "platform" (its
+// providers/platform.json, pointing at the platform's chat proxy); signed
+// out, it must still resolve rather than count as absent.
+func TestResolveProviderModel_CustomPlatformProviderSignedOut(t *testing.T) {
+	t.Setenv("SPROUT_PROVIDER", "")
+	t.Setenv("SPROUT_MODEL", "")
+	withPlatformSignIn(t, false)
+
+	cfg := NewConfig()
+	cfg.LastUsedProvider = "platform"
+	cfg.CustomProviders = map[string]CustomProviderConfig{
+		"platform": {Name: "platform", Endpoint: "https://app.example.com/proxy/chat", ModelName: "managed"},
+	}
+	clientType, _, err := ResolveProviderModel(cfg, "", "")
+	if err != nil {
+		t.Fatalf("expected the custom platform provider, got %v", err)
+	}
+	if clientType != api.PlatformClientType {
+		t.Fatalf("clientType = %s, want platform", clientType)
+	}
+}

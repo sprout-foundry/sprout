@@ -39,8 +39,10 @@ export type {
   HostUsageIntent,
   HostAccountIntent,
   HostUser,
+  HostBranding,
   SproutHost,
 } from './types';
+export type { CopyKey, CopyPack } from '../copy/defaults';
 export { HostContext, HostProvider, headlessHost };
 export type { HostProviderProps } from './HostProvider';
 export { useHost } from './useHost';
@@ -48,6 +50,7 @@ export { useHostCapabilities } from './useHostCapabilities';
 export { getActiveHost, registerActiveHost, setActiveHost, upsertActiveHostCapabilities } from './accessor';
 export { default as HostNotificationCount } from './HostNotificationCount';
 export { localHost } from './localHost';
+export { SPROUT_PRODUCT_NAME, productName } from './branding';
 export { outwardURL } from './outwardURL';
 export { githubRepoSlug, repoName, repoSlug } from './repoName';
 

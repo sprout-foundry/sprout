@@ -39,14 +39,23 @@ type CustomProviderConfig struct {
 	TopP                   *float64                    `json:"top_p,omitempty"`               // Optional default top_p
 	Parameters             map[string]interface{}      `json:"parameters,omitempty"`          // Optional provider-specific default parameters
 	RequiresAPIKey         bool                        `json:"requires_api_key"`
-	ToolCalls              []string                    `json:"tool_calls,omitempty"`               // Optional explicit tool allowlist; when set, only these tools are exposed
+	ToolCalls              []string                    `json:"tool_calls,omitempty"`               // Optional explicit tool allowlist; when set, only these tools are exposed. An entry ending in "*" admits a prefix ("mcp_*": every MCP tool)
 	EnvVar                 string                      `json:"env_var,omitempty"`                  // Environment variable name for API key
 	ChunkTimeoutMs         int                         `json:"chunk_timeout_ms,omitempty"`         // Streaming chunk timeout in milliseconds
-	IncludeUsage           bool                        `json:"include_usage,omitempty"`            // Request usage stats in streaming responses (stream_options.include_usage)
+	FirstChunkTimeoutMs    int                         `json:"first_chunk_timeout_ms,omitempty"`   // Deadline for the first streamed chunk (capped by chunk_timeout_ms)
+	IdleChunkTimeoutMs     int                         `json:"idle_chunk_timeout_ms,omitempty"`    // Deadline between chunks after the first; does not shorten chunk_timeout_ms
+	IncludeUsage           *bool                       `json:"include_usage,omitempty"`            // Request usage stats in streaming responses (stream_options.include_usage); on unless false
 	Conversion             providers.MessageConversion `json:"message_conversion,omitempty"`       // Message conversion configuration
-	SupportsVision         bool                        `json:"supports_vision,omitempty"`          // Whether this provider supports vision requests
+	SupportsVision         *bool                       `json:"supports_vision,omitempty"`          // Tri-state: nil assumes vision, false opts out
 	VisionModel            string                      `json:"vision_model,omitempty"`             // Vision-capable model for this provider
 	VisionFallbackProvider string                      `json:"vision_fallback_provider,omitempty"` // Optional fallback provider for vision
 	VisionFallbackModel    string                      `json:"vision_fallback_model,omitempty"`    // Optional fallback model for vision provider
 	BillingType            string                      `json:"billing_type,omitempty"`             // Billing model: pay_per_token (default), subscription, free
+	// DisableModelDiscovery takes the model's metadata from this config
+	// alone (model_name, context_size, supports_vision): the provider never
+	// lists /models, probes the backend or asks the model registry.
+	DisableModelDiscovery bool `json:"disable_model_discovery,omitempty"`
+	// SendChatID adds the chat's id to each request body as chat_id, for a
+	// gateway that bills per conversation.
+	SendChatID bool `json:"send_chat_id,omitempty"`
 }

@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -595,4 +596,60 @@ func readLinesFromData(data []byte) []string {
 		}
 	}
 	return lines
+}
+
+func TestProgressEmitter_ToolEnd(t *testing.T) {
+	bus := events.NewEventBus()
+	var buf safeBuffer
+	pe := startProgressEmitterDirect(context.Background(), bus, &buf)
+	defer pe.stop()
+
+	bus.Publish(events.EventTypeToolEnd, events.ToolEndEvent(
+		"call1", "shell_command", "completed", "ok", "", 1500*time.Millisecond))
+	time.Sleep(200 * time.Millisecond)
+
+	lines := readLines(&buf)
+	require.Len(t, lines, 1)
+	require.Equal(t, "progress: tool done: shell_command 1500ms", lines[0])
+}
+
+// A steer read from the steer inbox is reported by its inbox id, so a host
+// following the run learns when the run read it or gave up on it.
+func TestProgressEmitter_SteerInbox(t *testing.T) {
+	bus := events.NewEventBus()
+	var buf safeBuffer
+	pe := startProgressEmitterDirect(context.Background(), bus, &buf)
+	defer pe.stop()
+
+	bus.Publish(events.EventTypeSteerLanded, map[string]interface{}{"id": "0001"})
+	bus.Publish(events.EventTypeSteerDropped, map[string]interface{}{"id": "0002", "reason": "never reached the conversation"})
+	bus.Publish(events.EventTypeSteerLanded, map[string]interface{}{})
+
+	require.Eventually(t, func() bool { return len(readLines(&buf)) >= 2 }, 2*time.Second, 20*time.Millisecond)
+	require.Equal(t, []string{
+		"progress: steer landed 0001",
+		"progress: steer dropped 0002 never reached the conversation",
+	}, readLines(&buf))
+}
+
+// A run that compacts its conversation or stalls says so on the progress
+// feed; a compaction that worked adds no second line.
+func TestProgressEmitter_CompactionAndStalls(t *testing.T) {
+	bus := events.NewEventBus()
+	var buf safeBuffer
+	pe := startProgressEmitterDirect(context.Background(), bus, &buf)
+	defer pe.stop()
+
+	bus.Publish(events.EventTypeCompactStarted, events.CompactStartedEvent("auto_llm_summary", 120, 2))
+	bus.Publish(events.EventTypeCompactCompleted, events.CompactCompletedEvent("auto_llm_summary", 120, 30, 900, nil))
+	bus.Publish(events.EventTypeCompactCompleted, events.CompactCompletedEvent("auto_llm_summary", 120, 120, 0, errors.New("summary was empty")))
+	bus.Publish(events.EventTypeAgentTurnStalled, events.AgentTurnStalledEvent("shell_command", "ls", "", 3, "the same call three times"))
+
+	want := []string{
+		"progress: compaction started auto_llm_summary 120 messages",
+		"progress: compaction failed summary was empty",
+		"progress: turn stalled the same call three times",
+	}
+	require.Eventually(t, func() bool { return len(readLines(&buf)) >= len(want) }, 2*time.Second, 20*time.Millisecond)
+	require.Equal(t, want, readLines(&buf))
 }

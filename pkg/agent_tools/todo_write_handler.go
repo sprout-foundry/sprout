@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
@@ -78,43 +79,57 @@ func (h *todoWriteHandler) Validate(args map[string]any) error {
 }
 
 func (h *todoWriteHandler) Execute(ctx context.Context, env ToolEnv, args map[string]any) (ToolResult, error) {
-	todosRaw, ok := args["todos"].([]interface{})
-	if !ok {
-		return ToolResult{}, agenterrors.NewValidation("parameter 'todos' must be an array", nil)
+	// Coerce like the legacy handler: alternate top-level keys, alternative
+	// item field names, status/priority normalization, bare-string items and
+	// JSON-stringified arrays all decode to the same items.
+	todosSlice, err := RawTodosFromArgs(args)
+	if err != nil {
+		return ToolResult{}, err
 	}
-	todos := make([]TodoItem, 0, len(todosRaw))
-	for _, todoRaw := range todosRaw {
-		todoMap, ok := todoRaw.(map[string]interface{})
-		if !ok {
+
+	// Partial acceptance is deliberate: healthy items still land, and the
+	// skip note is appended to the result so the model can see what was
+	// dropped. Only a fully-malformed write fails — clearing the list over
+	// unreportable input is never the right answer.
+	todos := make([]TodoItem, 0, len(todosSlice))
+	var skipped []string
+	for i, raw := range todosSlice {
+		todo, err := CoerceTodoItem(raw)
+		if err != nil {
+			skipped = append(skipped, fmt.Sprintf("[%d] %v", i, err))
 			continue
 		}
-		todo := TodoItem{}
-		if content, ok := todoMap["content"].(string); ok {
-			todo.Content = content
-		}
-		if status, ok := todoMap["status"].(string); ok {
-			todo.Status = status
-		}
-		if priority, ok := todoMap["priority"].(string); ok {
-			todo.Priority = priority
-		}
-		if id, ok := todoMap["id"].(string); ok {
-			todo.ID = id
-		}
-		if activeForm, ok := todoMap["activeForm"].(string); ok {
-			todo.ActiveForm = activeForm
-		}
-		if scope, ok := todoMap["scope"].(string); ok {
-			todo.Scope = scope
-		}
 		todos = append(todos, todo)
+	}
+	if len(todos) == 0 && len(skipped) > 0 {
+		return ToolResult{}, agenterrors.NewValidation(fmt.Sprintf("no valid todos: %s", skipped[0]), nil)
 	}
 
 	mgr := env.TodoManager
 	if mgr == nil {
 		mgr = ManagerForChat("")
 	}
+	prev := mgr.Read()
 	result := mgr.Write(todos)
+	if len(skipped) > 0 {
+		shown := skipped
+		if len(shown) > 3 {
+			shown = shown[:3]
+		}
+		result += fmt.Sprintf("\n(Skipped %d malformed todo(s): %s)", len(skipped), strings.Join(shown, "; "))
+	}
+
+	// Surface the change over the event bus (WebUI panel, ACP plan
+	// update, terminal todo list). Best-effort — the write is the
+	// product; the event is a UI nicety.
+	publishTodoUpdate(env, todos)
+
+	// Plan scope milestones: emit progress_milestone for plan scope items
+	// that just started or finished (the same hook the legacy handler
+	// fires). Nil in standalone runs.
+	if funcs := env.ResolveToolFuncs(); funcs != nil && funcs.ObserveScopeMilestones != nil {
+		funcs.ObserveScopeMilestones(prev, todos)
+	}
 
 	if env.IsInteractiveCLI && env.OutputWriter != nil {
 		RenderTodosForCLI(env.OutputWriter, todos)
@@ -123,7 +138,7 @@ func (h *todoWriteHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	return ToolResult{Output: result}, nil
 }
 
-func (h *todoWriteHandler) Aliases() []string      { return nil }
+func (h *todoWriteHandler) Aliases() []string      { return []string{"TodoWrite"} }
 func (h *todoWriteHandler) Timeout() time.Duration { return 0 }
 func (h *todoWriteHandler) MaxResultSize() int     { return 0 }
 func (h *todoWriteHandler) SafeForParallel() bool  { return false }

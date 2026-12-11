@@ -23,10 +23,19 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 		OperationID: "gitStatus",
 		Method:      http.MethodGet,
 		Path:        "/api/git/status",
-		Summary:     "Report the workspace's git status.",
-		Description: "Reports the workspace's git status: staged, unstaged, and untracked changes, plus branch and ahead/behind counts.",
+		Summary:     "Report the project folder's git status.",
+		Description: "Reports the project folder's git status: staged, unstaged, and untracked changes, plus branch and ahead/behind counts.",
 		Tags:        []string{"git"},
 	}, ws.gitStatusHumaHandler)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "gitRepositories",
+		Method:      http.MethodGet,
+		Path:        "/api/git/repositories",
+		Summary:     "List the repositories under the project folder.",
+		Description: "When the project folder is not in a git repository, lists the repositories one level under it, each with its branch, ahead/behind counts and number of changed files. Every other git operation takes one of them as dir.",
+		Tags:        []string{"git"},
+	}, ws.gitRepositoriesHumaHandler)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "gitStage",
@@ -186,7 +195,7 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodPost,
 		Path:        "/api/git/worktree/checkout",
 		Summary:     "Switch to an existing worktree.",
-		Description: "Switches the client's active workspace to the git worktree at `path`.",
+		Description: "Switches the client's active project folder to the git worktree at `path`.",
 		Tags:        []string{"git"},
 	}, ws.gitWorktreeCheckoutHumaHandler)
 
@@ -195,7 +204,7 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodPost,
 		Path:        "/api/git/checkout",
 		Summary:     "Switch to an existing branch.",
-		Description: "Checks out the branch at `branch` in the workspace.",
+		Description: "Checks out the branch at `branch` in the project folder.",
 		Tags:        []string{"git"},
 	}, ws.gitCheckoutHumaHandler)
 
@@ -275,6 +284,12 @@ func registerGitHumaOperations(api huma.API, ws *ReactWebServer) {
 // gitStatusHumaHandler is the Huma handler for GET /api/git/status.
 func (ws *ReactWebServer) gitStatusHumaHandler(ctx context.Context, in *humaRequestInput) (*writtenResponseOutput, error) {
 	ws.handleAPIGitStatus(in.Resp, in.Req)
+	return &writtenResponseOutput{Body: noopWrittenResponse}, nil
+}
+
+// gitRepositoriesHumaHandler is the Huma handler for GET /api/git/repositories.
+func (ws *ReactWebServer) gitRepositoriesHumaHandler(ctx context.Context, in *humaRequestInput) (*writtenResponseOutput, error) {
+	ws.handleAPIGitRepositories(in.Resp, in.Req)
 	return &writtenResponseOutput{Body: noopWrittenResponse}, nil
 }
 

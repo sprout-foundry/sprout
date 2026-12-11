@@ -5,7 +5,6 @@ import {
   BookOpen,
   Pencil,
   Search,
-  Eye,
   FlaskConical,
   Globe,
   ArrowDown,
@@ -16,7 +15,7 @@ import {
   Rocket,
   Zap,
   CheckCircle2,
-  XCircle,
+  AlertTriangle,
   Hourglass,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -47,7 +46,6 @@ export const getToolIcon = (toolName: string): ReactNode => {
     write_file: <Pencil size={14} />,
     edit_file: <Pencil size={14} />,
     search_files: <Search size={14} />,
-    analyze_ui_screenshot: <Eye size={14} />,
     analyze_image_content: <FlaskConical size={14} />,
     web_search: <Globe size={14} />,
     fetch_url: <ArrowDown size={14} />,
@@ -76,7 +74,7 @@ export const getStatusIcon = (status: string): ReactNode => {
     case 'completed':
       return <CheckCircle2 size={14} />;
     case 'error':
-      return <XCircle size={14} />;
+      return <AlertTriangle size={14} />;
     default:
       return <Hourglass size={14} />;
   }

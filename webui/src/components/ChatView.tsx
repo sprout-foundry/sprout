@@ -50,7 +50,7 @@ function Chat(props: ChatProps): JSX.Element {
     onInputChange = noop,
     isProcessing = false,
     lastError = null,
-    workspaceBusy = null,
+    projectFolderBusy: projectFolderBusy = null,
     onSendAnyway,
     onDismissBusy,
     toolExecutions = [],
@@ -68,7 +68,7 @@ function Chat(props: ChatProps): JSX.Element {
     queryCount,
     chatId,
     worktreePath,
-    workspaceRoot: _workspaceRoot,
+    projectFolder: _projectFolder,
     onWorktreeChange: _onWorktreeChange,
     providerAvailable,
     onRequestProviderSetup,
@@ -299,7 +299,7 @@ function Chat(props: ChatProps): JSX.Element {
           isProcessing={isProcessing}
           filteredToolExecutions={filteredToolExecutions}
           lastError={footerError}
-          workspaceBusy={workspaceBusy}
+          projectFolderBusy={projectFolderBusy}
           onSendAnyway={onSendAnyway}
           onDismissBusy={onDismissBusy}
           showExpiredSessionRecovery={showExpiredSessionRecovery}
@@ -310,7 +310,7 @@ function Chat(props: ChatProps): JSX.Element {
     ),
     [
       isProcessing,
-      workspaceBusy,
+      projectFolderBusy,
       onSendAnyway,
       onDismissBusy,
       onReviewChange,
@@ -454,6 +454,8 @@ function Chat(props: ChatProps): JSX.Element {
                   type="button"
                   className="chat-export-btn"
                   onClick={() => setIsExportDialogOpen(true)}
+                  title="Download this conversation as Markdown, HTML, or JSON"
+                  aria-label="Export this conversation"
                   data-testid="chat-export-button"
                 >
                   <Download size={14} />
@@ -586,7 +588,7 @@ function Chat(props: ChatProps): JSX.Element {
               completionApi={completionApi}
               onUploadImage={handleUploadImage}
             />
-            <ChatMetricsStrip stats={stats} isConnected={isConnected} onModelClick={onModelClick} />
+            <ChatMetricsStrip stats={stats} isConnected={isConnected} onModelClick={onModelClick} chatId={chatId} />
             {/* Progress strip: compact latest-progress line for the active run,
                 scoped to this pane's chat so other chats' progress events don't leak in. */}
             <ProgressStrip chatId={chatId} />

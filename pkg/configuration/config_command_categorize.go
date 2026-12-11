@@ -159,8 +159,8 @@ var buildTestSafeSubcommands = map[string]bool{
 	"build": true, "build-all": true,
 	"lint": true, "format": true, "fmt": true,
 	"check": true, "vet": true, "typecheck": true, "type-check": true,
-	"storybook": true, "coverage": true,
-	"run": true, "exec": true, // `npm run X` / `npm exec X` — user-defined scripts
+	"coverage": true,
+	"run":      true, "exec": true, // `npm run X` / `npm exec X` — user-defined scripts
 }
 
 // isBuildTestCmd reports whether cmdLower is a recognized build / test / lint

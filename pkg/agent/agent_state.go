@@ -115,6 +115,17 @@ func (a *Agent) SetStatsUpdateCallback(callback func(int, float64)) {
 // OutputRouter returns the current output router (nil if not initialized)
 func (a *Agent) OutputRouter() *OutputRouter { return a.output.GetOutputRouter() }
 
+// SetTerminalWriter registers the terminal sink used for terminal messages.
+// When set, every writeTerminalMessage path (including RouteTerminalOnly and
+// the print-line fallback) routes here instead of raw stdout. ACP supplies a
+// no-op sink to keep the protocol channel the only output.
+func (a *Agent) SetTerminalWriter(fn func(string)) {
+	if a == nil || a.output == nil {
+		return
+	}
+	a.output.SetTerminalWriter(fn)
+}
+
 // PrintTerminalOnly writes text to the terminal without publishing to the event bus.
 // Use this for output already published via a more specific event type.
 func (a *Agent) PrintTerminalOnly(text string) {
@@ -145,15 +156,15 @@ func (a *Agent) SetTraceSession(traceSession interface{}) {
 	a.state.SetTraceSession(traceSession)
 }
 
-// ReadFileContent reads the content of a file from the workspace.
-// The path is resolved relative to the agent's workspace root.
+// ReadFileContent reads the content of a file from the project folder.
+// The path is resolved relative to the agent's project folder.
 // Returns an error if the file does not exist or cannot be read.
 func (a *Agent) ReadFileContent(path string) (string, error) {
 	if a == nil {
 		return "", agenterrors.NewValidation("agent is nil", nil)
 	}
-	workspaceRoot := a.currentWorkspaceRoot()
-	absPath := filepath.Join(workspaceRoot, path)
+	projectFolder := a.currentProjectFolder()
+	absPath := filepath.Join(projectFolder, path)
 	data, err := os.ReadFile(absPath)
 	if err != nil {
 		return "", agenterrors.Wrap(err, fmt.Sprintf("failed to read file %s", path))

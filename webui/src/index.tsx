@@ -5,12 +5,14 @@ import React from 'react';
 import * as JSXRuntime from 'react/jsx-runtime';
 import * as ReactDOMClient from 'react-dom/client';
 import './index.css';
-import './workspaces/ship-mode'; // Registers the Ship mode through the public mode API
+import './spaces/ship-mode'; // Registers the Ship mode through the public mode API
 import App from './App';
+import { NotFound } from './components/NotFound';
 import { checkContractCompat, ContractRefusal } from './config/contractCompat';
-import { applyShellAttribute, isStudioShellSync, resolveShellIdentity } from './config/shell';
 import './config/mode'; // Imported early so it regs the host-capability hook before the host is set
-import { HostProvider, localHost, setActiveHost, upsertActiveHostCapabilities } from './host';
+import { isKnownRoute } from './config/routes';
+import { applyShellAttribute, isStudioShellSync, resolveShellIdentity } from './config/shell';
+import { HostProvider, localHost, productName, setActiveHost, upsertActiveHostCapabilities } from './host';
 import { applyHostCapabilities } from './host/applyHostCapabilities';
 // The cloud host is a platform implementation detail (not part of the public
 // host contract), so the entry imports it from the internal platform module.
@@ -30,10 +32,10 @@ import { claimAppShell } from './services/commandHandlers';
 (window as unknown as Record<string, unknown>).__sproutReactJsxRuntime = JSXRuntime;
 
 // The identity oracle must resolve BEFORE any component reads the client
-// id (workspace restore, WS URLs, terminal sessions). Popups cloned from
+// id (project folder restore, WS URLs, terminal sessions). Popups cloned from
 // window.open() inherit the opener's sessionStorage + window.name; the
 // oracle detects a live owner and mints a fresh id so two windows on
-// different workspaces get isolated server contexts. Wrapped in an async
+// different project folders get isolated server contexts. Wrapped in an async
 // IIFE — the esbuild target (safari14) rejects top-level await.
 //
 // Shell identity starts SYNCHRONOUSLY (bridge presence → data-shell on
@@ -85,6 +87,10 @@ function insideAnotherEditor(): boolean {
   applyHostCapabilities(host, getAdapter());
   await resolveClientIdentity();
   setActiveHost(host);
+  // The tab title follows the host's own brand: Sprout in the open-source
+  // build, the host's product name when it embeds Sprout under its own brand.
+  // index.html carries Sprout's name as the static fallback before JS runs.
+  document.title = productName(host);
   if (host === localHost) {
     const onAdapterInstalled = () => {
       const adapter = getAdapter();
@@ -119,6 +125,22 @@ function insideAnotherEditor(): boolean {
   if (compat.warning) {
     // eslint-disable-next-line no-console
     console.warn(`[sprout] ${compat.warning}`);
+  }
+
+  // The daemon's SPA fallback answers every unknown path with index.html, so
+  // an unknown client route (a typo'd URL) would otherwise boot the whole
+  // workspace with no hint that the route is wrong. The mount base is
+  // stripped first so a deployment under /webui/ (cloud build's base path,
+  // import.meta.env.BASE_URL) still resolves its root; SPROUT_PROXY_BASE
+  // (SSH-proxy deployments) wins when present.
+  const mountBase = (window.SPROUT_PROXY_BASE || import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  if (!isKnownRoute(window.location.pathname, mountBase)) {
+    root.render(
+      <HostProvider host={host}>
+        <NotFound pathname={window.location.pathname} homeHref={`${mountBase}/`} />
+      </HostProvider>,
+    );
+    return;
   }
 
   root.render(

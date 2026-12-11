@@ -38,7 +38,7 @@
         "pattern": "openai/gpt-5.*"
       }
     ],
-    "default_context_limit": 128000,
+    "default_context_limit": 262144,
     "default_max_completion_tokens": 128000,
     "default_model": "openai/gpt-5",
     "default_model_patterns": [
@@ -188,7 +188,8 @@
         ]
       },
       {
-        "context_length": 16384,
+        "cached_input_cost": 2.5,
+        "context_length": 32768,
         "description": "This is a series of models designed to replicate the prose quality of the Claude 3 models, specifically Sonnet(https://openrouter.ai/anthropic/claude-3.5-sonnet) and Opus(https://openrouter.ai/anthropic/claude-3-opus).\n\nThe model is fine-tuned on top of [Qwen2.5 72B](https://openrouter.ai/qwen/qwen-2.5-72b-instruct).",
         "id": "anthracite-org/magnum-v4-72b",
         "input_cost": 2.5,
@@ -214,7 +215,7 @@
       {
         "cached_input_cost": 1,
         "context_length": 1000000,
-        "description": "Claude Fable 5 is a Mythos-class model from Anthropic, built for autonomous knowledge work and coding. It supports text, image, and file inputs with text output, with reasoning support and...",
+        "description": "Claude Fable 5 is a Mythos-class model from Anthropic, built for autonomous knowledge work and coding. It accepts text, image, and file inputs with text output, supports reasoning, and offers a 1M-token context window.",
         "id": "anthropic/claude-fable-5",
         "input_cost": 10,
         "name": "Anthropic: Claude Fable 5",
@@ -363,7 +364,7 @@
       {
         "cached_input_cost": 0.5,
         "context_length": 1000000,
-        "description": "Claude Opus 5 is Anthropic’s flagship model for demanding reasoning, coding, and long-horizon agentic work. It is particularly strong at end-to-end software tasks, code review and bug finding, visual analysis...",
+        "description": "Claude Opus 5 is Anthropic's flagship model for demanding reasoning, coding, and long-horizon agentic work. It is particularly strong at end-to-end software tasks, code review, bug finding, and visual analysis, with a 1M-token context window.",
         "id": "anthropic/claude-opus-5",
         "input_cost": 5,
         "name": "Claude Opus 5",
@@ -437,7 +438,7 @@
       {
         "cached_input_cost": 0.2,
         "context_length": 1000000,
-        "description": "Sonnet 5 is Anthropic's most capable Sonnet-class model, with frontier performance across coding, agents, and professional work. It supports adaptive thinking with selectable reasoning effort levels (low, medium, high, max,...",
+        "description": "Sonnet 5 is Anthropic's most capable Sonnet-class model, with frontier performance across coding, agents, and professional work. It supports adaptive thinking with selectable reasoning effort levels (low, medium, high, max) over a 1M-token context window.",
         "id": "anthropic/claude-sonnet-5",
         "input_cost": 2,
         "name": "Anthropic: Claude Sonnet 5",
@@ -640,9 +641,9 @@
         "context_length": 163840,
         "description": "DeepSeek-V3 is the latest model from the DeepSeek team, building upon the instruction following and coding abilities of the previous versions. Pre-trained on nearly 15 trillion tokens, the reported evaluations...",
         "id": "deepseek/deepseek-chat",
-        "input_cost": 0.32,
+        "input_cost": 0.2574,
         "name": "DeepSeek: DeepSeek V3",
-        "output_cost": 0.89,
+        "output_cost": 1.0287,
         "tags": [
           "tools",
           "structured_output"
@@ -688,13 +689,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.35,
         "context_length": 163840,
         "description": "May 28th update to the [original DeepSeek R1](/deepseek/deepseek-r1) Performance on par with [OpenAI o1](/openai/o1), but open-sourced and with fully open reasoning tokens. It's 671B parameters in size, with 37B active...",
         "id": "deepseek/deepseek-r1-0528",
         "input_cost": 0.5,
         "name": "DeepSeek: R1 0528",
-        "output_cost": 2.15,
+        "output_cost": 2.18,
         "tags": [
           "tools",
           "reasoning",
@@ -713,7 +713,6 @@
         ]
       },
       {
-        "cached_input_cost": 0.135,
         "context_length": 163840,
         "description": "DeepSeek-V3.1 Terminus is an update to [DeepSeek V3.1](/deepseek/deepseek-chat-v3.1) that maintains the model's original capabilities while addressing issues reported by users, including language consistency and agent capabilities, further optimizing the model's...",
         "id": "deepseek/deepseek-v3.1-terminus",
@@ -727,13 +726,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1345,
+        "cached_input_cost": 0.13,
         "context_length": 163840,
         "description": "DeepSeek-V3.2 is a large language model designed to harmonize high computational efficiency with strong reasoning and agentic tool-use performance. It introduces DeepSeek Sparse Attention (DSA), a fine-grained sparse attention mechanism...",
         "id": "deepseek/deepseek-v3.2",
-        "input_cost": 0.269,
+        "input_cost": 0.26,
         "name": "DeepSeek: DeepSeek V3.2",
-        "output_cost": 0.4,
+        "output_cost": 0.38,
         "tags": [
           "tools",
           "reasoning",
@@ -754,13 +753,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.011088,
+        "cached_input_cost": 0.018,
         "context_length": 1048576,
-        "description": "DeepSeek V4 Flash is an efficiency-optimized Mixture-of-Experts model from DeepSeek with 284B total parameters and 13B activated parameters, supporting a 1M-token context window. It is designed for fast inference and...",
+        "description": "DeepSeek V4 Flash is an efficiency-optimized Mixture-of-Experts model from DeepSeek with 284B total parameters and 13B activated parameters, supporting a 1M-token context window. It is designed for fast inference in coding and agentic workflows.",
         "id": "deepseek/deepseek-v4-flash",
-        "input_cost": 0.05544,
+        "input_cost": 0.09,
         "name": "DeepSeek: DeepSeek V4 Flash",
-        "output_cost": 0.11088,
+        "output_cost": 0.18,
         "tags": [
           "tools",
           "reasoning",
@@ -768,13 +767,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.016,
+        "cached_input_cost": 0.035,
         "context_length": 1048576,
         "description": "DeepSeek V4 Flash 0731 is a sparse mixture-of-experts model from DeepSeek, with 13B active parameters out of 284B total. This re-post-trained revision is suited for coding, reasoning, and agent workflows.",
         "id": "deepseek/deepseek-v4-flash-0731",
-        "input_cost": 0.04,
+        "input_cost": 0.0456,
         "name": "DeepSeek: DeepSeek V4 Flash 0731",
-        "output_cost": 0.16,
+        "output_cost": 0.27,
         "tags": [
           "tools",
           "reasoning",
@@ -782,13 +781,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0783,
+        "cached_input_cost": 0.2,
         "context_length": 1048576,
-        "description": "DeepSeek V4 Pro is a large-scale Mixture-of-Experts model from DeepSeek with 1.6T total parameters and 49B activated parameters, supporting a 1M-token context window. It is designed for advanced reasoning, coding,...",
+        "description": "DeepSeek V4 Pro is a large-scale Mixture-of-Experts model from DeepSeek with 1.6T total parameters and 49B activated parameters, supporting a 1M-token context window. It is designed for advanced reasoning, coding, and long-horizon agentic tasks.",
         "id": "deepseek/deepseek-v4-pro",
-        "input_cost": 0.9396,
+        "input_cost": 0.89,
         "name": "DeepSeek: DeepSeek V4 Pro",
-        "output_cost": 1.8792,
+        "output_cost": 1.5069,
         "tags": [
           "tools",
           "reasoning",
@@ -999,7 +998,7 @@
       {
         "cached_input_cost": 0.2,
         "context_length": 1048576,
-        "description": "Gemini 3.1 Pro Preview is Google’s frontier reasoning model, delivering enhanced software engineering performance, improved agentic reliability, and more efficient token usage across complex workflows. Building on the multimodal foundation...",
+        "description": "Gemini 3.1 Pro Preview is Google's frontier reasoning model, delivering enhanced software engineering performance, improved agentic reliability, and more efficient token usage across complex workflows. It builds on Gemini's multimodal foundation with a 1M-token context window.",
         "id": "google/gemini-3.1-pro-preview",
         "input_cost": 2,
         "name": "Google: Gemini 3.1 Pro Preview",
@@ -1096,13 +1095,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.04,
-        "context_length": 262144,
+        "context_length": 131072,
         "description": "Gemma 3 introduces multimodality, supporting vision-language input and text outputs. It handles context windows up to 128k tokens, understands over 140 languages, and offers improved math, reasoning, and chat capabilities,...",
         "id": "google/gemma-3-27b-it",
         "input_cost": 0.08,
         "name": "Google: Gemma 3 27B",
-        "output_cost": 0.45,
+        "output_cost": 0.16,
         "tags": [
           "tools",
           "vision",
@@ -1110,12 +1108,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.02,
         "context_length": 131072,
         "description": "Gemma 3 introduces multimodality, supporting vision-language input and text outputs. It handles context windows up to 128k tokens, understands over 140 languages, and offers improved math, reasoning, and chat capabilities,...",
         "id": "google/gemma-3-4b-it",
-        "input_cost": 0.05,
+        "input_cost": 0.04,
         "name": "Google: Gemma 3 4B",
-        "output_cost": 0.1,
+        "output_cost": 0.05,
         "tags": [
           "vision",
           "structured_output"
@@ -1133,13 +1132,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
+        "cached_input_cost": 0.0375,
         "context_length": 262144,
         "description": "Gemma 4 26B A4B IT is an instruction-tuned Mixture-of-Experts (MoE) model from Google DeepMind. Despite 25.2B total parameters, only 3.8B activate per token during inference — delivering near-31B quality at...",
         "id": "google/gemma-4-26b-a4b-it",
-        "input_cost": 0.09,
+        "input_cost": 0.0675,
         "name": "Google: Gemma 4 26B A4B ",
-        "output_cost": 0.3,
+        "output_cost": 0.225,
         "tags": [
           "tools",
           "vision",
@@ -1162,13 +1161,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
         "context_length": 262144,
         "description": "Gemma 4 31B Instruct is Google DeepMind's 30.7B dense multimodal model supporting text and image input with text output. Features a 256K token context window, configurable thinking/reasoning mode, native function...",
         "id": "google/gemma-4-31b-it",
-        "input_cost": 0.09,
+        "input_cost": 0.2,
         "name": "Google: Gemma 4 31B",
-        "output_cost": 0.34,
+        "output_cost": 0.4,
         "tags": [
           "tools",
           "vision",
@@ -1215,12 +1213,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.2,
         "context_length": 8192,
         "description": "One of the highest performing and most popular fine-tunes of Llama 2 13B, with rich descriptions and roleplay. #merge",
         "id": "gryphe/mythomax-l2-13b",
-        "input_cost": 0.08,
+        "input_cost": 0.3,
         "name": "MythoMax 13B",
-        "output_cost": 0.11,
+        "output_cost": 0.5,
         "tags": [
           "structured_output"
         ]
@@ -1355,12 +1354,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.3,
         "context_length": 8000,
         "description": "An attempt to recreate Claude-style verbosity, but don't expect the same level of coherence or memory. Meant for use in roleplay/narrative situations.",
         "id": "mancer/weaver",
-        "input_cost": 0.4,
+        "input_cost": 0.3,
         "name": "Mancer: Weaver (alpha)",
-        "output_cost": 0.75,
+        "output_cost": 0.5,
         "tags": [
           "structured_output"
         ]
@@ -1382,9 +1382,9 @@
         "context_length": 131072,
         "description": "Meta's latest class of model (Llama 3.1) launched with a variety of sizes \u0026 flavors. This 70B instruct-tuned version is optimized for high quality dialogue usecases. It has demonstrated strong...",
         "id": "meta-llama/llama-3.1-70b-instruct",
-        "input_cost": 0.4,
+        "input_cost": 0.72,
         "name": "Meta: Llama 3.1 70B Instruct",
-        "output_cost": 0.4,
+        "output_cost": 0.72,
         "tags": [
           "tools",
           "structured_output"
@@ -1426,24 +1426,26 @@
         ]
       },
       {
+        "cached_input_cost": 0.295,
         "context_length": 131072,
         "description": "The Meta Llama 3.3 multilingual large language model (LLM) is a pretrained and instruction tuned generative model in 70B (text in/text out). The Llama 3.3 instruction tuned text only model...",
         "id": "meta-llama/llama-3.3-70b-instruct",
-        "input_cost": 0.1,
+        "input_cost": 0.59,
         "name": "Meta: Llama 3.3 70B Instruct",
-        "output_cost": 0.32,
+        "output_cost": 0.79,
         "tags": [
           "tools",
           "structured_output"
         ]
       },
       {
-        "context_length": 1048576,
+        "cached_input_cost": 0.17,
+        "context_length": 524288,
         "description": "Llama 4 Maverick 17B Instruct (128E) is a high-capacity multimodal language model from Meta, built on a mixture-of-experts (MoE) architecture with 128 experts and 17 billion active parameters per forward...",
         "id": "meta-llama/llama-4-maverick",
-        "input_cost": 0.2,
+        "input_cost": 0.35,
         "name": "Meta: Llama 4 Maverick",
-        "output_cost": 0.8,
+        "output_cost": 1,
         "tags": [
           "tools",
           "vision",
@@ -1464,7 +1466,7 @@
         ]
       },
       {
-        "context_length": 1048576,
+        "context_length": 163840,
         "description": "Llama Guard 4 is a Llama 4 Scout-derived multimodal pretrained model, fine-tuned for content safety classification. Similar to previous versions, it can be used to classify content in both LLM...",
         "id": "meta-llama/llama-guard-4-12b",
         "input_cost": 0.18,
@@ -1527,7 +1529,7 @@
         "context_length": 1000000,
         "description": "MiniMax-M1 is a large-scale, open-weight reasoning model designed for extended context and high-efficiency inference. It leverages a hybrid Mixture-of-Experts (MoE) architecture paired with a custom \"lightning attention\" mechanism, allowing it...",
         "id": "minimax/minimax-m1",
-        "input_cost": 0.4,
+        "input_cost": 0.55,
         "name": "MiniMax: MiniMax M1",
         "output_cost": 2.2,
         "tags": [
@@ -1576,13 +1578,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.027,
+        "cached_input_cost": 0.06,
         "context_length": 204800,
         "description": "MiniMax-M2.5 is a SOTA large language model designed for real-world productivity. Trained in a diverse range of complex real-world digital working environments, M2.5 builds upon the coding expertise of M2.1...",
         "id": "minimax/minimax-m2.5",
-        "input_cost": 0.27,
+        "input_cost": 0.3,
         "name": "MiniMax: MiniMax M2.5",
-        "output_cost": 1.08,
+        "output_cost": 1.2,
         "tags": [
           "tools",
           "reasoning",
@@ -1590,13 +1592,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.06,
         "context_length": 204800,
         "description": "MiniMax-M2.7 is a next-generation large language model designed for autonomous, real-world productivity and continuous improvement. Built to actively participate in its own evolution, M2.7 integrates advanced agentic capabilities through multi-agent...",
         "id": "minimax/minimax-m2.7",
-        "input_cost": 0.3,
+        "input_cost": 0.6,
         "name": "MiniMax: MiniMax M2.7",
-        "output_cost": 1.2,
+        "output_cost": 1.8,
         "tags": [
           "tools",
           "reasoning",
@@ -1606,7 +1607,7 @@
       {
         "cached_input_cost": 0.06,
         "context_length": 1048576,
-        "description": "MiniMax-M3 is a multimodal foundation model from MiniMax. It supports text, image, and video inputs with text output, a 1M-token context window, and is suited for long-horizon agentic work, coding,...",
+        "description": "MiniMax-M3 is a multimodal foundation model from MiniMax. It accepts text, image, and video inputs with text output, has a 1M-token context window, and is suited to long-horizon agentic work and coding.",
         "id": "minimax/minimax-m3",
         "input_cost": 0.3,
         "name": "MiniMax: MiniMax M3",
@@ -1759,7 +1760,7 @@
         "context_length": 131072,
         "description": "A 12B parameter model with a 128k token context length built by Mistral in collaboration with NVIDIA. The model is multilingual, supporting English, French, German, Spanish, Italian, Portuguese, Chinese, Japanese,...",
         "id": "mistralai/mistral-nemo",
-        "input_cost": 0.019,
+        "input_cost": 0.029,
         "name": "Mistral: Mistral Nemo",
         "output_cost": 0.03,
         "tags": [
@@ -1821,9 +1822,9 @@
         "context_length": 256000,
         "description": "Mistral-Small-3.2-24B-Instruct-2506 is an updated 24B parameter model from Mistral optimized for instruction following, repetition reduction, and improved function calling. Compared to the 3.1 release, version 3.2 significantly improves accuracy on...",
         "id": "mistralai/mistral-small-3.2-24b-instruct",
-        "input_cost": 0.09375,
+        "input_cost": 0.075,
         "name": "Mistral: Mistral Small 3.2 24B",
-        "output_cost": 0.25,
+        "output_cost": 0.2,
         "tags": [
           "tools",
           "vision",
@@ -1845,7 +1846,7 @@
       },
       {
         "cached_input_cost": 0.01,
-        "context_length": 32000,
+        "context_length": 32768,
         "description": "Voxtral Small is an enhancement of Mistral Small 3, incorporating state-of-the-art audio input capabilities while retaining best-in-class text performance. It excels at speech transcription, translation and audio understanding. Input audio...",
         "id": "mistralai/voxtral-small-24b-2507",
         "input_cost": 0.1,
@@ -1894,13 +1895,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.07,
         "context_length": 262144,
         "description": "Kimi K2.5 is Moonshot AI's native multimodal model, delivering state-of-the-art visual coding capability and a self-directed agent swarm paradigm. Built on Kimi K2 with continued pretraining over approximately 15T mixed...",
         "id": "moonshotai/kimi-k2.5",
-        "input_cost": 0.45,
+        "input_cost": 0.6,
         "name": "MoonshotAI: Kimi K2.5",
-        "output_cost": 2.25,
+        "output_cost": 3,
         "tags": [
           "tools",
           "vision",
@@ -1909,13 +1909,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.16,
+        "cached_input_cost": 0.15,
         "context_length": 262144,
         "description": "Kimi K2.6 is Moonshot AI's next-generation multimodal model, designed for long-horizon coding, coding-driven UI/UX generation, and multi-agent orchestration. It handles complex end-to-end coding tasks across Python, Rust, and Go, and...",
         "id": "moonshotai/kimi-k2.6",
-        "input_cost": 0.95,
+        "input_cost": 0.65,
         "name": "MoonshotAI: Kimi K2.6",
-        "output_cost": 4,
+        "output_cost": 3.41,
         "tags": [
           "tools",
           "vision",
@@ -1924,13 +1924,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.18,
+        "cached_input_cost": 0.12,
         "context_length": 262144,
         "description": "MoonshotAI: Kimi K2.7 Code is a coding-focused model in Moonshot AI's Kimi K2 family, built to complete end-to-end programming tasks reliably over long contexts. It uses a native multimodal mixture-of-experts...",
         "id": "moonshotai/kimi-k2.7-code",
-        "input_cost": 0.7062,
+        "input_cost": 0.6,
         "name": "MoonshotAI: Kimi K2.7 Code",
-        "output_cost": 3.21,
+        "output_cost": 3,
         "tags": [
           "tools",
           "vision",
@@ -1939,13 +1939,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.17,
+        "cached_input_cost": 0.182,
         "context_length": 1048576,
-        "description": "Kimi K3 is a 2.8T parameter open-weight multimodal reasoning model from Moonshot AI. It is suited for complex coding, knowledge work, and long-horizon agentic workflows, and is particularly strong at...",
+        "description": "Kimi K3 is a 2.8T parameter open-weight multimodal reasoning model from Moonshot AI. It is suited for complex coding, knowledge work, and long-horizon agentic workflows, with a 1M-token context window.",
         "id": "moonshotai/kimi-k3",
-        "input_cost": 1.7,
+        "input_cost": 0.192,
         "name": "MoonshotAI: Kimi K3",
-        "output_cost": 8.5,
+        "output_cost": 16,
         "tags": [
           "tools",
           "vision",
@@ -1954,20 +1954,19 @@
         ]
       },
       {
-        "context_length": 81920,
-        "description": "Morph's fastest apply model for code edits. ~10,500 tokens/sec with 96% accuracy for rapid code transformations. The model requires the prompt to be in the following format: \u003cinstruction\u003e{instruction}\u003c/instruction\u003e \u003ccode\u003e{initial_code}\u003c/code\u003e \u003cupdate\u003e{edit_snippet}\u003c/update\u003e...",
+        "context_length": 262144,
+        "description": "Morph's fastest apply model for code edits. ~10,500 tokens/sec with 96% accuracy for rapid code transformations.\n\nThe model requires the prompt to be in the following format: \n\u003cinstruction\u003e{instruction}\u003c/instruction\u003e\n\u003ccode\u003e{initial_code}\u003c/code\u003e\n\u003cupdate\u003e{edit_snippet}\u003c/update\u003e\n\nZero Data Retention is enabled for Morph. Learn more about this model in their [documentation](https://docs.morphllm.com/quickstart)",
         "id": "morph/morph-v3-fast",
         "input_cost": 0.8,
         "name": "Morph: Morph V3 Fast",
         "output_cost": 1.2,
         "tags": [
-          "tools",
-          "reasoning"
+          "structured_output"
         ]
       },
       {
         "context_length": 262144,
-        "description": "Morph's high-accuracy apply model for complex code edits. ~4,500 tokens/sec with 98% accuracy for precise code transformations. The model requires the prompt to be in the following format: \u003cinstruction\u003e{instruction}\u003c/instruction\u003e \u003ccode\u003e{initial_code}\u003c/code\u003e...",
+        "description": "Morph's high-accuracy apply model for complex code edits. ~4,500 tokens/sec with 98% accuracy for precise code transformations.\n\nThe model requires the prompt to be in the following format: \n\u003cinstruction\u003e{instruction}\u003c/instruction\u003e\n\u003ccode\u003e{initial_code}\u003c/code\u003e\n\u003cupdate\u003e{edit_snippet}\u003c/update\u003e\n\nZero Data Retention is enabled for Morph. Learn more about this model in their [documentation](https://docs.morphllm.com/quickstart)",
         "id": "morph/morph-v3-large",
         "input_cost": 0.9,
         "name": "Morph: Morph V3 Large",
@@ -2028,6 +2027,7 @@
         ]
       },
       {
+        "cached_input_cost": 0.2,
         "context_length": 131072,
         "description": "Hermes 4 is a large-scale reasoning model built on Meta-Llama-3.1-405B and released by Nous Research. It introduces a hybrid reasoning mode, where the model can choose to deliberate internally with...",
         "id": "nousresearch/hermes-4-405b",
@@ -2052,6 +2052,7 @@
         ]
       },
       {
+        "cached_input_cost": 0.012,
         "context_length": 262144,
         "description": "NVIDIA Nemotron 3 Nano 30B A3B is a small language MoE model with highest compute efficiency and accuracy for developers to build specialized agentic AI systems. The model is fully...",
         "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -2090,12 +2091,12 @@
         ]
       },
       {
-        "context_length": 1000000,
-        "description": "NVIDIA Nemotron 3 Super is a 120B-parameter open hybrid MoE model, activating just 12B parameters for maximum compute efficiency and accuracy in complex multi-agent applications. Built on a hybrid Mamba-Transformer...",
+        "context_length": 262144,
+        "description": "NVIDIA Nemotron 3 Super is a 120B-parameter open hybrid MoE model, activating just 12B parameters for maximum compute efficiency and accuracy in complex multi-agent applications. Built on a hybrid Mamba-Transformer with 120B total and 12B active parameters and a 262K-token context window.",
         "id": "nvidia/nemotron-3-super-120b-a12b",
-        "input_cost": 0.08,
+        "input_cost": 0.075,
         "name": "NVIDIA: Nemotron 3 Super",
-        "output_cost": 0.45,
+        "output_cost": 0.4,
         "tags": [
           "tools",
           "reasoning",
@@ -2116,13 +2117,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.12,
-        "context_length": 512288,
+        "cached_input_cost": 0.1,
+        "context_length": 262144,
         "description": "NVIDIA Nemotron 3 Ultra is an open frontier-reasoning and orchestration model from NVIDIA, with 55B active parameters out of 550B total (MoE). Built on a hybrid Transformer-Mamba mixture-of-experts architecture, it...",
         "id": "nvidia/nemotron-3-ultra-550b-a55b",
-        "input_cost": 0.6,
+        "input_cost": 0.5,
         "name": "NVIDIA: Nemotron 3 Ultra",
-        "output_cost": 2.4,
+        "output_cost": 2.2,
         "tags": [
           "tools",
           "reasoning",
@@ -2292,7 +2293,7 @@
         ]
       },
       {
-        "cached_input_cost": 0.025,
+        "cached_input_cost": 0.03,
         "context_length": 1047576,
         "description": "For tasks that demand low latency, GPT‑4.1 nano is the fastest and cheapest model in the GPT-4.1 series. It delivers exceptional performance at a small size with its 1 million...",
         "id": "openai/gpt-4.1-nano",
@@ -2625,7 +2626,7 @@
       {
         "cached_input_cost": 0.25,
         "context_length": 1050000,
-        "description": "GPT-5.4 is OpenAI’s latest frontier model, unifying the Codex and GPT lines into a single system. It features a 1M+ token context window (922K input, 128K output) with support for...",
+        "description": "GPT-5.4 is OpenAI's frontier model, unifying the Codex and GPT lines into a single system. It features a 1M+ token context window (922K input, 128K output) with tool calling, structured output, reasoning, and image input.",
         "id": "openai/gpt-5.4",
         "input_cost": 2.5,
         "name": "OpenAI: GPT-5.4",
@@ -2755,13 +2756,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.2,
+        "cached_input_cost": 0.4,
         "context_length": 1050000,
         "description": "GPT-5.6 Sol is the flagship model in OpenAI's GPT-5.6 series. It is suited for complex reasoning, coding, and agentic workflows, and is particularly strong at command-line and multi-step coding tasks...",
         "id": "openai/gpt-5.6-sol",
-        "input_cost": 2,
+        "input_cost": 4,
         "name": "OpenAI: GPT-5.6 Sol",
-        "output_cost": 10,
+        "output_cost": 20,
         "tags": [
           "tools",
           "vision",
@@ -2770,13 +2771,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.2,
+        "cached_input_cost": 0.4,
         "context_length": 1050000,
         "description": "GPT-5.6 Sol Pro is the same underlying model as [GPT-5.6 Sol](https://openrouter.ai/openai/gpt-5.6-sol), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks.\n\nLearn more in OpenAI's docs: https://developers.openai.com/api/docs/guides/reasoning#reasoning-mode",
         "id": "openai/gpt-5.6-sol-pro",
-        "input_cost": 2,
+        "input_cost": 4,
         "name": "OpenAI: GPT-5.6 Sol Pro",
-        "output_cost": 10,
+        "output_cost": 20,
         "tags": [
           "tools",
           "vision",
@@ -2853,13 +2854,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.075,
+        "cached_input_cost": 0.05,
         "context_length": 131072,
         "description": "gpt-oss-120b is an open-weight, 117B-parameter Mixture-of-Experts (MoE) language model from OpenAI designed for high-reasoning, agentic, and general-purpose production use cases. It activates 5.1B parameters per forward pass and is optimized...",
         "id": "openai/gpt-oss-120b",
-        "input_cost": 0.15,
+        "input_cost": 0.05,
         "name": "OpenAI: gpt-oss-120b",
-        "output_cost": 0.6,
+        "output_cost": 0.25,
         "tags": [
           "tools",
           "reasoning",
@@ -3299,7 +3300,7 @@
         ]
       },
       {
-        "context_length": 131072,
+        "context_length": 40960,
         "description": "Qwen3-14B is a dense 14.8B parameter causal language model from the Qwen3 series, designed for both complex reasoning and efficient dialogue. It supports seamless switching between a \"thinking\" mode for...",
         "id": "qwen/qwen3-14b",
         "input_cost": 0.12,
@@ -3325,25 +3326,25 @@
         ]
       },
       {
-        "cached_input_cost": 0.0175,
+        "cached_input_cost": 0.05,
         "context_length": 262144,
         "description": "Qwen3-235B-A22B-Instruct-2507 is a multilingual, instruction-tuned mixture-of-experts language model based on the Qwen3-235B architecture, with 22B active parameters per forward pass. It is optimized for general-purpose text generation, including instruction following,...",
         "id": "qwen/qwen3-235b-a22b-2507",
-        "input_cost": 0.0875,
+        "input_cost": 0.14,
         "name": "Qwen: Qwen3 235B A22B Instruct 2507",
-        "output_cost": 0.35,
+        "output_cost": 0.8,
         "tags": [
           "tools",
           "structured_output"
         ]
       },
       {
-        "context_length": 262144,
+        "context_length": 128000,
         "description": "Qwen3-235B-A22B-Thinking-2507 is a high-performance, open-weight Mixture-of-Experts (MoE) language model optimized for complex reasoning tasks. It activates 22B of its 235B parameters per forward pass and natively supports up to 262,144...",
         "id": "qwen/qwen3-235b-a22b-thinking-2507",
-        "input_cost": 0.23,
+        "input_cost": 0.45,
         "name": "Qwen: Qwen3 235B A22B Thinking 2507",
-        "output_cost": 2.3,
+        "output_cost": 3.5,
         "tags": [
           "tools",
           "reasoning",
@@ -3351,7 +3352,7 @@
         ]
       },
       {
-        "context_length": 131072,
+        "context_length": 40960,
         "description": "Qwen3, the latest generation in the Qwen large language model series, features both dense and mixture-of-experts (MoE) architectures to excel in reasoning, multilingual support, and advanced agent tasks. Its unique...",
         "id": "qwen/qwen3-30b-a3b",
         "input_cost": 0.12,
@@ -3364,12 +3365,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.1,
         "context_length": 262144,
         "description": "Qwen3-30B-A3B-Instruct-2507 is a 30.5B-parameter mixture-of-experts language model from Qwen, with 3.3B active parameters per inference. It operates in non-thinking mode and is designed for high-quality instruction following, multilingual understanding, and...",
         "id": "qwen/qwen3-30b-a3b-instruct-2507",
-        "input_cost": 0.04815,
+        "input_cost": 0.1,
         "name": "Qwen: Qwen3 30B A3B Instruct 2507",
-        "output_cost": 0.19305,
+        "output_cost": 0.3,
         "tags": [
           "tools",
           "structured_output"
@@ -3505,10 +3507,11 @@
         ]
       },
       {
+        "cached_input_cost": 0.07,
         "context_length": 262144,
         "description": "Qwen3-Next-80B-A3B-Instruct is an instruction-tuned chat model in the Qwen3-Next series optimized for fast, stable responses without “thinking” traces. It targets complex tasks across reasoning, code generation, knowledge QA, and multilingual...",
         "id": "qwen/qwen3-next-80b-a3b-instruct",
-        "input_cost": 0.09,
+        "input_cost": 0.1,
         "name": "Qwen: Qwen3 Next 80B A3B Instruct",
         "output_cost": 1.1,
         "tags": [
@@ -3561,9 +3564,9 @@
         "context_length": 262144,
         "description": "Qwen3-VL-30B-A3B-Instruct is a multimodal model that unifies strong text generation with visual understanding for images and videos. Its Instruct variant optimizes instruction-following for general multimodal tasks. It excels in perception...",
         "id": "qwen/qwen3-vl-30b-a3b-instruct",
-        "input_cost": 0.13,
+        "input_cost": 0.15,
         "name": "Qwen: Qwen3 VL 30B A3B Instruct",
-        "output_cost": 0.52,
+        "output_cost": 0.6,
         "tags": [
           "tools",
           "vision",
@@ -3574,9 +3577,9 @@
         "context_length": 262144,
         "description": "Qwen3-VL-30B-A3B-Thinking is a multimodal model that unifies strong text generation with visual understanding for images and videos. Its Thinking variant enhances reasoning in STEM, math, and complex tasks. It excels...",
         "id": "qwen/qwen3-vl-30b-a3b-thinking",
-        "input_cost": 0.2,
+        "input_cost": 0.29,
         "name": "Qwen: Qwen3 VL 30B A3B Thinking",
-        "output_cost": 2.4,
+        "output_cost": 1,
         "tags": [
           "tools",
           "vision",
@@ -3598,12 +3601,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.12,
         "context_length": 262144,
         "description": "Qwen3-VL-8B-Instruct is a multimodal vision-language model from the Qwen3-VL series, built for high-fidelity understanding and reasoning across text, images, and video. It features improved multimodal fusion with Interleaved-MRoPE for long-horizon...",
         "id": "qwen/qwen3-vl-8b-instruct",
-        "input_cost": 0.117,
+        "input_cost": 0.25,
         "name": "Qwen: Qwen3 VL 8B Instruct",
-        "output_cost": 0.455,
+        "output_cost": 0.75,
         "tags": [
           "tools",
           "vision",
@@ -3642,9 +3646,9 @@
         "context_length": 262144,
         "description": "The Qwen3.5 27B native vision-language Dense model incorporates a linear attention mechanism, delivering fast response times while balancing inference speed and performance. Its overall capabilities are comparable to those of...",
         "id": "qwen/qwen3.5-27b",
-        "input_cost": 0.195,
+        "input_cost": 0.26,
         "name": "Qwen: Qwen3.5-27B",
-        "output_cost": 1.56,
+        "output_cost": 2.6,
         "tags": [
           "tools",
           "vision",
@@ -3653,13 +3657,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.15625,
+        "cached_input_cost": 0.05,
         "context_length": 262144,
         "description": "The Qwen3.5 Series 35B-A3B is a native vision-language model designed with a hybrid architecture that integrates linear attention mechanisms and a sparse mixture-of-experts model, achieving higher inference efficiency. Its overall...",
         "id": "qwen/qwen3.5-35b-a3b",
-        "input_cost": 0.3125,
+        "input_cost": 0.14,
         "name": "Qwen: Qwen3.5-35B-A3B",
-        "output_cost": 1.25,
+        "output_cost": 1,
         "tags": [
           "tools",
           "vision",
@@ -3668,13 +3672,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.225,
+        "cached_input_cost": 0.3,
         "context_length": 262144,
         "description": "The Qwen3.5 series 397B-A17B native vision-language model is built on a hybrid architecture that integrates a linear attention mechanism with a sparse mixture-of-experts model, achieving higher inference efficiency. It delivers...",
         "id": "qwen/qwen3.5-397b-a17b",
-        "input_cost": 0.55,
+        "input_cost": 0.5,
         "name": "Qwen: Qwen3.5 397B A17B",
-        "output_cost": 3.5,
+        "output_cost": 3.6,
         "tags": [
           "tools",
           "vision",
@@ -3683,12 +3687,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.0765,
         "context_length": 262144,
         "description": "Qwen3.5-9B is a multimodal foundation model from the Qwen3.5 family, designed to deliver strong reasoning, coding, and visual understanding in an efficient 9B-parameter architecture. It uses a unified vision-language design...",
         "id": "qwen/qwen3.5-9b",
-        "input_cost": 0.1,
+        "input_cost": 0.085,
         "name": "Qwen: Qwen3.5-9B",
-        "output_cost": 0.15,
+        "output_cost": 0.125,
         "tags": [
           "tools",
           "vision",
@@ -3739,13 +3744,12 @@
         ]
       },
       {
-        "cached_input_cost": 0.03,
         "context_length": 262144,
         "description": "Qwen3.6 27B is a dense 27-billion-parameter language model from the Qwen Team at Alibaba, released in April 2026. It features hybrid multimodal capabilities — accepting text, image, and video inputs...",
         "id": "qwen/qwen3.6-27b",
-        "input_cost": 0.3,
+        "input_cost": 0.32,
         "name": "Qwen: Qwen3.6 27B",
-        "output_cost": 2,
+        "output_cost": 3.2,
         "tags": [
           "tools",
           "vision",
@@ -3754,13 +3758,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
+        "cached_input_cost": 0.035,
         "context_length": 262144,
         "description": "Qwen3.6-35B-A3B is an open-weight multimodal model from Alibaba Cloud with 35 billion total parameters and 3 billion active parameters per token. It uses a hybrid sparse mixture-of-experts architecture combining Gated...",
         "id": "qwen/qwen3.6-35b-a3b",
-        "input_cost": 0.15,
+        "input_cost": 0.1,
         "name": "Qwen: Qwen3.6 35B A3B",
-        "output_cost": 1,
+        "output_cost": 0.89,
         "tags": [
           "tools",
           "vision",
@@ -3991,13 +3995,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.033,
+        "cached_input_cost": 0.020625,
         "context_length": 262144,
         "description": "Hy3 is a 295B-parameter Mixture-of-Experts model from Tencent (21B active, 192 experts with top-8 routing) built for reasoning, agentic workflows, and real-world production use. It supports a configurable reasoning effort:...",
         "id": "tencent/hy3",
-        "input_cost": 0.132,
+        "input_cost": 0.0825,
         "name": "Tencent: Hy3",
-        "output_cost": 0.528,
+        "output_cost": 0.33,
         "tags": [
           "tools",
           "reasoning",
@@ -4066,7 +4070,7 @@
       },
       {
         "cached_input_cost": 0.17,
-        "context_length": 1048576,
+        "context_length": 524288,
         "description": "Inkling is an open-weight multimodal mixture-of-experts model from Thinking Machines Lab, with 41B active parameters out of 975B total. It is designed for general-purpose reasoning, coding, agentic and tool-use systems,...",
         "id": "thinkingmachines/inkling",
         "input_cost": 1,
@@ -4094,19 +4098,20 @@
         ]
       },
       {
+        "cached_input_cost": 0.2,
         "context_length": 6144,
         "description": "A recreation trial of the original MythoMax-L2-B13 but with updated models. #merge",
         "id": "undi95/remm-slerp-l2-13b",
-        "input_cost": 0.35,
+        "input_cost": 0.3,
         "name": "ReMM SLERP 13B",
-        "output_cost": 0.65,
+        "output_cost": 0.5,
         "tags": [
           "structured_output"
         ]
       },
       {
         "cached_input_cost": 0.015,
-        "context_length": 128000,
+        "context_length": 131072,
         "description": "Solar Pro 3 is Upstage's powerful Mixture-of-Experts (MoE) language model. With 102B total parameters and 12B active parameters per forward pass, it delivers exceptional performance while maintaining computational efficiency. Optimized...",
         "id": "upstage/solar-pro-3",
         "input_cost": 0.15,
@@ -4206,13 +4211,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0028,
+        "cached_input_cost": 0.00255,
         "context_length": 1050000,
         "description": "MiMo-V2.5 is a native omnimodal model by Xiaomi. It delivers Pro-level agentic performance at roughly half the inference cost, while surpassing MiMo-V2-Omni in multimodal perception across image and video understanding...",
         "id": "xiaomi/mimo-v2.5",
-        "input_cost": 0.14,
+        "input_cost": 0.119,
         "name": "Xiaomi: MiMo-V2.5",
-        "output_cost": 0.28,
+        "output_cost": 0.238,
         "tags": [
           "tools",
           "vision",
@@ -4221,13 +4226,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0036,
+        "cached_input_cost": 0.0028,
         "context_length": 1050000,
         "description": "MiMo-V2.5-Pro is Xiaomi’s flagship model, delivering strong performance in general agentic capabilities, complex software engineering, and long-horizon tasks, with top rankings on benchmarks such as ClawEval, GDPVal, and SWE-bench Pro....",
         "id": "xiaomi/mimo-v2.5-pro",
-        "input_cost": 0.435,
+        "input_cost": 0.3045,
         "name": "Xiaomi: MiMo-V2.5-Pro",
-        "output_cost": 0.87,
+        "output_cost": 0.609,
         "tags": [
           "tools",
           "reasoning",
@@ -4249,13 +4254,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.025,
+        "cached_input_cost": 0.03,
         "context_length": 131072,
         "description": "GLM-4.5-Air is the lightweight variant of our latest flagship model family, also purpose-built for agent-centric applications. Like GLM-4.5, it adopts the Mixture-of-Experts (MoE) architecture but with a more compact parameter...",
         "id": "z-ai/glm-4.5-air",
-        "input_cost": 0.13,
+        "input_cost": 0.2,
         "name": "Z.ai: GLM 4.5 Air",
-        "output_cost": 0.85,
+        "output_cost": 1.1,
         "tags": [
           "tools",
           "reasoning"
@@ -4277,13 +4282,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.08,
+        "cached_input_cost": 0.1,
         "context_length": 204800,
         "description": "Compared with GLM-4.5, this generation brings several key improvements: Longer context window: The context window has been expanded from 128K to 200K tokens, enabling the model to handle more complex...",
         "id": "z-ai/glm-4.6",
-        "input_cost": 0.43,
+        "input_cost": 0.5,
         "name": "Z.ai: GLM 4.6",
-        "output_cost": 1.75,
+        "output_cost": 2,
         "tags": [
           "tools",
           "reasoning",
@@ -4291,7 +4296,7 @@
         ]
       },
       {
-        "cached_input_cost": 0.055,
+        "cached_input_cost": 0.05,
         "context_length": 131072,
         "description": "GLM-4.6V is a large multimodal model designed for high-fidelity visual understanding and long-context reasoning across images, documents, and mixed media. It supports up to 128K tokens, processes complex page layouts...",
         "id": "z-ai/glm-4.6v",
@@ -4306,13 +4311,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.08,
+        "cached_input_cost": 0.11,
         "context_length": 204800,
         "description": "GLM-4.7 is Z.ai’s latest flagship model, featuring upgrades in two key areas: enhanced programming capabilities and more stable multi-step reasoning/execution. It demonstrates significant improvements in executing complex agent tasks while...",
         "id": "z-ai/glm-4.7",
-        "input_cost": 0.4,
+        "input_cost": 0.6,
         "name": "Z.ai: GLM 4.7",
-        "output_cost": 1.75,
+        "output_cost": 2.2,
         "tags": [
           "tools",
           "reasoning",
@@ -4320,7 +4325,7 @@
         ]
       },
       {
-        "context_length": 202752,
+        "context_length": 200000,
         "description": "As a 30B-class SOTA model, GLM-4.7-Flash offers a new option that balances performance and efficiency. It is further optimized for agentic coding use cases, strengthening coding capabilities, long-horizon task planning,...",
         "id": "z-ai/glm-4.7-flash",
         "input_cost": 0.0605,
@@ -4333,13 +4338,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.12,
+        "cached_input_cost": 0.2,
         "context_length": 204800,
         "description": "GLM-5 is Z.ai’s flagship open-source foundation model engineered for complex systems design and long-horizon agent workflows. Built for expert developers, it delivers production-grade performance on large-scale programming tasks, rivaling leading...",
         "id": "z-ai/glm-5",
-        "input_cost": 0.6,
+        "input_cost": 1,
         "name": "Z.ai: GLM 5",
-        "output_cost": 1.92,
+        "output_cost": 3.2,
         "tags": [
           "tools",
           "reasoning",
@@ -4361,13 +4366,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1794,
+        "cached_input_cost": 0.26,
         "context_length": 204800,
         "description": "GLM-5.1 delivers a major leap in coding capability, with particularly significant gains in handling long-horizon tasks. Unlike previous models built around minute-level interactions, GLM-5.1 can work independently and continuously on...",
         "id": "z-ai/glm-5.1",
-        "input_cost": 0.966,
+        "input_cost": 1.4,
         "name": "Z.ai: GLM 5.1",
-        "output_cost": 3.036,
+        "output_cost": 4.4,
         "tags": [
           "tools",
           "reasoning",
@@ -4375,13 +4380,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.12064,
+        "cached_input_cost": 0.006,
         "context_length": 1048576,
         "description": "GLM 5.2 is a large-scale reasoning model from Z.ai. It supports text input and output with a 1M-token context window, and is suited for long-horizon agent workflows, project-level software engineering,...",
         "id": "z-ai/glm-5.2",
-        "input_cost": 0.6496,
+        "input_cost": 0.007,
         "name": "Z.ai: GLM 5.2",
-        "output_cost": 2.0416,
+        "output_cost": 6.8,
         "tags": [
           "tools",
           "reasoning",
@@ -4389,13 +4394,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.169,
+        "cached_input_cost": 0.0689,
         "context_length": 1048576,
-        "description": "GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks. It supports text input and output with a 1M-token context window, and improves...",
+        "description": "GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks. It accepts text input and returns text output, with a 1M-token context window.",
         "id": "z-ai/glm-5.3",
-        "input_cost": 0.91,
+        "input_cost": 0.0699,
         "name": "Z.ai: GLM 5.3",
-        "output_cost": 2.86,
+        "output_cost": 1.4,
         "tags": [
           "tools",
           "reasoning",
@@ -4418,13 +4423,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.25,
+        "cached_input_cost": 0.2,
         "context_length": 1000000,
         "description": "This model always redirects to the latest model in the Claude Fable family.",
         "id": "~anthropic/claude-fable-latest",
-        "input_cost": 10,
+        "input_cost": 8,
         "name": "Anthropic: Claude Fable Latest",
-        "output_cost": 50,
+        "output_cost": 40,
         "tags": [
           "tools",
           "vision",
@@ -4433,28 +4438,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1,
-        "context_length": 200000,
+        "cached_input_cost": 0.01,
+        "context_length": 1000000,
         "description": "This model always redirects to the latest model in the Anthropic Claude Haiku family.",
         "id": "~anthropic/claude-haiku-latest",
-        "input_cost": 1,
+        "input_cost": 0.1,
         "name": "Anthropic Claude Haiku Latest",
-        "output_cost": 5,
-        "tags": [
-          "tools",
-          "vision",
-          "reasoning",
-          "structured_output"
-        ]
-      },
-      {
-        "cached_input_cost": 0.5,
-        "context_length": 1000000,
-        "description": "This model always redirects to the latest model in the Claude Opus family.",
-        "id": "~anthropic/claude-opus-latest",
-        "input_cost": 5,
-        "name": "Anthropic: Claude Opus Latest",
-        "output_cost": 25,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -4464,6 +4454,21 @@
       },
       {
         "cached_input_cost": 0.2,
+        "context_length": 1000000,
+        "description": "This model always redirects to the latest model in the Claude Opus family.",
+        "id": "~anthropic/claude-opus-latest",
+        "input_cost": 4,
+        "name": "Anthropic: Claude Opus Latest",
+        "output_cost": 20,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
         "context_length": 1000000,
         "description": "This model always redirects to the latest model in the Anthropic Claude Sonnet family.",
         "id": "~anthropic/claude-sonnet-latest",
@@ -4482,9 +4487,9 @@
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the Google Gemini Flash family.",
         "id": "~google/gemini-flash-latest",
-        "input_cost": 0.75,
+        "input_cost": 1.5,
         "name": "Google Gemini Flash Latest",
-        "output_cost": 3.75,
+        "output_cost": 7.5,
         "tags": [
           "tools",
           "vision",
@@ -4493,13 +4498,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.2,
+        "cached_input_cost": 0.1,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the Google Gemini Pro family.",
         "id": "~google/gemini-pro-latest",
         "input_cost": 2,
         "name": "Google Gemini Pro Latest",
-        "output_cost": 12,
+        "output_cost": 10,
         "tags": [
           "tools",
           "vision",
@@ -4508,13 +4513,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.17,
+        "cached_input_cost": 0.14,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the MoonshotAI Kimi family.",
         "id": "~moonshotai/kimi-latest",
-        "input_cost": 1.7,
+        "input_cost": 0.1453,
         "name": "MoonshotAI Kimi Latest",
-        "output_cost": 8.5,
+        "output_cost": 12.2894,
         "tags": [
           "tools",
           "vision",
@@ -4570,7 +4575,7 @@
       {
         "cached_input_cost": 0.25,
         "context_length": 1000000,
-        "description": "Qwen3.8 Max is the flagship model in Alibaba's Qwen3.8 series, the general-availability successor to the Qwen3.8 Max Preview. It is a multimodal reasoning model intended for complex reasoning, visual understanding,...",
+        "description": "Qwen3.8 Max is the flagship model in Alibaba's Qwen3.8 series, the general-availability successor to the Qwen3.8 Max Preview. It is a multimodal reasoning model for complex reasoning, visual understanding, and agentic tasks, with a 1M-token context window.",
         "id": "qwen/qwen3.8-max",
         "input_cost": 2,
         "name": "Qwen: Qwen3.8 Max",
@@ -4583,13 +4588,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.016,
+        "cached_input_cost": 0.001442,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the DeepSeek V4 Flash family.",
         "id": "~deepseek/deepseek-v4-flash-latest",
-        "input_cost": 0.04,
+        "input_cost": 0.04532,
         "name": "DeepSeek V4 Flash Latest",
-        "output_cost": 0.16,
+        "output_cost": 0.13596,
         "tags": [
           "tools",
           "reasoning",
@@ -4598,7 +4603,7 @@
       },
       {
         "cached_input_cost": 0.0042,
-        "context_length": 131072,
+        "context_length": 262144,
         "description": "*Ling-3.0-flash* is a *124B-parameter Mixture-of-Experts (MoE) model*, with approximately *5.1B parameters activated per token*. The model is designed with *token efficiency and production-scale agentic inference* as key priorities, enabling developers...",
         "id": "inclusionai/ling-3.0-flash",
         "input_cost": 0.021,
@@ -4612,7 +4617,7 @@
       {
         "cached_input_cost": 0.15,
         "context_length": 1048576,
-        "description": "Muse Spark 1.2 is a reasoning model from Meta, designed for complex agentic tasks. It accepts text, images, video, audio, and PDF documents, returns text, and offers a 1M-token context...",
+        "description": "Muse Spark 1.2 is a reasoning model from Meta, designed for complex agentic tasks. It accepts text, images, video, audio, and PDF documents, returns text, and offers a 1M-token context window.",
         "id": "meta/muse-spark-1.2",
         "input_cost": 1.25,
         "name": "Meta: Muse Spark 1.2",
@@ -4935,13 +4940,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.06,
+        "cached_input_cost": 0.0448,
         "context_length": 524288,
         "description": "MiniMax M3 via the Batch API at 50% of standard pricing. Multimodal foundation model supporting text, image, and video inputs.",
         "id": "minimax/minimax-m3:batch",
-        "input_cost": 0.3,
+        "input_cost": 0.224,
         "name": "MiniMax: MiniMax M3 (batch)",
-        "output_cost": 1.2,
+        "output_cost": 0.88,
         "tags": [
           "tools",
           "vision",
@@ -5295,13 +5300,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1,
+        "cached_input_cost": 0.2,
         "context_length": 1050000,
         "description": "GPT-5.6 Sol Pro via the Batch API at 50% of standard pricing. Flagship with pro reasoning mode.",
         "id": "openai/gpt-5.6-sol-pro:batch",
-        "input_cost": 1,
+        "input_cost": 2,
         "name": "OpenAI: GPT-5.6 Sol Pro (batch)",
-        "output_cost": 5,
+        "output_cost": 10,
         "tags": [
           "tools",
           "vision",
@@ -5310,13 +5315,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1,
+        "cached_input_cost": 0.2,
         "context_length": 1050000,
         "description": "GPT-5.6 Sol via the Batch API at 50% of standard pricing. Flagship model for complex reasoning, coding, and agentic workflows.",
         "id": "openai/gpt-5.6-sol:batch",
-        "input_cost": 1,
+        "input_cost": 2,
         "name": "OpenAI: GPT-5.6 Sol (batch)",
-        "output_cost": 5,
+        "output_cost": 10,
         "tags": [
           "tools",
           "vision",
@@ -5499,13 +5504,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.07,
+        "cached_input_cost": 0.109,
         "context_length": 1048576,
         "description": "GLM-5.2 via the Batch API at 50% of standard pricing. Large-scale reasoning model from Z.ai with a 1M-token context window.",
         "id": "z-ai/glm-5.2:batch",
-        "input_cost": 0.7,
+        "input_cost": 0.322,
         "name": "Z.ai: GLM 5.2 (batch)",
-        "output_cost": 2.2,
+        "output_cost": 0.989,
         "tags": [
           "tools",
           "reasoning",
@@ -5543,13 +5548,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.018,
+        "cached_input_cost": 0.03,
         "context_length": 524288,
         "description": "Solar Pro 4 is a large language model from Upstage. It is suited for agentic workflows, office productivity, document-intensive work, and coding.",
         "id": "upstage/solar-pro4",
-        "input_cost": 0.09,
+        "input_cost": 0.15,
         "name": "Upstage: Solar Pro 4",
-        "output_cost": 0.36,
+        "output_cost": 0.6,
         "tags": [
           "tools",
           "reasoning",
@@ -5571,7 +5576,7 @@
         ]
       },
       {
-        "context_length": 128000,
+        "context_length": 65536,
         "description": "LFM2.5-2.6B is a compact reasoning model from Liquid AI. It is suited for agent workflows, data extraction, RAG, and long-context processing. Liquid advises against using it for agentic coding or knowledge-heavy tasks.",
         "id": "liquid/lfm-2.5-2.6b:free",
         "input_cost": 0,
@@ -5584,11 +5589,11 @@
         ]
       },
       {
-        "cached_input_cost": 0.04,
+        "cached_input_cost": 0.01,
         "context_length": 262144,
         "description": "NVIDIA Nemotron 3.5 Lightning is an open mixture-of-experts model from NVIDIA, with 3B active parameters out of 30B total. It is suited for high-throughput agentic workloads and specialized tasks that benefit from domain-specific customization.",
         "id": "nvidia/nemotron-3.5-lightning",
-        "input_cost": 0.07,
+        "input_cost": 0.05,
         "name": "NVIDIA: Nemotron 3.5 Lightning",
         "output_cost": 0.2,
         "tags": [
@@ -5623,13 +5628,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.019184,
+        "cached_input_cost": 0.0999,
         "context_length": 1048576,
         "description": "DeepSeek V4 Pro 0813 is a large-scale mixture-of-experts model from DeepSeek. This is the GA release of DeepSeek V4 Pro, with a 1M-token context window and support for tool calls, JSON output, and thinking mode.",
         "id": "deepseek/deepseek-v4-pro-0813",
-        "input_cost": 0.57552,
+        "input_cost": 0.0999,
         "name": "DeepSeek: DeepSeek V4 Pro 0813",
-        "output_cost": 1.72656,
+        "output_cost": 5,
         "tags": [
           "tools",
           "reasoning",
@@ -5638,7 +5643,7 @@
       },
       {
         "cached_input_cost": 0.25,
-        "context_length": 1000000,
+        "context_length": 1048576,
         "description": "Qwen3.8 2.4T A95B is an open-weight sparse mixture-of-experts model from Qwen and the open-weight variant of Qwen3.8 Max, with 95 billion active parameters out of 2.4 trillion total. It is suited for coding, research, complex reasoning, and agentic workflows.",
         "id": "qwen/qwen3.8-2.4t-a95b",
         "input_cost": 2,
@@ -5710,13 +5715,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
-        "context_length": 262144,
+        "cached_input_cost": 0.059,
+        "context_length": 1000000,
         "description": "Qwen3.8 27B is an open-weight dense vision-language model from Qwen. It is suited for coding, professional workflows, research, multimodal interaction, and long-running agent tasks, with flexible thinking that can be enabled or disabled.",
         "id": "qwen/qwen3.8-27b",
-        "input_cost": 0.2,
+        "input_cost": 0.06,
         "name": "Qwen: Qwen3.8 27B",
-        "output_cost": 2.5,
+        "output_cost": 1.96,
         "tags": [
           "tools",
           "vision",
@@ -5736,13 +5741,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.007,
+        "cached_input_cost": 0.00686,
         "context_length": 1048576,
         "description": "DeepSeek V4 Flash Vision Exp is an experimental vision-enabled version of [DeepSeek V4 Flash 0731](https://openrouter.ai/deepseek/deepseek-v4-flash-0731) from DeepSeek, adding image understanding while matching the base model on text capabilities including agents,...",
         "id": "deepseek/deepseek-v4-flash-vision-exp",
-        "input_cost": 0.22,
+        "input_cost": 0.2156,
         "name": "DeepSeek: DeepSeek V4 Flash Vision Exp",
-        "output_cost": 0.66,
+        "output_cost": 0.6468,
         "tags": [
           "tools",
           "vision",
@@ -5780,7 +5785,7 @@
       },
       {
         "context_length": 1048576,
-        "description": "MiniMax-M3 is a multimodal foundation model from MiniMax. It supports text, image, and video inputs with text output, a 1M-token context window, and is suited for long-horizon agentic work, coding,...",
+        "description": "MiniMax-M3 is a multimodal foundation model from MiniMax. It accepts text, image, and video inputs with text output, has a 1M-token context window, and is suited to long-horizon agentic work and coding.",
         "id": "minimax/minimax-m3:free",
         "input_cost": 0,
         "name": "MiniMax: MiniMax M3 (free)",
@@ -5890,13 +5895,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.14352,
+        "cached_input_cost": 0.0689,
         "context_length": 1048576,
         "description": "This model always redirects to the latest GLM model from Z.ai.",
         "id": "~z-ai/glm-latest",
-        "input_cost": 0.7728,
+        "input_cost": 0.0699,
         "name": "Z.ai: GLM Latest",
-        "output_cost": 2.4288,
+        "output_cost": 1.4,
         "tags": [
           "tools",
           "reasoning",
@@ -5931,13 +5936,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.018,
-        "context_length": 1310720,
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
         "description": "GLM-5.3-Flash is Z.ai's first natively multimodal model, delivering frontier coding and agentic performance at flash-tier cost. With 320B total and 18B active parameters, it outperforms GLM-5.2 at one-tenth the price while approaching Claude Opus 4.8 on coding and agentic benchmarks.",
         "id": "z-ai/glm-5.3-flash",
-        "input_cost": 0.09,
+        "input_cost": 0.15,
         "name": "Z.ai: GLM 5.3 Flash",
-        "output_cost": 0.3,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -5946,13 +5951,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0035,
+        "cached_input_cost": 0.012,
         "context_length": 1048576,
         "description": "DeepSeek V4 Flash 0731 is a sparse mixture-of-experts model from DeepSeek, with 13B active parameters out of 284B total. This re-post-trained revision is suited for coding, reasoning, and agent workflows at flash-tier cost.",
         "id": "deepseek/deepseek-v4-flash-0731:batch",
-        "input_cost": 0.11,
+        "input_cost": 0.048,
         "name": "DeepSeek: DeepSeek V4 Flash 0731 (batch)",
-        "output_cost": 0.33,
+        "output_cost": 0.144,
         "tags": [
           "tools",
           "reasoning",
@@ -5988,13 +5993,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.02,
+        "cached_input_cost": 0.032,
         "context_length": 131072,
         "description": "Muse Glimmer 30B is a dense, open-weight multimodal model from Meta Superintelligence Labs, distilled from Muse Spark and optimized for autonomous agents on consumer hardware. It is suited for long-horizon agentic tasks and multimodal understanding.",
         "id": "meta/muse-glimmer-30b:batch",
-        "input_cost": 0.175,
+        "input_cost": 0.24,
         "name": "Meta: Muse Glimmer 30B (batch)",
-        "output_cost": 0.75,
+        "output_cost": 0.96,
         "tags": [
           "tools",
           "vision",
@@ -6087,13 +6092,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.3,
+        "cached_input_cost": 0.228,
         "context_length": 1048576,
         "description": "Kimi K3 is a 2.8T parameter open-weight multimodal reasoning model from Moonshot AI. It is suited for complex coding, knowledge work, and long-horizon agentic workflows, and is particularly strong at complex tool use and long-context reasoning.",
         "id": "moonshotai/kimi-k3:batch",
-        "input_cost": 3,
+        "input_cost": 2.28,
         "name": "MoonshotAI: Kimi K3 (batch)",
-        "output_cost": 15,
+        "output_cost": 11.4,
         "tags": [
           "tools",
           "vision",
@@ -6105,9 +6110,9 @@
         "context_length": 131072,
         "description": "gpt-oss-120b is an open-weight, 117B-parameter Mixture-of-Experts (MoE) language model from OpenAI designed for high-reasoning, agentic, and general-purpose production use cases. It activates 5.1B parameters per forward pass and is optimized for efficient inference on a single H100 GPU.",
         "id": "openai/gpt-oss-120b:batch",
-        "input_cost": 0.15,
+        "input_cost": 0.0296,
         "name": "OpenAI: gpt-oss-120b (batch)",
-        "output_cost": 0.6,
+        "output_cost": 0.136,
         "tags": [
           "tools",
           "reasoning",
@@ -6118,9 +6123,9 @@
         "context_length": 131072,
         "description": "gpt-oss-20b is an open-weight 21B parameter model released by OpenAI under the Apache 2.0 license. It uses a Mixture-of-Experts (MoE) architecture with 3.6B active parameters per forward pass, optimized for low-latency reasoning and agentic workloads.",
         "id": "openai/gpt-oss-20b:batch",
-        "input_cost": 0.05,
+        "input_cost": 0.024,
         "name": "OpenAI: gpt-oss-20b (batch)",
-        "output_cost": 0.2,
+        "output_cost": 0.112,
         "tags": [
           "reasoning",
           "structured_output"
@@ -6155,13 +6160,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.042,
+        "cached_input_cost": 0.0378,
         "context_length": 1048576,
         "description": "Tencent: Hy4 preview is a mixture-of-experts model from Tencent, with 49B active parameters out of 770B total. It is designed for coding agents, complex tool-use workflows, and productivity tasks that demand strong reasoning and long-context understanding.",
         "id": "tencent/hy4-preview",
-        "input_cost": 0.834,
+        "input_cost": 0.7506,
         "name": "Tencent: Hy4 preview",
-        "output_cost": 2.501,
+        "output_cost": 2.2509,
         "tags": [
           "tools",
           "reasoning",
@@ -6169,13 +6174,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.1,
+        "cached_input_cost": 0.08,
         "context_length": 524288,
         "description": "Inkling Small is an open-weight multimodal mixture-of-experts model from Thinking Machines Lab, with 12B active parameters out of 276B total. It is positioned as the smaller, more efficient member of the Inkling family, offering strong reasoning at a lower cost.",
         "id": "thinkingmachines/inkling-small:batch",
-        "input_cost": 0.5,
+        "input_cost": 0.36,
         "name": "Thinking Machines: Inkling Small (batch)",
-        "output_cost": 1.2,
+        "output_cost": 0.96,
         "tags": [
           "tools",
           "vision",
@@ -6183,13 +6188,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.015,
-        "context_length": 1310720,
+        "cached_input_cost": 0.009,
+        "context_length": 1048576,
         "description": "GLM-5.3-Flash is a native multimodal model from Z.ai. It is suited for efficient coding and long-horizon agent tasks. Its hybrid sparse and linear attention architecture maintains accurate long-context behavior while delivering flash-tier cost and latency.",
         "id": "z-ai/glm-5.3-flash:batch",
-        "input_cost": 0.075,
+        "input_cost": 0.023,
         "name": "Z.ai: GLM 5.3 Flash (batch)",
-        "output_cost": 0.25,
+        "output_cost": 0.068,
         "tags": [
           "tools",
           "vision",
@@ -6198,11 +6203,11 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
+        "cached_input_cost": 0.015,
         "context_length": 131072,
         "description": "Granite 4.2 8B is a dense reasoning model from IBM. It is suited for mathematics, code generation, multilingual dialogue, and agentic workflows that need multi-step reasoning. It supports configurable reasoning effort (full, low, none) with a 128K context window.",
         "id": "ibm-granite/granite-4.2-8b",
-        "input_cost": 0.1,
+        "input_cost": 0.06,
         "name": "IBM: Granite 4.2 8B",
         "output_cost": 0.15,
         "tags": [
@@ -6256,13 +6261,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.015,
-        "context_length": 1310720,
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
         "description": "This model always redirects to the latest model in the GLM Flash family.",
         "id": "~z-ai/glm-flash-latest",
-        "input_cost": 0.075,
+        "input_cost": 0.0356,
         "name": "Z.ai: GLM Flash Latest",
-        "output_cost": 0.25,
+        "output_cost": 0.0815,
         "tags": [
           "tools",
           "vision",
@@ -6271,13 +6276,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.075,
+        "cached_input_cost": 0.0825,
         "context_length": 1048576,
         "description": "Gemini 3.8 Flash is Google's most intelligent Flash model with significant gains from 3.7 Flash across software engineering, agentic tasks, and multi-step reasoning.",
         "id": "google/gemini-3.8-flash",
-        "input_cost": 0.75,
+        "input_cost": 0.825,
         "name": "Google: Gemini 3.8 Flash",
-        "output_cost": 3.75,
+        "output_cost": 4.125,
         "tags": [
           "tools",
           "vision",
@@ -6301,13 +6306,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.012,
+        "cached_input_cost": 0.0084,
         "context_length": 262144,
         "description": "Ling 3.0 Flash Fin is a finance-focused mixture-of-experts model from InclusionAI, built on Ling 3.0 Flash with 5.1B active parameters out of 124B total. It is designed for real-world investment workflows that require complex multi-step tasks and long-horizon planning and execution, while retaining general capabilities in reasoning, coding, and mathematics.",
         "id": "inclusionai/ling-3.0-flash-fin",
-        "input_cost": 0.06,
+        "input_cost": 0.042,
         "name": "inclusionAI: Ling 3.0 Flash Fin",
-        "output_cost": 0.18,
+        "output_cost": 0.1232,
         "tags": [
           "tools",
           "reasoning",
@@ -6516,13 +6521,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.13,
+        "cached_input_cost": 0.061,
         "context_length": 1048576,
-        "description": "GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks. It supports text input and output with a 1M-token context window, and improves...",
+        "description": "GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks. It accepts text input and returns text output, with a 1M-token context window.",
         "id": "z-ai/glm-5.3:batch",
-        "input_cost": 0.7,
+        "input_cost": 0.28,
         "name": "Z.ai: GLM 5.3 (batch)",
-        "output_cost": 2.2,
+        "output_cost": 1.249,
         "tags": [
           "tools",
           "reasoning",
@@ -6530,13 +6535,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.003,
+        "cached_input_cost": 0.018,
         "context_length": 1048576,
         "description": "DeepSeek V4.1 Flash is a sparse mixture-of-experts model from DeepSeek, and the cost-efficient tier of the V4.1 family. DeepSeek reports that it exceeds V4 Pro on performance, speed, and task completion time, so it sits ahead of the previous flagship rather than beneath it.",
         "id": "deepseek/deepseek-v4.1-flash",
-        "input_cost": 0.15,
+        "input_cost": 0.051,
         "name": "DeepSeek: DeepSeek V4.1 Flash",
-        "output_cost": 0.6,
+        "output_cost": 0.567,
         "tags": [
           "tools",
           "vision",
@@ -6603,13 +6608,13 @@
         ]
       },
       {
-        "cached_input_cost": 1,
+        "cached_input_cost": 0.4,
         "context_length": 1050000,
         "description": "This model always redirects to the latest model in the OpenAI GPT Astra family.",
         "id": "~openai/gpt-astra-latest",
-        "input_cost": 10,
+        "input_cost": 8,
         "name": "OpenAI GPT Astra Latest",
-        "output_cost": 50,
+        "output_cost": 40,
         "tags": [
           "tools",
           "vision",
@@ -6618,13 +6623,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.02,
+        "cached_input_cost": 0.01,
         "context_length": 1050000,
         "description": "This model always redirects to the latest model in the OpenAI GPT Luna family.",
         "id": "~openai/gpt-luna-latest",
-        "input_cost": 0.2,
+        "input_cost": 0.1,
         "name": "OpenAI GPT Luna Latest",
-        "output_cost": 1.2,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -6633,7 +6638,7 @@
         ]
       },
       {
-        "cached_input_cost": 0.2,
+        "cached_input_cost": 0.1,
         "context_length": 1050000,
         "description": "This model always redirects to the latest model in the OpenAI GPT Sol family.",
         "id": "~openai/gpt-sol-latest",
@@ -6648,13 +6653,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.2,
+        "cached_input_cost": 0.05,
         "context_length": 1050000,
         "description": "This model always redirects to the latest model in the OpenAI GPT Terra family.",
         "id": "~openai/gpt-terra-latest",
-        "input_cost": 2,
+        "input_cost": 1,
         "name": "OpenAI GPT Terra Latest",
-        "output_cost": 12,
+        "output_cost": 5,
         "tags": [
           "tools",
           "vision",
@@ -6687,13 +6692,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.0036,
+        "cached_input_cost": 0.01,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the DeepSeek Flash family.",
         "id": "~deepseek/deepseek-flash-latest",
-        "input_cost": 0.12,
+        "input_cost": 0.036,
         "name": "DeepSeek: DeepSeek Flash Latest",
-        "output_cost": 0.48,
+        "output_cost": 0.5,
         "tags": [
           "tools",
           "vision",
@@ -6702,13 +6707,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.019184,
+        "cached_input_cost": 0.0999,
         "context_length": 1048576,
         "description": "This model always redirects to the latest model in the DeepSeek Pro family.",
         "id": "~deepseek/deepseek-pro-latest",
-        "input_cost": 0.57552,
+        "input_cost": 0.0999,
         "name": "DeepSeek: DeepSeek Pro Latest",
-        "output_cost": 1.72656,
+        "output_cost": 5,
         "tags": [
           "tools",
           "reasoning",
@@ -6769,8 +6774,9 @@
         ]
       },
       {
+        "cached_input_cost": 0.0375,
         "context_length": 262144,
-        "description": "Bonsai 2 27B is a 27B-parameter reasoning model from PrismML derived from Qwen3.8-27B. It supports coding, mathematics, tool calling, and image understanding with a 262K-token context window. Ternary compression shrinks...",
+        "description": "Bonsai 2 27B is a 27B-parameter reasoning model from PrismML derived from Qwen3.8-27B. It supports coding, mathematics, tool calling, and image understanding with a 262K-token context window. Ternary compression shrinks the language-model weights to roughly 8.5 GB while retaining 98.2% of the base model's average score across PrismML's thinking-mode benchmarks, and the model thinks by default at xhigh reasoning effort.",
         "id": "prism-ml/ternary-bonsai-2-27b",
         "input_cost": 0.075,
         "name": "PrismML: Ternary Bonsai 2 27B",
@@ -6944,13 +6950,13 @@
         ]
       },
       {
-        "cached_input_cost": 0.00336,
+        "cached_input_cost": 0.004,
         "context_length": 1048576,
         "description": "DeepSeek V4.1 Flash is a sparse mixture-of-experts model from DeepSeek, and the first built on the company's Causal Encoder-Decoder (CED) architecture. It activates 8B parameters on input and 16B on...",
         "id": "deepseek/deepseek-v4.1-flash:batch",
-        "input_cost": 0.112,
+        "input_cost": 0.05,
         "name": "DeepSeek: DeepSeek V4.1 Flash (batch)",
-        "output_cost": 0.336,
+        "output_cost": 0.15,
         "tags": [
           "tools",
           "vision",
@@ -6988,12 +6994,13 @@
         ]
       },
       {
+        "cached_input_cost": 0.015,
         "context_length": 262144,
         "description": "Ling 3.1 Flash is a hybrid reasoning mixture-of-experts model from inclusionAI, with 25B active parameters out of 560B total.",
         "id": "inclusionai/ling-3.1-flash",
-        "input_cost": 0,
+        "input_cost": 0.075,
         "name": "inclusionAI: Ling 3.1 Flash",
-        "output_cost": 0,
+        "output_cost": 0.225,
         "tags": [
           "tools",
           "reasoning"
@@ -7004,9 +7011,9 @@
         "context_length": 1048576,
         "description": "Mistral Large 4 is a frontier multimodal (text and image input) model from Mistral AI built for reasoning, coding, and agentic workloads. It offers a 1M-token context window with up...",
         "id": "mistralai/mistral-large-4-0",
-        "input_cost": 0.68,
+        "input_cost": 0.7,
         "name": "Mistral: Mistral Large 4",
-        "output_cost": 2.09,
+        "output_cost": 2.1,
         "tags": [
           "tools",
           "vision",
@@ -7047,12 +7054,18 @@
         "context_length": 1000000,
         "description": "Switchyard is an open-source model router that switches between multiple models to optimize the cost of requests. By default it will use OpenRouter market data to select the most popular...",
         "id": "nvidia/switchyard",
-        "name": "NVIDIA: Switchyard"
+        "name": "NVIDIA: Switchyard",
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
       },
       {
         "cached_input_cost": 0.01,
         "context_length": 1050000,
-        "description": "GPT-6 Luna is the fast, cost-efficient model in OpenAI's GPT-6 series, positioned below GPT-6 Sol. It is suited for high-volume and latency-sensitive workloads such as chat, classification, and lightweight agentic...",
+        "description": "GPT-6 Luna is the fast, cost-efficient model in OpenAI's GPT-6 series, positioned below GPT-6 Sol. It is suited for high-volume and latency-sensitive workloads such as chat, classification, and lightweight agentic tasks.",
         "id": "openai/gpt-6-luna",
         "input_cost": 0.1,
         "name": "OpenAI: GPT-6 Luna",
@@ -7097,7 +7110,7 @@
       {
         "cached_input_cost": 0.005,
         "context_length": 1050000,
-        "description": "GPT-6 Luna is the fast, cost-efficient model in OpenAI's GPT-6 series, positioned below GPT-6 Sol. It is suited for high-volume and latency-sensitive workloads such as chat, classification, and lightweight agentic...",
+        "description": "GPT-6 Luna is the fast, cost-efficient model in OpenAI's GPT-6 series, positioned below GPT-6 Sol. It is suited for high-volume and latency-sensitive workloads such as chat, classification, and lightweight agentic tasks.",
         "id": "openai/gpt-6-luna:batch",
         "input_cost": 0.05,
         "name": "OpenAI: GPT-6 Luna (batch)",
@@ -7112,7 +7125,7 @@
       {
         "cached_input_cost": 0.2,
         "context_length": 1050000,
-        "description": "GPT-6 Sol is the cost-efficient high-end model in OpenAI's GPT-6 series, positioned below the flagship GPT-6 Astra and above the fast GPT-6 Luna tier. It is suited for demanding professional...",
+        "description": "GPT-6 Sol is the cost-efficient high-end model in OpenAI's GPT-6 series, positioned below the flagship GPT-6 Astra and above the fast GPT-6 Luna tier. It is suited for demanding professional and agentic coding workloads.",
         "id": "openai/gpt-6-sol",
         "input_cost": 2,
         "name": "OpenAI: GPT-6 Sol",
@@ -7157,7 +7170,7 @@
       {
         "cached_input_cost": 0.1,
         "context_length": 1050000,
-        "description": "GPT-6 Sol is the cost-efficient high-end model in OpenAI's GPT-6 series, positioned below the flagship GPT-6 Astra and above the fast GPT-6 Luna tier. It is suited for demanding professional...",
+        "description": "GPT-6 Sol is the cost-efficient high-end model in OpenAI's GPT-6 series, positioned below the flagship GPT-6 Astra and above the fast GPT-6 Luna tier. It is suited for demanding professional and agentic coding workloads.",
         "id": "openai/gpt-6-sol:batch",
         "input_cost": 1,
         "name": "OpenAI: GPT-6 Sol (batch)",
@@ -7172,7 +7185,7 @@
       {
         "cached_input_cost": 0.1,
         "context_length": 1050000,
-        "description": "GPT-6.1 Sol is an upgrade to GPT-6 Sol from OpenAI, positioned below the flagship GPT-6 Astra in the GPT-6 series. It is suited for agentic coding, computer use, document-heavy professional...",
+        "description": "GPT-6.1 Sol is an upgrade to GPT-6 Sol from OpenAI, positioned below the flagship GPT-6 Astra in the GPT-6 series. It is suited for agentic coding, computer use, and document-heavy professional work.",
         "id": "openai/gpt-6.1-sol",
         "input_cost": 2,
         "name": "OpenAI: GPT-6.1 Sol",
@@ -7216,7 +7229,7 @@
       {
         "cached_input_cost": 0.5,
         "context_length": 1000000,
-        "description": "Qwen3.8 Max Prime is a higher-throughput variant of Qwen3.8 Max from Alibaba's Qwen team, served as a separate SKU at a higher price point. It accepts text, image, and video...",
+        "description": "Qwen3.8 Max Prime is a higher-throughput variant of Qwen3.8 Max from Alibaba's Qwen team, served as a separate SKU at a higher price point. It accepts text, image, and video input with a 1M-token context window.",
         "id": "qwen/qwen3.8-max-prime",
         "input_cost": 4,
         "name": "Qwen: Qwen3.8 Max Prime",
@@ -7244,8 +7257,8 @@
         ]
       },
       {
-        "cached_input_cost": 0.05,
-        "context_length": 1000000,
+        "cached_input_cost": 0.1,
+        "context_length": 1048576,
         "description": "Step 5 Preview is StepFun's flagship model for agentic work, built on a sparse Mixture-of-Experts architecture (27B active / 600B total parameters). It performs strongly in software engineering and professional...",
         "id": "stepfun/step-5-preview",
         "input_cost": 1,
@@ -7358,15 +7371,1273 @@
         ]
       },
       {
-        "cached_input_cost": 0.56,
+        "cached_input_cost": 0.336,
         "context_length": 1000000,
         "description": "GLM-5.3-Prime is the high-speed variant of Z.ai's GLM-5.3, inheriting its full capabilities while delivering 1.5–2× the output throughput through inference acceleration. It supports text input and output with a 1M-token...",
         "id": "z-ai/glm-5.3-prime",
-        "input_cost": 2.8,
+        "input_cost": 1.68,
         "name": "Z.ai: GLM 5.3 Prime",
-        "output_cost": 8.8,
+        "output_cost": 5.28,
         "tags": [
           "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0084,
+        "context_length": 262144,
+        "description": "Ling 3.0 Flash Sante is a health and medicine-focused mixture-of-experts model from InclusionAI, built on Ling 3.0 Flash with 5.1B active parameters out of 124B total. It is designed for...",
+        "id": "inclusionai/ling-3.0-flash-sante",
+        "input_cost": 0.042,
+        "name": "inclusionAI: Ling 3.0 Flash Sante",
+        "output_cost": 0.1232,
+        "tags": [
+          "tools",
+          "reasoning"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Sol Pro is the same underlying model as [GPT-6.1 Sol](https://openrouter.ai/openai/gpt-6.1-sol), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks. **Cost note:** pro mode spends far more...",
+        "id": "openai/gpt-6.1-sol-pro:batch",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.1 Sol Pro (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Sol is an upgrade to GPT-6 Sol from OpenAI, positioned below the flagship GPT-6 Astra in the GPT-6 series. It is suited for agentic coding, computer use, and document-heavy professional work.",
+        "id": "openai/gpt-6.1-sol:batch",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.1 Sol (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.2,
+        "context_length": 1048576,
+        "description": "Muse Wonder is a frontier reasoning model from Meta, designed for complex personal and professional agentic tasks. It accepts text, images, video, audio, and PDF documents and returns text, with a 1M-token context window. The model handles long-horizon work: it plans, delegates to sub-agents, calls tools in parallel, and recovers from errors, and it can operate browsers and desktop and mobile applications across many files in existing repositories.",
+        "id": "meta/muse-wonder",
+        "input_cost": 4,
+        "name": "Meta: Muse Wonder",
+        "output_cost": 20,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1048576,
+        "description": "Gemini 4 Argon is Google's flagship reasoning model, built for complex software engineering, deep mathematical and scientific problem solving, and autonomous multi-step agents. Google trained it to keep context across long, multi-step tasks and to turn long documents mixing text, tables, charts and images into a single grounded output. It leads the Vals Index across finance, legal, coding and tax work, and supports long decode of up to 1M output tokens in a single response.",
+        "id": "google/gemini-4-argon",
+        "input_cost": 2,
+        "name": "Google: Gemini 4 Argon",
+        "output_cost": 10,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1000000,
+        "description": "Extract is a description-driven entity extraction model from ScaleDown. Instead of a fixed set of entity types, callers describe the fields they want in plain English through `provider.options.scaledown.entities`, and the model returns each matching span with a confidence score, character offsets, and surrounding context. It is suited for pulling structured values out of contracts, invoices, emails, and transcripts, and includes built-in OCR so scanned images and PDFs work without a separate step.\n\nLearn more in ScaleDown's docs: https://docs.scaledown.ai/api-reference/extract-overview",
+        "id": "scaledown/extract",
+        "input_cost": 0.04,
+        "name": "ScaleDown: Extract",
+        "output_cost": 0,
+        "tags": [
+          "vision"
+        ]
+      },
+      {
+        "context_length": 1000000,
+        "description": "Summarize is an abstractive summarization model from ScaleDown. It condenses long text and documents into a fluent, faithful rewrite rather than lifting sentences from the source, and is suited for document review, transcript digests, and RAG pre-processing where retrieved content must be shortened before reaching another model. Format, focus, language, and length are steered through the system prompt, while sampling is fixed to a configuration tuned for faithful output.\n\nLearn more in ScaleDown's docs: https://docs.scaledown.ai/api-reference/summarize-overview",
+        "id": "scaledown/summarize",
+        "input_cost": 0.04,
+        "name": "ScaleDown: Summarize",
+        "output_cost": 0,
+        "tags": [
+          "vision"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1048576,
+        "description": "Gemini 4 Argon is Google's flagship reasoning model, built for complex software engineering, deep mathematical and scientific problem solving, and autonomous multi-step agents. Google trained it to keep context across long, multi-step tasks and to turn long documents mixing text, tables, charts and images into a single grounded output. It leads the Vals Index across finance, legal, coding and tax work, and supports long decode of up to 1M output tokens in a single response.",
+        "id": "google/gemini-4-argon:batch",
+        "input_cost": 1,
+        "name": "Google: Gemini 4 Argon (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.025,
+        "context_length": 128000,
+        "description": "LFM2.5-24B-A2B is a mixture-of-experts reasoning model from Liquid AI with 24B total and 2.45B active parameters. It always reasons before answering and is built for agents that call tools. Liquid recommends pairing it with retrieval or web search for knowledge-heavy tasks.",
+        "id": "liquid/lfm-2.5-24b-a2b",
+        "input_cost": 0.05,
+        "name": "LiquidAI: LFM2.5-24B-A2B",
+        "output_cost": 0.7,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.25,
+        "context_length": 262144,
+        "description": "Pareto is a multimodal composite model built for research, coding, and agentic workflows, while delivering frontier-level performance across a broad range of general-purpose tasks.",
+        "id": "unbiased/pareto-26.9",
+        "input_cost": 2.5,
+        "name": "Pareto 26.9",
+        "output_cost": 7.5,
+        "tags": [
+          "tools",
+          "vision",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
+        "description": "This model always redirects to the latest model in the Pareto family.",
+        "id": "~unbiased/pareto-latest",
+        "input_cost": 0.8,
+        "name": "Pareto Latest",
+        "output_cost": 3.2,
+        "tags": [
+          "tools",
+          "vision",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.15,
+        "context_length": 1048576,
+        "description": "Muse Spark Open is a coding-optimized open-weight model. Trained specifically for agentic coding workflows, it delivers higher first-attempt accuracy, reliable tool calling, and deep codebase understanding on real repositories.",
+        "id": "meta/muse-spark-open",
+        "input_cost": 1.25,
+        "name": "Meta: Muse Spark Open",
+        "output_cost": 4.25,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 32000,
+        "description": "Moondream 3 Preview is a vision-language model from Moondream with 9B total parameters and 2B active (mixture-of-experts). It handles visual question answering, captioning, OCR, and visual reasoning over images, with...",
+        "id": "moondream/moondream3-preview",
+        "input_cost": 0.3,
+        "name": "Moondream: Moondream 3 Preview",
+        "output_cost": 2.5,
+        "tags": [
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "context_length": 32000,
+        "description": "Moondream 3.1 is a vision-language model from Moondream, the successor to Moondream 3 Preview, with 9B total parameters and 2B active (mixture-of-experts). It handles visual question answering, captioning, OCR, and...",
+        "id": "moondream/moondream3.1-9b-a2b",
+        "input_cost": 0.3,
+        "name": "Moondream: Moondream 3.1",
+        "output_cost": 2.5,
+        "tags": [
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "cached_input_cost": 0.02,
+        "context_length": 1048576,
+        "description": "NVIDIA Nemotron 3.5 Super VL is an open multimodal mixture-of-experts model from NVIDIA, with 12B active parameters out of 120B total. It takes text, images, documents, GUI screenshots, and video...",
+        "id": "nvidia/nemotron-3.5-super-vl",
+        "input_cost": 0.15,
+        "name": "NVIDIA: Nemotron 3.5 Super VL",
+        "output_cost": 0.45,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1000000,
+        "description": "NVIDIA Nemotron 3.5 Super VL is an open multimodal mixture-of-experts model from NVIDIA, with 12B active parameters out of 120B total. It takes text, images, documents, GUI screenshots, and video...",
+        "id": "nvidia/nemotron-3.5-super-vl:free",
+        "input_cost": 0,
+        "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.003,
+        "context_length": 1048576,
+        "description": "DeepSeek V4.1 Flash 1017 is the October 17, 2026 snapshot of DeepSeek V4.1 Flash, served by DeepSeek under the `deepseek-flash` API model name. V4.1 Flash is a sparse mixture-of-experts model from DeepSeek, and the first built on the company's Causal Encoder-Decoder (CED) architecture. It activates 8B parameters on input and 16B on output from a 552B-parameter backbone, an asymmetric split that keeps per-token compute low relative to the model's total size. Image understanding is native to the architecture, with visual and text embeddings trained jointly from the start of pre-training rather than added afterward as in the earlier experimental [V4 Flash Vision Exp](https://openrouter.ai/deepseek/deepseek-v4-flash-vision-exp).\n\nIt is suited for coding, terminal, and computer-use agents, along with long-horizon tasks that must run to completion across many steps and long-context analysis. Compressed KV caching cuts cache memory to roughly a quarter of the previous Flash generation, significantly reducing costs on agentic workloads. DeepSeek positions it as the cost-efficient tier of the V4.1 family and reports that it exceeds [V4 Pro](https://openrouter.ai/deepseek/deepseek-v4-pro-0813) on performance, speed, and task completion time.",
+        "id": "deepseek/deepseek-v4.1-flash-1017",
+        "input_cost": 0.15,
+        "name": "DeepSeek: DeepSeek V4.1 Flash 1017",
+        "output_cost": 0.6,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.06,
+        "context_length": 262144,
+        "description": "Glimpse is a multimodal visual reasoning model from Elorian, built for visual understanding and complex visual reasoning in the physical world. It reasons directly over images and video rather than converting them to text first, so it can find small details in dense scenes, track events across video frames, and ground its answers in what is actually on screen. It is suited for agentic visual workflows such as visual search, video captioning, and dense counting, and for physical-world use cases in robotics, construction, engineering, and manufacturing.",
+        "id": "elorian/glimpse",
+        "input_cost": 0.6,
+        "name": "Elorian: Glimpse",
+        "output_cost": 3,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "Qwen3.7-Plus is a cost-effective model in Alibaba's Qwen3.7 series. It supports text and image input with text output, building on the series' text capabilities with a comprehensive upgrade to its vision-language abilities while retaining full-stack, agent-level intelligence for coding, tool use, and productivity workflows. Its distinguishing trait is multi-modal interactive hybrid agent capability: it can perceive real-world scenes, read screens and interact with GUIs, generate code from visual references, and perform end-to-end navigation within mobile apps.",
+        "id": "qwen/qwen3.7-plus:batch",
+        "input_cost": 0.23,
+        "name": "Qwen: Qwen3.7 Plus (batch)",
+        "output_cost": 0.92,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.04,
+        "context_length": 1048576,
+        "description": "Beam 1.0 is Reflection's open-weight reasoning model for coding and long-horizon agentic workflows. It uses a sparse mixture-of-experts architecture with 501B total and 23B active parameters per token, and a 1M-token context window.\n\nBeam targets software engineering, multi-step tool use, and mathematical and scientific reasoning, with an emphasis on token efficiency. It takes text input and produces text output, supports configurable reasoning effort, function calling and structured outputs, and is released under Apache 2.0.",
+        "id": "reflection/beam-1.0-501b-a23b",
+        "input_cost": 0.3,
+        "name": "Reflection: Beam 1.0 501B A23B",
+        "output_cost": 1,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "Xing4.0-29B-A4B is an open-weight mixture-of-experts language model from China Telecom's AI team (TeleAI) and the successor to the TeleChat series. It has 29B total parameters with 4B active per token and a native 256K-token context window. It was trained entirely on Ascend NPUs with the MindSpore framework and is tuned for complex engineering and agent work: tool calling, multi-step planning, and long-context execution. Reasoning is on by default and can be turned off.",
+        "id": "xingchen-agi/xing4.0-29b-a4b:free",
+        "input_cost": 0,
+        "name": "XingChen: Xing4.0 29B A4B (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
+        "description": "Pareto is a multimodal composite model built for research, coding, and agentic workflows, while delivering frontier-level performance across a broad range of general-purpose tasks.",
+        "id": "unbiased/pareto-26.10",
+        "input_cost": 0.8,
+        "name": "Pareto 26.10",
+        "output_cost": 3.2,
+        "tags": [
+          "tools",
+          "vision"
+        ]
+      },
+      {
+        "context_length": 1000000,
+        "description": "MiniMax-M3.1-Flash is a multimodal model from MiniMax. Compared with M3, it delivers significant improvements across multiple benchmarks, particularly in complex agentic tasks, coding, and cybersecurity. It is built for complex,...",
+        "id": "minimax/minimax-m3.1-flash:free",
+        "input_cost": 0,
+        "name": "MiniMax: MiniMax M3.1 Flash (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.01,
+        "context_length": 1000000,
+        "description": "Mercury 3 is Inception's most capable diffusion-based language model. It generates and refines tokens in parallel for very low latency, making it suited to agentic workflows and real-time applications where latency compounds.",
+        "id": "inception/mercury-3",
+        "input_cost": 0.1,
+        "name": "Inception: Mercury 3",
+        "output_cost": 0.35,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0075,
+        "context_length": 1000000,
+        "description": "MiniMax-M3.1-Flash is a multimodal model from MiniMax. Compared with M3, it improves on agentic tasks, coding, and cybersecurity benchmarks. It accepts text, image, and video input with a 1M-token context window.",
+        "id": "minimax/minimax-m3.1-flash",
+        "input_cost": 0.075,
+        "name": "MiniMax: MiniMax M3.1 Flash",
+        "output_cost": 0.3,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "Flint is an open-weight mixture-of-experts model from Recursive, with about 2.5B active parameters out of 40B total, built by Recursive's autoresearch system Eureka Machine for coding agents. This endpoint serves the model at no cost with a 262K-token context window.",
+        "id": "recursive/flint-v1.0:free",
+        "input_cost": 0,
+        "name": "Recursive: Flint (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.2,
+        "context_length": 1048576,
+        "description": "Kimi K3.1 Pro is Moonshot AI's flagship open-weight multimodal reasoning model and a post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, 3D creation, financial research, and end-to-end agentic knowledge work, with native image and video understanding.",
+        "id": "moonshotai/kimi-k3.1-pro",
+        "input_cost": 0.2403,
+        "name": "MoonshotAI: Kimi K3.1 Pro",
+        "output_cost": 8.4023,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.04,
+        "context_length": 128000,
+        "description": "LFM2.5-2.6B is a compact reasoning model from Liquid AI for agent workflows, data extraction, RAG, and long-context processing. Liquid advises against agentic coding or knowledge-heavy tasks.",
+        "id": "liquid/lfm-2.5-2.6b",
+        "input_cost": 0.35,
+        "name": "LiquidAI: LFM2.5-2.6B",
+        "output_cost": 0.5,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Terra is the mid-tier model in OpenAI's GPT-6.1 series, positioned below GPT-6.1 Sol. It suits everyday agentic, coding, and writing work, is strong at understanding screenshots and on-screen content, and is efficient enough for high-volume workloads.",
+        "id": "openai/gpt-6.1-terra",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.1 Terra",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Terra Pro is the same underlying model as GPT-6.1 Terra, served with reasoning.mode set to pro for higher-quality responses on complex tasks. Pro mode spends far more reasoning tokens per request, so a typical request costs several times more and takes much longer; use GPT-6.1 Terra for everyday work.",
+        "id": "openai/gpt-6.1-terra-pro",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.1 Terra Pro",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.025,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Terra Pro via the Batch API at 50% of standard pricing. Terra with reasoning.mode set to pro for hard, high-stakes problems.",
+        "id": "openai/gpt-6.1-terra-pro:batch",
+        "input_cost": 0.5,
+        "name": "OpenAI: GPT-6.1 Terra Pro (batch)",
+        "output_cost": 2.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.025,
+        "context_length": 1050000,
+        "description": "GPT-6.1 Terra via the Batch API at 50% of standard pricing. Mid-tier model for everyday agentic, coding, and writing work at high volume.",
+        "id": "openai/gpt-6.1-terra:batch",
+        "input_cost": 0.5,
+        "name": "OpenAI: GPT-6.1 Terra (batch)",
+        "output_cost": 2.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.04,
+        "context_length": 262144,
+        "description": "Ternary Bonsai 2 9B is PrismML’s compact, open-weight language model for conversational AI, reasoning, and tool use. Built on Qwen3.5, it uses ternary weights packed into 2 bits for efficient inference. It accepts text and image input, and its 262K-token context window supports long conversations and document-heavy workflows with up to 64K output tokens per response.",
+        "id": "prism-ml/ternary-bonsai-2-9b",
+        "input_cost": 0.08,
+        "name": "PrismML: Ternary Bonsai 2 9B",
+        "output_cost": 0.13,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
+        "description": "Particle-1 is a token-efficient agentic coding model from Particle AI, post-trained on DeepSeek V4.1 Flash. It is suited for software engineering work such as terminal workflows, codebase changes, and data engineering tasks, and is trained to complete them with substantially fewer reasoning and tool-call tokens while keeping accuracy close to its base model.",
+        "id": "particle-ai/particle-1",
+        "input_cost": 0.07,
+        "name": "Particle AI: Particle-1",
+        "output_cost": 0.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.075,
+        "context_length": 1048576,
+        "description": "GLM-5.3-FlashX-Legal (GLM-Legal) is Z.ai's legal-domain variant of GLM-5.3-FlashX, a native multimodal model that accepts text, image, and video input and produces text. It adds legal-domain mid-training and post-training with reinforcement...",
+        "id": "z-ai/glm-5.3-flashx-legal",
+        "input_cost": 0.37,
+        "name": "Z.ai: GLM 5.3 FlashX Legal",
+        "output_cost": 1.25,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1048576,
+        "description": "Crouton Alpha is a stealth preview model on OpenRouter built for scalable coding, agentic, and multimodal workflows. Suited to high-volume agentic sub-tasks, tool use, and document analysis; accepts text, image, audio, video, and file input with a 1M-token context window. Listed at $0 throughout the preview period.",
+        "id": "stealth/crouton-alpha",
+        "input_cost": 0,
+        "name": "Crouton Alpha",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.021,
+        "context_length": 1048576,
+        "description": "Tencent's Hy4 is the official release of its flagship model, improving substantially on Hy4 Preview with gains in agentic capability and long-horizon, real-world productivity tasks. Accepts text and image input with a 1M-token context window.",
+        "id": "tencent/hy4",
+        "input_cost": 0.417,
+        "name": "Tencent: Hy4",
+        "output_cost": 1.2505,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.4,
+        "context_length": 500000,
+        "description": "Grok 4.6 via the Batch API at 20% off standard pricing. SpaceXAI's frontier model for coding, knowledge work, and STEM, succeeding Grok 4.5 with a 500K-token context window.",
+        "id": "x-ai/grok-4.6:batch",
+        "input_cost": 1.6,
+        "name": "SpaceXAI: Grok 4.6 (batch)",
+        "output_cost": 4.8,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.4,
+        "context_length": 500000,
+        "description": "Grok 4.7 via the Batch API at 20% off standard pricing. SpaceXAI's flagship model for coding, agentic tasks, and knowledge work, strong at long-running software engineering and self-verification, with a 500K-token context window.",
+        "id": "x-ai/grok-4.7:batch",
+        "input_cost": 1.6,
+        "name": "SpaceXAI: Grok 4.7 (batch)",
+        "output_cost": 4.8,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 131072,
+        "description": "Gemini Omni 1.1 Flash is Google's native multimodal video generation and editing model, the generally available successor to Gemini Omni Flash Preview. It is suited for text-to-video, image-to-video, first and...",
+        "id": "google/gemini-omni-1.1-flash",
+        "input_cost": 1.5,
+        "name": "Google: Gemini Omni 1.1 Flash",
+        "output_cost": 9,
+        "tags": [
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "context_length": 131072,
+        "description": "Gemini Omni 1.2 Flash is Google's native multimodal video generation and editing model, the successor to Gemini Omni 1.1 Flash. It generates clips up to 15 seconds long with native...",
+        "id": "google/gemini-omni-1.2-flash",
+        "input_cost": 1.5,
+        "name": "Google: Gemini Omni 1.2 Flash",
+        "output_cost": 9,
+        "tags": [
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "cached_input_cost": 0.003,
+        "context_length": 262144,
+        "description": "Ling 3.0 Tiny is a mixture-of-experts model from InclusionAI, with 1.3B active parameters out of 7.9B total. It is designed for responsive agents, instruction following, and multi-turn conversations, with switchable...",
+        "id": "inclusionai/ling-3.0-tiny",
+        "input_cost": 0.015,
+        "name": "inclusionAI: Ling 3.0 Tiny",
+        "output_cost": 0.045,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 2000000,
+        "description": "Auto Code is OpenRouter’s router built specifically for coding agents and harnesses. It uses the same routing engine as the [Auto Router](https://openrouter.ai/openrouter/auto), with every request treated as part of an...",
+        "id": "openrouter/auto-code",
+        "name": "Auto Code",
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.025,
+        "context_length": 1048576,
+        "description": "Ripple-65B-Preview by ricursiveAI, a 65B model with native tool calling, served in BF16.",
+        "id": "ricursiveai/ripple-65b-preview",
+        "input_cost": 0.1,
+        "name": "ricursiveAI/Ripple-65B-Preview",
+        "output_cost": 0.3,
+        "tags": [
+          "tools",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.02,
+        "context_length": 262144,
+        "description": "A compact 1.7B-parameter text model with a 256K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.",
+        "id": "liquid/lfm-3-1.7b",
+        "input_cost": 0.08,
+        "name": "LiquidAI: LFM3-1.7B",
+        "output_cost": 0.2,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "A compact 1.7B-parameter text model with a 256K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.",
+        "id": "liquid/lfm-3-1.7b:free",
+        "input_cost": 0,
+        "name": "LiquidAI: LFM3-1.7B (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.04,
+        "context_length": 262144,
+        "description": "Qwen3.8 27B via the Batch API. Open-weight dense vision-language model from Qwen for coding, professional workflows, research, multimodal interaction, and long-running agent tasks, with flexible thinking that can be enabled or disabled.",
+        "id": "qwen/qwen3.8-27b:batch",
+        "input_cost": 0.16,
+        "name": "Qwen: Qwen3.8 27B (batch)",
+        "output_cost": 2,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0029,
+        "context_length": 1048576,
+        "description": "DeepSeek V4.1 Flash 1017 via the Batch API. The October 17, 2026 snapshot of DeepSeek V4.1 Flash, served by DeepSeek under the `deepseek-flash` API model name. V4.1 Flash is a sparse mixture-of-experts model from DeepSeek, and the first built on the company's Causal Encoder-Decoder (CED) architecture. It activates 8B parameters on input and 16B on output from a 552B-parameter backbone, an asymmetric split that keeps per-token compute low relative to the model's total size. Image understanding is native to the architecture, with visual and text embeddings trained jointly from the start of pre-training rather than added afterward as in the earlier experimental [V4 Flash Vision Exp](https://openrouter.ai/deepseek/deepseek-v4-flash-vision-exp).\n\nIt is suited for coding, terminal, and computer-use agents, along with long-horizon tasks that must run to completion across many steps and long-context analysis. Compressed KV caching cuts cache memory to roughly a quarter of the previous Flash generation, significantly reducing costs on agentic workloads. DeepSeek positions it as the cost-efficient tier of the V4.1 family and reports that it exceeds [V4 Pro](https://openrouter.ai/deepseek/deepseek-v4-pro-0813) on performance, speed, and task completion time.",
+        "id": "deepseek/deepseek-v4.1-flash-1017:batch",
+        "input_cost": 0.035,
+        "name": "DeepSeek: DeepSeek V4.1 Flash 1017 (batch)",
+        "output_cost": 0.149,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 81920,
+        "description": "Morph's fastest apply model for code edits. ~10,500 tokens/sec with 96% accuracy for rapid code transformations.\n\nThe model requires the prompt to be in the following format: \n\u003cinstruction\u003e{instruction}\u003c/instruction\u003e\n\u003ccode\u003e{initial_code}\u003c/code\u003e\n\u003cupdate\u003e{edit_snippet}\u003c/update\u003e\n\nZero Data Retention is enabled for Morph. Learn more about this model in their [documentation](https://docs.morphllm.com/quickstart)",
+        "id": "morph/morph-v3-fast:batch",
+        "input_cost": 0.4,
+        "name": "Morph: Morph V3 Fast (batch)",
+        "output_cost": 0.6,
+        "tags": [
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "Morph's high-accuracy apply model for complex code edits. ~4,500 tokens/sec with 98% accuracy for precise code transformations.\n\nThe model requires the prompt to be in the following format: \n\u003cinstruction\u003e{instruction}\u003c/instruction\u003e\n\u003ccode\u003e{initial_code}\u003c/code\u003e\n\u003cupdate\u003e{edit_snippet}\u003c/update\u003e\n\nZero Data Retention is enabled for Morph. Learn more about this model in their [documentation](https://docs.morphllm.com/quickstart)",
+        "id": "morph/morph-v3-large:batch",
+        "input_cost": 0.45,
+        "name": "Morph: Morph V3 Large (batch)",
+        "output_cost": 0.95,
+        "tags": [
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.2,
+        "context_length": 1000000,
+        "description": "Claude Fable 5.2 is Anthropic's most capable model for the most demanding technical work, with gains over Fable 5.1 in coding, reasoning, and vision. It accepts text, image, and file input with a 1M-token context window.",
+        "id": "anthropic/claude-fable-5.2",
+        "input_cost": 8,
+        "name": "Anthropic: Claude Fable 5.2",
+        "output_cost": 40,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.004,
+        "context_length": 1048576,
+        "description": "Muse Ember is the smallest and most efficient model from Meta, built for the complex reasoning work agents repeat all day: tool calls, coding-agent subtasks, and routing. It accepts text, image, video, audio, and file input with a 1M-token context window.",
+        "id": "meta/muse-ember",
+        "input_cost": 0.1,
+        "name": "Meta: Muse Ember",
+        "output_cost": 0.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 262144,
+        "description": "Qwen3.8 Max 0902 (batch) is the asynchronous batch variant of Qwen3.8 Max from Alibaba's Qwen team: a 2.4-trillion-parameter mixture-of-experts model that accepts text, image, and video input and returns text. Batch requests are priced per token at a discount to the standard endpoint.",
+        "id": "qwen/qwen3.8-max-0902:batch",
+        "input_cost": 1.15,
+        "name": "Qwen: Qwen3.8 Max (0902) (batch)",
+        "output_cost": 3.45,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1000000,
+        "description": "Claude Fable 5.2 via the Batch API at 50% of standard pricing. Anthropic's most capable model for the most demanding technical work, with gains over Fable 5.1 in coding, reasoning, and vision.",
+        "id": "anthropic/claude-fable-5.2:batch",
+        "input_cost": 4,
+        "name": "Anthropic: Claude Fable 5.2 (batch)",
+        "output_cost": 20,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1048576,
+        "description": "Gemini 4 Carbon is a frontier Gemini 4 model from Google for coding, agentic and complex reasoning work. It takes text, image, audio, video and file input, supports long decode of up to 1M output tokens through continuation, and controls thinking depth with low, medium and high reasoning effort.",
+        "id": "google/gemini-4-carbon",
+        "input_cost": 2,
+        "name": "Google: Gemini 4 Carbon",
+        "output_cost": 10,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1048576,
+        "description": "Gemini 4 Carbon via the Batch API at 50% of standard pricing. Frontier Gemini 4 model for coding, agentic and complex reasoning work.",
+        "id": "google/gemini-4-carbon:batch",
+        "input_cost": 1,
+        "name": "Google: Gemini 4 Carbon (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.024,
+        "context_length": 262144,
+        "description": "Nex-N2.6 is an agentic model from Nex AGI, built on [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash-BF16) with about 321B parameters. It is suited for computer use, coding, and long-horizon tasks that involve tools. Compared with Nex-N2.5-Pro, it reduces repetitive reasoning and follows the tools available in the current environment more closely.",
+        "id": "nex-agi/nex-n2.6",
+        "input_cost": 0.12,
+        "name": "Nex AGI: Nex-N2.6",
+        "output_cost": 0.4,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1048576,
+        "description": "Inkling 2 Small is a multimodal mixture-of-experts reasoning model from Thinking Machines Lab, with 17B active parameters out of 594B total. It is the first model in the second Inkling generation. It was trained with reinforcement learning on long-horizon coding tasks across many agent harnesses, and is suited for agentic coding, autonomous research, agentic knowledge work and retrieval-augmented generation, with English and general multilingual support. It accepts text and image input (no audio), supports tool calling and variable reasoning effort, and has a 1M-token context window.",
+        "id": "thinkingmachines/inkling-2-small:free",
+        "input_cost": 0,
+        "name": "Thinking Machines: Inkling 2 Small (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "context_length": 1024000,
+        "description": "ERNIE 5.5 Flash Preview is the latest foundation model in the ERNIE family, with comprehensive improvements in coding, agentic capabilities, knowledge work, and deep research. It has 280 billion total parameters, activates 14 billion parameters per token, and supports a context window of 1 million tokens. Its new architecture combines strong model capabilities with efficient inference, delivering generation speeds of more than 200 tokens per second.",
+        "id": "baidu/ernie-5.5-flash-preview:free",
+        "input_cost": 0,
+        "name": "Baidu: ERNIE-5.5-Flash-Preview (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.113,
+        "context_length": 1024000,
+        "description": "ERNIE-Light-DT-1.0 is based on open-source GLM models and includes research findings from Baidu Search's Lightning large model. It features Baidu Sparse Attention (BSA), a unique sparse attention mechanism developed by Baidu ERNIE. By using feedback-driven history compression, it improves the storage and indexing of historical information. This significantly reduces KV cache storage and computational costs while maintaining model performance. As a result, it allows for longer context windows at a lower cost.",
+        "id": "baidu/ernie-light-dt-1.0-intl",
+        "input_cost": 1.13,
+        "name": "Baidu: ERNIE-Light-DT-1.0",
+        "output_cost": 3.94,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.04,
+        "context_length": 261795,
+        "description": "Mi:dm K 3.0 Pro is a Mixture-of-Experts reasoning model from KT, with 120B total and 12B active parameters. It uses a hybrid architecture that mixes Mamba, MoE and attention layers.",
+        "id": "kt/midm-k-3.0-pro",
+        "input_cost": 0.2,
+        "name": "KT: Mi:dm K 3.0 Pro",
+        "output_cost": 0.8,
+        "tags": [
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.06,
+        "context_length": 262144,
+        "description": "Motif 3 is a Mixture-of-Experts language model from Motif Technologies, with 314B total and 13.2B active parameters. It is a general-purpose multilingual model for English and Korean, particularly strong at long-horizon agentic tool use and terminal-based problem solving, with additional training emphasis on Korean, reasoning-intensive, legal, and financial data.",
+        "id": "motif-technologies/motif-3",
+        "input_cost": 0.3,
+        "name": "Motif Technologies: Motif 3",
+        "output_cost": 1.2,
+        "tags": [
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1048576,
+        "description": "Kimi K3.1 Pro is Moonshot AI's flagship open-weight multimodal reasoning model and a post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, 3D creation, financial research, and end-to-end agentic knowledge work, with native image and video understanding. This entry is the batch variant, served for asynchronous workloads.",
+        "id": "moonshotai/kimi-k3.1-pro:batch",
+        "input_cost": 0.372,
+        "name": "MoonshotAI: Kimi K3.1 Pro (batch)",
+        "output_cost": 5.583,
+        "tags": [
+          "vision",
+          "reasoning"
+        ]
+      },
+      {
+        "cached_input_cost": 0.075,
+        "context_length": 1048576,
+        "description": "Gemini 4 Hydrogen is the high-efficiency workhorse model of the Gemini 4 family from Google, built for high-throughput agentic workflows, coding and multi-model routing at lower cost and latency than Gemini 4 Carbon. It takes text, image, audio, video and file input, supports long decode of up to 1M output tokens through continuation, and controls thinking depth with low, medium, high and xhigh reasoning effort.",
+        "id": "google/gemini-4-hydrogen",
+        "input_cost": 1.5,
+        "name": "Google: Gemini 4 Hydrogen",
+        "output_cost": 7.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0375,
+        "context_length": 1048576,
+        "description": "Gemini 4 Hydrogen is the high-efficiency workhorse model of the Gemini 4 family from Google, built for high-throughput agentic workflows, coding and multi-model routing at lower cost and latency than Gemini 4 Carbon. It takes text, image, audio, video and file input, supports long decode of up to 1M output tokens through continuation, and controls thinking depth with low, medium, high and xhigh reasoning effort.",
+        "id": "google/gemini-4-hydrogen:batch",
+        "input_cost": 0.75,
+        "name": "Google: Gemini 4 Hydrogen (batch)",
+        "output_cost": 3.75,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1048576,
+        "description": "Particle-1 is a token-efficient agentic coding model from Particle AI, post-trained on DeepSeek V4.1 Flash. It is suited for software engineering work such as terminal workflows, codebase changes, and data engineering tasks, and is trained to complete them with substantially fewer reasoning and tool-call tokens while keeping accuracy close to its base model.",
+        "id": "particle-ai/particle-1:free",
+        "input_cost": 0,
+        "name": "Particle AI: Particle-1 (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.03,
+        "context_length": 1048576,
+        "description": "Inkling 2 Small is an open-weight multimodal mixture-of-experts reasoning model from Thinking Machines Lab, with 17B active parameters out of 594B total. It is the first model in the second Inkling generation. It was trained with reinforcement learning on long-horizon coding tasks across many agent harnesses, and is suited for agentic coding, autonomous research, agentic knowledge work and retrieval-augmented generation, with English and general multilingual support. It accepts text and image input (no audio), supports tool calling and variable reasoning effort, and has a 1M-token context window.",
+        "id": "thinkingmachines/inkling-2-small",
+        "input_cost": 0.15,
+        "name": "Thinking Machines: Inkling 2 Small",
+        "output_cost": 0.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 1048576,
+        "description": "Ling 3.2 Flash is a hybrid reasoning model from inclusionAI that accepts text and image input, with a 1M-token context window and up to 200 images per request. Thinking can be switched off per request.",
+        "id": "inclusionai/ling-3.2-flash:free",
+        "input_cost": 0,
+        "name": "inclusionAI: Ling 3.2 Flash (free)",
+        "output_cost": 0,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.4,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Astra is the flagship model in the GPT-6.2 series from OpenAI, built for the hardest projects. It is suited for real-world engineering, professional work and scientific research, with stronger...",
+        "id": "openai/gpt-6.2-astra",
+        "input_cost": 8,
+        "name": "OpenAI: GPT-6.2 Astra",
+        "output_cost": 40,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.4,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Astra Pro is the same underlying model as [GPT-6.2 Astra](https://openrouter.ai/openai/gpt-6.2-astra), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks. **Cost note:** pro mode spends far more...",
+        "id": "openai/gpt-6.2-astra-pro",
+        "input_cost": 8,
+        "name": "OpenAI: GPT-6.2 Astra Pro",
+        "output_cost": 40,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.2,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Astra Pro is the same underlying model as [GPT-6.2 Astra](https://openrouter.ai/openai/gpt-6.2-astra), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks. **Cost note:** pro mode spends far more...",
+        "id": "openai/gpt-6.2-astra-pro:batch",
+        "input_cost": 4,
+        "name": "OpenAI: GPT-6.2 Astra Pro (batch)",
+        "output_cost": 20,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.2,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Astra is the flagship model in the GPT-6.2 series from OpenAI, built for the hardest projects. It is suited for real-world engineering, professional work and scientific research, with stronger...",
+        "id": "openai/gpt-6.2-astra:batch",
+        "input_cost": 4,
+        "name": "OpenAI: GPT-6.2 Astra (batch)",
+        "output_cost": 20,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Sol is an upgrade to GPT-6.1 Sol from OpenAI, positioned below the flagship GPT-6.2 Astra in the GPT-6.2 series. It is an efficient, versatile model for everyday work, suited...",
+        "id": "openai/gpt-6.2-sol",
+        "input_cost": 2,
+        "name": "OpenAI: GPT-6.2 Sol",
+        "output_cost": 10,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.1,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Sol Pro is the same underlying model as [GPT-6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks. **Cost note:** pro mode spends far more...",
+        "id": "openai/gpt-6.2-sol-pro",
+        "input_cost": 2,
+        "name": "OpenAI: GPT-6.2 Sol Pro",
+        "output_cost": 10,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Sol Pro is the same underlying model as [GPT-6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol), served with `reasoning.mode` set to `pro` for higher-quality responses on complex tasks. **Cost note:** pro mode spends far more...",
+        "id": "openai/gpt-6.2-sol-pro:batch",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.2 Sol Pro (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1050000,
+        "description": "GPT-6.2 Sol is an upgrade to GPT-6.1 Sol from OpenAI, positioned below the flagship GPT-6.2 Astra in the GPT-6.2 series. It is an efficient, versatile model for everyday work, suited...",
+        "id": "openai/gpt-6.2-sol:batch",
+        "input_cost": 1,
+        "name": "OpenAI: GPT-6.2 Sol (batch)",
+        "output_cost": 5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.07125,
+        "context_length": 1000000,
+        "description": "Qwen4 Max is the flagship model in Alibaba's Qwen4 series. It accepts text, image, and video input and returns text, with a 1M-token context window and reasoning enabled by default....",
+        "id": "qwen/qwen4-max",
+        "input_cost": 1.425,
+        "name": "Qwen: Qwen4 Max",
+        "output_cost": 4.275,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0015,
+        "context_length": 1048576,
+        "description": "Hy4 flash is a cost-efficient variant of [Hy4](https://openrouter.ai/tencent/hy4) from Tencent, served with roughly a quarter of the flagship's parameter count for lower latency and cost. It targets code assistance, agent...",
+        "id": "tencent/hy4-flash",
+        "input_cost": 0.035,
+        "name": "Tencent: Hy4 flash",
+        "output_cost": 0.1405,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.15,
+        "context_length": 1048576,
+        "description": "Gemini 4 Neon is a fast, mid-priced model in the Gemini 4 family from Google, built for coding and agentic work. It is suited for repository and terminal coding, web builds, multi-turn tool use and multimodal STEM problems, and is positioned as a step up from Gemini 4 Hydrogen that targets Gemini 4 Carbon quality at higher speed and lower cost. It supports long decode of up to 1M output tokens through continuation, and controls thinking depth with low, medium, high and xhigh reasoning effort.",
+        "id": "google/gemini-4-neon",
+        "input_cost": 3,
+        "name": "Google: Gemini 4 Neon",
+        "output_cost": 15,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.075,
+        "context_length": 1048576,
+        "description": "Gemini 4 Neon is a fast, mid-priced model in the Gemini 4 family from Google, built for coding and agentic work. It is suited for repository and terminal coding, web builds, multi-turn tool use and multimodal STEM problems, and is positioned as a step up from Gemini 4 Hydrogen that targets Gemini 4 Carbon quality at higher speed and lower cost. It supports long decode of up to 1M output tokens through continuation, and controls thinking depth with low, medium, high and xhigh reasoning effort.",
+        "id": "google/gemini-4-neon:batch",
+        "input_cost": 1.5,
+        "name": "Google: Gemini 4 Neon (batch)",
+        "output_cost": 7.5,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "context_length": 128000,
+        "description": "Pixtral Large 2502 is the February 2025 version of Mistral AI's large multimodal model, following [Pixtral Large 2411](https://openrouter.ai/mistralai/pixtral-large-2411). It accepts text and image input, including documents, charts, and natural images, and returns text. It has a 128,000-token context window.",
+        "id": "mistralai/pixtral-large-2502",
+        "input_cost": 2,
+        "name": "Mistral: Pixtral Large 2502",
+        "output_cost": 6,
+        "tags": [
+          "vision"
+        ]
+      },
+      {
+        "cached_input_cost": 0.0375,
+        "context_length": 262144,
+        "description": "DaisyRose 27B is an open-weight multimodal reasoning model from RadixArk, trained from [Qwen3.8 27B](https://openrouter.ai/qwen/qwen3.8-27b) using reinforcement learning only on long-horizon agent tasks, with no supervised fine-tuning or distillation.",
+        "id": "radixark/daisyrose-27b",
+        "input_cost": 0.15,
+        "name": "RadixArk: DaisyRose 27B",
+        "output_cost": 1.875,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.012,
+        "context_length": 1048576,
+        "description": "Inkling 2 Mini is an open-weight multimodal looped transformer from Thinking Machines Lab, with 3.4B active parameters out of 26.4B total (MoE).",
+        "id": "thinkingmachines/inkling-2-mini",
+        "input_cost": 0.06,
+        "name": "Thinking Machines: Inkling 2 Mini",
+        "output_cost": 0.24,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.02,
+        "context_length": 131072,
+        "description": "DeepSeek-TNG-R1T2-Chimera is the second-generation Chimera model from TNG Tech. It is a 671B-parameter mixture-of-experts text-generation model assembled from DeepSeek-AI's R1-0528, R1, and V3-0324 checkpoints with an Assembly-of-Experts merge, giving strong reasoning performance at roughly 20% higher throughput than the original R1.",
+        "id": "tngtech/deepseek-r1t2-chimera",
+        "input_cost": 1,
+        "name": "TNG: DeepSeek R1T2 Chimera",
+        "output_cost": 2.625,
+        "tags": [
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.001,
+        "context_length": 524288,
+        "description": "Solar Mini 4.5 is Upstage's compact language model, built on a proprietary mixture-of-experts architecture with 35B total and 3B active parameters and a 524K context window. It is a step up from Solar Mini 4 in agentic performance, aimed at agentic use cases where response speed and cost matter.",
+        "id": "upstage/solar-mini-4-5",
+        "input_cost": 0.01,
+        "name": "Upstage: Solar Mini 4.5 (Preview)",
+        "output_cost": 0.04,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.018,
+        "context_length": 524288,
+        "description": "Solar Pro 4 Contributor is the same Solar Pro 4 model from Upstage, offered at a lower rate in exchange for allowing Upstage to use interaction data to improve its models. It has a 524K context window and is built for long-horizon tasks and agentic workflows, with strong capabilities in office productivity, document-intensive work, and coding.",
+        "id": "upstage/solar-pro-4-contributor",
+        "input_cost": 0.09,
+        "name": "Upstage: Solar Pro 4 Contributor",
+        "output_cost": 0.36,
+        "tags": [
+          "tools",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.05,
+        "context_length": 1048576,
+        "description": "MiMo-V2.6-Flash-MOPD is an updated checkpoint of Xiaomi's MiMo-V2.6-Flash, a mixture-of-experts model with 309B total and 15B active parameters, a 1M-token context window, and native multimodal input. It adds a multi-teacher on-policy distillation pass on top of the RL checkpoint that reduces repeated tool calls in agentic workflows.",
+        "id": "xiaomi/mimo-v2.6-flash-mopd",
+        "input_cost": 0.5,
+        "name": "Xiaomi: MiMo-V2.6-Flash-MOPD",
+        "output_cost": 1,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.06,
+        "context_length": 1048576,
+        "description": "Ling 3.2 Flash is a hybrid reasoning model from inclusionAI that accepts text and image input, with a 1M-token context window and up to 200 images per request. Thinking can be switched off per request.",
+        "id": "inclusionai/ling-3.2-flash",
+        "input_cost": 0.3,
+        "name": "inclusionAI: Ling 3.2 Flash",
+        "output_cost": 0.9,
+        "tags": [
+          "tools",
+          "vision",
+          "reasoning",
+          "structured_output"
+        ]
+      },
+      {
+        "cached_input_cost": 0.012,
+        "context_length": 131072,
+        "description": "LingSante 3.1 Air VL is inclusionAI's medical vision-language model, a 124B total / 5.5B active MoE. It takes text and up to 16 images (scans, skin and meal photos, lab reports) and returns careful, structured answers for imaging reports, clinical questions and medical agents. Thinking is on by default. A research model, not a medical device.",
+        "id": "inclusionai/lingsante-3.1-air-vl",
+        "input_cost": 0.06,
+        "name": "inclusionAI: LingSante 3.1 Air VL",
+        "output_cost": 0.18,
+        "tags": [
+          "tools",
+          "vision",
           "reasoning",
           "structured_output"
         ]
@@ -7430,8 +8701,7 @@
         "pattern": "gemini-.*"
       }
     ],
-    "supports_vision": true,
-    "vision_model": "google/gemma-3-27b-it"
+    "supports_vision": true
   },
   "name": "openrouter",
   "retry": {

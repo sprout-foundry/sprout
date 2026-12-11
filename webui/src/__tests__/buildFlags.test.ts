@@ -16,7 +16,7 @@
  * House style: explicit vitest imports (see src/services/opfsReplica.test.ts).
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
@@ -75,6 +75,7 @@ describe('parseArgs', () => {
     expect(o.outputDir).toBe('');
     expect(o.foundryApiUrl).toBeUndefined();
     expect(o.foundryWsUrl).toBeUndefined();
+    expect(o.appName).toBeUndefined();
     expect(o.components).toBe(false);
     expect(o.nativeFs).toBe(false);
     expect(o.help).toBe(false);
@@ -100,6 +101,14 @@ describe('parseArgs', () => {
 
   it('records --native-fs on opts.nativeFs', () => {
     expect(mod.parseArgs(['--native-fs']).nativeFs).toBe(true);
+  });
+
+  it('records --app-name on opts.appName (brand override)', () => {
+    expect(mod.parseArgs(['--app-name', 'Acme Code']).appName).toBe('Acme Code');
+  });
+
+  it('trims --app-name', () => {
+    expect(mod.parseArgs(['--app-name', '  Acme  ']).appName).toBe('Acme');
   });
 
   it('records --native-terminal on opts.nativeTerminal (R-3, validated clean)', () => {
@@ -154,6 +163,60 @@ describe('parseArgs', () => {
     expect(o.unknownArgs).toEqual(['--frobnicate']);
     // A recognized flag appearing after the unknown one is still parsed.
     expect(o.nativeFs).toBe(true);
+  });
+});
+
+// ── postProcessIndexHtml / postProcessManifest ───────────────────────────
+describe('build-time app name', () => {
+  let tmp: string;
+
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    tmp = mkdtempSync(join(tmpdir(), 'app-name-'));
+    writeFileSync(
+      join(tmp, 'index.html'),
+      [
+        '<html>',
+        '<head>',
+        '<meta name="apple-mobile-web-app-title" content="Sprout" />',
+        '<meta name="application-name" content="Sprout" />',
+        '<title>Sprout</title>',
+        '</head>',
+        '</html>',
+      ].join('\n'),
+    );
+    writeFileSync(join(tmp, 'manifest.json'), `${JSON.stringify({ name: 'Sprout', short_name: 'Sprout' }, null, 2)}\n`);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('leaves the source name when no --app-name is given', () => {
+    mod.postProcessIndexHtml(tmp, 'cloud', undefined);
+    mod.postProcessManifest(tmp, undefined);
+    expect(readFileSync(join(tmp, 'index.html'), 'utf-8')).toContain('<title>Sprout</title>');
+    expect(JSON.parse(readFileSync(join(tmp, 'manifest.json'), 'utf-8')).name).toBe('Sprout');
+  });
+
+  it('applies --app-name to the title, PWA metas and manifest name', () => {
+    mod.postProcessIndexHtml(tmp, 'cloud', 'Acme Code');
+    mod.postProcessManifest(tmp, 'Acme Code');
+    const html = readFileSync(join(tmp, 'index.html'), 'utf-8');
+    expect(html).toContain('<title>Acme Code</title>');
+    expect(html).toContain('name="apple-mobile-web-app-title" content="Acme Code"');
+    expect(html).toContain('name="application-name" content="Acme Code"');
+    const manifest = JSON.parse(readFileSync(join(tmp, 'manifest.json'), 'utf-8'));
+    expect(manifest.name).toBe('Acme Code');
+    // The short label stays Sprout (the short name from the source manifest).
+    expect(manifest.short_name).toBe('Sprout');
+  });
+
+  it('escapes HTML in the app name', () => {
+    mod.postProcessIndexHtml(tmp, 'cloud', 'A <B> & "C"');
+    const html = readFileSync(join(tmp, 'index.html'), 'utf-8');
+    expect(html).toContain('<title>A &lt;B&gt; &amp; &quot;C&quot;</title>');
   });
 });
 
@@ -339,15 +402,15 @@ describe('writeCapabilityManifest', () => {
     expect(existsSync(join(outDir, 'capabilities.json'))).toBe(false);
   });
 
-  // ── Studio workspace-gate capability keys ────────────────────────────
-  // The fs-portion dist declares the workspace gate flags so a studio shell
+  // ── Studio project-folder-gate capability keys ────────────────────────────
+  // The fs-portion dist declares the project folder gate flags so a studio shell
   // reading the manifest can truthfully report them (the native
   // pickWorkspace / createWorkspace ops ship with the fs exclusion).
 
   it('declares the workspace gate capabilities for --native-fs', () => {
     const m = mod.buildCapabilityManifest(mod.parseArgs(['--native-fs']));
     expect(m.capabilities).toEqual({
-      supportsWorkspaceSwitching: true,
+      supportsProjectFolderSwitching: true,
       supportsFolderPicker: true,
     });
   });
@@ -355,7 +418,7 @@ describe('writeCapabilityManifest', () => {
   it('omits the capabilities key entirely for non-fs builds', () => {
     // Default build: shell-declares / webui-defers — nothing to declare.
     expect(mod.buildCapabilityManifest(mod.parseArgs([])).capabilities).toBeUndefined();
-    // Terminal/chat/git-only builds do not carry the workspace ops either.
+    // Terminal/chat/git-only builds do not carry the project folder ops either.
     expect(mod.buildCapabilityManifest(mod.parseArgs(['--native-terminal'])).capabilities).toBeUndefined();
     expect(mod.buildCapabilityManifest(mod.parseArgs(['--native-chat'])).capabilities).toBeUndefined();
     expect(mod.buildCapabilityManifest(mod.parseArgs(['--native-git'])).capabilities).toBeUndefined();
@@ -366,7 +429,7 @@ describe('writeCapabilityManifest', () => {
     const path = mod.writeCapabilityManifest(outDir, mod.parseArgs(['--native-fs']));
     if (path === null) throw new Error('expected capabilities.json path, got null');
     const parsed = JSON.parse(readFileSync(path, 'utf-8'));
-    expect(parsed.capabilities.supportsWorkspaceSwitching).toBe(true);
+    expect(parsed.capabilities.supportsProjectFolderSwitching).toBe(true);
     expect(parsed.capabilities.supportsFolderPicker).toBe(true);
   });
 });

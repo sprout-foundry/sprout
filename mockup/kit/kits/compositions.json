@@ -1,0 +1,66 @@
+[
+ {
+  "id": "type",
+  "about": "Type-led, no picture in the first screen: a left-aligned `display` headline of a few words spanning most of the width, a `lead`, the main action and one secondary; under it one row of three short real facts (`stat`s, or `chip`s for the offer)."
+ },
+ {
+  "id": "content",
+  "about": "The business's own content as the picture: a `split` with the headline and action on one side and, on the other, a `card` holding what the person actually offers: the `timetable`, the menu or price list (`menu-item`s), the next dates, or the booking or order form itself (`field`s). Prefer this whenever the plan has content to show."
+ },
+ {
+  "id": "product",
+  "about": "The product itself: the headline above or beside a `frame-browser` or `frame-phone` showing the app's main screen built from kit parts (a `topbar`, a `list` or `table`, `stat`s). For apps and tools."
+ },
+ {
+  "id": "band",
+  "about": "A full-bleed colour band: the first screen is a `section section-primary` (or `section-dark`) with a large headline and the action; directly under it, on the page background, a `facts` strip of three or four real facts (hours, area, starting price, next date)."
+ },
+ {
+  "id": "tiles",
+  "about": "Tiles: a `bento` where the headline and action fill the wide first tile and the others each hold one real fact or part of the offer (the next class, a price, the area covered), at most one of them a small `media` art tile."
+ },
+ {
+  "id": "centered",
+  "about": "Centred: a centred `display` headline, `lead` and actions, then directly below one row of the real offer: three `card`s, a `menu-item` list or `chip`s."
+ },
+ {
+  "id": "poster",
+  "about": "A poster: an oversized headline set over two or three lines on the left, with a numbered index (`kicker` 01, 02, 03 and a line each) of what is offered on the right, separated by `rule`s."
+ },
+ {
+  "id": "art",
+  "about": "An art panel: a `split` with the headline beside a `media` panel whose surface and shape suit the idea (`media-dots`, `media-lines` or `media-mesh`; `media-rounded`, `media-round`, `media-blob` or `media-arch`) and an icon that is exactly the subject (a pot for pottery, never a fork). At most one `float-card` over it, holding a real or plainly placeholder fact (the next opening, a starting price), never a rating or review count."
+ },
+ {
+  "id": "photo",
+  "about": "A photo across the page: the first screen is a `photo-hero` holding a full-width `media` photo slot (`data-img`, labelled with what it shows) and a `photo-hero-text` `container` with the headline, `lead` and action, set just below the photo; add `photo-hero-over` to set them over the photo's lower part instead, for a bolder page. Prefer this when people come for a place or a thing they can see: a holiday let, a venue, a café or restaurant, flowers, food, scenery, a shop."
+ },
+ {
+  "id": "split-photo",
+  "about": "Half the first screen a photo: a `split-photo` with a `media` photo slot filling one half edge to edge and a `split-photo-text` holding the headline, `lead` and action on the other. Quiet and personal, for one person's practice: a teacher, a therapist, a photographer, a walker."
+ },
+ {
+  "id": "journal",
+  "about": "A journal: a `masthead` (the name large in the heading face, a few links under it) instead of the usual nav, then a `featured` post (a wide `media` photo slot beside its `post-meta`, title, a line of it and a read link), then a `post-list` of recent posts (each a small `media` photo slot, its date in `post-meta`, title and a line). Only for an idea whose content is posts the person publishes: a blog, a journal, a newsletter, recipes; never for a shop, a service, a class or an event. A post's own page is an `article`."
+ },
+ {
+  "id": "gallery",
+  "about": "A gallery: a `gallery-hero` of three to five `media` photo slots (the first large, the rest smaller) with the headline, `lead` and action beside or just above it. For makers, florists, photographers, venues and anything people choose by looking."
+ },
+ {
+  "id": "invite",
+  "about": "An invitation: an `invite` whose background is a `media` photo slot (or a texture), holding one `invite-card` centred on it: the occasion as the headline, an `invite-date` (the day number large in a `<strong>`, the month and weekday in a `<span>`), the place and time, and the RSVP action. For parties, weddings, launches and other events."
+ },
+ {
+  "id": "menu",
+  "about": "The price list is the first screen: a `menu-hero` section whose first child is the business name as an `h1` (not `display`) with one short line of when or where in `small` or `muted`; then a `menu-board`, two columns on wide screens, of 6 to 10 `menu-item`s (name, `<span class=\"leader\">`, `price`), grouped under one or two `h3` headings when the offer has groups; then one primary action under the board. No `eyebrow` and no `lead`. Suits cafes, bakeries, market stalls, salons and anything sold from a price list."
+ },
+ {
+  "id": "timetable",
+  "about": "The week's sessions are the first screen: a `timetable-hero` section whose first child is the business name as an `h1` (not `display`) on one side, and filling the rest a `timetable-next` card for the next session (the day large, the time, what it is, and the booking action as the one primary button); then the rest of the week as `timetable` rows (`day`, a line of what, `time`). No `eyebrow` and no `lead`. Suits classes, lessons, clubs, studios and anything people come to at a set time."
+ },
+ {
+  "id": "links",
+  "about": "A page of links: a `links` column with the `logo` or a small photo slot, the name, one line, and a `link-list` of large tappable links (the most important first), then a short line of contact. For a person or a small business sharing one link from social media."
+ }
+]

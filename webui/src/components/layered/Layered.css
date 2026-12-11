@@ -195,6 +195,7 @@
   background: none;
   color: var(--text-tertiary);
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -223,6 +224,34 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The drill header is a fixed 44px row holding a back button, the sibling
+ * tablist and a hide button. At the default 288px sidebar the tablist gets
+ * ~160px, which fits the icon-only siblings (~20px each) and the active
+ * label together. The active tab keeps its intrinsic width; the icon-only
+ * siblings give up theirs first, so the label never ellipsizes. */
+.project-nav-drill-header {
+  overflow: hidden;
+}
+
+.project-nav-siblings {
+  overflow: hidden;
+}
+
+.project-nav-sibling {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.project-nav-sibling.active {
+  flex: 0 0 auto;
+}
+
+.project-nav-sibling.active span {
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .project-nav-new {

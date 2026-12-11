@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strings"
 	"time"
 
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
@@ -64,7 +65,7 @@ func bgSnapshotFinished(resultJSON string) bool {
 // the session exits or the wait elapses, then returns the snapshot.
 //
 // When the snapshot reports the background command has finished, the
-// workspace mutation diff runs here: the command's writes happened
+// project folder mutation diff runs here: the command's writes happened
 // between its issue and this observation, and this is the first point
 // they can be captured and attributed correctly.
 func (h *shellCommandHandler) handleCheckBackground(ctx context.Context, env ToolEnv, sessionID string, waitSeconds int) (ToolResult, error) {
@@ -154,6 +155,14 @@ func (h *shellCommandHandler) handleStopBackground(ctx context.Context, env Tool
 func (h *shellCommandHandler) handleBackground(ctx context.Context, env ToolEnv, command string) (ToolResult, error) {
 	result, err := ExecuteShellCommandBackground(ctx, command, "")
 	if err != nil {
+		// A duplicate refusal is not a failure: the same command is already
+		// running, and the message says which session to wait on.
+		if msg, ok := strings.CutPrefix(err.Error(), DuplicateCommandPrefix); ok {
+			if env.OutputWriter != nil {
+				_, _ = io.WriteString(env.OutputWriter, msg)
+			}
+			return ToolResult{Output: msg, TokenUsage: int64(estimateTokenUsage(msg))}, nil
+		}
 		return ToolResult{
 			Output:  fmt.Sprintf("execute background command: %v", err),
 			IsError: true,
@@ -243,6 +252,19 @@ func (h *shellCommandHandler) startWakeupWatcher(ctx context.Context, env ToolEn
 		watchCtx = context.Background()
 	}
 
+	// Capture the host's background generation now; if it moves before the
+	// session finishes, the conversation this command belongs to was rotated
+	// away (/clear) and the completion must stay silent. Hosts without the
+	// gate (tests, embedders) never invalidate.
+	liveGeneration := uint64(0)
+	if gated, ok := notifier.(CompletionGate); ok {
+		liveGeneration = gated.BackgroundGeneration()
+	}
+	generationLive := func() bool {
+		gated, ok := notifier.(CompletionGate)
+		return !ok || gated.BackgroundGeneration() == liveGeneration
+	}
+
 	if tm := TerminalManagerFromContext(ctx); tm != nil {
 		if doneCh, ok := tm.BackgroundDoneChan(sessionID); ok {
 			// Sentinel-equipped session: the channel closes on real command
@@ -301,6 +323,9 @@ func (h *shellCommandHandler) startWakeupWatcher(ctx context.Context, env ToolEn
 					return
 				default:
 				}
+				if !generationLive() {
+					return
+				}
 				notifier.NotifyCompletionLabeled(sessionID, "shell_bg_timeout",
 					fmt.Sprintf("Background session %s still running after %ds (wakeup deadline reached).\nIt will be notified again when it completes.",
 						sessionID, timeoutSec), label)
@@ -320,6 +345,9 @@ func (h *shellCommandHandler) startWakeupWatcher(ctx context.Context, env ToolEn
 			// This is the first observation point — capture them so the
 			// changes panel and recovery reflect reality. Best-effort.
 			trackBackgroundMutation(env, sessionID, "completed")
+			if !generationLive() {
+				return
+			}
 			notifier.NotifyCompletionLabeled(sessionID, "shell_bg",
 				formatShellBgCompletion(sessionID, getExitCode(), tailOfSessionOutput(ctx, sessionID)), label)
 		case <-watchCtx.Done():

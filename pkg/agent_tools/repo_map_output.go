@@ -4,12 +4,9 @@ package tools
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-
-	codegraph "github.com/sprout-foundry/sprout/pkg/codegraph"
 )
 
 // repo_map_output.go — the inclusion ordering, query filters, output
@@ -30,15 +27,18 @@ func buildInclusionOrder(files []fileEntry) (ordered []fileEntry, dirsRepresente
 
 	// Root files: relPath has no slash.
 	root := make([]fileEntry, 0, 16)
-	// L1 dir -> sorted file list.
+	// Cap group -> sorted file list. A group is a top-level directory, or one
+	// of its subdirectories when the top-level directory alone holds more
+	// files than a group may show (capGroups).
+	groupOf := capGroups(files)
 	byDir := make(map[string][]fileEntry)
 	for _, f := range files {
 		if !strings.Contains(f.relPath, "/") {
 			root = append(root, f)
 			continue
 		}
-		dir := topDir(f.relPath)
-		byDir[dir] = append(byDir[dir], f)
+		g := groupOf(f.relPath)
+		byDir[g] = append(byDir[g], f)
 	}
 
 	// Sort root alphabetically and apply cap.
@@ -48,29 +48,92 @@ func buildInclusionOrder(files []fileEntry) (ordered []fileEntry, dirsRepresente
 	}
 	ordered = append(ordered, root...)
 
-	// Sort per-dir lists alphabetically; track which dirs are represented vs. omitted.
 	dirNames := make([]string, 0, len(byDir))
 	for d := range byDir {
 		dirNames = append(dirNames, d)
-	}
-	sort.Strings(dirNames)
-
-	// Cap how many files we pull per dir before bailing on per-dir cycle.
-	perDirLimit := repoMapPerDirCap
-
-	for _, d := range dirNames {
 		entries := byDir[d]
 		sort.Slice(entries, func(i, j int) bool { return entries[i].relPath < entries[j].relPath })
-		take := len(entries)
-		if take > perDirLimit {
-			take = perDirLimit
-			dirsOmitted++ // the dir had files beyond the cap; flag it as partly omitted
+		if len(entries) > repoMapPerDirCap {
+			byDir[d] = entries[:repoMapPerDirCap]
+			dirsOmitted++ // the group had files beyond the cap; flag it as partly omitted
 		}
-		ordered = append(ordered, entries[:take]...)
-		dirsRepresented++
+	}
+	sort.Strings(dirNames)
+	dirsRepresented = len(dirNames)
+
+	// Round-robin across the groups: every group's first file, then every
+	// group's second, and so on, so the output budget is spread over all of
+	// them instead of being spent on the alphabetically first few.
+	for i := 0; ; i++ {
+		took := false
+		for _, d := range dirNames {
+			if i < len(byDir[d]) {
+				ordered = append(ordered, byDir[d][i])
+				took = true
+			}
+		}
+		if !took {
+			break
+		}
 	}
 
 	return ordered, dirsRepresented, dirsOmitted
+}
+
+// capGroups returns the function that names the cap group of a file: its
+// top-level directory, or, when that directory holds more files than one group
+// may show, its first two path components (internal/api, src/components), so a
+// repository whose code sits under one top-level directory still shows every
+// package.
+func capGroups(files []fileEntry) func(relPath string) string {
+	perTop := make(map[string]int)
+	for _, f := range files {
+		perTop[topDir(f.relPath)]++
+	}
+	return func(relPath string) string {
+		top := topDir(relPath)
+		if perTop[top] <= repoMapPerDirCap {
+			return top
+		}
+		rest := relPath[len(top)+1:]
+		if idx := strings.IndexByte(rest, '/'); idx >= 0 {
+			return top + "/" + rest[:idx]
+		}
+		return top
+	}
+}
+
+// groupsOf returns the distinct cap groups the files fall in.
+func groupsOf(files []fileEntry) map[string]bool {
+	groupOf := capGroups(files)
+	out := make(map[string]bool)
+	for _, f := range files {
+		out[groupOf(f.relPath)] = true
+	}
+	return out
+}
+
+// queryWords splits a repo_map query into lower-case words, so "feature
+// review" finds FeatureReview, feature_review.go and featureReview.
+func queryWords(query string) []string {
+	return strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	})
+}
+
+// matchesQueryWords reports whether s contains every query word, ignoring
+// case and the separators identifiers and paths use (_ - . /).
+func matchesQueryWords(s string, words []string) bool {
+	if len(words) == 0 {
+		return false
+	}
+	folded := strings.NewReplacer("_", "", "-", "", ".", "", "/", "").Replace(strings.ToLower(s))
+	for _, w := range words {
+		if !strings.Contains(folded, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // topDir returns the first path component of a slash-separated relative path,
@@ -305,104 +368,25 @@ func formatConceptSummary(allFiles []fileEntry) string {
 // query string (case-insensitive). Symbol-level filtering is applied
 // separately during extraction.
 func filterByQuery(files []fileEntry, query string) []fileEntry {
-	q := strings.ToLower(query)
+	words := queryWords(query)
 	var result []fileEntry
 	for _, f := range files {
-		if strings.Contains(strings.ToLower(f.relPath), q) {
+		if matchesQueryWords(f.relPath, words) {
 			result = append(result, f)
 		}
 	}
 	return result
 }
 
-// filterSymbolsByQuery keeps only symbols whose name contains the query
-// string (case-insensitive).
+// filterSymbolsByQuery keeps only symbols whose name contains every query
+// word (case-insensitive, separators ignored).
 func filterSymbolsByQuery(symbols []SymbolEntry, query string) []SymbolEntry {
-	q := strings.ToLower(query)
+	words := queryWords(query)
 	var result []SymbolEntry
 	for _, s := range symbols {
-		if strings.Contains(strings.ToLower(s.Name), q) {
+		if matchesQueryWords(s.Name, words) {
 			result = append(result, s)
 		}
 	}
 	return result
-}
-
-// openGraphStore opens the codegraph store at the default path (.sprout/codegraph.db).
-// Returns nil, nil when the store is cleanly unavailable (file doesn't exist).
-// Returns an error if the store exists but can't be opened.
-func openGraphStore() (*codegraph.SQLiteStore, error) {
-	dbPath, err := codegraph.DefaultDBPath()
-	if err != nil {
-		return nil, nil // can't resolve path, silently fall through
-	}
-	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
-		return nil, nil // no store yet, silently fall through
-	}
-
-	store, err := codegraph.NewStore(dbPath)
-	if err != nil {
-		return nil, fmt.Errorf("open codegraph store: %w", err)
-	}
-
-	return store, nil
-}
-
-// formatRepoMapFromNodes formats the store-backed node data into the same
-// output format as the filesystem-walk version.
-// The DisplayName field stores the bare name (e.g., "run", "MyType", "(*Handler).ServeHTTP")
-// without a kind prefix. We reconstruct the prefix from sym.Kind so the output
-// matches the filesystem-walk format (e.g., "- func run:10", "- type MyType:5").
-func formatRepoMapFromNodes(rootDir string, nodes []codegraph.Symbol) string {
-	if len(nodes) == 0 {
-		return ""
-	}
-
-	// Group nodes by file_path.
-	fileNodes := make(map[string][]codegraph.Symbol)
-	for _, n := range nodes {
-		fileNodes[n.FilePath] = append(fileNodes[n.FilePath], n)
-	}
-
-	// Sort file paths for deterministic output.
-	filePaths := make([]string, 0, len(fileNodes))
-	for p := range fileNodes {
-		filePaths = append(filePaths, p)
-	}
-	sort.Strings(filePaths)
-
-	var sb strings.Builder
-	sb.WriteString("## repo_map: ")
-	sb.WriteString(filepath.Base(rootDir))
-	sb.WriteString("\n")
-
-	charCount := sb.Len()
-	fileCount := 0
-	truncated := false
-
-	for _, fp := range filePaths {
-		syms := fileNodes[fp]
-
-		section := "\n### " + fp + "\n"
-		for _, sym := range syms {
-			prefix := kindToPrefix(sym.Kind)
-			section += fmt.Sprintf("- %s %s:%d\n", prefix, sym.DisplayName, sym.Line)
-		}
-		if charCount+len(section) > repoMapCharBudget && fileCount > 0 {
-			truncated = true
-			break
-		}
-		sb.WriteString(section)
-		charCount += len(section)
-		fileCount++
-	}
-
-	if truncated {
-		sb.WriteString("\n*... truncated (token budget reached)*\n")
-	}
-	if fileCount == 0 {
-		sb.WriteString("\n*No source files with symbols found.*\n")
-	}
-
-	return sb.String()
 }

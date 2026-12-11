@@ -78,7 +78,6 @@ func TestFilterToolsByNameFromConversation(t *testing.T) {
 		makeTool("read_file"),
 		makeTool("write_file"),
 		makeTool("shell_command"),
-		makeTool("analyze_image_content"),
 	}
 
 	t.Run("empty allowed returns empty result", func(t *testing.T) {
@@ -113,10 +112,10 @@ func TestFilterToolsByNameFromConversation(t *testing.T) {
 	})
 
 	t.Run("all allowed returns all", func(t *testing.T) {
-		allowed := makeAllowedToolSet([]string{"read_file", "write_file", "shell_command", "analyze_image_content"})
+		allowed := makeAllowedToolSet([]string{"read_file", "write_file", "shell_command"})
 		got := filterToolsByName(tools, allowed)
-		if len(got) != 4 {
-			t.Fatalf("got %d tools, want 4", len(got))
+		if len(got) != 3 {
+			t.Fatalf("got %d tools, want 3", len(got))
 		}
 	})
 
@@ -146,13 +145,26 @@ func TestShouldUseDirectMultimodalImageReasoning(t *testing.T) {
 		}
 	})
 
-	t.Run("non-vision client returns false", func(t *testing.T) {
+	t.Run("self-healing non-vision-declared client still gets the image", func(t *testing.T) {
+		// A negative declaration is a config guess, not a verified rejection:
+		// for a client that can recover from a real rejection, the image is
+		// attempted on the model.
+		a := &Agent{client: &visionSupportingClient{supportsVision: false, selfHeals: true}}
+		got := a.shouldUseDirectMultimodalImageReasoning([]api.Message{
+			{Role: "user", Content: "hello", Images: []api.ImageData{{Base64: "abc", Type: "image/png"}}},
+		})
+		if !got {
+			t.Error("expected true: a self-healing declared-non-vision model is still tried")
+		}
+	})
+
+	t.Run("non-self-healing client keeps its declared answer", func(t *testing.T) {
 		a := &Agent{client: &visionSupportingClient{supportsVision: false}}
 		got := a.shouldUseDirectMultimodalImageReasoning([]api.Message{
 			{Role: "user", Content: "hello", Images: []api.ImageData{{Base64: "abc", Type: "image/png"}}},
 		})
 		if got {
-			t.Error("expected false for non-vision client")
+			t.Error("a client with no recovery path must not be sent an image it declared it cannot take")
 		}
 	})
 
@@ -338,7 +350,7 @@ func TestExtractPastedImagePaths(t *testing.T) {
 
 func TestAlwaysIncludedTools(t *testing.T) {
 	expected := []string{
-		"list_skills", "activate_skill", "manage_memory", "TodoWrite", "TodoRead",
+		"list_skills", "activate_skill", "manage_memory", "todo_write", "todo_read",
 	}
 	for _, name := range expected {
 		found := false
@@ -380,8 +392,11 @@ func TestBuildNonVisionImageToolPrompt(t *testing.T) {
 	if !strings.Contains(prompt, "Image Analysis Policy") {
 		t.Error("expected image analysis policy in prompt")
 	}
-	if !strings.Contains(prompt, "general") {
-		t.Error("expected prompt to prefer general mode first")
+	if !strings.Contains(prompt, "read_file") {
+		t.Error("expected prompt to steer the model at read_file")
+	}
+	if !strings.Contains(prompt, "ocr=true") {
+		t.Error("expected prompt to mention the ocr flag")
 	}
 	if !strings.Contains(prompt, "/tmp/img.png") || !strings.Contains(prompt, "/tmp/img2.jpg") {
 		t.Error("expected image paths in prompt")

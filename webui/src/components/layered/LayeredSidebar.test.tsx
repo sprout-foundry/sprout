@@ -57,12 +57,12 @@ function renderSidebar(overrides: Partial<LayeredSidebarProps> = {}) {
     },
     currentView: 'chat',
     onViewChange: vi.fn(),
-    modes: [{ id: 'code' }, { id: 'design' }] as never,
+    modes: [{ id: 'code' }] as never,
     activeModeId: 'code',
     onSelectMode: vi.fn(),
     onModeSectionChange: vi.fn(),
     onSectionChange: vi.fn(),
-    workspaceRoot: '/home/ada/my-app',
+    projectFolder: '/home/ada/my-app',
     instances: [],
     renderSection: () => <div data-testid="section-panel">panel</div>,
     ...overrides,
@@ -88,10 +88,21 @@ describe('LayeredSidebar', () => {
   it('lists conversations and the project tools', () => {
     renderSidebar();
     expect(container.querySelector('.project-nav-title')?.textContent).toBe('my-app');
-    for (const label of ['Add checkout', 'Fix CI', 'Files', 'Source control', 'Screens', 'Workflows', 'Settings']) {
+    for (const label of ['Add checkout', 'Fix CI', 'Files', 'Source control', 'Workflows', 'Settings']) {
       expect(itemByText(label)).toBeTruthy();
     }
     expect(itemByText('Fix CI')?.querySelector('.project-nav-running')).toBeTruthy();
+  });
+
+  it('renders stable testids for section rows and the drill siblings', () => {
+    renderSidebar();
+    for (const id of ['files', 'search', 'git', 'automations', 'settings', 'logs']) {
+      expect(container.querySelector(`[data-testid="project-nav-section-${id}"]`)).toBeTruthy();
+    }
+    click(itemByText('Files'));
+    for (const id of ['files', 'search', 'git']) {
+      expect(container.querySelector(`[data-testid="project-nav-sibling-${id}"]`)).toBeTruthy();
+    }
   });
 
   it('trusts live working state over a stale list flag', () => {
@@ -138,13 +149,6 @@ describe('LayeredSidebar', () => {
     expect(container.querySelector('[data-testid="section-panel"]')).not.toBeNull();
   });
 
-  it('switches to design mode for design entries', () => {
-    const props = renderSidebar();
-    click(itemByText('Tokens'));
-    expect(props.onSelectMode).toHaveBeenCalledWith('design');
-    expect(props.onModeSectionChange).toHaveBeenCalledWith('tokens');
-  });
-
   it('closes the phone drawer when a project is picked on the rail', () => {
     const onCloseDrawer = vi.fn();
     const onInstanceChange = vi.fn();
@@ -181,9 +185,7 @@ describe('LayeredSidebar', () => {
     expect(getHomeView().open).toBe(false);
     const header = container.querySelector('.project-nav-drill-header');
     expect(header).not.toBeNull();
-    expect(header!.querySelector('[aria-selected="true"], .project-nav-drill-title')?.textContent).toContain(
-      'Settings',
-    );
+    expect(container.querySelector('.project-nav-drill-header [aria-label="Settings"]')).not.toBeNull();
   });
 
   it('opens the Files drill on a reveal-in-explorer event', () => {
@@ -196,15 +198,6 @@ describe('LayeredSidebar', () => {
     const active = container.querySelector('.project-nav-sibling.active');
     expect(active?.textContent).toBe('Files');
     expect(getHomeView().open).toBe(false);
-  });
-
-  it('reveal-in-explorer switches back to Code mode', () => {
-    const onSelectMode = vi.fn();
-    renderSidebar({ activeModeId: 'design', onSelectMode });
-    act(() => {
-      window.dispatchEvent(new CustomEvent('sprout:reveal-in-explorer', { detail: { path: 'src/index.ts' } }));
-    });
-    expect(onSelectMode).toHaveBeenCalledWith('code');
   });
 
   it('closes the phone drawer when a new conversation is created', () => {
@@ -268,6 +261,23 @@ describe('LayeredSidebar', () => {
       itemByText('Fix CI')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     });
     expect(menuItems()).toEqual(['Delete conversation']);
+  });
+
+  it('shows the active sibling label in full at the default sidebar width', () => {
+    renderSidebar();
+    click(itemByText('Source control'));
+
+    const active = container.querySelector('.project-nav-sibling.active');
+    expect(active?.getAttribute('aria-label')).toBe('Source control');
+    // The label is a real text node, not a clipped/ellipsized fragment.
+    const label = active?.querySelector('span');
+    expect(label?.textContent).toBe('Source control');
+    expect(label?.className ?? '').not.toContain('truncate');
+
+    // The other siblings stay icon-only, so the active label has room.
+    const others = Array.from(container.querySelectorAll('.project-nav-sibling:not(.active)'));
+    expect(others.length).toBeGreaterThan(0);
+    for (const tab of others) expect(tab.querySelector('span')).toBeNull();
   });
 
   it('shows a project switcher in place of the title when given one', () => {

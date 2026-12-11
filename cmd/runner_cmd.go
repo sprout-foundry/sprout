@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/sprout-foundry/sprout/pkg/buildinfo"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 	"github.com/sprout-foundry/sprout/pkg/runner"
 	"github.com/sprout-foundry/sprout/pkg/runner/sandbox"
 )
@@ -27,10 +28,10 @@ var runnerCmd = &cobra.Command{
 	Short: "Use this machine as a runner for the browser build",
 	Long: `Link this machine to your platform account so the browser build's
 escalated commands (builds, tests, git push) run here instead of in a cloud
-workspace.
+dev space.
 
 Modes:
-  container   each workspace runs in a hardened container (default)
+  container   each dev space runs in a hardened container (default)
   native      host toolchains under the OS sandbox (Seatbelt, bubblewrap)
   bare-metal  host toolchains with no sandbox — your full user access`,
 }
@@ -41,12 +42,12 @@ var (
 	runnerPublicURL  string
 	runnerListen     string
 	runnerNoBrowser  bool
-	runnerWorkspaces []string
+	runnerLocalDirs  []string
 	runnerStartLocal []string
 	runnerImage      string
 )
 
-var imageFlagUsage = "workspace image container mode runs (saved; default " + runner.DefaultImage() + "); the runner pulls it with Docker's own credentials, so run `docker login <registry>` for a private image"
+var imageFlagUsage = "dev space image container mode runs (saved; default " + runner.DefaultImage() + "); the runner pulls it with Docker's own credentials, so run `docker login <registry>` for a private image"
 
 func init() {
 	linkCmd := &cobra.Command{
@@ -54,18 +55,18 @@ func init() {
 		Short: "Link this machine to your platform account",
 		RunE:  runRunnerLink,
 	}
-	linkCmd.Flags().StringVar(&runnerPlatform, "platform", "", "platform URL (default $SPROUT_PLATFORM_URL)")
+	linkCmd.Flags().StringVar(&runnerPlatform, "platform", "", "platform URL (default $SPROUT_PLATFORM_URL, else the previous link, else "+runner.DefaultPlatformURL+")")
 	linkCmd.Flags().StringVar(&runnerName, "name", "", "name shown on the platform (default: this machine's hostname)")
 	linkCmd.Flags().StringVar(&runnerPublicURL, "public-url", "", "HTTPS URL the platform reaches this runner at; omit to connect through the platform relay")
 	linkCmd.Flags().StringVar(&runnerListen, "listen", "", "address the runner listens on (default "+runner.DefaultListenAddr+")")
 	linkCmd.Flags().BoolVar(&runnerNoBrowser, "no-browser", false, "print the approval URL without opening a browser (SSH sessions, headless machines)")
-	linkCmd.Flags().StringArrayVar(&runnerWorkspaces, "dir", nil, "local directory this runner serves workspaces in place (repeatable); the user's real files are the workspace — opt in deliberately")
-	linkCmd.Flags().StringArrayVar(&runnerWorkspaces, "workspace", nil, "alias for --dir")
+	linkCmd.Flags().StringArrayVar(&runnerLocalDirs, "dir", nil, "local directory this runner serves projects in place (repeatable); the user's real files are the project folder — opt in deliberately")
+	linkCmd.Flags().StringArrayVar(&runnerLocalDirs, "workspace", nil, "alias for --dir")
 	markAlias(linkCmd.Flags(), "workspace", "dir", aliasDeprecated)
 	linkCmd.Flags().StringVar(&runnerImage, "image", "", imageFlagUsage)
 
 	startCmd := &cobra.Command{Use: "start", Short: "Run the runner in the foreground", Args: cobra.NoArgs, RunE: runRunnerStart}
-	startCmd.Flags().StringArrayVar(&runnerStartLocal, "dir", nil, "local directory this runner serves workspaces in place (repeatable; passing it replaces the saved list); the user's real files are the workspace — opt in deliberately")
+	startCmd.Flags().StringArrayVar(&runnerStartLocal, "dir", nil, "local directory this runner serves projects in place (repeatable; passing it replaces the saved list); the user's real files are the project folder — opt in deliberately")
 	startCmd.Flags().StringArrayVar(&runnerStartLocal, "workspace", nil, "alias for --dir")
 	markAlias(startCmd.Flags(), "workspace", "dir", aliasDeprecated)
 	startCmd.Flags().StringVar(&runnerImage, "image", "", imageFlagUsage)
@@ -76,7 +77,7 @@ func init() {
 		&cobra.Command{Use: "status", Short: "Show link state, mode and sandbox", Args: cobra.NoArgs, RunE: runRunnerStatus},
 		&cobra.Command{
 			Use:       "mode container|native|bare-metal",
-			Short:     "Choose how workspaces run on this machine",
+			Short:     "Choose how dev spaces run on this machine",
 			Args:      cobra.ExactArgs(1),
 			ValidArgs: []string{runner.ModeContainer, runner.ModeNative, runner.ModeBareMetal},
 			RunE:      runRunnerMode,
@@ -93,10 +94,7 @@ func runRunnerLink(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	platform := firstNonEmpty(runnerPlatform, os.Getenv("SPROUT_PLATFORM_URL"), st.PlatformURL)
-	if platform == "" {
-		return errors.New("which platform? pass --platform https://… or set SPROUT_PLATFORM_URL")
-	}
+	platform := resolveLinkPlatform(runnerPlatform, os.Getenv("SPROUT_PLATFORM_URL"), st.PlatformURL)
 	if u, err := url.Parse(platform); err != nil || (u.Scheme != "https" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1") {
 		return fmt.Errorf("platform URL must be https (got %q)", platform)
 	}
@@ -109,7 +107,7 @@ func runRunnerLink(cmd *cobra.Command, _ []string) error {
 			return fmt.Errorf("--public-url must be an https URL (got %q)", runnerPublicURL)
 		}
 	}
-	localDirs, err := resolveWorkspaceDirs(runnerWorkspaces, st.LocalDirs)
+	localDirs, err := resolveLocalDirs(runnerLocalDirs, st.LocalDirs)
 	if err != nil {
 		return err
 	}
@@ -122,20 +120,28 @@ func runRunnerLink(cmd *cobra.Command, _ []string) error {
 	if err := preflightLinkImage(ctx, cmd, st, ""); err != nil {
 		return err
 	}
-	client := runner.NewClient(platform, runner.Credentials{})
-	start, err := client.StartLink(ctx, name, runtime.GOOS, runtime.GOARCH, st.Mode)
-	if err != nil {
-		return err
-	}
-	verify := firstNonEmpty(start.VerificationURIComplete, start.VerificationURI)
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "To link %q, approve it on the platform:\n\n  %s\n\nand check the code matches: %s\n\nWaiting for approval…\n", name, verify, start.UserCode)
-	if !runnerNoBrowser {
-		runner.OpenURL(verify)
-	}
-
-	creds, err := pollLink(ctx, client, start)
-	if err != nil {
-		return err
+	var creds *runner.Credentials
+	if _, token, ok := platformauth.SignedInTo(platform); ok {
+		// Signed in (`sprout login`): link straight to that account.
+		linked, err := platformauth.NewClient(platform, token).LinkRunner(ctx, platformauth.LinkRequest{Name: name, OS: runtime.GOOS, Arch: runtime.GOARCH, Mode: st.Mode})
+		if err != nil {
+			return err
+		}
+		creds = &runner.Credentials{RunnerID: linked.RunnerID, APIKey: linked.APIKey, AccountEmail: linked.AccountEmail}
+	} else {
+		client := runner.NewClient(platform, runner.Credentials{})
+		start, err := client.StartLink(ctx, name, runtime.GOOS, runtime.GOARCH, st.Mode)
+		if err != nil {
+			return err
+		}
+		verify := start.VerificationURI
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "To link %q, approve it on the platform: open\n\n  %s\n\nand enter this code: %s\n\nWaiting for approval…\n", name, verify, start.UserCode)
+		if !runnerNoBrowser {
+			runner.OpenURL(verify)
+		}
+		if creds, err = pollLink(ctx, client, start); err != nil {
+			return err
+		}
 	}
 	keyStore, err := runner.SaveAPIKey(creds.APIKey)
 	if err != nil {
@@ -144,6 +150,7 @@ func runRunnerLink(cmd *cobra.Command, _ []string) error {
 	st.PlatformURL = strings.TrimRight(platform, "/")
 	st.RunnerID = creds.RunnerID
 	st.Name = name
+	st.Account = creds.AccountEmail
 	if runnerPublicURL != "" {
 		st.PublicURL = runnerPublicURL
 	}
@@ -154,8 +161,15 @@ func runRunnerLink(cmd *cobra.Command, _ []string) error {
 	if err := st.Save(); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Linked as %q (mode: %s; key stored in the %s). Start it with `sprout runner start`, or `sprout runner install` to run at login.\n", name, st.Mode, keyStore)
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Linked as %q%s (mode: %s; key stored in the %s). Start it with `sprout runner start`, or `sprout runner install` to run at login.\n", name, platformauth.LinkedTo(creds.AccountEmail), st.Mode, keyStore)
 	return printLocalDirNotice(cmd, st)
+}
+
+// resolveLinkPlatform picks the platform `runner link` pairs with: the flag,
+// then SPROUT_PLATFORM_URL, then the platform an earlier link used (a
+// self-hosted backend keeps working), then the hosted default.
+func resolveLinkPlatform(flagValue, envValue, saved string) string {
+	return firstNonEmpty(flagValue, envValue, saved, runner.DefaultPlatformURL)
 }
 
 // applyImageFlag stores --image in the state. A later `link` or `start`
@@ -181,20 +195,20 @@ func preflightLinkImage(ctx context.Context, cmd *cobra.Command, st *runner.Stat
 		return nil
 	}
 	if err := runner.DockerAvailable(ctx, docker); err != nil {
-		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v\n`sprout runner start` needs it running, with the workspace image %s available.\n", err, st.Image)
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v\n`sprout runner start` needs it running, with the dev space image %s available.\n", err, st.Image)
 		return nil
 	}
 	l := &runner.ContainerLauncher{Image: st.Image, Docker: docker}
 	return l.EnsureImage(ctx, cmd.OutOrStdout())
 }
 
-// resolveWorkspaceDirs applies the --dir flags to the saved allowlist.
+// resolveLocalDirs applies the --dir flags to the saved allowlist.
 // Passing no flags keeps the saved list, so a plain `runner start` never
 // loses the configuration. With flags, the saved list is REPLACED (the flags
 // are the whole new list): that is how entries are removed. Re-validate every
 // entry so a since-deleted directory fails with a clear error instead of
 // silently dropping from the list.
-func resolveWorkspaceDirs(flags []string, saved []string) ([]string, error) {
+func resolveLocalDirs(flags []string, saved []string) ([]string, error) {
 	if len(flags) == 0 {
 		return saved, nil
 	}
@@ -220,7 +234,7 @@ func printLocalDirNotice(cmd *cobra.Command, st *runner.State) error {
 	if len(st.LocalDirs) == 0 {
 		return nil
 	}
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Local workspace directories (work started there uses your real files):\n")
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Local project folders (work started there uses your real files):\n")
 	for _, dir := range st.LocalDirs {
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  %s\n", dir)
 	}
@@ -267,7 +281,7 @@ func runRunnerStart(cmd *cobra.Command, _ []string) error {
 	if err != nil || key == "" {
 		return errors.New("the runner key is missing from the credential store; run `sprout runner link` again")
 	}
-	st.LocalDirs, err = resolveWorkspaceDirs(runnerStartLocal, st.LocalDirs)
+	st.LocalDirs, err = resolveLocalDirs(runnerStartLocal, st.LocalDirs)
 	if err != nil {
 		return err
 	}
@@ -335,11 +349,11 @@ func runRunnerStatus(cmd *cobra.Command, _ []string) error {
 	}
 	out := cmd.OutOrStdout()
 	if !st.Linked() {
-		_, _ = fmt.Fprintln(out, "Not linked. Run `sprout runner link --platform https://…`.")
+		_, _ = fmt.Fprintf(out, "Not linked. Run `sprout runner link` to link to %s.\n", runner.DefaultPlatformURL)
 		return nil
 	}
 	c := sandbox.Detect()
-	_, _ = fmt.Fprintf(out, "Linked:    %s (%s)\nPlatform:  %s\nMode:      %s\n", st.Name, st.RunnerID, st.PlatformURL, st.Mode)
+	_, _ = fmt.Fprintf(out, "Linked:    %s (%s)\nPlatform:  %s\nAccount:   %s\nMode:      %s\n", st.Name, st.RunnerID, st.PlatformURL, firstNonEmpty(st.Account, "(not recorded; link again to see it)"), st.Mode)
 	_, _ = fmt.Fprintf(out, "Sandbox:   %s", c.Name)
 	switch {
 	case !c.Available:
@@ -349,7 +363,7 @@ func runRunnerStatus(cmd *cobra.Command, _ []string) error {
 	}
 	_, _ = fmt.Fprintf(out, "\nListen:    %s\nPublic URL: %s\n", st.ListenAddr, firstNonEmpty(st.PublicURL, "(none — connects through the platform relay)"))
 	if len(st.LocalDirs) > 0 {
-		_, _ = fmt.Fprint(out, "Local workspaces (your real files are the workspace):\n")
+		_, _ = fmt.Fprint(out, "Local project folders (your real files are the project folder):\n")
 		for _, dir := range st.LocalDirs {
 			_, _ = fmt.Fprintf(out, "  %s\n", dir)
 		}
@@ -396,7 +410,7 @@ func confirmBareMetal(cmd *cobra.Command) error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("bare-metal mode must be confirmed interactively on this machine")
 	}
-	_, _ = fmt.Fprint(cmd.OutOrStdout(), `Bare-metal mode runs workspace commands with no sandbox: anything the
+	_, _ = fmt.Fprint(cmd.OutOrStdout(), `Bare-metal mode runs dev space commands with no sandbox: anything the
 browser build escalates can read and change everything your user can,
 including SSH keys, cloud credentials and other projects.
 

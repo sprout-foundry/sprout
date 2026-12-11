@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,9 +54,9 @@ func TestSanitizeMemoryName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := sanitizeMemoryName(tt.input)
+			got := tools.SanitizeMemoryName(tt.input)
 			if got != tt.expected {
-				t.Errorf("sanitizeMemoryName(%q) = %q, want %q", tt.input, got, tt.expected)
+				t.Errorf("tools.SanitizeMemoryName(%q) = %q, want %q", tt.input, got, tt.expected)
 			}
 		})
 	}
@@ -451,12 +452,12 @@ func TestLoadMemoriesForPrompt_RespectsMaxBytes(t *testing.T) {
 
 	result := LoadMemoriesForPrompt()
 
-	// Should contain the truncation notice
-	if !strings.Contains(result, "additional memory file(s) omitted") {
+	// Should contain the truncation notice naming the per-memory cap
+	if !strings.Contains(result, "memory file(s) omitted") {
 		t.Error("expected truncation notice for oversized memory")
 	}
-	if !strings.Contains(result, "total size exceeded") {
-		t.Error("expected 'total size exceeded' in truncation notice")
+	if !strings.Contains(result, "per-memory cap") {
+		t.Error("expected 'per-memory cap' in truncation notice")
 	}
 }
 
@@ -474,7 +475,7 @@ func TestLoadMemoriesForPrompt_MultipleMemoriesWithLimit(t *testing.T) {
 	result := LoadMemoriesForPrompt()
 
 	// Should contain the truncation notice
-	if !strings.Contains(result, "additional memory file(s) omitted") {
+	if !strings.Contains(result, "memory file(s) omitted") {
 		t.Error("expected truncation notice when total exceeds limit")
 	}
 }

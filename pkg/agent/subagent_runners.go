@@ -122,6 +122,12 @@ func (r *SubagentRunner) RunParallel(ctx context.Context, tasks []SubagentTask, 
 			if t.Role != "" {
 				taskOpts.Role = t.Role
 			}
+			if t.MaxIterations > 0 {
+				taskOpts.MaxIterations = t.MaxIterations
+			}
+			if t.Timeout > 0 {
+				taskOpts.Timeout = t.Timeout
+			}
 			// Note: tokens are already debited per-LLM-call by the subagent via
 			// SetFleetBudget → tracker.Add() in trackFleetBudgetForResponse.
 			// Do NOT add result.TokensUsed again here — that would double-count.
@@ -210,6 +216,37 @@ func (r *SubagentRunner) CancelAll() {
 		}
 		return true
 	})
+}
+
+// cancelBackgroundTasks cancels every unfinished background task without
+// touching foreground (in-turn) subagents — the rotation counterpart of
+// CancelAll. A cancelled task's finishBackground records "cancelled",
+// which already suppresses its completion notification.
+func (r *SubagentRunner) cancelBackgroundTasks() {
+	r.bgMu.Lock()
+	defer r.bgMu.Unlock()
+	for _, t := range r.bg {
+		if t.cancel != nil && !t.isDone() {
+			t.cancel()
+		}
+	}
+}
+
+// waitBackgroundDone waits up to max total for the cancelled background
+// tasks' run goroutines to reach their terminal write, so rotation does
+// not race the status records /tasks and the background registry read.
+// Best-effort: a task that misses the deadline still has its notification
+// suppressed by the generation gate.
+func (r *SubagentRunner) waitBackgroundDone(max time.Duration) {
+	timer := time.NewTimer(max)
+	defer timer.Stop()
+	for _, t := range r.backgroundTasks() {
+		select {
+		case <-t.done:
+		case <-timer.C:
+			return
+		}
+	}
 }
 
 // InjectInputIntoActive delivers a steering message to the PRIMARY agent

@@ -60,7 +60,13 @@ sprout commit [flags]
 ```bash
 sprout commit --dry-run
 sprout commit --skip-prompt  # Auto-review and commit
+sprout commit --trailer "Assisted-by: sprout/0.30.0 (<provider>/<model>)"  # append a git trailer
 ```
+
+`--trailer "Key: Value"` is repeatable and joins the default trailers from the
+`commit_trailers` config (the `.sprout` config) and the repo's `AGENTS.md`
+`## Commit Trailers` section. Trailers are written with `git interpret-trailers`
+semantics and appear in `--dry-run` output.
 
 ### `sprout review`
 
@@ -104,7 +110,7 @@ sprout log [flags]
 **Examples:**
 ```bash
 sprout log  # Summary
-sprout log --raw-log  # Verbose .sprout/workspace.log
+sprout log --raw-log  # Verbose .sprout/project.log
 ```
 
 ### `sprout mcp`
@@ -354,6 +360,140 @@ sprout deploy rollback my-app-2     # roll back to the previous deployment
 
 ---
 
+### `sprout login`
+
+Sign this machine's sprout in to your platform account. You approve it once
+in the browser (the approval page names the account it is for); after that,
+`sprout runner link` and `sprout gpu link` link this machine straight to that
+account without another approval. You type the code sprout shows on the
+platform's approval page (links never carry it), and the page warns when the
+request comes from a different network than your browser. The sign-in can
+read who you are, link machines to your account, and use the platform's MCP
+server: list your projects, read task results and diffs, and add, run and
+manage tasks. It has no direct git access, but tasks it adds change your
+repositories as any task does and spend your credits; sprout asks before each
+platform tool call unless you allow it. It is listed, and can be revoked,
+under **Account → Developer** on the platform; signing in again revokes the
+previous sign-in, and `sprout logout` revokes the current one.
+
+On Pro and Team plans, `sprout login` also adds the platform's MCP server to
+sprout's global MCP config as `sprout-foundry` (`<platform>/mcp`, the token in
+the credential store, only a placeholder in `mcp_config.json`), so sprout's
+agent gets the platform's tools from its next session. Signing in again
+refreshes it; `sprout logout` removes it.
+
+Signing in also makes the platform's **managed models** available as a
+provider: with no other provider or model chosen, sprout runs on the
+platform's managed models (the `platform` provider) and meters usage against
+your account's credits. You can switch to them explicitly with `/provider
+platform`, see which managed models the platform serves with `/model`, and
+pick any of them with `/provider platform:<model>`. The sign-in token is the
+provider's only credential — it is injected at creation and never written to
+a config file. `sprout logout` (or a revoked sign-in) stops the platform
+provider from being created; a session already on it keeps running until you
+switch provider. Users who never sign in see exactly the provider behavior
+they do today — the platform provider only appears after login.
+
+`/usage` shows your account's platform credit allocation alongside the
+session metrics: plan and account kind, the monthly allowance (and when it
+refreshes), any welcome credits (and when they expire), purchased packs, and
+the total remaining. The terminal footer shows the remaining credits while a
+session runs on the platform.
+
+```bash
+sprout login [--platform <url>] [--no-browser]
+sprout whoami    # the account and plan this machine is signed in to, and the MCP server
+sprout logout    # revoke the sign-in and remove the MCP server on this machine
+```
+
+The same three are slash commands — `/login [platform-url] [--no-browser]`,
+`/whoami`, `/logout` — so you can sign in without leaving a session. They sign
+in this machine, so the terminal and the browser share the result. `/whoami`
+only reads and works from the browser too; `/login` waits inside the call for
+the approval you make elsewhere, and `/logout` revokes a credential, so both
+run in the terminal.
+
+Without a sign-in, `runner link` and `gpu link` ask for a browser approval
+each time, and print the account the machine was linked to; `sprout runner
+status` and `sprout gpu status` show it too.
+
+### `sprout gpu`
+
+Link inference engines this machine runs (Ollama, llama.cpp, vLLM, MLX,
+LM Studio: anything that answers OpenAI's `/v1/chat/completions`) to your
+platform account, so your tasks and Sprout can run on their models — several
+engines per machine, one link (and one background service) each. The agent
+connects out to the platform over one WebSocket per link: no port is opened
+on your network, and the platform reaches only the engine's model-serving
+paths (`/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`,
+`/v1/models`, `/health`). Linking needs a paid plan on the platform.
+
+**Basic Usage:**
+
+```bash
+sprout gpu link --engine 127.0.0.1:11434   # approve in the browser; then it serves in the background
+sprout gpu link --engine 127.0.0.1:8021    # a second engine: named hostname-8021 automatically
+sprout gpu link --sinter --model qwen3.5-9b  # or serve a model in-process with sinter (Apple Silicon)
+sprout gpu install                         # (re)install every background service (one systemd user-unit instance / launchd agent per link)
+sprout gpu start --name <name>             # serve one in the foreground instead (what the service runs)
+sprout gpu status                          # every link, its service, and whether its engine answers
+sprout gpu unlink --name <name>
+sprout gpu rotate-key --name <name>        # trade a link's key for a new one
+```
+
+**`link` flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--engine <host:port>` | The engine as this machine reaches it (default `127.0.0.1:11434`, Ollama; llama.cpp 8080, vLLM 8000, LM Studio 1234). When it is not given and nothing answers at the default, Apple Silicon builds link with sinter instead |
+| `--engine-key <key>` | The engine's own API key, if it requires one (kept in the credential store) |
+| `--name <name>` | Name shown on the platform (default: the hostname) |
+| `--platform <url>` | Platform URL (default `$SPROUT_PLATFORM_URL`, else the previous link) |
+| `--no-browser` | Print the approval URL instead of opening a browser |
+| `--sinter` | Serve a model in-process with sinter instead of a server at `--engine` (Apple Silicon builds) |
+| `--fleet` | Link to the platform's own GPU fleet (a machine the platform owns or rents) instead of your account. Approved in the browser by a platform admin (or with `--token`); the GPU is then added as a Linked GPU (fleet) provider |
+| `--no-service` | Link only; do not install and start the background service. By default `link` installs it (a systemd user-unit instance or launchd agent running `sprout gpu start --name <name>`, restarted if it exits) and restarts it after a new link; on Linux it also enables lingering where allowed, so the service keeps serving with nobody logged in |
+| `--token <token>` | An enrollment token a platform admin minted: links to the fleet without the browser approval, for a rented box that links itself on boot. Single use and short-lived; implies `--fleet` |
+| `--model <name\|dir>` | The model to serve with sinter (implies `--sinter`): a catalog name (e.g. `qwen3.5-9b`), an installed model, or a model directory; default: the model recommended for this machine's memory. A missing catalog model and the MLX runtime are downloaded once |
+
+While linked, the agent also answers the platform's metrics poll itself
+(it is never passed to the engine): the engine's load, token counts, latency
+and cache figures read from its `/metrics` and `/slots` (ninfer, vLLM,
+llama.cpp and SGLang are recognised), and the GPUs' utilisation, memory,
+temperature, power, clock and fan from the engine's own GPU metrics where it
+reports them (ninfer's `ninfer_gpu_*`). The agent runs nothing on the machine
+to read the GPUs: an engine that reports no GPU metrics shows none.
+
+`sprout gpu start` warns when a linked engine does not answer, and keeps the
+tunnel open: the platform picks up the engine's models within a minute of
+it starting. With `--sinter`, `sprout gpu start` loads the model and serves it through the
+tunnel itself: no separate engine and no local port. Requests are served one
+at a time, as the GPU runs one generation at a time.
+
+A fleet GPU's agent keeps two tunnels open, each to a different platform
+replica when it can, so a platform deploy never leaves it unreachable, and
+rotates its key every 30 days. `sprout gpu rotate-key` rotates any link's key
+by hand; a running agent keeps the old key until it restarts, and the old
+key stops working once the new one connects, so a rotation the agent did not
+save cannot lock it out.
+
+After linking, choose one of the engine's models under **Account → Models**
+on the platform. Each link's key and engine key live in sprout's credential
+store under the link's slot — its name reduced to a file-safe form; its
+state is one file in the config directory's `gpu/links/<slot>.json`.
+
+**Several GPUs on one machine:** each link has its own name, state file, keys
+and background service (`sprout-gpu@<name>.service` on Linux,
+`com.sprout.gpu.<name>` on macOS). A link's default name is the machine's
+hostname; when that is already linked, the next link takes `hostname-port`
+(say `box-8021`) for free, so a second engine needs no flags. Pass `--name`
+to `link` to choose it yourself, and to `start`, `unlink`, `rotate-key` and
+`uninstall` to say which link (not needed while only one is linked).
+`sprout gpu status` lists every link. A sprout that linked only one GPU
+before this keeps working: its `gpu.json`, keys and single service migrate
+to the per-link layout on the next run, and `gpu install` replaces the old
+single service with per-link instances.
+
 ## Advanced Agent Flags
 
 ### Session Management
@@ -408,6 +548,31 @@ sprout deploy rollback my-app-2     # roll back to the previous deployment
 | `--workflow-config <file>` | Run workflow configuration | `sprout agent --workflow-config examples/agent_workflow.json "task"` |
 | `--trace-dataset-dir <dir>` | Enable dataset tracing | `sprout agent --trace-dataset-dir traces "task"` |
 | `--prompt-stdin` | Read prompt from stdin | `echo "task" | sprout agent --prompt-stdin` |
+| `--steer-inbox <dir>` | Steer a run with no terminal: messages dropped into the directory are delivered while it works | `sprout agent --steer-inbox /tmp/steers --json "task"` |
+
+### Steering a headless run
+
+`--steer-inbox <dir>` lets something outside the process add to a run while it
+works, as if the person had typed a message mid-task:
+
+- Write each message to its own file, `<id>.msg`, atomically: write it under
+  another name in the same directory, then rename it. Ids are read in name
+  order, so use ids that sort in the order you send them.
+- At its next step the run claims the oldest message by renaming it to
+  `<id>.taken`, then delivers it. One message is delivered per step, and only
+  when no typed steer is waiting.
+- To take a message back, delete `<id>.msg`. Once the run has claimed it, the
+  delete fails and the message has been read.
+- A message must be UTF-8 text of at most 8 KB; one that is not is set aside
+  and reported dropped.
+- With `--progress-events`, the run reports `progress: steer landed <id>` once
+  the message is in the conversation, and `progress: steer dropped <id>
+  <reason>` when it never got there. With `--json`, the result lists every
+  message's outcome under `steers`: `landed`, `dropped`, or `unread` (still
+  waiting, or claimed but not delivered before the run ended).
+
+The inbox is read by an in-process run; a turn handed to a running daemon does
+not read it.
 
 ### Model Selection
 
@@ -423,6 +588,14 @@ sprout deploy rollback my-app-2     # roll back to the previous deployment
 | `--no-web-ui` | Disable Web UI | `sprout agent --no-web-ui "task"` |
 | `--web-port <port>` | Use custom port | `sprout agent --web-port 8080` |
 | `-d`, `--daemon` | Daemon mode (keep Web UI running) | `sprout agent -d` |
+
+### Editor Integration (ACP)
+
+| Flag | Description | Example |
+|------|-------------|---------|
+| `--acp` | Run as an Agent Client Protocol (ACP v1.0) server: JSON-RPC over stdin/stdout until the client disconnects. No REPL, no Web UI, no daemon. Cannot be combined with `--daemon` or `--automate-session-file`. | `sprout agent --acp` |
+
+See [ACP.md](ACP.md) for the protocol surface and its limits.
 
 ---
 
@@ -445,6 +618,7 @@ In interactive `sprout` or `sprout agent`, use `/` for commands (tab-complete).
 |---------|-------------|
 | `/model [select\|<id>]` | List/select models (e.g., `/model select` for interactive dropdown) |
 | `/provider [select\|<name>]` | Switch providers (e.g., `/provider ollama`) |
+| `/usage` | Show the session usage dashboard, including the signed-in account's platform credit allocation (alias: `/stats`) |
 
 ### Agent Features
 
@@ -461,8 +635,11 @@ In interactive `sprout` or `sprout agent`, use `/` for commands (tab-complete).
 | Command | Description |
 |---------|-------------|
 | `/skill` | Install, update, remove, list, enable, or disable skills |
-| `/transcript [preview\|markdown\|diff]` | Snapshot the current conversation to JSON for inspection |
+| `/transcript [preview\|markdown\|diff]` | Snapshot the current conversation to JSON for inspection (includes the session's provider/model) |
 | `/custom` | Manage custom providers |
+| `/login [platform-url]` | Sign this machine in to your platform account (terminal only — it waits for your browser approval) |
+| `/whoami` | Show the platform account this machine is signed in to |
+| `/logout` | Revoke this machine's platform sign-in (terminal only) |
 | `/risk-profile [name\|clear]` | Show or change the shell-command risk profile mid-session. With no args, lists profiles and marks the active one. See [SECURITY.md](SECURITY.md#risk-profiles). |
 
 ### Help
@@ -588,8 +765,6 @@ Thumbs.db
 |------|-------------|
 | `browse_url` | Open URLs in headless browser for screenshot/DOM/text extraction |
 | `web_search` | Real-time web search for grounding knowledge |
-| `analyze_ui_screenshot` | Analyze UI screenshots, mockups, or HTML files |
-| `analyze_image_content` | Extract text/code from images |
 
 ### Shell & Git
 
@@ -666,7 +841,7 @@ The `.sprout/` directory is automatically created when you first run `sprout` co
 - `memories/` — Persistent memory storage (markdown files)
 - `revisions/` — Per-session directories with instructions and LLM responses
 - `runlogs/` — JSONL workflow traces
-- `workspace.log` — Verbose execution log
+- `project.log` — Verbose execution log
 - `workspace_index/` — Workspace context index
 
 The index is automatically updated on commands for fresh context.

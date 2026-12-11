@@ -1,9 +1,10 @@
-import type { UseGitWorkspaceOptions, UseGitWorkspaceResult } from '../../hooks/useGitWorkspace';
+import type { UseGitProjectFolderOptions, UseGitProjectFolderResult } from '../../hooks/useGitProjectFolder';
+import { projectFolderPathInGitDir } from '../../services/gitRepoSelection';
 import type { GitCommitDetail, GitCommitSummary } from '../../types/git-types';
 import type { GitSidebarPanelProps } from '../GitSidebarPanel';
 
-/** Opens a workspace tab (a diff, a review, a compare view) and returns its buffer id. */
-export type OpenWorkspaceBuffer = UseGitWorkspaceOptions['openWorkspaceBuffer'];
+/** Opens a project folder tab (a diff, a review, a compare view) and returns its buffer id. */
+export type OpenProjectFolderBuffer = UseGitProjectFolderOptions['openProjectFolderBuffer'];
 
 /**
  * Everything the git section renders from: the working-tree panel's props
@@ -11,7 +12,7 @@ export type OpenWorkspaceBuffer = UseGitWorkspaceOptions['openWorkspaceBuffer'];
  * for commit diffs.
  */
 export interface SidebarGitPanelProps extends GitSidebarPanelProps {
-  openWorkspaceBuffer: OpenWorkspaceBuffer;
+  openProjectFolderBuffer: OpenProjectFolderBuffer;
   onLoadCommits: (
     limit: number,
     offset: number,
@@ -34,24 +35,36 @@ export interface SidebarGitPanelProps extends GitSidebarPanelProps {
   onRevertCommit: (commitHash: string) => Promise<{ message: string }>;
 }
 
+const inGitDir = new WeakMap<(path: string) => void, (path: string) => void>();
+
+/** onOpen for the panel's paths, which are inside the repository it shows; one wrapper per callback, so the props stay stable. */
+function openInGitDir(onOpen: (path: string) => void): (path: string) => void {
+  let wrapped = inGitDir.get(onOpen);
+  if (!wrapped) {
+    wrapped = (path: string) => onOpen(projectFolderPathInGitDir(path));
+    inGitDir.set(onOpen, wrapped);
+  }
+  return wrapped;
+}
+
 export interface GitPanelPropsExtras {
-  openWorkspaceBuffer: OpenWorkspaceBuffer;
+  openProjectFolderBuffer: OpenProjectFolderBuffer;
   onOpenFile?: (path: string) => void;
 }
 
 /**
- * Map the git workspace state (`useGitWorkspace`) onto the git section's
- * props. The app's sidebar and the composed workspace's `git` view both build
+ * Map the git project folder state (`useGitProjectFolder`) onto the git section's
+ * props. The app's sidebar and the composed project folder's `git` view both build
  * their panel through it, so the two cannot drift apart.
  */
 export function buildGitPanelProps(
-  git: UseGitWorkspaceResult,
-  { openWorkspaceBuffer, onOpenFile }: GitPanelPropsExtras,
+  git: UseGitProjectFolderResult,
+  { openProjectFolderBuffer, onOpenFile }: GitPanelPropsExtras,
 ): SidebarGitPanelProps {
   return {
     gitStatus: git.gitStatus,
     gitBranches: git.gitBranches,
-    workspaceRoot: git.workspaceRoot,
+    projectFolder: git.projectFolder,
     selectedFiles: git.selectedFiles,
     activeDiffSelectionKey: git.activeDiffSelectionKey,
     commitMessage: git.commitMessage,
@@ -83,12 +96,12 @@ export function buildGitPanelProps(
     onUnstageFile: git.handleUnstageFile,
     onDiscardFile: git.handleDiscardFile,
     onSectionAction: git.handleSectionAction,
-    onOpenFile,
+    onOpenFile: onOpenFile && openInGitDir(onOpenFile),
     onLoadCommits: git.handleLoadCommits,
     onLoadCommitDetail: git.handleLoadCommitDetail,
     onLoadCommitFileDiff: git.handleLoadCommitFileDiff,
     onCheckoutCommit: git.handleCheckoutCommit,
     onRevertCommit: git.handleRevertCommit,
-    openWorkspaceBuffer,
+    openProjectFolderBuffer,
   };
 }

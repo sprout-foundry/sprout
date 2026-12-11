@@ -43,11 +43,15 @@ import (
 // Pattern breakdown:
 //   - (?i)                        — case-insensitive
 //   - (?:password|pass\s*phrase)  — "password" or "passphrase" or "pass phrase"
-//   - \s*(?:for\s+\S+)?           — optional "for <user>"
+//   - \s*(?:for\s+.{0,80}?)?      — optional "for <user>", or "for key '<path>'"
 //   - \s*:\s*                     — colon with optional whitespace
 //
+// The "for" clause is a bounded non-greedy span rather than a single token so
+// ssh's `Enter passphrase for key '/home/x/.ssh/id_rsa':` matches — the path
+// contains a space, which a \S+ clause cannot cross.
+//
 // Compiled once at package level to avoid per-command allocation.
-var passwordPromptRe = regexp.MustCompile(`(?i)(?:password|pass\s*phrase)\s*(?:for\s+\S+)?\s*:\s*$`)
+var passwordPromptRe = regexp.MustCompile(`(?i)(?:password|pass\s*phrase)\s*(?:for\s+.{0,80}?)?\s*:\s*$`)
 
 // maxPasswordAttempts caps the number of times we'll try to answer a password
 // prompt. Prevents infinite loops when the password is wrong and the command
@@ -67,6 +71,13 @@ const maxPasswordAttempts = 3
 // Completed-line prompts ignore this entirely — they fire the moment we see
 // `\n`.
 const promptSettleDelay = 250 * time.Millisecond
+
+// Pipe identities for the prompt gate: the two streams report the same
+// question independently, and the gate needs to tell them apart.
+const (
+	pipeStdout = 0
+	pipeStderr = 1
+)
 
 // runShellCommandWithPasswordSupport executes a shell command in silent mode
 // with password-prompt detection. It connects stdin/stdout/stderr pipes so
@@ -97,7 +108,7 @@ const promptSettleDelay = 250 * time.Millisecond
 func runShellCommandWithPasswordSupport(ctx context.Context, command string, prompter PasswordPrompter) (string, error) {
 	cmd := shellexec.Command(command)
 
-	if wd := filesystem.WorkspaceRootFromContext(ctx); wd != "" {
+	if wd := filesystem.ProjectFolderFromContext(ctx); wd != "" {
 		cmd.Dir = wd
 	} else if wd, err := os.Getwd(); err == nil {
 		cmd.Dir = wd
@@ -110,14 +121,20 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	if err != nil {
 		return "", fmt.Errorf("get stdin pipe: %w", err)
 	}
-	stdoutPipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return "", fmt.Errorf("get stdout pipe: %w", err)
+	// Manual pipes (not os/exec-owned StdoutPipe) so the parent write
+	// ends stay open until the shell has exited; the scanner goroutines
+	// read the parent ends and drain every byte the shell wrote, without
+	// a Wait that would close the pipes and discard buffered output.
+	// The child's stdout/stderr are wired directly to the write ends.
+	pipes, pipeErr := startManualPipes()
+	if pipeErr != nil {
+		_ = stdinPipe.Close()
+		return "", pipeErr
 	}
-	stderrPipe, err := cmd.StderrPipe()
-	if err != nil {
-		return "", fmt.Errorf("get stderr pipe: %w", err)
-	}
+	var stdoutPipe io.ReadCloser = pipes.stdoutR
+	var stderrPipe io.ReadCloser = pipes.stderrR
+	cmd.Stdout = pipes.stdoutW
+	cmd.Stderr = pipes.stderrW
 
 	// Shared buffer for captured output from both stdout and stderr.
 	var outputBuf syncBuffer
@@ -125,7 +142,8 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	var password string
 	var attempts int
 	var stdinClosed bool
-	var promptClaimed bool
+	// gate decides which pipe may ask for a prompt; see shell_prompt_gate.go.
+	gate := newPromptGate()
 	var mu sync.Mutex
 
 	promptReason := fmt.Sprintf("%s needs your password", command)
@@ -134,10 +152,10 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	// and remembers the value for redaction.
 	//
 	// Concurrency: two scanner goroutines (stdout + stderr) can both detect
-	// the same prompt concurrently. The slot is claimed atomically under
-	// mu by setting promptClaimed = true — only the goroutine that wins
-	// the race calls prompter.Prompt(). Subsequent callers see promptClaimed
-	// and bail.
+	// the same prompt. The gate decides which one asks — the answer belongs
+	// to the question, so a duplicate report of an answered prompt is
+	// rejected regardless of how the two reads interleave. See
+	// shell_prompt_gate.go.
 	//
 	// Stdin closure is deferred to the outcome branch because the success
 	// path needs to WRITE the response to stdin before closing. Closing
@@ -147,14 +165,15 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	//
 	// To prevent double-close, all close paths run under mu and check
 	// stdinClosed before calling stdinPipe.Close().
-	handlePrompt := func() {
-		mu.Lock()
-		if promptClaimed {
-			mu.Unlock()
+	handlePrompt := func(secret bool, pipe int, promptText string) {
+		if !gate.claim(pipe, promptText) {
 			return
 		}
-		promptClaimed = true
-		if attempts >= maxPasswordAttempts {
+		mu.Lock()
+		// Only secret prompts count against the cap: it exists to stop a
+		// wrong-password re-prompt loop, not to limit how many questions a
+		// wizard-style command may ask.
+		if secret && attempts >= maxPasswordAttempts {
 			// Cap reached — don't call the prompter again; just close
 			// stdin so the child EOFs on its next read.
 			if !stdinClosed {
@@ -164,7 +183,9 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 			mu.Unlock()
 			return
 		}
-		attempts++
+		if secret {
+			attempts++
+		}
 		mu.Unlock()
 
 		// Pause the CLI steer reader while the prompter reads from stdin.
@@ -184,7 +205,7 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 			err  error
 		)
 		_ = clihooks.WithCookedStdin(func() error {
-			resp, err = prompter.Prompt(ctx, promptReason)
+			resp, err = PromptForAnswer(ctx, prompter, promptReason, secret)
 			return nil // never propagate; the caller inspects err directly
 		})
 
@@ -200,13 +221,17 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 		}
 
 		mu.Lock()
-		password = resp
-		if !stdinClosed {
-			stdinClosed = true
-			_, _ = fmt.Fprintf(stdinPipe, "%s\n", resp)
-			_ = stdinPipe.Close()
+		defer mu.Unlock()
+		if secret {
+			password = resp
 		}
-		mu.Unlock()
+		if !stdinClosed {
+			_, _ = fmt.Fprintf(stdinPipe, "%s\n", resp)
+			if secret {
+				stdinClosed = true
+				_ = stdinPipe.Close()
+			}
+		}
 	}
 
 	// streamPipeAndDetect replaces the prior bufio.Scanner-based scanner,
@@ -221,7 +246,7 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	//   3. If bytes remain without `\n` AND match the regex, arm/reset
 	//      the settle timer. Only sustained silence fires the prompt.
 	//   4. On EOF / pipe close, drain pending bytes and stop.
-	streamPipeAndDetect := func(reader io.Reader) {
+	streamPipeAndDetect := func(reader io.Reader, pipe int) {
 		const readChunk = 4096
 		chunk := make([]byte, readChunk)
 
@@ -297,9 +322,9 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 				_, _ = outputBuf.Write([]byte(line))
 
 				trimmed := strings.TrimRight(line, "\r\n")
-				if passwordPromptRe.MatchString(trimmed) {
+				if ok, secret := isInteractivePrompt(trimmed); ok {
 					cancelSettle()
-					handlePrompt()
+					handlePrompt(secret, pipe, normalizePromptText(trimmed))
 				}
 			}
 		}
@@ -315,17 +340,17 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 				settleTimer = nil
 				if pending.Len() > 0 {
 					snapshot := pending.String()
-					if passwordPromptRe.MatchString(snapshot) {
+					if ok, secret := isInteractivePrompt(snapshot); ok {
 						_, _ = outputBuf.Write([]byte(snapshot))
 						pending.Reset()
-						handlePrompt()
+						handlePrompt(secret, pipe, normalizePromptText(snapshot))
 					}
 				}
 			case r := <-reads:
 				if len(r.data) > 0 {
 					_, _ = pending.Write(r.data)
 					flushCompleteLines()
-					if pending.Len() > 0 && passwordPromptRe.MatchString(pending.String()) {
+					if ok, _ := isInteractivePrompt(pending.String()); ok {
 						armSettle()
 					} else {
 						cancelSettle()
@@ -346,6 +371,11 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	}
 
 	if err := cmd.Start(); err != nil {
+		_ = pipes.stdoutW.Close()
+		_ = pipes.stderrW.Close()
+		_ = pipes.stdoutR.Close()
+		_ = pipes.stderrR.Close()
+		_ = stdinPipe.Close()
 		return "", fmt.Errorf("start command: %w", err)
 	}
 
@@ -360,16 +390,57 @@ func runShellCommandWithPasswordSupport(ctx context.Context, command string, pro
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		streamPipeAndDetect(stdoutPipe)
+		streamPipeAndDetect(stdoutPipe, pipeStdout)
 	}()
 	go func() {
 		defer wg.Done()
-		streamPipeAndDetect(stderrPipe)
+		streamPipeAndDetect(stderrPipe, pipeStderr)
 	}()
 
-	wg.Wait()
+	// Reap the command. cmd.Wait does NOT close the manual pipes above
+	// (they are not os/exec-owned), so this is safe to run concurrently
+	// with the drain — the readers see EOF only once the union of the
+	// child's write ends and the parent write ends (closed after the
+	// shell exits) closes.
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
 
-	waitErr := cmd.Wait()
+	// When the shell exits, close the parent write ends so the readers
+	// see EOF; then drain with a grace bound for the backgrounded
+	// grandchild case, which never reaches EOF.
+	waitErr := <-waitCh
+	_ = pipes.stdoutW.Close()
+	_ = pipes.stderrW.Close()
+
+	scannerDone := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(scannerDone)
+	}()
+	timer := time.NewTimer(shellWaitDelay)
+	defer timer.Stop()
+	select {
+	case <-scannerDone:
+		// Fully drained.
+	case <-timer.C:
+		// A backgrounded grandchild keeps the child ends open; EOF
+		// will never arrive. Force-close the parent read ends so the
+		// scanners return.
+		_ = pipes.stdoutR.Close()
+		_ = pipes.stderrR.Close()
+		<-scannerDone
+	}
+	// Close the read ends and stdin unconditionally so no fds leak
+	// (closing an already-closed pipe is harmless).
+	_ = pipes.stdoutR.Close()
+	_ = pipes.stderrR.Close()
+	if !stdinClosed {
+		stdinClosed = true
+		_ = stdinPipe.Close()
+	}
+
 	exitCode := extractExitCode(waitErr)
 
 	if ctx.Err() != nil {

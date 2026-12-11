@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sprout-foundry/sprout/pkg/agent"
 	"github.com/sprout-foundry/sprout/pkg/events"
 )
 
@@ -37,7 +38,7 @@ func isProviderConfigError(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, ErrNoProviderConfigured) {
+	if errors.Is(err, ErrNoProviderConfigured) || errors.Is(err, agent.ErrProviderNotConfigured) {
 		return true
 	}
 	s := err.Error()
@@ -47,6 +48,17 @@ func isProviderConfigError(err error) bool {
 		strings.Contains(s, "provider_not_configured") ||
 		strings.Contains(s, "no provider configured") ||
 		strings.Contains(s, "editor mode is active")
+}
+
+// writeProviderErr answers a request whose agent could not start for a
+// provider reason: a configured provider that could not be reached gets its
+// cause, anything else the not-configured answer.
+func writeProviderErr(w http.ResponseWriter, err error) {
+	if cause, ok := agent.ProviderUnreachableCause(err); ok {
+		writeJSONErr(w, http.StatusServiceUnavailable, "provider_unreachable", "The model provider could not be reached: "+cause)
+		return
+	}
+	writeJSONErr(w, http.StatusServiceUnavailable, "no_provider", "AI features require a provider. Please configure one in settings.")
 }
 
 func (ws *ReactWebServer) incrementActiveQueries(clientID string) {
@@ -154,7 +166,7 @@ func (ws *ReactWebServer) publishAgentSessionUpdate(event map[string]interface{}
 
 // installSessionUpdateHook wires the TerminalManager's lifecycle hook to
 // publishAgentSessionUpdate. Called wherever a client context receives a
-// TerminalManager (creation and workspace switch).
+// TerminalManager (creation and project folder switch).
 func (ws *ReactWebServer) installSessionUpdateHook(tm *TerminalManager) {
 	if tm == nil {
 		return
@@ -282,16 +294,21 @@ func (ws *ReactWebServer) tryLookupChatSession(clientID, chatID string) *chatSes
 	return nil
 }
 
+// daemonFeatures names what this daemon's API supports, listed on /health so
+// a host can refuse to rely on a field an older daemon would ignore.
+// "query_tools": POST /api/query honors tools.
+var daemonFeatures = []string{"query_tools"}
+
 // queryRequest is the request body for POST /api/query. It mirrors the
 // QueryRequest schema documented in docs/api/openapi.base.yaml.
 type queryRequest struct {
-	Query         string `json:"query"`
-	ChatID        string `json:"chat_id,omitempty"`
-	Provider      string `json:"provider,omitempty"`
-	Model         string `json:"model,omitempty"`
-	WorkspaceRoot string `json:"workspace_root,omitempty"`
-	SystemPrompt  string `json:"system_prompt,omitempty"`
-	Mode          string `json:"mode,omitempty"`
+	Query         string   `json:"query"`
+	ChatID        string   `json:"chat_id,omitempty"`
+	Provider      string   `json:"provider,omitempty"`
+	Model         string   `json:"model,omitempty"`
+	ProjectFolder string   `json:"project_folder,omitempty"`
+	SystemPrompt  string   `json:"system_prompt,omitempty"`
+	Tools         []string `json:"tools,omitempty"`
 }
 
 // buildAPIQuery is the shared backend for POST /api/query. It validates the
@@ -321,9 +338,9 @@ func (ws *ReactWebServer) buildAPIQuery(w http.ResponseWriter, r *http.Request, 
 	ws.runChatQuery(w, r, clientID, chatID, q.Query, chatQueryOptions{
 		Provider:           q.Provider,
 		Model:              q.Model,
-		WorkspaceRoot:      q.WorkspaceRoot,
+		ProjectFolder:      q.ProjectFolder,
 		SystemPrompt:       q.SystemPrompt,
-		Mode:               q.Mode,
+		Tools:              q.Tools,
 		AllowSlashCommands: true,
 		EchoQueryInAccept:  true,
 		LogTag:             "handleAPIQuery",

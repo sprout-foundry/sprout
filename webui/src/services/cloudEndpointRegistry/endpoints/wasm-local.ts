@@ -39,7 +39,7 @@ export const wasmLocalEndpoints: CloudEndpoint[] = [
     path: '/api/file-index',
     methods: ['GET'],
     category: 'wasm-local',
-    description: 'Whole-workspace quick-open index (WASM bulk walk)',
+    description: 'Whole-project quick-open index (WASM bulk walk)',
   },
   {
     path: '/api/file/check-modified',
@@ -84,22 +84,16 @@ export const wasmLocalEndpoints: CloudEndpoint[] = [
     description: 'Read/write file content (WASM handles locally)',
   },
   {
-    path: '/api/design/status',
-    methods: ['GET'],
-    category: 'wasm-local',
-    description: 'Design tree health and drift (WASM designStatus)',
-  },
-  {
     path: '/api/files/prettier-config',
     methods: ['GET'],
     category: 'wasm-local',
     description: 'Prettier config for a file (WASM filesystem)',
   },
   {
-    path: '/api/workspace/browse',
+    path: '/api/project-folder/browse',
     methods: ['GET'],
     category: 'wasm-local',
-    description: 'Workspace directory browsing (WASM filesystem)',
+    description: 'Project folder browsing (WASM filesystem)',
   },
   {
     path: '/api/search',

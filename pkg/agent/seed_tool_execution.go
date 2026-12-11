@@ -81,13 +81,31 @@ func handleToolError(agent *Agent, err error, toolName string) (string, error) {
 				}
 			case agenterrors.IsProviderError(err):
 				label = "Tool '" + toolName + "' failed (provider): " + safeMsg
-			default:
+			case agenterrors.IsTransient(err):
 				label = "Tool '" + toolName + "' failed (transient): " + safeMsg
+			default:
+				// ActionRetry also covers untyped errors, which are retried
+				// once on the theory that they might be transient. Saying so
+				// outright is a lie for a deterministic failure (a bad
+				// argument, a missing element): the label tells the user the
+				// fault was momentary and invites a retry that cannot work.
+				// Only claim "transient" when the error says it is.
+				label = "Tool '" + toolName + "' failed: " + safeMsg
 			}
 			agent.PublishAgentMessage("tool_error", label, nil)
 		}
 		return fmt.Sprintf("Error: %s", safeMsg), err
 	}
+}
+
+// onDeviceClientType reports whether a provider runs its model on this device,
+// where a small context window means a small model.
+func onDeviceClientType(ct api.ClientType) bool {
+	switch ct {
+	case api.SproutLocalClientType, api.OllamaLocalClientType, api.OllamaClientType, api.LMStudioClientType:
+		return true
+	}
+	return false
 }
 
 // isLocalProvider returns true if the provider runs locally and never sends data outside the network.
@@ -114,7 +132,7 @@ func postProcessResult(ctx context.Context, agent *Agent, toolName string, args 
 		return result
 	}
 
-	// 1. Model-specific constraints (constrainToolResultForModel handles fetch_url and analyze_image_content)
+	// 1. Model-specific constraints (constrainToolResultForModel handles fetch_url)
 	result = constrainToolResultForModel(toolName, args, result)
 
 	// 2. Universal truncation
@@ -153,10 +171,11 @@ func postProcessResult(ctx context.Context, agent *Agent, toolName string, args 
 		}
 	}
 
-	// 4. TodoWrite event emission
-	if toolName == "TodoWrite" {
-		agent.PublishTodoUpdate(formatTodoItemsForEvent(agent.GetTodoManager().Read()))
-	}
+	// 4. todo_write event emission is the handler's job, not the post-
+	// processor's: the handler publishes todo_update directly from the
+	// items it parsed, which is the single choke point. Keeping a
+	// TodoWrite-name gate here would double-publish through the seed
+	// registry (the handler already published), so there is no step 4.
 
 	return result
 }

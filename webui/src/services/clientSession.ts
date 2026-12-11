@@ -1,17 +1,46 @@
 import { getActiveHost } from '../host/accessor';
+import { backendURLs } from '../host/agentBackend';
 import { debugLog } from '../utils/log';
 import { getAdapter } from './apiAdapter';
-import { publishWorkspaceResponse } from './workspaceResponses';
+import { readMovedItem } from './movedStorageKey';
+import { publishProjectFolderResponse } from './projectFolderResponses';
 
 export const WEBUI_CLIENT_ID_HEADER = 'X-Sprout-Client-ID';
+
+/**
+ * A client ID as stored: a header a proxy merged ("a, a") keeps its first
+ * value, and the quotes a cookie may carry are dropped. Null when nothing is
+ * left.
+ */
+export function normalizeClientId(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const first = raw
+    .split(',')[0]
+    .trim()
+    .replace(/^"+|"+$/g, '')
+    .trim();
+  return first || null;
+}
 export const WEBUI_CLIENT_ID_QUERY_PARAM = 'client_id';
 const WEBUI_CLIENT_ID_STORAGE_KEY = 'sprout.webuiClientId';
-const WEBUI_WORKSPACE_PATH_STORAGE_KEY = 'sprout.workspaceTabPath';
+const WEBUI_PROJECT_FOLDER_PATH_STORAGE_KEY = 'sprout.projectFolderTabPath';
+const EARLIER_WEBUI_PROJECT_FOLDER_PATH_STORAGE_KEY = 'sprout.workspaceTabPath';
 const WINDOW_NAME_PREFIX = 'sproutClientId:';
 
 // Cookie name used by the server for cross-origin session persistence.
 // Must match the server's clientIDCookieName constant.
 const clientIDCookieName = 'sprout_client_id';
+
+/**
+ * The client ID stored for this tab, normalized; a malformed stored value
+ * (a merged header, cookie quotes) is repaired in place.
+ */
+function readStoredClientId(): string | null {
+  const raw = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const id = normalizeClientId(raw);
+  if (id && id !== raw) window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, id);
+  return id;
+}
 
 /**
  * Read the per-tab client ID from window.name.
@@ -29,8 +58,7 @@ const clientIDCookieName = 'sprout_client_id';
 function readClientIdFromWindowName(): string | null {
   if (typeof window === 'undefined' || !window.name) return null;
   if (!window.name.startsWith(WINDOW_NAME_PREFIX)) return null;
-  const id = window.name.slice(WINDOW_NAME_PREFIX.length).trim();
-  return id || null;
+  return normalizeClientId(window.name.slice(WINDOW_NAME_PREFIX.length));
 }
 
 /**
@@ -59,21 +87,21 @@ export function getProxyBase(): string {
 }
 
 /**
- * Returns the localStorage key to use for persisting the workspace path.
+ * Returns the localStorage key to use for persisting the project folder path.
  * For SSH proxy pages the key is scoped to the proxy base so that different
  * SSH host/path sessions do not bleed into each other or into the local UI.
  *
  * The key is ALSO scoped per browsing context (window): the un-suffixed
- * `sprout.workspaceTabPath` is shared by every window of this origin, so two
- * windows pointed at different workspaces kept overwriting each other's
+ * `sprout.projectFolderTabPath` is shared by every window of this origin, so two
+ * windows pointed at different project folders kept overwriting each other's
  * path — on next startup, whichever window booted last would silently
- * restore the other's workspace. We suffix with the browsing-context token
+ * restore the other's project folder. We suffix with the browsing-context token
  * from window.name when available (stable across reloads/discards, private
  * to the window), falling back to the shared legacy key only when window
  * has no usable marker (first-party popups that reuse window.name for their
  * own data, SSR, tests).
  */
-function workspacePathStorageKey(): string {
+function projectFolderPathStorageKey(base: string = WEBUI_PROJECT_FOLDER_PATH_STORAGE_KEY): string {
   const proxyBase = getProxyBase();
   const suffixes: string[] = [];
   if (proxyBase) {
@@ -84,9 +112,9 @@ function workspacePathStorageKey(): string {
     suffixes.push(browsingContextToken);
   }
   if (suffixes.length === 0) {
-    return WEBUI_WORKSPACE_PATH_STORAGE_KEY;
+    return base;
   }
-  return `${WEBUI_WORKSPACE_PATH_STORAGE_KEY}:${suffixes.join(':')}`;
+  return `${base}:${suffixes.join(':')}`;
 }
 
 // ── Live-window ownership oracle (BroadcastChannel) ────────────────
@@ -142,7 +170,7 @@ function startOwnershipResponder(): void {
   ch.addEventListener('message', (ev) => {
     const msg = ev.data as OwnershipReply;
     if (!msg || msg.type !== 'who-owns') return;
-    const mine = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const mine = readStoredClientId();
     if (mine && mine === msg.id) {
       const answer: OwnershipAnswer = { type: 'i-own', id: mine, nonce: msg.nonce };
       ch.postMessage(answer);
@@ -210,7 +238,7 @@ export function resolveClientIdentity(): Promise<void> {
     // it first would make this window answer its own who-owns question
     // (our stored id matches the probe target), breaking reload persistence.
 
-    const stored = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const stored = readStoredClientId();
     if (!stored) {
       // Nothing adopted yet; getWebUIClientId's normal path runs later
       // (first real caller). That path can adopt the shared cookie's id,
@@ -262,7 +290,7 @@ async function avoidCookieIdOwnedByLiveWindow(): Promise<void> {
   const cookieId = readCookie(clientIDCookieName);
   if (!cookieId || cookieId === 'default') return;
   if (!(await isIdOwnedByLiveWindow(cookieId))) return;
-  if (window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY)) return;
+  if (readStoredClientId()) return;
   const fresh = generateClientId();
   window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, fresh);
   writeClientIdToWindowName(fresh);
@@ -281,7 +309,7 @@ async function sharedClientIdCandidate(candidate: string): Promise<string> {
 }
 
 /**
- * Returns the per-tab client ID used to isolate server-side state (workspace,
+ * Returns the per-tab client ID used to isolate server-side state (project folder,
  * agent session, terminal sessions, WebSocket events) between browser tabs.
  *
  * Uses sessionStorage exclusively so that each tab gets a unique client_id.
@@ -296,9 +324,9 @@ async function sharedClientIdCandidate(candidate: string): Promise<string> {
  * Without this, every reload would create a fresh session.
  *
  * For Chrome tab-discard recovery:
- * - The workspace path is persisted separately in localStorage so the tab
- *   can restore the correct workspace after discard (chat history is lost but
- *   workspace is correct).
+ * - The project folder path is persisted separately in localStorage so the tab
+ *   can restore the correct project folder after discard (chat history is lost but
+ *   project folder is correct).
  * - The client_id is regenerated (fresh server context) because the old one
  *   may have been cleaned up by the server's idle-context gc.
  */
@@ -307,7 +335,7 @@ export function getWebUIClientId(): string {
     return 'default';
   }
 
-  const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const existing = readStoredClientId();
   if (existing) {
     writeClientIdToWindowName(existing);
     return existing;
@@ -329,9 +357,9 @@ export function getWebUIClientId(): string {
   // Cross-origin fallback: read client ID from the server-set cookie.
   // This preserves the session across page reloads when the WebUI and API
   // are on different origins (Cloudflare Pages + tunnel) AND no other
-  // window has claimed that ID for a different workspace. See
+  // window has claimed that ID for a different project folder. See
   // claimOrGenerateClientId for why a naive adoption is unsafe.
-  const cookieValue = readCookie(clientIDCookieName);
+  const cookieValue = normalizeClientId(readCookie(clientIDCookieName));
   if (cookieValue && cookieValue !== 'default') {
     const claimed = claimOrGenerateClientId(cookieValue);
     if (claimed !== cookieValue) {
@@ -450,7 +478,7 @@ function startClaimHeartbeat(): void {
   if (claimHeartbeatStarted || typeof window === 'undefined') return;
   claimHeartbeatStarted = true;
   const beat = () => {
-    const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const id = readStoredClientId();
     if (!id) return;
     const registry = readClaimRegistry();
     registry.set(id, { id, t: Date.now() });
@@ -463,7 +491,7 @@ function startClaimHeartbeat(): void {
     // another window adopt this ID while the tab is parked. The TTL
     // backstop reaps the claim if the tab never comes back.
     if (event.persisted) return;
-    const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const id = readStoredClientId();
     if (!id) return;
     try {
       const registry = readClaimRegistry();
@@ -502,35 +530,41 @@ function readCookie(name: string): string | null {
 }
 
 /**
- * Persist the workspace path for Chrome tab-discard recovery.
- * Called whenever the workspace changes (via the workspace-changed listener).
+ * Persist the project folder path for Chrome tab-discard recovery.
+ * Called whenever the project folder changes (via the workspace-changed listener).
  * Stored in localStorage (per-origin) so it survives sessionStorage clearing
  * when Chrome discards a background tab.
  */
-export function persistTabWorkspacePath(workspacePath: string): void {
-  if (typeof window === 'undefined' || !workspacePath) {
+export function persistTabProjectFolderPath(projectFolderPath: string): void {
+  if (typeof window === 'undefined' || !projectFolderPath) {
     return;
   }
   try {
-    window.localStorage.setItem(workspacePathStorageKey(), workspacePath);
+    window.localStorage.setItem(projectFolderPathStorageKey(), projectFolderPath);
   } catch (err) {
-    debugLog('[persistTabWorkspacePath] failed to persist workspace path:', err);
+    debugLog('[persistTabProjectFolderPath] failed to persist the project folder path:', err);
   }
 }
 
 /**
- * Retrieve the last-known workspace path for this origin.
- * Used after a tab discard to auto-restore the correct workspace
+ * Retrieve the last-known project folder path for this origin.
+ * Used after a tab discard to auto-restore the correct project folder
  * even though the client_id (and thus server context) is new.
  */
-export function getTabWorkspacePath(): string {
+export function getTabProjectFolderPath(): string {
   if (typeof window === 'undefined') {
     return '';
   }
   try {
-    return window.localStorage.getItem(workspacePathStorageKey()) || '';
+    return (
+      readMovedItem(
+        window.localStorage,
+        projectFolderPathStorageKey(),
+        projectFolderPathStorageKey(EARLIER_WEBUI_PROJECT_FOLDER_PATH_STORAGE_KEY),
+      ) || ''
+    );
   } catch (err) {
-    debugLog('[getTabWorkspacePath] failed to read workspace path:', err);
+    debugLog('[getTabProjectFolderPath] failed to read the project folder path:', err);
     return '';
   }
 }
@@ -586,10 +620,10 @@ export function getSSHProxyContext(): { hostAlias: string; remotePath: string } 
  *   4. On page reload, sessionStorage has the client ID (or cookie fallback for same-origin)
  */
 function syncClientIdFromResponse(response: Response): void {
-  const headerValue = response.headers.get(WEBUI_CLIENT_ID_HEADER);
+  const headerValue = normalizeClientId(response.headers.get(WEBUI_CLIENT_ID_HEADER));
   if (!headerValue) return;
 
-  const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const existing = readStoredClientId();
   if (existing !== headerValue) {
     // Only overwrite sessionStorage if the response header has a non-default value.
     // This prevents the server's default from overwriting a user-generated UUID.
@@ -618,8 +652,24 @@ function syncClientIdFromResponse(response: Response): void {
  * under another, so a chat's live events never reached the page.
  */
 function adoptedDuringRecovery(): string | null {
-  const id = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+  const id = readStoredClientId();
   return id && id !== 'default' ? id : null;
+}
+
+/**
+ * The daemon status URL the client-ID recovery asks, or null when that server
+ * shares this page's origin. The base is the one clientFetch uses: the agent
+ * backend's when the host names one, else the SSH proxy base, else none.
+ */
+function recoveryProbeURL(): string | null {
+  const base = backendURLs(getActiveHost()).apiBaseURL || getProxyBase();
+  if (!base || typeof window === 'undefined') return null;
+  try {
+    const url = new URL(`${base}/api/query/status`, window.location.href);
+    return url.origin === window.location.origin ? null : url.toString();
+  } catch {
+    return null;
+  }
 }
 
 let _resolvedClientId: Promise<string> | null = null;
@@ -629,7 +679,7 @@ export function resolveWebUIClientId(): Promise<string> {
   _resolvedClientId = (async (): Promise<string> => {
     // Fast path: sessionStorage already has a value (e.g. from a prior page
     // visit or from a previous syncClientIdFromResponse call during this session).
-    const existing = window.sessionStorage.getItem(WEBUI_CLIENT_ID_STORAGE_KEY);
+    const existing = readStoredClientId();
     if (existing && existing !== 'default') {
       writeClientIdToWindowName(existing);
       return existing;
@@ -663,30 +713,35 @@ export function resolveWebUIClientId(): Promise<string> {
     // Cross-origin recovery: make a lightweight request to the server.
     // The server will read the sprout_client_id cookie (which the browser
     // sends automatically with credentials: 'include') and echo the resolved
-    // client ID in the X-Sprout-Client-ID response header.
-    try {
-      const proxyBase = getProxyBase();
-      const url = `${proxyBase}/api/query/status`;
-      const resp = await fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Cache-Control': 'no-store' },
-      });
-      const adoptedMeanwhile = adoptedDuringRecovery();
-      if (adoptedMeanwhile) return adoptedMeanwhile;
-      const echoedId = resp.headers.get(WEBUI_CLIENT_ID_HEADER);
-      if (echoedId && echoedId !== 'default') {
-        const candidate = await sharedClientIdCandidate(echoedId);
-        const adoptedWhileProbing = adoptedDuringRecovery();
-        if (adoptedWhileProbing) return adoptedWhileProbing;
-        const claimed = claimOrGenerateClientId(candidate);
-        window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, claimed);
-        writeClientIdToWindowName(claimed);
-        return claimed;
+    // client ID in the X-Sprout-Client-ID response header. Only a server on
+    // another origin can know a cookie this page cannot read: a same-origin
+    // one (the page's own server, a project folder or SSH proxy path) would echo
+    // the cookie already checked above, and the page's own server need not
+    // serve the daemon route at all.
+    const probeURL = recoveryProbeURL();
+    if (probeURL) {
+      try {
+        const resp = await fetch(probeURL, {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'Cache-Control': 'no-store' },
+        });
+        const adoptedMeanwhile = adoptedDuringRecovery();
+        if (adoptedMeanwhile) return adoptedMeanwhile;
+        const echoedId = resp.headers.get(WEBUI_CLIENT_ID_HEADER);
+        if (echoedId && echoedId !== 'default') {
+          const candidate = await sharedClientIdCandidate(echoedId);
+          const adoptedWhileProbing = adoptedDuringRecovery();
+          if (adoptedWhileProbing) return adoptedWhileProbing;
+          const claimed = claimOrGenerateClientId(candidate);
+          window.sessionStorage.setItem(WEBUI_CLIENT_ID_STORAGE_KEY, claimed);
+          writeClientIdToWindowName(claimed);
+          return claimed;
+        }
+      } catch {
+        // Network error — fall through to generate a new ID below.
+        debugLog('[resolveWebUIClientId] cross-origin recovery fetch failed');
       }
-    } catch {
-      // Network error — fall through to generate a new ID below.
-      debugLog('[resolveWebUIClientId] cross-origin recovery fetch failed');
     }
 
     const adoptedMeanwhile = adoptedDuringRecovery();
@@ -723,7 +778,7 @@ export async function clientFetch(input: RequestInfo | URL, init?: RequestInit):
     headers.set(WEBUI_CLIENT_ID_HEADER, clientId);
     const response = await adapter.fetch(input, { ...init, headers });
     syncClientIdFromResponse(response);
-    publishWorkspaceResponse(input, response, init);
+    publishProjectFolderResponse(input, response, init);
     return response;
   }
 
@@ -732,12 +787,13 @@ export async function clientFetch(input: RequestInfo | URL, init?: RequestInit):
   headers.set(WEBUI_CLIENT_ID_HEADER, clientId);
   // Prefix relative API paths so they reach the right backend. Precedence,
   // most specific first: an installed adapter already handled the request
-  // above, so here the active host's transport base wins when it is set
-  // (a host embedding the workspace points Sprout at its own backend), then
-  // the SSH proxy base (window.SPROUT_PROXY_BASE, injected when the page is
-  // served through the local reverse proxy), then same-origin (no prefix).
-  // An empty apiBaseURL is the same-origin sentinel, so it falls through.
-  const hostApiBase = getActiveHost()?.transport.apiBaseURL || '';
+  // above, so here the active backend's base wins when it is set (a daemon
+  // backend's own base — the host's project folder proxy — when the host named one,
+  // else the host transport's), then the SSH proxy base
+  // (window.SPROUT_PROXY_BASE, injected when the page is served through the
+  // local reverse proxy), then same-origin (no prefix). An empty base is the
+  // same-origin sentinel, so it falls through.
+  const hostApiBase = backendURLs(getActiveHost()).apiBaseURL;
   const base = hostApiBase || getProxyBase();
   let url: RequestInfo | URL = input;
   if (base && typeof url === 'string' && url.startsWith('/')) {
@@ -745,6 +801,6 @@ export async function clientFetch(input: RequestInfo | URL, init?: RequestInit):
   }
   const response = await fetch(url, { ...init, headers, credentials: 'include' });
   syncClientIdFromResponse(response);
-  publishWorkspaceResponse(input, response, init);
+  publishProjectFolderResponse(input, response, init);
   return response;
 }

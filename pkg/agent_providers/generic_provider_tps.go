@@ -101,6 +101,22 @@ type MaxTokensHinter interface {
 	SetMaxTokensHint(tokens int)
 }
 
+// PromptCacheCapable reports whether the provider serves the prompt-prefix
+// cache. Consumers that spend the live prefix as a request (e.g.
+// continuation compaction) must not do so unchecked: on a provider without
+// cache support the prefix is reprocessed from scratch on every request.
+type PromptCacheCapable interface {
+	SupportsPromptCaching() bool
+}
+
+// SupportsPromptCaching reports whether the provider's responses carry
+// cache_control markers and the endpoint honors them.
+func (p *GenericProvider) SupportsPromptCaching() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.config != nil && p.config.Conversion.CacheControl
+}
+
 // ReasoningHistoryReplayer reports whether the provider replays historical
 // assistant ReasoningContent on the wire (flat reasoning_content_field or
 // structured reasoning_details). Token estimation that runs against the
@@ -112,12 +128,16 @@ type ReasoningHistoryReplayer interface {
 
 // ReplaysReasoningHistory reports whether converted assistant messages
 // carry historical reasoning content on requests. False when the provider
-// config neither sets a reasoning_content_field nor preserves structured
-// reasoning_details.
+// config sets neither a reasoning_content_field nor structured
+// reasoning_details replay, and the family (e.g. Inkling) does not
+// supply one.
 func (p *GenericProvider) ReplaysReasoningHistory() bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return p.config.Conversion.ReasoningContentField != "" || p.config.Conversion.PreserveReasoningDetails
+	if p.config.Conversion.PreserveReasoningDetails {
+		return true
+	}
+	return p.reasoningContentFieldFor(p.model) != ""
 }
 
 // SetMaxTokensHint sets a pre-computed max_tokens override (0 to clear).
@@ -134,7 +154,7 @@ func (p *GenericProvider) SetMaxTokensHint(tokens int) {
 //   summarizeProviderHTTPError, extractProviderJSONErrorMessage,
 //   extractProviderJSONErrorField, looksLikeProviderHTMLErrorPage,
 //   summarizeProviderHTMLErrorPage, extractProviderHTMLTitle,
-//   limitProviderErrorText, modelInfoHasVisionTag
+//   limitProviderErrorText
 //
 // generic_provider_request.go:
 //   buildChatRequest, applyReasoningEffort, applyDisableThinking,

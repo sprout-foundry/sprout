@@ -6,8 +6,8 @@
  *
  * Working directory (session cwd): every op takes an optional trailing
  * `dir?: string` — a workspace-relative directory (e.g. `repos/owner/name`)
- * taken from services/workspaceCwd.ts. When set, the request carries it so
- * the op targets the repo at that directory instead of the workspace top:
+ * taken from services/projectFolderCwd.ts. When set, the request carries it so
+ * the op targets the repo at that directory instead of the project folder top:
  * a `dir` query parameter on GET requests and a `dir` body field on POSTs.
  * When omitted (cwd unset) the request is byte-identical to today's — the
  * daemon ignores unknown fields, and on device the studio bridge forwards
@@ -18,6 +18,7 @@
  */
 
 import type {
+  GitRepositoriesResponse,
   GitStatusResponse,
   GitBranchesResponse,
   GitBranchResponse,
@@ -43,6 +44,13 @@ function withDirQuery(url: string, dir?: string): string {
 function withDirBody(body: Record<string, unknown>, dir?: string): Record<string, unknown> {
   if (!dir) return body;
   return { ...body, dir };
+}
+
+/** The repositories under the project folder, when it is not one itself. */
+export async function getGitRepositories(fetchFn: typeof fetch): Promise<GitRepositoriesResponse> {
+  const response = await fetchFn('/api/git/repositories');
+  if (!response.ok) throw new Error(`Failed to list repositories: ${response.status}`);
+  return response.json();
 }
 
 export async function getGitStatus(fetchFn: typeof fetch, dir?: string): Promise<GitStatusResponse> {

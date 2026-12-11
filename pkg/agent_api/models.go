@@ -41,6 +41,9 @@ type ModelInfo struct {
 	// nil = never probed (fall back to config-based detection).
 	// Non-nil = probe ground truth (true = can see images, false = cannot).
 	VisionProbe *bool `json:"vision_probe,omitempty"`
+	// DownloadBytes is the approximate download size of a local model that
+	// is not installed yet (0 for cloud models and installed ones).
+	DownloadBytes uint64 `json:"download_bytes,omitempty"`
 }
 
 // Agentic-coding eligibility thresholds. These set the *minimum* context

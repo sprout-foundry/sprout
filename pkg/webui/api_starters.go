@@ -14,7 +14,7 @@
 // The handlers are stateless with respect to client context: the client
 // sends a real absolute target path (the new-project dialog's file
 // browser is rooted at the daemon root and returns absolute paths), so
-// neither a workspace root nor a client ID is consulted.
+// neither a project folder nor a client ID is consulted.
 package webui
 
 import (
@@ -213,24 +213,28 @@ func (ws *ReactWebServer) handleAPIStartersInstantiate(w http.ResponseWriter, r 
 	target, err := resolveStarterTargetPath(req.Path)
 	if err != nil {
 		code := "invalid_path"
+		msg := "Invalid path: " + req.Path
 		if errors.Is(err, errPathNotAbsolute) {
 			code = "path_must_be_absolute"
+			msg = "path must be an absolute path"
 		}
-		writeJSONErr(w, http.StatusBadRequest, code, err.Error())
+		// canonicalizePath's error wraps an OS error that embeds the
+		// resolved absolute path; echo only the client-supplied path.
+		writeJSONErr(w, http.StatusBadRequest, code, msg)
 		return
 	}
 
 	// Contain the instantiate target to the daemon root.
 	// Without this, a client could point `path` anywhere the daemon process
 	// can write and drop a full project tree there. Mirror
-	// handleAPIWorkspaceBrowse: resolve the daemon root's symlinks and reject
+	// handleAPIProjectFolderBrowse: resolve the daemon root's symlinks and reject
 	// a canonical target that is neither the root nor strictly under it.
 	daemonRoot := ws.GetDaemonRoot()
 	resolvedDaemonRoot := daemonRoot
 	if evaled, err := filepath.EvalSymlinks(daemonRoot); err == nil {
 		resolvedDaemonRoot = evaled
 	}
-	if target != resolvedDaemonRoot && !isWithinWorkspace(target, resolvedDaemonRoot) {
+	if target != resolvedDaemonRoot && !isWithinProjectFolder(target, resolvedDaemonRoot) {
 		writeJSONErr(w, http.StatusForbidden, "target_outside_daemon_root",
 			"target directory is outside the daemon root")
 		return
@@ -245,9 +249,15 @@ func (ws *ReactWebServer) handleAPIStartersInstantiate(w http.ResponseWriter, r 
 			writeJSONErr(w, http.StatusBadRequest, "invalid_starter_id", err.Error())
 		case errors.Is(err, starters.ErrNonEmptyDestination):
 			// Nothing was written; the directory is left exactly as it was.
-			writeJSONErr(w, http.StatusBadRequest, "destination_not_empty", err.Error())
+			// The error embeds the resolved target path; echo the
+			// client-supplied path instead.
+			writeJSONErr(w, http.StatusBadRequest, "destination_not_empty",
+				fmt.Sprintf("destination directory is not empty: %s", req.Path))
 		default:
-			writeJSONErr(w, http.StatusBadRequest, "instantiate_failed", err.Error())
+			// The instantiate error can embed the resolved target path;
+			// echo only the client-supplied path.
+			writeJSONErr(w, http.StatusBadRequest, "instantiate_failed",
+				fmt.Sprintf("failed to instantiate starter: %s", req.Path))
 		}
 		return
 	}

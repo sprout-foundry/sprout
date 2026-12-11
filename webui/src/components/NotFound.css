@@ -1,0 +1,76 @@
+/* Unknown client route: a full-page panel instead of the workspace. */
+.not-found {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.not-found__card {
+  width: 100%;
+  max-width: 28rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.not-found__icon {
+  color: var(--text-secondary);
+  line-height: 1;
+  margin-bottom: var(--space-3);
+}
+
+.not-found__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.not-found__body {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.not-found__path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.not-found__home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 8rem;
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  transition: background var(--ease-out, ease) 120ms;
+}
+
+.not-found__home:hover {
+  background: var(--accent-secondary);
+}
+
+.not-found__home:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}

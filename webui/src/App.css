@@ -34,14 +34,14 @@ body {
 }
 
 /* SP-160 §160a: the app renders its space through `SproutWorkspace`, which
- * wraps the space shell in a `.sprout-workspace` root (the host-page scoping
+ * wraps the space shell in a `.sprout-spaces` root (the host-page scoping
  * element the package stylesheet targets). In the app the wrapper is
  * redundant — the app owns its own scoping and lays its flex children out
  * directly — so it participates as `display: contents`: its children (the
  * space's `<main class="main-content">`) become the flex items they are today,
  * keeping the layout byte-identical. Custom properties (the theme on
  * `data-theme`) still inherit through it, so the theme attribute stays live. */
-.app > .sprout-workspace {
+.app > .sprout-spaces {
   display: contents;
 }
 
@@ -91,8 +91,8 @@ body {
   z-index: 100;
 }
 
-/* When .workspace-bar lives inside .header-bar it renders as an inline right-side element */
-.header-bar .workspace-bar {
+/* When .project-folder-bar lives inside .header-bar it renders as an inline right-side element */
+.header-bar .project-folder-bar {
   height: auto;
   min-height: 0;
   padding: 0 14px;
@@ -397,7 +397,7 @@ body {
 }
 
 /* Standalone workspace bar (mobile) */
-.workspace-bar {
+.project-folder-bar {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -411,11 +411,11 @@ body {
   font-size: 12px;
 }
 
-.workspace-bar--remote .workspace-bar-icon--remote {
+.project-folder-bar--remote .project-folder-bar-icon--remote {
   color: var(--accent-primary);
 }
 
-.workspace-bar-host {
+.project-folder-bar-host {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -424,7 +424,7 @@ body {
   font-weight: 600;
 }
 
-.workspace-bar-icon {
+.project-folder-bar-icon {
   color: var(--text-tertiary);
   flex-shrink: 0;
   padding: 4px;
@@ -435,21 +435,21 @@ body {
   justify-content: center;
 }
 
-.workspace-bar-host-name {
+.project-folder-bar-host-name {
   white-space: nowrap;
 }
 
-.workspace-bar--remote .workspace-bar-host-name {
+.project-folder-bar--remote .project-folder-bar-host-name {
   color: var(--accent-primary);
 }
 
-.workspace-bar-sep {
+.project-folder-bar-sep {
   color: var(--text-tertiary);
   flex-shrink: 0;
   font-size: 11px;
 }
 
-.workspace-bar-path {
+.project-folder-bar-path {
   color: var(--text-secondary);
   font-family: var(--font-mono, monospace);
   font-size: 11px;
@@ -495,8 +495,7 @@ body {
 
 .top-mobile-menu-btn,
 .top-mobile-chat-btn,
-.top-mobile-terminal-btn,
-.top-mobile-context-btn {
+.top-mobile-terminal-btn {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-md);
@@ -511,8 +510,7 @@ body {
 
 .top-mobile-menu-btn:hover,
 .top-mobile-chat-btn:hover,
-.top-mobile-terminal-btn:hover,
-.top-mobile-context-btn:hover {
+.top-mobile-terminal-btn:hover {
   color: var(--text-primary);
   border-color: var(--border-strong);
   background: var(--bg-surface);
@@ -591,21 +589,16 @@ body {
   /* Context panel container: the panel is always mounted on desktop and
    * owns its own width; on tablet it renders as an overlay drawer when
    * open, so the container must not reserve or animate width. */
-  .main-view-content > .context-panel-container {
-    width: 0;
-    overflow: hidden;
-  }
-
   .header-bar {
     padding: 0 8px;
   }
 
-  .header-bar .workspace-bar {
+  .header-bar .project-folder-bar {
     padding: 0 8px;
     font-size: 11px;
   }
 
-  .workspace-bar-path {
+  .project-folder-bar-path {
     max-width: 180px;
   }
 
@@ -621,39 +614,6 @@ body {
 
   .top-view-current {
     max-width: 160px;
-  }
-
-  /* Context panel can be toggled open as an overlay on tablet.
-     The .context-panel-mobile class is applied when opened via header button.
-     Otherwise, it's hidden to avoid stacking below editor by default. */
-  .main-view-content > .context-panel:not(.context-panel-mobile):not(.context-panel-tablet-overlay) {
-    display: none;
-  }
-
-  /* Context panel overlay for tablet: right-side drawer taking ~50% width */
-  .context-panel-tablet-overlay {
-    position: fixed !important;
-    top: 35px; /* Below header bar */
-    right: 0;
-    bottom: var(--sprout-bottom-reserved-height);
-    width: 50%;
-    z-index: 800;
-    border-left: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-elevated);
-    display: flex !important;
-    @media (prefers-reduced-motion: no-preference) {
-      animation: slideInDrawer 0.2s var(--ease-out);
-    }
-  }
-
-  /* Tablet overlay backdrop */
-  .context-panel-backdrop {
-    position: fixed;
-    inset: 0;
-    top: 35px;
-    bottom: var(--sprout-bottom-reserved-height);
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 750;
   }
 
   /* Reduce split pane minimum sizes for narrower viewport (~700px effective width after sidebar) */
@@ -737,11 +697,6 @@ body {
   /* Prevent pull-to-refresh interference on mobile */
   .main-content {
     overscroll-behavior: contain;
-  }
-
-  /* Hide context panel inline on mobile; it uses a full-screen overlay instead */
-  .main-view-content > .context-panel:not(.context-panel-mobile) {
-    display: none;
   }
 
   /* Hide file tree wrapper on mobile — files accessible via sidebar overlay */
@@ -940,7 +895,7 @@ select option {
   background: var(--bg-secondary);
 }
 
-.editor-workspace {
+.editor-spaces {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -973,7 +928,7 @@ select option {
 /* Route fallback used by lazy-loaded panels (Tasks / Billing / Team) — sits
  * inside EditorWorkspace and gets a comfortable inner padding for the
  * Skeleton lines. Was previously an inline style. */
-.editor-workspace-route-fallback {
+.editor-spaces-route-fallback {
   padding: var(--space-6);
 }
 
@@ -1038,12 +993,6 @@ select option {
   padding: 0;
   justify-content: center;
   gap: 0;
-}
-
-/* A row, so the panel's resizer stretches to the panel's full height (as a
- * block child it collapsed to its borders, a 2px target). */
-.context-panel-container {
-  display: flex;
 }
 
 .split-controls {
@@ -1592,9 +1541,12 @@ select option {
 .local-llm-model-meta {
   font-size: var(--text-xs);
   color: var(--text-tertiary);
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+  margin-top: 2px;
+}
+
+.local-llm-model-blurb {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
@@ -1924,10 +1876,10 @@ select option {
 }
 
 .onboarding-success {
-  color: #34d399;
+  color: var(--accent-success);
   font-size: 13px;
-  background: #0d3320;
-  border: 1px solid #166534;
+  background: var(--color-success-bg);
+  border: 1px solid color-mix(in srgb, var(--accent-success) 40%, transparent);
   border-radius: var(--radius-md);
   padding: 8px 10px;
   @media (prefers-reduced-motion: no-preference) {
@@ -2125,22 +2077,6 @@ button.primary.success {
 
 /* ── Animations ── */
 
-/* Slide-in from right for tablet overlays — wrapped in
-   prefers-reduced-motion: no-preference so the browser skips the keyframes
-   and animation entirely for users who prefer reduced motion (SP-012). */
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes slideInDrawer {
-    from {
-      transform: translateX(100%);
-      opacity: 0;
-    }
-    to {
-      transform: translateX(0);
-      opacity: 1;
-    }
-  }
-}
-
 /* ── Notification center overrides ─────────────────────────────── */
 
 /* Override the shared NotificationStack.css bottom-right positioning.
@@ -2199,7 +2135,7 @@ button.primary.success {
 
 /* ── Working-directory selector (Files section header) ─────────── */
 
-.workspace-cwd-bar {
+.project-folder-cwd-bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -2208,7 +2144,7 @@ button.primary.success {
   border-bottom: 1px solid color-mix(in srgb, var(--text-secondary, #8b93a7) 14%, transparent);
 }
 
-.workspace-cwd-select-label {
+.project-folder-cwd-select-label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -2217,7 +2153,7 @@ button.primary.success {
   color: var(--text-secondary, #8b93a7);
 }
 
-.workspace-cwd-select {
+.project-folder-cwd-select {
   min-width: 0;
   max-width: 100%;
   flex: 1 1 auto;
@@ -2261,11 +2197,11 @@ button.primary.success {
     5px 5px;
 }
 
-.workspace-cwd-select:hover {
+.project-folder-cwd-select:hover {
   border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
 }
 
-.workspace-cwd-select:focus-visible {
+.project-folder-cwd-select:focus-visible {
   outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 2px var(--accent-primary-alpha);
@@ -2273,7 +2209,7 @@ button.primary.success {
 
 /* "+ Add repo" button on the workspace row — adds a workspace entry
  * (clone) rather than acting on the loaded tree. */
-.workspace-add-repo-btn {
+.project-folder-add-repo-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2288,18 +2224,18 @@ button.primary.success {
   transition: all 0.12s var(--ease-out);
 }
 
-.workspace-add-repo-btn:hover {
+.project-folder-add-repo-btn:hover {
   border-color: var(--accent-primary);
   color: var(--accent-primary);
   background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
 }
 
-.workspace-add-repo-btn:disabled {
+.project-folder-add-repo-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.workspace-add-repo-btn--labeled {
+.project-folder-add-repo-btn--labeled {
   width: auto;
   gap: var(--space-1);
   padding: 0 var(--space-2);
@@ -2307,7 +2243,7 @@ button.primary.success {
   font-size: 12px;
 }
 
-.workspace-add-repo-btn:focus-visible {
+.project-folder-add-repo-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent-primary);
 }
@@ -2315,29 +2251,29 @@ button.primary.success {
 /* Touch: raise BOTH controls to a comfortable target — the select gets a
  * taller hit area too, not just the button. */
 @media (hover: none) {
-  .workspace-cwd-select {
+  .project-folder-cwd-select {
     height: 32px;
     padding: 0 6px;
   }
 
-  .workspace-add-repo-btn {
+  .project-folder-add-repo-btn {
     width: 32px;
     height: 32px;
   }
 
-  .workspace-add-repo-btn--labeled {
+  .project-folder-add-repo-btn--labeled {
     width: auto;
   }
 }
 
 /* Very narrow rows (small phones, iPad split view): the row is a container,
  * so the icon drops out based on the ROW's width — not the viewport's. */
-.workspace-cwd-bar {
+.project-folder-cwd-bar {
   container-type: inline-size;
 }
 
 @container (max-width: 300px) {
-  .workspace-cwd-select-label > svg {
+  .project-folder-cwd-select-label > svg {
     display: none;
   }
 }

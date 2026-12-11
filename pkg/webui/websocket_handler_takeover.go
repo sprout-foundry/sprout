@@ -12,39 +12,75 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/gorilla/websocket"
 )
 
-// waitForTakeover blocks on the raw WebSocket connection waiting for a
-// session_takeover message from the client. This is used during conflict
-// resolution (SP-046) — the new connection is in a "pending" state where
-// only the takeover message is accepted. Returns true if the client
-// confirmed takeover, false if it disconnected without confirming.
-func (ws *ReactWebServer) waitForTakeover(conn *websocket.Conn, sessionID string) bool {
+// waitForTakeover blocks on the connection waiting for a session_takeover
+// message from the client. This is used during conflict resolution (SP-046) —
+// the new connection is in a "pending" state where only the takeover message
+// is accepted. A client's keep-alive (a ping it sends as it connects, a pong
+// or a heartbeat) may arrive first: a ping is answered and keep-alives are
+// skipped, while any other message ends the wait. Returns true if the client
+// confirmed takeover, false if it disconnected, sent something else, or did
+// not answer within the window.
+//
+// takeoverWaitIdle and takeoverWaitAbsolute are package variables only so
+// tests can shorten them; production code never mutates them. takeoverWaitIdle
+// is how long the wait allows a gap between keep-alives: a keep-alive
+// restarts it, so a client still pinging is never dropped before it confirms.
+// takeoverWaitAbsolute caps the whole wait regardless of keep-alives: a
+// client that keeps pinging cannot hold an untracked connection indefinitely.
+var (
+	takeoverWaitIdle     = 10 * time.Second
+	takeoverWaitAbsolute = 30 * time.Second
+)
+
+func (ws *ReactWebServer) waitForTakeover(safeConn *SafeConn, sessionID string) bool {
 	// Limit frame size to prevent a malicious client from sending a
 	// multi-gigabyte WebSocket frame during the takeover window.
+	conn := safeConn.Conn()
 	conn.SetReadLimit(512 * 1024)
-	// Set a generous read deadline so the client has time to decide.
-	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
-	_, rawMsg, err := conn.ReadMessage()
-	if err != nil {
-		return false
-	}
+	// Compute the absolute cap once; every iteration resets the idle deadline
+	// but cannot push it past the overall cap.
+	overallDeadline := time.Now().Add(takeoverWaitAbsolute)
+	for {
+		deadline := time.Now().Add(takeoverWaitIdle)
+		if deadline.After(overallDeadline) {
+			deadline = overallDeadline
+		}
+		_ = conn.SetReadDeadline(deadline)
+		_, rawMsg, err := conn.ReadMessage()
+		if err != nil {
+			return false
+		}
 
-	msg, err := parseAndValidateMessage(rawMsg)
-	if err != nil {
-		ws.log().Warn("invalid message during takeover wait", slog.String("session_id", sessionID), slog.Any("err", err))
-		return false
-	}
+		msg, err := parseAndValidateMessage(rawMsg)
+		if err != nil {
+			ws.log().Warn("invalid message during takeover wait", slog.String("session_id", sessionID), slog.Any("err", err))
+			return false
+		}
 
-	if msg.Type != AllowedMessageTypeSessionTakeover {
-		ws.log().Warn("unexpected message type during takeover wait", slog.String("session_id", sessionID), slog.String("message_type", msg.Type), slog.String("expected_type", AllowedMessageTypeSessionTakeover))
-		return false
+		switch msg.Type {
+		case AllowedMessageTypeSessionTakeover:
+			ws.log().Info("WebSocket session confirmed takeover", slog.String("session_id", sessionID))
+			return true
+		case AllowedMessageTypePing:
+			// Answer through the SafeConn: it takes the write mutex,
+			// validates the outbound type, and sets a fresh write
+			// deadline (the conflict write preceding this wait leaves a
+			// stale one on the conn, which a delayed ping would otherwise
+			// trip over).
+			if err := safeConn.WriteJSON(map[string]interface{}{
+				"type": "pong",
+				"data": map[string]interface{}{"timestamp": time.Now().Unix()},
+			}); err != nil {
+				return false
+			}
+		case AllowedMessageTypePong, AllowedMessageTypeHeartbeat:
+		default:
+			ws.log().Warn("unexpected message type during takeover wait", slog.String("session_id", sessionID), slog.String("message_type", msg.Type), slog.String("expected_type", AllowedMessageTypeSessionTakeover))
+			return false
+		}
 	}
-
-	ws.log().Info("WebSocket session confirmed takeover", slog.String("session_id", sessionID))
-	return true
 }
 
 // evictExistingConnection sends a session_displaced message to the

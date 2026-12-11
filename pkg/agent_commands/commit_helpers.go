@@ -30,9 +30,10 @@ func (c *CommitCommand) prepareCommitClient(cfg *configuration.Config, chatAgent
 	var clientType api.ClientType
 	var model string
 
-	// Use the resolved commit role (commit settings alias it) if available
-	if cfg != nil {
-		commitProvider, commitModel := cfg.ResolveRole(configuration.RoleCommit)
+	// The --provider/--model flags, else the resolved commit role (commit
+	// settings alias it), if available.
+	{
+		commitProvider, commitModel := c.commitProviderModel(cfg)
 		if commitProvider != "" {
 			clientType = api.ClientType(commitProvider)
 			model = commitModel
@@ -229,8 +230,8 @@ func editInEditor(initial string) (string, error) {
 	return strings.TrimSpace(string(data)), nil
 }
 
-// attributeCommitCommand appends the opt-in Assisted-by trailer
-// (commit_attribution: "trailer") for sprout commit and /commit. The
+// attributeCommitCommand appends the Assisted-by trailer
+// (commit_attribution, on by default) for sprout commit and /commit. The
 // trailer names the agent's provider/model — the session model when /commit
 // runs inside a session; for the standalone CLI, which cannot see the
 // session that made the changes, the configured model — plus the model that

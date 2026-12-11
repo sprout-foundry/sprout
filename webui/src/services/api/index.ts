@@ -29,27 +29,16 @@ export type {
   SSHOpenErrorPayload,
   SSHLaunchStatus,
   ShellInfo,
-  WorkspaceResponse,
+  ProjectFolderResponse,
   SproutSettings,
   HotkeyEntry,
   HotkeyConfig,
   ProvidersResponse,
   SessionSearchResult,
   SessionSearchResponse,
-  DesignInventory,
-  DesignAssetEntry,
-  DesignAssetKind,
-  DesignLayoutSidecar,
-  DesignFeedbackFile,
-  DesignFeedbackAnnotation,
-  DesignFeedbackEntry,
-  DesignTokenGroup,
-  DesignFlowSummary,
-  DesignManifestSummary,
-  DesignWriteResult,
 } from './types';
 
-export { SSHWorkspaceOpenError } from './types';
+export { SSHProjectFolderOpenError } from './types';
 
 // ApiService — singleton facade
 export { ApiService } from './apiService';
@@ -61,7 +50,7 @@ export * as chatApi from './chatApi';
 export * as terminalApi from './terminalApi';
 export * as settingsApi from './settingsApi';
 export * as credentialsApi from './credentialsApi';
-export * as workspaceApi from './workspaceApi';
+export * as projectFolderApi from './projectFolderApi';
 export * as sshApi from './sshApi';
 export * as searchApi from './searchApi';
 export * as editorApi from './editorApi';
@@ -69,5 +58,3 @@ export * as onboardingApi from './onboardingApi';
 export * as sessionApi from './sessionApi';
 export * as miscApi from './miscApi';
 export * as editApprovalApi from './editApprovalApi';
-export * as designApi from './designApi';
-export * as designApiWrite from './designApiWrite';

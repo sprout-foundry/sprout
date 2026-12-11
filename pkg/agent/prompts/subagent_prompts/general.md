@@ -26,7 +26,6 @@ When working with web content, choose the right tool:
 
 - **`fetch_url`** — Quick HTTP GET for static content, APIs, plain text. No JS execution.
 - **`browse_url`** — Full headless browser for JS-rendered pages, interaction, and runtime inspection.
-- **`analyze_ui_screenshot`** — Visual analysis of screenshots or local HTML files.
 
 Use `browse_url` when you need to inspect rendered state, interact with a page, or diagnose browser-specific issues. Use `fetch_url` for simple content retrieval.
 

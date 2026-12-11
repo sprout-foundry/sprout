@@ -54,6 +54,11 @@ function SettingsPanel({
   /* ─── Collapsible section state (persisted across reopens) ── */
 
   const STORAGE_KEY = 'sprout.settingsPanel.state.v1';
+  // Subsection ids earlier versions saved, and their ids now.
+  const EARLIER_SUBSECTION_IDS: Record<string, SettingsSubsection> = {
+    'workspace-mcp': 'project-folder-mcp',
+    'workspace-lsp': 'project-folder-lsp',
+  };
   const restored = useMemo(() => {
     try {
       const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null;
@@ -72,7 +77,8 @@ function SettingsPanel({
   // A subsection saved by an older build may no longer exist; fall back to
   // none rather than rendering an empty panel.
   const [activeSubsection, setActiveSubsection] = useState<SettingsSubsection | null>(() => {
-    const saved = restored?.activeSubsection ?? null;
+    const raw = restored?.activeSubsection ?? null;
+    const saved = raw ? (EARLIER_SUBSECTION_IDS[raw] ?? raw) : null;
     return saved && getSectionForSubsection(saved) ? saved : null;
   });
   const [expandedSections, setExpandedSections] = useState<Set<SettingsSection>>(
@@ -142,11 +148,16 @@ function SettingsPanel({
     // own capability flags, so a host can serve one without the other.
     const hidden = new Set<SettingsSubsection>();
     if (!localTerminal) {
-      for (const id of ['workspace-lsp', 'experimental-computer-use', 'agent-skills', 'agent-subagents'] as const) {
+      for (const id of [
+        'project-folder-lsp',
+        'experimental-computer-use',
+        'agent-skills',
+        'agent-subagents',
+      ] as const) {
         hidden.add(id);
       }
     }
-    if (!mcp) hidden.add('workspace-mcp');
+    if (!mcp) hidden.add('project-folder-mcp');
     if (!localModels) hidden.add('env-local-llm');
 
     let groups = SECTION_GROUPS;
@@ -222,6 +233,12 @@ function SettingsPanel({
     editingServer: state.editingServer,
     setEditingServer: state.setEditingServer,
     serverName: state.serverName,
+    serverType: state.serverType,
+    setServerType: state.setServerType,
+    serverURL: state.serverURL,
+    setServerURL: state.setServerURL,
+    serverHeaders: state.serverHeaders,
+    setServerHeaders: state.setServerHeaders,
     setServerName: state.setServerName,
     serverCommand: state.serverCommand,
     setServerCommand: state.setServerCommand,
@@ -267,10 +284,10 @@ function SettingsPanel({
     setProviderBillingType: state.setProviderBillingType,
     providerModelContextSizes: state.providerModelContextSizes,
     setProviderModelContextSizes: state.setProviderModelContextSizes,
-    // Refs and workspace
+    // Refs and project folder
     settingsRef,
-    creatingWorkspaceConfig: state.creatingWorkspaceConfig,
-    setCreatingWorkspaceConfig: state.setCreatingWorkspaceConfig,
+    creatingProjectFolderConfig: state.creatingProjectFolderConfig,
+    setCreatingProjectFolderConfig: state.setCreatingProjectFolderConfig,
     setLayerData: state.setLayerData,
     refreshProviderCatalog: state.refreshSubagentProviders,
   });
@@ -365,17 +382,20 @@ function SettingsPanel({
         return <SkillsSettingsTab settings={activeSettings ?? settings} toggleSkill={mutations.toggleSkill} />;
 
       /* ── Workspace section ─────────────────────────── */
-      case 'workspace-lsp':
+      case 'project-folder-lsp':
         return (
           <LanguageServersSettingsTab settings={activeSettings ?? settings} updateSetting={mutations.updateSetting} />
         );
 
-      case 'workspace-mcp':
+      case 'project-folder-mcp':
         return (
           <MCPSettingsTab
             settings={activeSettings ?? settings}
             editingServer={state.editingServer}
             serverName={state.serverName}
+            serverType={state.serverType}
+            serverURL={state.serverURL}
+            serverHeaders={state.serverHeaders}
             serverCommand={state.serverCommand}
             serverArgs={state.serverArgs}
             serverEnvVars={state.serverEnvVars}
@@ -389,6 +409,9 @@ function SettingsPanel({
             savingKey={mutations.savingKey}
             setEditingServer={state.setEditingServer}
             setServerName={state.setServerName}
+            setServerType={state.setServerType}
+            setServerURL={state.setServerURL}
+            setServerHeaders={state.setServerHeaders}
             setServerCommand={state.setServerCommand}
             setServerArgs={state.setServerArgs}
             setServerEnvVars={state.setServerEnvVars}
@@ -502,7 +525,7 @@ function SettingsPanel({
 
   const scopeTitle: Record<SectionDef['scope'], string> = {
     session: 'Session-scoped — applies to this chat session only.',
-    workspace: 'Workspace-scoped — saved in this project directory.',
+    project_folder: 'Project-folder-scoped — saved in this project folder.',
     global: 'Global — saved in ~/.config/sprout, applies everywhere.',
     runtime: 'Runtime — this browser session only, not persisted to disk.',
   };
@@ -560,8 +583,11 @@ function SettingsPanel({
             aria-expanded={expandedSections.has(section.id)}
           >
             <span className="settings-section-label">{section.label}</span>
-            <span className={`settings-scope-badge scope-${section.scope}`} title={scopeTitle[section.scope]}>
-              {section.scope}
+            <span
+              className={`settings-scope-badge scope-${section.scope.replace('_', '-')}`}
+              title={scopeTitle[section.scope]}
+            >
+              {section.scope.replace('_', ' ')}
             </span>
             <ChevronRight className="settings-section-chevron" size={14} />
           </button>

@@ -41,9 +41,7 @@ var dynamicallyRegisteredTools = map[string]bool{
 // TestPendingRegistrationToolsNamesEveryForwardReference keeps this list
 // honest: an entry here that IS registered, or that no persona names, fails.
 //
-// Currently empty: the last forward reference, design_import_sketch
-// (SP-140-2 item 2.6), registered with its handler in
-// pkg/agent_tools/design_import_sketch_handler.go.
+// Currently empty: every tool a persona names is registered.
 var pendingRegistrationTools = map[string]bool{}
 
 // A persona allowlist entry that matches no registered tool is a silently
@@ -98,9 +96,15 @@ func TestEveryPersonaAllowlistEntryNamesARegisteredTool(t *testing.T) {
 	type miss struct{ persona, tool string }
 	var misses []miss
 	for id, def := range defs {
+		// A host tool is registered by the host at run time (the headless
+		// agent API), so it is never in the built-in registry.
+		hostTools := map[string]bool{}
+		for _, name := range def.HostTools {
+			hostTools[strings.TrimSpace(name)] = true
+		}
 		for _, name := range def.AllowedTools {
 			name = strings.TrimSpace(name)
-			if name == "" || registered[name] || dynamicallyRegisteredTools[name] || pendingRegistrationTools[name] {
+			if name == "" || registered[name] || dynamicallyRegisteredTools[name] || pendingRegistrationTools[name] || hostTools[name] {
 				continue
 			}
 			misses = append(misses, miss{id, name})

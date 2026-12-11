@@ -85,7 +85,7 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 	}
 	// "prompt" → interactive approval; on deny fall through to the raw error.
 	if decision == "prompt" {
-		if ctx2, approved := promptForOffWorkspacePath(ctx, env, "patch_structured_file", path, resolvedPath, "write"); approved {
+		if ctx2, approved := promptForOffProjectFolderPath(ctx, env, "patch_structured_file", path, resolvedPath, "write"); approved {
 			ctx = ctx2
 		}
 	}
@@ -93,7 +93,7 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 	format, _ := extractString(args, "format")
 
 	// Infer format from file extension if not provided
-	inferredFormat := inferStructuredFormat(path, format)
+	inferredFormat := InferStructuredFormat(path, format)
 	if inferredFormat == "" {
 		return ToolResult{Output: fmt.Sprintf("Unsupported file format for %s. Use .json, .yaml, or .yml extensions, or specify 'format' parameter", path), IsError: true}, nil
 	}
@@ -147,10 +147,16 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 			}
 		}
 		original, readErr := os.ReadFile(writePath)
+		if err := checkWriteContext(ctx); err != nil {
+			return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
+		}
 		if err := os.WriteFile(writePath, []byte(content), filePerm); err != nil {
 			return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
 		}
 		trackStructuredWrite(ctx, env, path, string(original), content, readErr == nil)
+		// Surface the change over the event bus for the full-document
+		// write path too (the patch path already publishes below).
+		publishFileChanged(env, trackingPath(ctx, path), "write", content)
 		return ToolResult{Output: fmt.Sprintf("File %s written successfully", path)}, nil
 	}
 
@@ -208,10 +214,16 @@ func (h *patchStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 	if fi, statErr := os.Stat(readPath); statErr == nil {
 		filePerm = fi.Mode() & 0777
 	}
+	if err := checkWriteContext(ctx); err != nil {
+		return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
+	}
 	if err := os.WriteFile(readPath, []byte(content), filePerm); err != nil {
 		return ToolResult{Output: fmt.Sprintf("Failed to write file: %v", err), IsError: true}, nil
 	}
 	trackStructuredWrite(ctx, env, path, fileContent, content, true)
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Best-effort, same contract as the tracker.
+	publishFileChanged(env, trackingPath(ctx, path), "edit", content)
 
 	return ToolResult{Output: fmt.Sprintf("Successfully patched %s with %d operation(s)", path, len(patchOps))}, nil
 }

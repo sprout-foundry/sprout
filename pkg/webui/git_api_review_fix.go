@@ -22,6 +22,10 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFix(w http.ResponseWriter, r *ht
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
+	repoFolder, ok := ws.reviewRepoFolder(w, r)
+	if !ok {
+		return
+	}
 
 	var req struct {
 		ReviewOutput  string   `json:"review_output"`
@@ -38,7 +42,7 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFix(w http.ResponseWriter, r *ht
 		return
 	}
 
-	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems)
+	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems, repoFolder)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_start_fix_workflow", fmt.Sprintf("Failed to start fix workflow: %v", err))
 		return
@@ -67,6 +71,10 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStart(w http.ResponseWriter, 
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
+	repoFolder, ok := ws.reviewRepoFolder(w, r)
+	if !ok {
+		return
+	}
 
 	var req struct {
 		ReviewOutput  string   `json:"review_output"`
@@ -83,7 +91,7 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStart(w http.ResponseWriter, 
 		return
 	}
 
-	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems)
+	job, _, err := ws.startFixReviewJob(reviewOutput, ws.resolveClientID(r), req.FixPrompt, req.SelectedItems, repoFolder)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed_to_start_fix_workflow", fmt.Sprintf("Failed to start fix workflow: %v", err))
 		return
@@ -147,7 +155,17 @@ func (ws *ReactWebServer) handleAPIGitDeepReviewFixStatus(w http.ResponseWriter,
 	})
 }
 
-func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt string, selectedItems []string) (*gitFixReviewJob, string, error) {
+// reviewRepoFolder is the repository a fix request names with dir, or "" to
+// fix in the agent's project folder.
+func (ws *ReactWebServer) reviewRepoFolder(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if requestGitDir(r) == "" {
+		return "", true
+	}
+	return ws.gitFolderForRequest(w, r)
+}
+
+// startFixReviewJob runs the fix in repoFolder when set, else the agent's project folder.
+func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt string, selectedItems []string, repoFolder string) (*gitFixReviewJob, string, error) {
 	var prompt string
 	if len(selectedItems) > 0 {
 		selectedSection := strings.Join(selectedItems, "\n\n")
@@ -166,17 +184,20 @@ func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt st
 
 	provider := ""
 	model := ""
-	workspaceRoot := ""
+	projectFolder := ""
 	if agentInst, err := ws.getClientAgent(clientID); err == nil && agentInst != nil {
 		provider = strings.TrimSpace(agentInst.GetProvider())
 		model = strings.TrimSpace(agentInst.GetModel())
-		workspaceRoot = agentInst.GetWorkspaceRoot()
+		projectFolder = agentInst.GetProjectFolder()
 	}
-	// Fallback: if getClientAgent failed or returned empty workspace root,
+	if repoFolder != "" {
+		projectFolder = repoFolder
+	}
+	// Fallback: if getClientAgent failed or returned empty project folder,
 	// resolve from the client context directly.
-	if strings.TrimSpace(workspaceRoot) == "" {
+	if strings.TrimSpace(projectFolder) == "" {
 		if clientCtx := ws.getOrCreateClientContext(clientID); clientCtx != nil {
-			workspaceRoot = clientCtx.WorkspaceRoot
+			projectFolder = clientCtx.ProjectFolder
 		}
 	}
 
@@ -186,7 +207,7 @@ func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt st
 		ID:            jobID,
 		SessionID:     sessionID,
 		ClientID:      clientID,
-		WorkspaceRoot: workspaceRoot,
+		ProjectFolder: projectFolder,
 		Status:        "running",
 		Logs:          []string{"Starting isolated fix session..."},
 		StartedAt:     time.Now(),
@@ -197,29 +218,29 @@ func (ws *ReactWebServer) startFixReviewJob(reviewOutput, clientID, fixPrompt st
 	ws.fixReviewJobs[jobID] = job
 	ws.fixReviewMu.Unlock()
 
-	go ws.runFixReviewJob(job, prompt, provider, model, workspaceRoot)
+	go ws.runFixReviewJob(job, prompt, provider, model, projectFolder)
 
 	return job, prompt, nil
 }
 
-func (ws *ReactWebServer) runFixReviewJob(job *gitFixReviewJob, prompt, provider, model, workspaceRoot string) {
+func (ws *ReactWebServer) runFixReviewJob(job *gitFixReviewJob, prompt, provider, model, projectFolder string) {
 	// When running in daemon mode, the process CWD is the daemon's directory, not the
-	// client's workspace. Many downstream code paths (agent init, SaveState, context
+	// client's project folder. Many downstream code paths (agent init, SaveState, context
 	// discovery, git operations) rely on os.Getwd(), so we must switch to the correct
-	// workspace directory before creating the agent.
-	// Use withAgentWorkspace to serialize CWD changes via workspaceExecMu, avoiding
-	// races with other goroutines that also change CWD (e.g. withAgentWorkspace calls
+	// project folder before creating the agent.
+	// Use withAgentProjectFolder to serialize CWD changes via projectFolderExecMu, avoiding
+	// races with other goroutines that also change CWD (e.g. withAgentProjectFolder calls
 	// from getClientAgent / regular chat).
-	workspaceRoot = strings.TrimSpace(workspaceRoot)
+	projectFolder = strings.TrimSpace(projectFolder)
 
-	if workspaceRoot == "" {
-		job.setError("No workspace root resolved; cannot run fix review in daemon mode. " +
-			"Ensure the browser has set a workspace before triggering fix review.")
+	if projectFolder == "" {
+		job.setError("No project folder resolved; cannot run fix review in daemon mode. " +
+			"Ensure the browser has set a project folder before triggering fix review.")
 		return
 	}
 
-	err := ws.withAgentWorkspace(workspaceRoot, func() error {
-		job.appendLog(fmt.Sprintf("Changed CWD to workspace: %s", workspaceRoot))
+	err := ws.withAgentProjectFolder(projectFolder, func() error {
+		job.appendLog(fmt.Sprintf("Changed CWD to project folder: %s", projectFolder))
 
 		reviewAgent, agentErr := agent.NewAgentWithModel("")
 		if agentErr != nil {
@@ -228,7 +249,7 @@ func (ws *ReactWebServer) runFixReviewJob(job *gitFixReviewJob, prompt, provider
 		}
 		defer reviewAgent.Shutdown()
 
-		reviewAgent.SetWorkspaceRoot(workspaceRoot)
+		reviewAgent.SetProjectFolder(projectFolder)
 
 		reviewAgent.SetSessionID(job.SessionID)
 		if p := strings.TrimSpace(provider); p != "" {
@@ -258,10 +279,10 @@ func (ws *ReactWebServer) runFixReviewJob(job *gitFixReviewJob, prompt, provider
 		return nil
 	})
 
-	// If withAgentWorkspace itself failed (e.g. CWD change error) and we haven't
+	// If withAgentProjectFolder itself failed (e.g. CWD change error) and we haven't
 	// already recorded a more specific error via job.setError, record it now.
 	if err != nil && job.Status == "running" {
-		job.setError(fmt.Sprintf("Workspace setup failed: %v", err))
+		job.setError(fmt.Sprintf("Project folder setup failed: %v", err))
 	}
 }
 

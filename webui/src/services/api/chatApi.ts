@@ -4,12 +4,9 @@
 
 import type { UploadImageResponse } from './types';
 
-export async function sendQuery(fetchFn: typeof fetch, query: string, chatId?: string, mode?: string): Promise<void> {
+export async function sendQuery(fetchFn: typeof fetch, query: string, chatId?: string): Promise<void> {
   const reqBody: Record<string, string> = { query };
   if (chatId) reqBody.chat_id = chatId;
-  // The mode shapes the agent per request (SP-147 §3): Design mode loads
-  // the design workflow into the agent before this query runs.
-  if (mode) reqBody.mode = mode;
   const response = await fetchFn('/api/query', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -25,7 +22,7 @@ export async function sendQuery(fetchFn: typeof fetch, query: string, chatId?: s
     // Surface the machine-readable code (e.g. "query_in_progress") so callers
     // can recover instead of treating every failure as terminal.
     error.code = typeof data.code === 'string' ? data.code : undefined;
-    // workspace_busy (SP-142 §3): the running chat's identity, so the
+    // project_folder_busy (SP-142 §3): the running chat's identity, so the
     // composer can name it in the busy notice.
     error.runningChatId = typeof data.running_chat_id === 'string' ? data.running_chat_id : undefined;
     error.runningChatName = typeof data.running_chat_name === 'string' ? data.running_chat_name : undefined;

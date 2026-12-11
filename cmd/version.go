@@ -48,6 +48,7 @@ func init() {
 
 	// Add --version and -v flags to root command
 	rootCmd.Flags().BoolP("version", "v", false, "Print version information and exit")
+	rootCmd.Flags().BoolVar(&agentLogin, "login", false, "Run the interactive login flow (provider selection + API key setup) and exit")
 
 	// Hook into the root command's pre-run to handle version flags
 	originalPreRunE := rootCmd.PersistentPreRunE

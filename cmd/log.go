@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/sprout-foundry/sprout/pkg/history"
 	"github.com/sprout-foundry/sprout/pkg/secretdetect"
+	"github.com/sprout-foundry/sprout/pkg/utils"
 )
 
 var rawLog bool // Flag to indicate if raw verbose log should be displayed
@@ -33,7 +34,7 @@ To prune stored revisions, use 'sprout history clear'.`,
 }
 
 func init() {
-	logCmd.Flags().BoolVar(&rawLog, "raw-log", false, "Display the raw verbose internal log file (.sprout/workspace.log)")
+	logCmd.Flags().BoolVar(&rawLog, "raw-log", false, "Display the raw verbose internal log file (.sprout/project.log)")
 }
 
 // displayVerboseLog reads and displays the verbose log to a buffer for seamless console experience
@@ -46,7 +47,8 @@ func displayVerboseLog() {
 		return
 	}
 
-	logFilePath := ".sprout/workspace.log"
+	utils.AdoptProjectLog()
+	logFilePath := utils.ProjectLogPath
 
 	file, err := os.Open(logFilePath)
 	if os.IsNotExist(err) {

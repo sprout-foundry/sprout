@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -65,7 +67,8 @@ func GetCustomVisionProviders() []api.ClientType {
 
 	providers := make([]api.ClientType, 0, len(config.CustomProviders))
 	for name, custom := range config.CustomProviders {
-		if !custom.SupportsVision {
+		// Tri-state: only an explicit opt-out excludes a provider.
+		if custom.SupportsVision != nil && !*custom.SupportsVision {
 			continue
 		}
 		providers = append(providers, api.ClientType(name))
@@ -130,25 +133,20 @@ func splitProviderQualifiedModel(model string) (provider, modelName string) {
 // Vision Processor Creation
 // ============================================================================
 
-// NewVisionProcessorWithMode creates a vision processor for image/OCR workflows.
-// Client selection is intentionally deterministic and does not vary by mode:
-// Registry-driven client selection (SP-137: provider-neutral).
-func NewVisionProcessorWithMode(debug bool, _ string) (*VisionProcessor, error) {
-	client, err := CreateVisionClient()
-	if err != nil {
-		return nil, fmt.Errorf("create vision client: %w", err)
+// NewVisionProcessorWithMode creates a vision processor for image/OCR
+// workflows, scoped to providerType. An empty providerType yields a processor
+// with no vision client, so callers report "vision unavailable" rather than
+// borrowing an unrelated provider's model.
+func NewVisionProcessorWithMode(debug bool, providerType api.ClientType) (*VisionProcessor, error) {
+	if providerType == "" {
+		return &VisionProcessor{logger: nil, debug: debug}, nil
 	}
-
-	return &VisionProcessor{
-		visionClient: client,
-		logger:       nil,
-		debug:        debug,
-	}, nil
+	return NewVisionProcessorWithProvider(debug, providerType)
 }
 
 // NewVisionProcessorWithProvider creates a vision processor using the specified provider
 func NewVisionProcessorWithProvider(debug bool, providerType api.ClientType) (*VisionProcessor, error) {
-	client, err := CreateVisionClientWithProvider(providerType)
+	client, err := CreateVisionClientWithProvider(context.Background(), providerType)
 	if err != nil {
 		return nil, fmt.Errorf("create vision client for provider %s: %w", providerType, err)
 	}
@@ -160,40 +158,78 @@ func NewVisionProcessorWithProvider(debug bool, providerType api.ClientType) (*V
 	}, nil
 }
 
-// CreateVisionClientWithProvider creates a vision client using the specified provider
-func CreateVisionClientWithProvider(providerType api.ClientType) (api.ClientInterface, error) {
+// CreateVisionClientWithProvider creates a vision client for one provider.
+//
+// Resolution stays inside that provider: its active model, then its explicit
+// vision_model pin, then its configured vision_fallback_provider. There is no
+// global walk — a turn on provider A must never be served by provider B's
+// model, which is how an unrelated (and possibly retired) vision_model pin
+// used to surface in a session that never configured it.
+//
+// A model the provider no longer lists is rejected here, not just in the
+// capability probe, so "this provider has vision" and "this provider yields a
+// vision client" cannot disagree. The error names the dead pin: a config
+// change is the fix, and this is the only place the operator sees which model
+// was tried.
+//
+// ctx bounds the model-listing check, so a cancelled turn does not block on a
+// slow provider.
+func CreateVisionClientWithProvider(ctx context.Context, providerType api.ClientType) (api.ClientInterface, error) {
+	if providerType == "" || providerType == api.TestClientType {
+		return nil, fmt.Errorf("no vision provider named")
+	}
+	// A provider with no credentials cannot build a client; the local
+	// runtimes need none.
+	if !configuration.HasProviderAuth(string(providerType)) && !isLocalRuntimeProvider(providerType) {
+		return nil, fmt.Errorf("provider %s has no credentials configured", providerType)
+	}
+
+	var retired []string
+
+	tryModel := func(provider api.ClientType, model string) api.ClientInterface {
+		client, err := factory.CreateProviderClient(provider, model)
+		if err != nil || !client.SupportsVision() {
+			return nil
+		}
+		// Declared support is config; a retired model keeps its vision tag.
+		// Rejecting it here (not only in the capability probe) keeps "this
+		// provider has vision" and "this provider yields a vision client"
+		// from disagreeing.
+		if !visionModelServed(ctx, client, model) {
+			retired = append(retired, fmt.Sprintf("%s/%s", provider, model))
+			return nil
+		}
+		return client
+	}
+
 	// Get the vision model for this provider
-	visionModel := GetVisionModelForProvider(providerType)
-	if visionModel != "" {
-		// Create client with the vision model
-		client, err := factory.CreateProviderClient(providerType, visionModel)
-		if err == nil && client.SupportsVision() {
+	if visionModel := GetVisionModelForProvider(providerType); visionModel != "" {
+		if client := tryModel(providerType, visionModel); client != nil {
 			return client, nil
 		}
 	}
 
-	// For custom providers, support explicit vision fallback provider/model.
+	// A custom provider may name an explicit fallback provider/model. This is
+	// the provider's OWN declared fallback, not a search of other providers.
 	fallbackProvider, fallbackModel, hasFallback := GetCustomVisionFallback(providerType)
 	if hasFallback {
 		if fallbackModel == "" {
 			fallbackModel = GetVisionModelForProvider(fallbackProvider)
 		}
 		if fallbackModel != "" {
-			client, err := factory.CreateProviderClient(fallbackProvider, fallbackModel)
-			if err == nil && client.SupportsVision() {
+			if client := tryModel(fallbackProvider, fallbackModel); client != nil {
 				return client, nil
 			}
 		}
 	}
 
-	// Deterministic final fallback path shared across scenarios:
-	// run the standard registry-driven provider-first list.
-	globalClient, globalErr := CreateVisionClient()
-	if globalErr == nil && globalClient != nil && globalClient.SupportsVision() {
-		return globalClient, nil
+	if len(retired) > 0 {
+		// Name the dead pin: a config change is the fix, and this is the only
+		// place the operator sees which model was tried.
+		return nil, fmt.Errorf("provider %s has no usable vision model: the configured vision model is no longer served by its provider (%s)",
+			providerType, strings.Join(retired, ", "))
 	}
-
-	return nil, fmt.Errorf("provider %s does not support vision models and no usable fallback is configured: %w", providerType, globalErr)
+	return nil, fmt.Errorf("provider %s does not support vision models and no fallback is configured for it", providerType)
 }
 
 // GetVisionModelForProvider returns the appropriate vision model for a given
@@ -225,7 +261,7 @@ func GetVisionModelForProvider(providerType api.ClientType) string {
 
 	// Check custom provider config first for explicit vision settings.
 	if customConfig, ok := GetCustomProviderConfig(providerType); ok {
-		if !customConfig.SupportsVision {
+		if customConfig.SupportsVision != nil && !*customConfig.SupportsVision {
 			return ""
 		}
 		if strings.TrimSpace(customConfig.VisionModel) != "" {
@@ -262,27 +298,19 @@ func GetVisionModelForProvider(providerType api.ClientType) string {
 // providerModelSeesImages reports whether one model of a provider config is
 // vision-capable — the same declared-capability read the live client's
 // SupportsVision performs, applied to the config's model table so the check
-// needs no client construction. Mirrors its semantics exactly: a false
-// provider-wide supports_vision vetoes everything; a model_info entry makes
-// the tag list authoritative; otherwise the provider flag decides.
+// needs no client construction. Mirrors its semantics exactly: an explicit
+// provider-wide opt-out vetoes everything; a model_info entry that names a
+// modality is authoritative; otherwise vision is assumed.
 func providerModelSeesImages(cfg *providers.ProviderConfig, model string) bool {
-	if cfg == nil || !cfg.Models.SupportsVision {
+	if cfg == nil || !cfg.Models.SeesImages() {
 		return false
 	}
 	if info := cfg.GetModelInfo(model); info != nil {
-		return modelInfoSeesImages(*info)
-	}
-	return true
-}
-
-// modelInfoSeesImages reads one model_info entry's vision tags.
-func modelInfoSeesImages(info providers.ModelInfo) bool {
-	for _, tag := range info.Tags {
-		if strings.EqualFold(strings.TrimSpace(tag), "vision") {
-			return true
+		if verdict, known := providers.ModelInfoVisionVerdict(*info); known {
+			return verdict
 		}
 	}
-	return false
+	return true
 }
 
 // GetDefaultModelForProvider returns the provider's configured default
@@ -296,67 +324,11 @@ func GetDefaultModelForProvider(providerType api.ClientType) string {
 	return strings.TrimSpace(cfg.Defaults.Model)
 }
 
-// visionProviderCandidates returns provider types that may offer a vision
-// model, in resolution order: authenticated providers from the registry
-// (sorted for determinism), then custom vision providers, then local
-// runtimes (which need no credentials). Registry-driven — no provider is
-// named here (SP-137 rule).
-func visionProviderCandidates() []api.ClientType {
-	var providers []api.ClientType
-	seen := map[api.ClientType]struct{}{}
-	add := func(pt api.ClientType) {
-		if _, dup := seen[pt]; dup {
-			return
-		}
-		seen[pt] = struct{}{}
-		providers = append(providers, pt)
-	}
-
-	names := factory.GlobalFactory().GetAvailableProviders()
-	// Usage-tiered priority: recently-used providers first, then
-	// credentialed ones, then the rest (shared with onboarding's
-	// provider ordering). Explicit and stable — never alphabetical.
-	var cfg *configuration.Config
-	if cm, err := configuration.NewManagerSilent(); err == nil {
-		cfg = cm.GetConfig()
-	}
-	for _, name := range configuration.OrderProvidersByUsage(names, cfg) {
-		add(api.ClientType(name))
-	}
-	for _, pt := range GetCustomVisionProviders() {
-		add(pt)
-	}
-	return providers
-}
-
-// CreateVisionClient creates a client capable of vision analysis
-func CreateVisionClient() (api.ClientInterface, error) {
-	for _, providerType := range visionProviderCandidates() {
-		if !configuration.HasProviderAuth(string(providerType)) {
-			continue // Skip if API key not set
-		}
-
-		// Get vision model from provider config
-		visionModel := GetVisionModelForProvider(providerType)
-		if visionModel == "" {
-			continue // Skip if no vision model configured
-		}
-
-		// Try to create client with vision model
-		client, err := factory.CreateProviderClient(providerType, visionModel)
-		if err != nil {
-			continue // Try next provider
-		}
-
-		// Verify the client supports vision
-		if !client.SupportsVision() {
-			continue // Try next provider
-		}
-
-		return client, nil
-	}
-
-	return nil, fmt.Errorf("no vision capability available: no configured provider offers a vision model and native OCR is unavailable")
+// CreateVisionClient creates a client capable of vision analysis for one
+// provider. There is no global walk: the caller must name the provider it is
+// running on (see CreateVisionClientWithProvider).
+func CreateVisionClient(providerType api.ClientType) (api.ClientInterface, error) {
+	return CreateVisionClientWithProvider(context.Background(), providerType)
 }
 
 // isLocalRuntimeProvider reports whether the provider needs no credentials
@@ -390,69 +362,107 @@ func SetVisionCapabilityForTest(available bool) func() {
 	return func() { testVisionCapabilityOverride.Store(nil) }
 }
 
-// ResetVisionCapabilityCacheForTest clears the one-shot capability cache, so a
-// test that changes the environment (keys, config, native-OCR availability) can
+// ResetVisionCapabilityCacheForTest clears the capability cache, so a test
+// that changes the environment (keys, config, native-OCR availability) can
 // re-probe instead of reading a verdict cached earlier in the process.
 func ResetVisionCapabilityCacheForTest() {
-	visionCapabilityOnce = sync.Once{}
-	visionCapabilityValue = false
+	visionCapabilityMu.Lock()
+	defer visionCapabilityMu.Unlock()
+	visionCapabilityValues = nil
 }
 
-// visionCapabilityOnce caches the *probe* result for the process, so a run
-// with no vision tier does not re-resolve provider clients per call. Tests can
-// pin the verdict with SetVisionCapabilityForTest (which bypasses the cache) or
-// clear the cache with ResetVisionCapabilityCacheForTest.
+// visionCapabilityValues caches one probe verdict per provider for the
+// process, so a run does not re-resolve provider clients per call. Tests can
+// pin the verdict with SetVisionCapabilityForTest (which bypasses the cache)
+// or clear it with ResetVisionCapabilityCacheForTest.
 var (
-	visionCapabilityOnce  sync.Once
-	visionCapabilityValue bool
+	visionCapabilityMu     sync.Mutex
+	visionCapabilityValues map[api.ClientType]bool
 )
 
-// HasVisionCapability checks if vision processing is available
+// HasVisionCapability reports whether vision processing is available at all,
+// without naming a provider: native OCR, or any configured provider that can
+// build a vision-capable client. Use HasVisionCapabilityFor when the caller
+// knows which provider the turn runs on.
 func HasVisionCapability() bool {
+	return HasVisionCapabilityFor("")
+}
+
+// HasVisionCapabilityFor reports whether vision is available to a turn
+// running on providerType. Native OCR counts regardless of provider. When
+// providerType is empty, any configured provider may answer.
+//
+// The verdict is cached per provider for the process: the probe constructs
+// clients and may cost one model listing (vision_model_probe.go), which must
+// not be repaid per turn.
+func HasVisionCapabilityFor(providerType api.ClientType) bool {
 	if override := testVisionCapabilityOverride.Load(); override != nil {
 		return *override
 	}
-	visionCapabilityOnce.Do(func() {
-		visionCapabilityValue = probeVisionCapability()
-	})
-	return visionCapabilityValue
+
+	visionCapabilityMu.Lock()
+	defer visionCapabilityMu.Unlock()
+	if visionCapabilityValues == nil {
+		visionCapabilityValues = map[api.ClientType]bool{}
+	}
+	if v, ok := visionCapabilityValues[providerType]; ok {
+		return v
+	}
+	v := probeVisionCapability(providerType)
+	visionCapabilityValues[providerType] = v
+	return v
 }
 
-// probeVisionCapability resolves vision availability from the environment:
-// native OCR shim, then a registry-driven provider that can build a
-// vision-capable client. It never performs a network call — client
-// construction and SupportsVision() are local.
-func probeVisionCapability() bool {
-	// Native OCR counts: text extraction needs no provider at all (SP-137).
-	if nativeOCRAvailable() {
-		return true
-	}
-	// Check if any provider with vision capability is available.
-	// Registry-driven candidate list — see visionProviderCandidates.
-	for _, providerType := range visionProviderCandidates() {
-		// Get the vision model for this provider
-		visionModel := GetVisionModelForProvider(providerType)
-		if visionModel == "" {
-			continue // Skip providers without vision support
-		}
-
-		if !configuration.HasProviderAuth(string(providerType)) {
-			if !isLocalRuntimeProvider(providerType) {
-				continue
-			}
-		}
-
-		// Try to create client with vision model
-		client, err := factory.CreateProviderClient(providerType, visionModel)
-		if err != nil {
-			continue // Try next provider
-		}
-
-		// Verify the client actually supports vision
-		if client.SupportsVision() {
+// probeVisionCapability resolves vision availability for one provider: that
+// provider's own vision client, or native OCR when the caller named no
+// provider (native OCR is provider-independent, so it answers the
+// provider-agnostic question but NOT "can this provider see").
+func probeVisionCapability(providerType api.ClientType) bool {
+	if providerType == "" {
+		// Provider-agnostic: native OCR counts, since text extraction needs
+		// no provider at all (SP-137).
+		if nativeOCRAvailable() {
 			return true
 		}
+		// Any configured provider may answer. The list is sorted so the
+		// answer is deterministic — GetAvailableProviders iterates a map and
+		// would otherwise vary call to call.
+		for _, pt := range sortedVisionProviders() {
+			if providerHasVision(pt) {
+				return true
+			}
+		}
+		return false
 	}
 
-	return false
+	// Provider-scoped: the answer is whether THIS provider yields a vision
+	// client. Native OCR is not a substitute — it extracts text, it does not
+	// let the provider see.
+	return providerHasVision(providerType)
+}
+
+// providerHasVision reports whether one provider can build a vision-capable
+// client whose model the provider still serves. It delegates to the same
+// constructor the callers use, so the capability answer and the client
+// actually obtained cannot disagree.
+//
+// This is the memoized probe path, not a turn path: HasVisionCapabilityFor
+// caches the verdict per provider, so the listing is paid once per process.
+func providerHasVision(providerType api.ClientType) bool {
+	client, err := CreateVisionClientWithProvider(context.Background(), providerType)
+	return err == nil && client != nil
+}
+
+// sortedVisionProviders returns every known provider in a deterministic
+// order. GetAvailableProviders iterates a map, so callers that need a stable
+// answer must sort.
+func sortedVisionProviders() []api.ClientType {
+	names := factory.GlobalFactory().GetAvailableProviders()
+	out := make([]api.ClientType, 0, len(names))
+	for _, n := range names {
+		out = append(out, api.ClientType(n))
+	}
+	out = append(out, GetCustomVisionProviders()...)
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }

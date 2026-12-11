@@ -93,7 +93,7 @@ var allowedMessageTypes = map[string]bool{
 }
 
 // HydrateManifestData is the data payload for "hydrate_manifest" messages.
-// Sent after the workspace scan, before file streaming begins, so the
+// Sent after the project folder scan, before file streaming begins, so the
 // client can display a progress bar with ETA.
 type HydrateManifestData struct {
 	TotalFiles      int64 `json:"total_files"`
@@ -156,6 +156,15 @@ func (m *WebSocketMessage) Validate() error {
 	}
 
 	return nil
+}
+
+// HeartbeatData is the optional data payload for "heartbeat" messages.
+//
+// Foreground is the window's focus: true when it is the window the user is
+// looking at, false when it is behind another. Omitted by clients that do not
+// track focus, which leaves the connection's current state untouched.
+type HeartbeatData struct {
+	Foreground *bool `json:"foreground,omitempty"`
 }
 
 // SubscribeData is the data payload for "subscribe" messages.
@@ -343,6 +352,11 @@ type AskUserResponseData struct {
 type PasswordResponseData struct {
 	RequestID string `json:"request_id"`
 	Password  string `json:"password"`
+	// Cancelled signals that the user dismissed the prompt rather than
+	// submitting an answer. The shell closes the child's stdin so the command
+	// stops, instead of receiving a blank line (which a non-secret prompt
+	// would accept as the default answer).
+	Cancelled bool `json:"cancelled,omitempty"`
 }
 
 // Validate performs field-level validation on PasswordResponseData.

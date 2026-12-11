@@ -34,9 +34,14 @@ func browseStepClick(page *rod.Page, step BrowseStep, timeout time.Duration, rec
 		return fmt.Errorf("requireElement for click: %w", err)
 	}
 	if err := el.Click(proto.InputMouseButtonLeft, 1); err != nil {
-		return fmt.Errorf("click %q: %w", step.Selector, err)
+		// The element exists (requireElement found it), so a failure here is
+		// about actionability, not a bad selector: rod waits for the element
+		// to be visible, stable and unobstructed, and times out when it never
+		// becomes so. Name the likely causes so the next step is a fix rather
+		// than a blind retry.
+		return fmt.Errorf("click %q: element was found but did not become clickable within %s (%w) — it may be covered by an overlay, have zero size, or still be animating; wait_for a stabilising condition, scroll_to it first, or use eval to dispatch the click directly", step.Selector, timeout, err)
 	}
-	_ = page.WaitStable(stableDuration)
+	waitStableTolerant(page)
 	record(fmt.Sprintf("click %s", step.Selector))
 	return nil
 }
@@ -63,7 +68,7 @@ func browseStepType(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 	if err := el.Input(step.Value); err != nil {
 		return fmt.Errorf("type into %q: %w", step.Selector, err)
 	}
-	_ = page.WaitStable(stableDuration)
+	waitStableTolerant(page)
 	record(fmt.Sprintf("type %s", step.Selector))
 	return nil
 }
@@ -75,12 +80,14 @@ func browseStepFill(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 		return fmt.Errorf("requireElement for fill: %w", err)
 	}
 	if _, err := el.Eval(`value => {
+		if (!(this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement)) {
+			throw new Error('fill requires an <input> or <textarea>, got <' + this.tagName.toLowerCase() + '>');
+		}
 		this.focus();
-		const nativeInputValueProperty = Object.getOwnPropertyDescriptor(
-			HTMLInputElement.prototype, 'value'
-		).set;
-		if (nativeInputValueProperty) {
-			nativeInputValueProperty.call(this, value);
+		const proto = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+		const nativeValueProperty = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
+		if (nativeValueProperty) {
+			nativeValueProperty.call(this, value);
 		} else {
 			this.value = value;
 		}
@@ -90,7 +97,7 @@ func browseStepFill(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 	}`, step.Value); err != nil {
 		return fmt.Errorf("fill %q: %w", step.Selector, err)
 	}
-	_ = page.WaitStable(stableDuration)
+	waitStableTolerant(page)
 	record(fmt.Sprintf("fill %s", step.Selector))
 	return nil
 }
@@ -112,7 +119,7 @@ func browseStepPress(page *rod.Page, step BrowseStep, timeout time.Duration, rec
 	if err := pressPageKey(page, step.Key); err != nil {
 		return fmt.Errorf("pressPageKey: %w", err)
 	}
-	_ = page.WaitStable(stableDuration)
+	waitStableTolerant(page)
 	record(fmt.Sprintf("press %s", step.Key))
 	return nil
 }
@@ -158,12 +165,10 @@ func browseStepNavigate(page *rod.Page, step BrowseStep, timeout time.Duration, 
 	if target == "" {
 		return fmt.Errorf("browse step navigate requires value URL")
 	}
-	if err := page.Timeout(getNavigationTimeout(target)).Navigate(target); err != nil {
+	if err := navigateWithRetry(page, target); err != nil {
 		return fmt.Errorf("navigate to %q: %w", target, err)
 	}
-	if err := page.WaitStable(stableDuration); err != nil {
-		return fmt.Errorf("wait stable after navigate to %q: %w", target, err)
-	}
+	waitStableTolerant(page)
 	record(fmt.Sprintf("navigate %s", target))
 	return nil
 }
@@ -173,9 +178,7 @@ func browseStepReload(page *rod.Page, step BrowseStep, timeout time.Duration, re
 	if err := page.Reload(); err != nil {
 		return fmt.Errorf("reload page: %w", err)
 	}
-	if err := page.WaitStable(stableDuration); err != nil {
-		return fmt.Errorf("wait stable after reload: %w", err)
-	}
+	waitStableTolerant(page)
 	record("reload")
 	return nil
 }
@@ -185,9 +188,7 @@ func browseStepBack(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 	if err := page.NavigateBack(); err != nil {
 		return fmt.Errorf("navigate back: %w", err)
 	}
-	if err := page.WaitStable(stableDuration); err != nil {
-		return fmt.Errorf("wait stable after back: %w", err)
-	}
+	waitStableTolerant(page)
 	record("back")
 	return nil
 }
@@ -197,9 +198,7 @@ func browseStepForward(page *rod.Page, step BrowseStep, timeout time.Duration, r
 	if err := page.NavigateForward(); err != nil {
 		return fmt.Errorf("navigate forward: %w", err)
 	}
-	if err := page.WaitStable(stableDuration); err != nil {
-		return fmt.Errorf("wait stable after forward: %w", err)
-	}
+	waitStableTolerant(page)
 	record("forward")
 	return nil
 }
@@ -312,6 +311,9 @@ func browseStepEval(page *rod.Page, step BrowseStep, timeout time.Duration, reco
 	if strings.TrimSpace(step.Script) == "" {
 		return fmt.Errorf("browse step eval requires script")
 	}
+	if err := validateEvalScript(step.Script); err != nil {
+		return err
+	}
 	value, err := evalToJSONString(page, step.Script)
 	evalResult := EvalResult{Script: step.Script}
 	if err != nil {
@@ -334,7 +336,10 @@ func browseStepWaitForFunction(page *rod.Page, step BrowseStep, timeout time.Dur
 	if strings.TrimSpace(step.Script) == "" {
 		return fmt.Errorf("browse step wait_for_function requires script")
 	}
-	if err := page.Timeout(timeout).Wait(rod.Eval(step.Script)); err != nil {
+	if err := validateEvalScript(step.Script); err != nil {
+		return err
+	}
+	if err := page.Timeout(timeout).Wait(rod.Eval(scriptAsStatement(step.Script))); err != nil {
 		return fmt.Errorf("wait_for_function: %w", err)
 	}
 	record(fmt.Sprintf("wait_for_function %s", step.Script))
@@ -359,6 +364,9 @@ func browseStepScreenshotSelector(page *rod.Page, step BrowseStep, timeout time.
 	}
 	if err := os.WriteFile(step.ScreenshotPath, data, 0644); err != nil {
 		return fmt.Errorf("write screenshot %q: %w", step.ScreenshotPath, err)
+	}
+	if result != nil {
+		result.ElementScreenshots = append(result.ElementScreenshots, step.ScreenshotPath)
 	}
 	record(fmt.Sprintf("screenshot_selector %s -> %s", step.Selector, step.ScreenshotPath))
 	return nil

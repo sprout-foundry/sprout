@@ -13,6 +13,7 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/credentials"
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 	"github.com/sprout-foundry/sprout/pkg/localmodel"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 	"github.com/sprout-foundry/sprout/pkg/providerregistry"
 )
 
@@ -274,7 +275,10 @@ func CreateGenericProvider(providerName, model string) (api.ClientInterface, err
 func CreateCustomProvider(providerName, model string) (api.ClientInterface, error) {
 	customProviders, err := configuration.LoadCustomProviders()
 	if err != nil {
-		return nil, fmt.Errorf("failed to load custom providers: %w", err)
+		// The error reports files that were skipped (invalid JSON in the
+		// providers dir); the healthy providers came back with it. Using
+		// them beats refusing to start over an unrelated stray file.
+		log.Printf("[factory] warning: custom providers partially loaded: %v", err)
 	}
 
 	if len(customProviders) == 0 {
@@ -354,7 +358,61 @@ func CreateProviderClient(clientType api.ClientType, model string) (api.ClientIn
 			testClient.SetModel(model)
 		}
 		return testClient, nil
+	case api.PlatformClientType:
+		// Signed out, a custom provider named "platform" (the browser
+		// agent's, pointing at the platform's chat proxy) is the provider.
+		if _, _, signedIn := platformauth.Load(); !signedIn && configuration.HasCustomProvider(nil, string(clientType)) {
+			return CreateGenericProvider(string(clientType), model)
+		}
+		return CreatePlatformProvider(model)
 	default:
 		return CreateGenericProvider(string(clientType), model)
 	}
+}
+
+// CreatePlatformProvider builds the in-memory generic provider for the
+// platform-managed provider: the endpoint is derived from the sign-in's
+// platform URL, the sign-in token is injected as a bearer credential at
+// construction time (it is never written to a config file or a credential
+// store), and the model defaults to the platform's managed alias. The
+// sign-in is the only credential — a signed-out CLI gets a clear error.
+func CreatePlatformProvider(model string) (api.ClientInterface, error) {
+	login, token, ok := platformauth.Load()
+	if !ok {
+		return nil, fmt.Errorf("not signed in: run `sprout login` to use the platform's managed models")
+	}
+	if strings.TrimSpace(model) == "" {
+		model = "managed"
+	}
+	endpoint := strings.TrimRight(login.PlatformURL, "/") + "/internal/llm/v1/chat/completions"
+	config := &providers.ProviderConfig{
+		Name:        "platform",
+		BillingType: providers.BillingPlatform,
+		Endpoint:    endpoint,
+		Auth: providers.AuthConfig{
+			Type: "bearer",
+			Key:  token, // runtime-only: this config is never serialized to disk
+		},
+		Backend: "openai", // the platform endpoint always speaks OpenAI-compatible protocol
+		// Match the browser's managed-platform request shape: tool-call ids
+		// must round-trip in the assistant's wire messages or tool-heavy
+		// sessions get mis-parsed (the managed path serves those turns
+		// cleanly with the same conversion).
+		Conversion: providers.MessageConversion{
+			IncludeToolCallID: true,
+		},
+		Models: providers.ModelConfig{
+			// Static fallback upper bound — the platform's own /models
+			// advertises the real context length once it is fetched.
+			DefaultContextLimit: 200_000,
+		},
+	}
+	client, err := providers.NewGenericProvider(config)
+	if err != nil {
+		return nil, fmt.Errorf("creating platform provider: %w", err)
+	}
+	if err := client.SetModel(model); err != nil {
+		return nil, fmt.Errorf("setting platform model: %w", err)
+	}
+	return client, nil
 }

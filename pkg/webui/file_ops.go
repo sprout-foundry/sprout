@@ -17,7 +17,7 @@ import (
 
 // handleAPICreateFile handles API requests for creating new files
 func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Request) {
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -50,19 +50,21 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 	}
 
 	// Canonicalize and validate the path
-	canonicalPath, err := canonicalizePath(targetPath, workspaceRoot, true)
+	canonicalPath, err := canonicalizePath(targetPath, projectFolder, true)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid path: %v", err),
+			"error": fmt.Sprintf("Invalid path: %s", strings.TrimSpace(targetPath)),
 			"code":  "invalid_path",
 		})
 		return
 	}
 
-	if !isWithinWorkspace(canonicalPath, workspaceRoot) && !ws.allowExternalAccessForRequest(r, canonicalPath) {
+	if !isWithinProjectFolder(canonicalPath, projectFolder) && !ws.allowExternalAccessForRequest(r, canonicalPath) {
 		writeJSON(w, http.StatusForbidden, map[string]interface{}{
-			"error": "Path outside workspace",
-			"code":  "path_outside_workspace",
+			"error": "Path outside project folder",
+			"code":  "path_outside_project_folder",
 		})
 		return
 	}
@@ -80,8 +82,10 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 	if strings.HasSuffix(canonicalPath, "/") || req.Directory != "" {
 		// Create directory
 		if err := os.MkdirAll(canonicalPath, 0755); err != nil {
+			// os.MkdirAll embeds the resolved absolute path; echo only the
+			// client-supplied path.
 			writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-				"error": fmt.Sprintf("Failed to create directory: %v", err),
+				"error": fmt.Sprintf("Failed to create directory: %s", strings.TrimSpace(targetPath)),
 				"code":  "failed_to_create_directory",
 			})
 			return
@@ -90,8 +94,10 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 		// Create file
 		parentDir := filepath.Dir(canonicalPath)
 		if err := os.MkdirAll(parentDir, 0755); err != nil {
+			// os.MkdirAll embeds the resolved absolute path; echo only the
+			// client-supplied path.
 			writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-				"error": fmt.Sprintf("Failed to create parent directory: %v", err),
+				"error": fmt.Sprintf("Failed to create parent directory: %s", strings.TrimSpace(targetPath)),
 				"code":  "failed_to_create_parent_directory",
 			})
 			return
@@ -99,8 +105,10 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 
 		file, err := os.Create(canonicalPath)
 		if err != nil {
+			// os.Create embeds the resolved absolute path; echo only the
+			// client-supplied path.
 			writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-				"error": fmt.Sprintf("Failed to create file: %v", err),
+				"error": fmt.Sprintf("Failed to create file: %s", strings.TrimSpace(targetPath)),
 				"code":  "failed_to_create_file",
 			})
 			return
@@ -119,7 +127,7 @@ func (ws *ReactWebServer) handleAPICreateFile(w http.ResponseWriter, r *http.Req
 // handleAPIDeleteItem handles API requests for deleting files or directories.
 // Accepts both POST (browser fetch default) and DELETE.
 func (ws *ReactWebServer) handleAPIDeleteItem(w http.ResponseWriter, r *http.Request) {
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 	if !requireMethods(w, r, http.MethodPost, http.MethodDelete) {
 		return
 	}
@@ -145,27 +153,31 @@ func (ws *ReactWebServer) handleAPIDeleteItem(w http.ResponseWriter, r *http.Req
 	}
 
 	// Canonicalize and validate the path
-	canonicalPath, err := canonicalizePath(req.Path, workspaceRoot, false)
+	canonicalPath, err := canonicalizePath(req.Path, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid path: %v", err),
+			"error": fmt.Sprintf("Invalid path: %s", strings.TrimSpace(req.Path)),
 			"code":  "invalid_path",
 		})
 		return
 	}
 
-	if !isWithinWorkspace(canonicalPath, workspaceRoot) && !ws.allowExternalAccessForRequest(r, canonicalPath) {
+	if !isWithinProjectFolder(canonicalPath, projectFolder) && !ws.allowExternalAccessForRequest(r, canonicalPath) {
 		writeJSON(w, http.StatusForbidden, map[string]interface{}{
-			"error": "Path outside workspace",
-			"code":  "path_outside_workspace",
+			"error": "Path outside project folder",
+			"code":  "path_outside_project_folder",
 		})
 		return
 	}
 
 	// Delete the file or directory
 	if err := os.RemoveAll(canonicalPath); err != nil {
+		// os.RemoveAll embeds the resolved absolute path; echo only the
+		// client-supplied path.
 		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-			"error": fmt.Sprintf("Failed to delete: %v", err),
+			"error": fmt.Sprintf("Failed to delete: %s", strings.TrimSpace(req.Path)),
 			"code":  "failed_to_delete",
 		})
 		return
@@ -181,7 +193,7 @@ func (ws *ReactWebServer) handleAPIDeleteItem(w http.ResponseWriter, r *http.Req
 
 // handleAPIRenameItem handles API requests for renaming files or directories.
 func (ws *ReactWebServer) handleAPIRenameItem(w http.ResponseWriter, r *http.Request) {
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -207,38 +219,44 @@ func (ws *ReactWebServer) handleAPIRenameItem(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	oldCanonicalPath, err := canonicalizePath(req.OldPath, workspaceRoot, false)
+	oldCanonicalPath, err := canonicalizePath(req.OldPath, projectFolder, false)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid source path: %v", err),
+			"error": fmt.Sprintf("Invalid source path: %s", strings.TrimSpace(req.OldPath)),
 			"code":  "invalid_old_path",
 		})
 		return
 	}
 
-	newCanonicalPath, err := canonicalizePath(req.NewPath, workspaceRoot, true)
+	newCanonicalPath, err := canonicalizePath(req.NewPath, projectFolder, true)
 	if err != nil {
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": fmt.Sprintf("Invalid target path: %v", err),
+			"error": fmt.Sprintf("Invalid target path: %s", strings.TrimSpace(req.NewPath)),
 			"code":  "invalid_new_path",
 		})
 		return
 	}
 
-	oldExternal := !isWithinWorkspace(oldCanonicalPath, workspaceRoot)
-	newExternal := !isWithinWorkspace(newCanonicalPath, workspaceRoot)
+	oldExternal := !isWithinProjectFolder(oldCanonicalPath, projectFolder)
+	newExternal := !isWithinProjectFolder(newCanonicalPath, projectFolder)
 	if (oldExternal && !ws.allowExternalAccessForRequest(r, oldCanonicalPath)) ||
 		(newExternal && !ws.allowExternalAccessForRequest(r, newCanonicalPath)) {
 		writeJSON(w, http.StatusForbidden, map[string]interface{}{
-			"error": "Path outside workspace",
-			"code":  "path_outside_workspace",
+			"error": "Path outside project folder",
+			"code":  "path_outside_project_folder",
 		})
 		return
 	}
 
 	if _, err := os.Stat(oldCanonicalPath); err != nil {
+		// os.Stat embeds the resolved absolute path; echo only the
+		// client-supplied source path.
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{
-			"error": fmt.Sprintf("Source path does not exist: %v", err),
+			"error": fmt.Sprintf("Source path does not exist: %s", strings.TrimSpace(req.OldPath)),
 			"code":  "source_not_found",
 		})
 		return
@@ -253,16 +271,20 @@ func (ws *ReactWebServer) handleAPIRenameItem(w http.ResponseWriter, r *http.Req
 	}
 
 	if err := os.MkdirAll(filepath.Dir(newCanonicalPath), 0755); err != nil {
+		// os.MkdirAll embeds the resolved absolute path; echo only the
+		// client-supplied target path.
 		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-			"error": fmt.Sprintf("Failed to create target parent directory: %v", err),
+			"error": fmt.Sprintf("Failed to create target parent directory: %s", strings.TrimSpace(req.NewPath)),
 			"code":  "failed_to_create_parent_directory",
 		})
 		return
 	}
 
 	if err := os.Rename(oldCanonicalPath, newCanonicalPath); err != nil {
+		// os.Rename embeds the resolved absolute path; echo only the
+		// client-supplied paths.
 		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
-			"error": fmt.Sprintf("Failed to rename: %v", err),
+			"error": fmt.Sprintf("Failed to rename: %s -> %s", strings.TrimSpace(req.OldPath), strings.TrimSpace(req.NewPath)),
 			"code":  "failed_to_rename",
 		})
 		return
@@ -284,12 +306,12 @@ func (ws *ReactWebServer) handleAPIGetPrettierConfig(w http.ResponseWriter, r *h
 		return
 	}
 
-	// Get workspace root for this request
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
-	if workspaceRoot == "" {
+	// Get project folder for this request
+	projectFolder := ws.getProjectFolderForRequest(r)
+	if projectFolder == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"error": "No workspace configured",
-			"code":  "no_workspace",
+			"error": "No project folder configured",
+			"code":  "no_project_folder",
 		})
 		return
 	}
@@ -309,9 +331,9 @@ func (ws *ReactWebServer) handleAPIGetPrettierConfig(w http.ResponseWriter, r *h
 	// Merge config from all sources (later ones override earlier ones)
 	mergedConfig := make(map[string]interface{})
 
-	// Try to find config in workspace root
+	// Try to find config in project folder
 	for _, configFile := range prettierConfigFiles {
-		configPath := filepath.Join(workspaceRoot, configFile)
+		configPath := filepath.Join(projectFolder, configFile)
 		data, err := os.ReadFile(configPath)
 		if err != nil {
 			continue // File doesn't exist, skip
@@ -370,7 +392,7 @@ func (ws *ReactWebServer) handleAPIGetPrettierConfig(w http.ResponseWriter, r *h
 	}
 
 	// Also check package.json for a "prettier" key
-	pkgPath := filepath.Join(workspaceRoot, "package.json")
+	pkgPath := filepath.Join(projectFolder, "package.json")
 	pkgData, err := os.ReadFile(pkgPath)
 	if err == nil {
 		var pkgJSON map[string]interface{}

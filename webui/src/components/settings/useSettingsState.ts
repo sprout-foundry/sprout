@@ -23,16 +23,16 @@ interface UseSettingsStateReturn {
    *  after the ProviderSettingsTab CRUD form adds a custom provider so
    *  the new entry appears in the dropdowns immediately. */
   refreshSubagentProviders: () => void;
-  configViewLayer: 'session' | 'workspace' | 'global';
-  setConfigViewLayer: (v: 'session' | 'workspace' | 'global') => void;
+  configViewLayer: 'session' | 'project_folder' | 'global';
+  setConfigViewLayer: (v: 'session' | 'project_folder' | 'global') => void;
   layerLoading: string | null;
   setLayerLoading: (v: string | null) => void;
   layerData: Record<string, unknown> | null;
   setLayerData: (v: Record<string, unknown> | null) => void;
   layerError: string | null;
   setLayerError: (v: string | null) => void;
-  creatingWorkspaceConfig: boolean;
-  setCreatingWorkspaceConfig: (v: boolean) => void;
+  creatingProjectFolderConfig: boolean;
+  setCreatingProjectFolderConfig: (v: boolean) => void;
   provenanceSources: Record<string, string>;
   setProvenanceSources: (v: Record<string, string>) => void;
   displaySettingsRef: React.MutableRefObject<SproutSettings | null>;
@@ -58,6 +58,12 @@ interface UseSettingsStateReturn {
   setEditingServer: (v: { mode: 'add' | 'edit'; originalName?: string } | null) => void;
   serverName: string;
   setServerName: (v: string) => void;
+  serverType: 'stdio' | 'http';
+  setServerType: (v: 'stdio' | 'http') => void;
+  serverURL: string;
+  setServerURL: (v: string) => void;
+  serverHeaders: Array<{ key: string; value: string }>;
+  setServerHeaders: (v: Array<{ key: string; value: string }>) => void;
   serverCommand: string;
   setServerCommand: (v: string) => void;
   serverArgs: string;
@@ -126,13 +132,13 @@ export function useSettingsState(
   const [providersSectionActive, setProvidersSectionActive] = useState(false);
   const [textDrafts, setTextDrafts] = useState<Record<string, string>>({});
 
-  const [configViewLayer, setConfigViewLayer] = useState<'session' | 'workspace' | 'global'>('session');
+  const [configViewLayer, setConfigViewLayer] = useState<'session' | 'project_folder' | 'global'>('session');
   const [layerLoading, setLayerLoading] = useState<string | null>(null);
   const [layerData, setLayerData] = useState<Record<string, unknown> | null>(null);
   const [layerError, setLayerError] = useState<string | null>(null);
 
   const displaySettingsRef = useRef<SproutSettings | null>(null);
-  const [creatingWorkspaceConfig, setCreatingWorkspaceConfig] = useState(false);
+  const [creatingProjectFolderConfig, setCreatingProjectFolderConfig] = useState(false);
   const [provenanceSources, setProvenanceSources] = useState<Record<string, string>>({});
 
   const { addNotification } = useNotifications();
@@ -143,6 +149,9 @@ export function useSettingsState(
     originalName?: string;
   } | null>(null);
   const [serverName, setServerName] = useState('');
+  const [serverType, setServerType] = useState<'stdio' | 'http'>('stdio');
+  const [serverURL, setServerURL] = useState('');
+  const [serverHeaders, setServerHeaders] = useState<Array<{ key: string; value: string }>>([]);
   const [serverCommand, setServerCommand] = useState('');
   const [serverArgs, setServerArgs] = useState('');
   const [serverEnvVars, setServerEnvVars] = useState<Array<{ key: string; value: string }>>([]);
@@ -380,8 +389,8 @@ export function useSettingsState(
     setLayerData,
     layerError,
     setLayerError,
-    creatingWorkspaceConfig,
-    setCreatingWorkspaceConfig,
+    creatingProjectFolderConfig,
+    setCreatingProjectFolderConfig,
     provenanceSources,
     setProvenanceSources,
     displaySettingsRef,
@@ -398,6 +407,12 @@ export function useSettingsState(
     setEditingServer,
     serverName,
     setServerName,
+    serverType,
+    setServerType,
+    serverURL,
+    setServerURL,
+    serverHeaders,
+    setServerHeaders,
     serverCommand,
     setServerCommand,
     serverArgs,

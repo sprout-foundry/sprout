@@ -30,7 +30,7 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodGet,
 		Path:        "/api/config",
 		Summary:     "Current server configuration",
-		Description: "Reports the server's port, daemon and workspace roots, agent metadata, and enabled features.",
+		Description: "Reports the server's port, daemon and project folders, agent metadata, and enabled features.",
 		Tags:        []string{"settings"},
 	}, ws.humaGetConfig)
 
@@ -45,7 +45,7 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodPost,
 		Path:        "/api/query",
 		Summary:     "Start a query in a chat session.",
-		Description: "Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text.",
+		Description: "Submits a query to the agent for the resolved chat (body `chat_id` or the client's active chat) and starts the query lifecycle asynchronously. The response is written by the shared runner, so this operation reports a 202 Accepted with the submitted query text. An optional `tools` list limits this query to the named tools; the 202 lists the ones this build has, and a list naming none of them is refused. A daemon that supports it lists `query_tools` in `/health`'s `features`.",
 		Tags:        []string{"conversation/query"},
 	}, ws.queryHumaHandler)
 
@@ -332,7 +332,7 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 		Method:      http.MethodPost,
 		Path:        "/api/chat-session/",
 		Summary:     "Set or switch a chat session's worktree.",
-		Description: "Sets the worktree path for the chat session at the /api/chat-session/{chatId}/worktree shape, or switches the active workspace to it at the /api/chat-session/{chatId}/worktree/switch shape. Only the switch and set branches accept POST.",
+		Description: "Sets the worktree path for the chat session at the /api/chat-session/{chatId}/worktree shape, or switches the active project folder to it at the /api/chat-session/{chatId}/worktree/switch shape. Only the switch and set branches accept POST.",
 		Tags:        []string{"conversation/query"},
 	}, ws.chatSessionWorktreeHumaHandler)
 
@@ -346,8 +346,8 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 	registerSettingsHumaOperations(api, ws)
 	registerSettingsMiscHumaOperations(api, ws)
 
-	// ---- workspace/instances family ----------------
-	registerWorkspaceHumaOperations(api, ws)
+	// ---- project-folder/instances family ----------------
+	registerProjectFolderHumaOperations(api, ws)
 
 	// ---- terminal family ----------------
 	registerTerminalHumaOperations(api, ws)
@@ -365,6 +365,6 @@ func registerHumaOperations(api huma.API, ws *ReactWebServer) {
 	// computer-use/test, browse) ----------------
 	registerMiscHumaOperations(api, ws)
 
-	// ---- design + starters families ----------------
+	// ---- starters family ----------------
 	registerDesignStartersHumaOperations(api, ws)
 }

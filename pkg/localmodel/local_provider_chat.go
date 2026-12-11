@@ -22,14 +22,15 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 		return nil, fmt.Errorf("local provider: %w", err)
 	}
 	TouchActivity()
-	warmSystemPrefix(model, messages, tools)
+	warmSystemPrefix(model, p.modelDir, messages, tools)
 
-	prompt := buildPrompt(model, messages, tools, !disableThinking)
+	marked := markImages(model, messages)
+	parts, err := localImageParts(model, messages)
+	if err != nil {
+		return nil, err
+	}
+	prompt := buildPrompt(model, p.modelDir, marked, tools, !disableThinking)
 	cfg := llm.DefaultGenerateConfig()
-	// k=6 measured the best net on agent-style traffic: +30-50% tok/s on
-	// echo-heavy generation (tool output, quoted files) vs k=4, ~5% cost on
-	// novel prose from wasted candidate search.
-	cfg.PromptLookupMaxDrafts = 6
 	// Real output budget against the context window — see
 	// localMaxOutputTokens. The 512 default truncated real turns
 	// mid-thought while reporting a clean "stop".
@@ -55,12 +56,12 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	// useGPUArgmax gate), forcing every decode step to transfer the full
 	// vocab logits vector (250K+ floats) to the CPU for sampling — a fixed
 	// per-token tax that made local decode 10-30x slower than mlx-lm's
-	// greedy-by-default CLI on the same model. It also silently disabled
-	// PromptLookupMaxDrafts above, which requires useGPUArgmax. Zeroing both
-	// here restores the fast path; deterministic output is also simply
-	// correct for tool-calling and commit-message generation.
+	// greedy-by-default CLI on the same model. Zeroing both here restores the
+	// fast path; deterministic output is also simply correct for
+	// tool-calling and commit-message generation.
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
+	cfg.MaxThinkingTokens = localMaxThinkingTokens
 
 	logMLXMemory("chat-start")
 	start := time.Now()
@@ -70,20 +71,20 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	// persists it in history and buildPrompt replays it on later turns.
 	var trace strings.Builder
 	cfg.ReasoningFn = func(chunk string) { trace.WriteString(chunk) }
-	text, err := model.GenerateText(ctx, prompt, cfg)
+	text, err := generateText(ctx, model, prompt, parts, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("generation failed: %w", err)
 	}
 	elapsed := time.Since(start).Seconds()
 
-	content, toolCalls := parseLocalToolCalls(p.model.Config().Arch, text)
+	content, toolCalls := parseLocalToolCalls(effectiveArch(p.model.Config(), p.modelDir), text)
 	promptTokens := len(model.TokenizerEncode(prompt))
 	logLocalExchange("chat", prompt, text, promptTokens, len(toolCalls))
 	completionTokens := len(model.TokenizerEncode(text))
 	p.recordTPS(completionTokens, elapsed)
 	logLocalTiming("chat", promptTokens, completionTokens, elapsed)
 
-	finishReason := localFinishReason(completionTokens, cfg.MaxTokens, toolCalls)
+	finishReason := budgetFinishReason(model, completionTokens, cfg.MaxTokens, toolCalls)
 
 	resp := &api.ChatResponse{
 		ID:     "chatcmpl-local",
@@ -115,14 +116,15 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		return nil, fmt.Errorf("local provider: %w", err)
 	}
 	TouchActivity()
-	warmSystemPrefix(model, messages, tools)
+	warmSystemPrefix(model, p.modelDir, messages, tools)
 
-	prompt := buildPrompt(model, messages, tools, !disableThinking)
+	marked := markImages(model, messages)
+	parts, err := localImageParts(model, messages)
+	if err != nil {
+		return nil, err
+	}
+	prompt := buildPrompt(model, p.modelDir, marked, tools, !disableThinking)
 	cfg := llm.DefaultGenerateConfig()
-	// k=6 measured the best net on agent-style traffic: +30-50% tok/s on
-	// echo-heavy generation (tool output, quoted files) vs k=4, ~5% cost on
-	// novel prose from wasted candidate search.
-	cfg.PromptLookupMaxDrafts = 6
 	// Real output budget against the context window — see
 	// localMaxOutputTokens. The 512 default truncated real turns
 	// mid-thought while reporting a clean "stop".
@@ -133,6 +135,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	// loop's stop handling).
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
+	cfg.MaxThinkingTokens = localMaxThinkingTokens
 
 	// Thinking-trace capture: preserve-thinking families emit a
 	// <think>...</think> block before the answer when thinking is enabled.
@@ -157,7 +160,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	logMLXMemory("stream-start")
 	start := time.Now()
 
-	err = model.Generate(ctx, prompt, cfg, func(tokenID int) {
+	err = generate(ctx, model, prompt, parts, cfg, func(tokenID int) {
 		generatedTokens++
 		tok := model.DecodeToken(tokenID)
 		if hasTools {
@@ -174,7 +177,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	elapsed := time.Since(start).Seconds()
 
 	if hasTools {
-		content, toolCalls := parseLocalToolCalls(p.model.Config().Arch, outputBuf.String())
+		content, toolCalls := parseLocalToolCalls(effectiveArch(p.model.Config(), p.modelDir), outputBuf.String())
 		promptTokens := len(model.TokenizerEncode(prompt))
 		logLocalExchange("stream", prompt, outputBuf.String(), promptTokens, len(toolCalls))
 		if content != "" && callback != nil {
@@ -183,7 +186,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		completionTokens := len(model.TokenizerEncode(outputBuf.String()))
 		p.recordTPS(completionTokens, elapsed)
 		logLocalTiming("stream", promptTokens, completionTokens, elapsed)
-		finishReason := localFinishReason(generatedTokens, cfg.MaxTokens, toolCalls)
+		finishReason := budgetFinishReason(model, generatedTokens, cfg.MaxTokens, toolCalls)
 		resp := &api.ChatResponse{
 			ID:     "chatcmpl-local",
 			Object: "chat.completion",
@@ -197,16 +200,32 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		if len(toolCalls) > 0 {
 			resp.Choices[0].Message.Meta = map[string]string{localRawContentMetaKey: outputBuf.String()}
 		}
+		resp.Usage = api.ChatUsage{
+			PromptTokens:     promptTokens,
+			CompletionTokens: completionTokens,
+			TotalTokens:      promptTokens + completionTokens,
+		}
 		return resp, nil
 	}
 
+	// Completion tokens count the visible text, re-encoded the same way
+	// the non-stream path and the tool branch count it, so Usage means the
+	// same thing whichever path produced it (generatedTokens also counts
+	// filtered thinking and EOS tokens and is not comparable).
+	promptTokens := len(model.TokenizerEncode(prompt))
+	completionTokens := len(model.TokenizerEncode(outputBuf.String()))
 	return &api.ChatResponse{
 		ID:     "chatcmpl-local",
 		Object: "chat.completion",
 		Model:  p.modelID,
+		Usage: api.ChatUsage{
+			PromptTokens:     promptTokens,
+			CompletionTokens: completionTokens,
+			TotalTokens:      promptTokens + completionTokens,
+		},
 		Choices: []api.Choice{{
 			Index:        0,
-			FinishReason: localFinishReason(generatedTokens, cfg.MaxTokens, nil),
+			FinishReason: budgetFinishReason(model, generatedTokens, cfg.MaxTokens, nil),
 			Message: api.Message{
 				Role:             "assistant",
 				Content:          outputBuf.String(),
@@ -229,4 +248,15 @@ func localFinishReason(generated, maxTokens int, toolCalls []api.ToolCall) strin
 		return "length"
 	}
 	return "stop"
+}
+
+// budgetFinishReason reports "length" when the engine cut the generation at
+// its thinking budget: every token went into a reasoning block that never
+// closed, so the visible-token count understates what the run consumed and
+// would otherwise read as a clean "stop" with an empty answer.
+func budgetFinishReason(model thinkingBudgetReporter, generated, maxTokens int, toolCalls []api.ToolCall) string {
+	if model.ThinkingBudgetExhausted() {
+		return "length"
+	}
+	return localFinishReason(generated, maxTokens, toolCalls)
 }

@@ -117,7 +117,7 @@ func (h *editFileHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	}
 	// "prompt" → interactive approval; on deny fall through to the raw error.
 	if decision == "prompt" {
-		if ctx2, approved := promptForOffWorkspacePath(ctx, env, "edit_file", path, resolvedEdit, "write"); approved {
+		if ctx2, approved := promptForOffProjectFolderPath(ctx, env, "edit_file", path, resolvedEdit, "write"); approved {
 			ctx = ctx2
 		}
 	}
@@ -163,6 +163,16 @@ func (h *editFileHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 			log.Printf("[edit_file] change tracking failed for %q: %v", path, trackErr)
 		}
 	}
+
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Re-read the post-edit file (like the legacy edit handler) so size
+	// reflects the file's on-disk state rather than the replacement string.
+	// Best-effort, same contract as the tracker.
+	var eventContent string
+	if b, readErr := os.ReadFile(trackPath); readErr == nil {
+		eventContent = string(b)
+	}
+	publishFileChanged(env, trackPath, "edit", eventContent)
 
 	// Write to output writer if available
 	if env.OutputWriter != nil {

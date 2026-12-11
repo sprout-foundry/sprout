@@ -60,7 +60,7 @@ func TestPolicyList_Empty(t *testing.T) {
 	assert.NotContains(t, out, "===")
 	assert.Contains(t, out, "User Safe Patterns (0):")
 	assert.Contains(t, out, "User Dangerous Patterns (0):")
-	assert.Contains(t, out, "Workspace Overlay Mode: tighten_only")
+	assert.Contains(t, out, "Project folder Overlay Mode: tighten_only")
 }
 
 func TestPolicyList_WithPatterns(t *testing.T) {
@@ -97,7 +97,7 @@ func TestPolicyDump_DefaultFormat(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(out), &result))
 	assert.Contains(t, result, "user_safe_patterns")
 	assert.Contains(t, result, "user_dangerous_patterns")
-	assert.Contains(t, result, "workspace_overlay")
+	assert.Contains(t, result, "project_folder_overlay")
 }
 
 func TestPolicyDump_JSON(t *testing.T) {
@@ -129,7 +129,7 @@ func TestPolicyDump_YAML(t *testing.T) {
 	var result map[string]interface{}
 	require.NoError(t, yaml.Unmarshal([]byte(out), &result))
 	assert.Contains(t, result, "user_safe_patterns")
-	assert.Contains(t, result, "workspace_overlay")
+	assert.Contains(t, result, "project_folder_overlay")
 }
 
 // ---------------------------------------------------------------------------

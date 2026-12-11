@@ -1,0 +1,67 @@
+# Files over the 500-line budget, grandfathered when scripts/check-file-size.sh was introduced.
+# One entry per non-test .go file: <path> <line count>.
+# New over-budget files are blocked. Existing files must not grow past their
+# recorded count; shrinking is always fine (drop the line once a file is under budget).
+# This is a frozen debt inventory — burn it down by splitting files, not by editing this list.
+cmd/deploy.go 576
+cmd/mcp_add_servers.go 521
+cmd/wasm/agent_funcs.go 513
+mockup/kit/kit.go 835
+pkg/acp/serve.go 595
+pkg/agent/agent.go 605
+pkg/agent/agent_change_methods.go 524
+pkg/agent/agent_creation.go 707
+pkg/agent/approvals/broker.go 551
+pkg/agent/changes/change_tracking.go 684
+pkg/agent/changes/change_tracking_mutations.go 517
+pkg/agent/changes/change_tracking_snapshot.go 546
+pkg/agent/changes/transcript_manifest.go 626
+pkg/agent/mcp.go 704
+pkg/agent/metrics.go 504
+pkg/agent/notifications.go 595
+pkg/agent/persona.go 563
+pkg/agent/seed_query.go 602
+pkg/agent/state.go 558
+pkg/agent/subagent_background.go 520
+pkg/agent/tool_handlers_changes.go 658
+pkg/agent/tool_handlers_mcp.go 594
+pkg/agent/tool_security.go 530
+pkg/agent/workflow/loop.go 573
+pkg/agent_commands/commands.go 523
+pkg/agent_commands/commit_command.go 567
+pkg/agent_commands/keys.go 513
+pkg/agent_commands/providers.go 527
+pkg/agent_providers/generic_provider.go 599
+pkg/agent_providers/generic_provider_messages.go 513
+pkg/agent_providers/provider_config.go 514
+pkg/agent_tools/background_process_pty.go 504
+pkg/agent_tools/deploy_handler.go 590
+pkg/agent_tools/manage_settings_handler.go 502
+pkg/agent_tools/read_file.go 633
+pkg/agent_tools/shell_native_password.go 501
+pkg/benchmark/runner.go 526
+pkg/configuration/config.go 583
+pkg/configuration/config_merge.go 540
+pkg/configuration/config_migration_steps.go 507
+pkg/console/status_footer_resize.go 566
+pkg/console/transcript.go 544
+pkg/events/events_filter.go 503
+pkg/injection/injection.go 690
+pkg/mcp/config.go 650
+pkg/mcp/http_client.go 573
+pkg/mcp/oauth.go 766
+pkg/mcp/secrets_server.go 525
+pkg/personas/custom.go 564
+pkg/runner/relay/mux.go 521
+pkg/testutil/vtscreen/vtscreen.go 667
+pkg/verify/quality.go 519
+pkg/webcontent/browser_rod_launch.go 544
+pkg/webui/api_query_shared.go 597
+pkg/webui/chat_sessions.go 934
+pkg/webui/chat_sessions_worktree_api.go 513
+pkg/webui/cost_tracking.go 517
+pkg/webui/local_llm_api.go 520
+pkg/webui/settings_api_partial_settings.go 540
+pkg/webui/terminal_types.go 520
+pkg/workflow/continuation.go 502
+pkg/workflow/types.go 520

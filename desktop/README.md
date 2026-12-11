@@ -21,7 +21,7 @@ See [roadmap/SP-080-desktop-release-security.md](../roadmap/SP-080-desktop-relea
 - `wsl.js` — WSL backend support (Windows)
 - `launcher.*` — Launcher UI (HTML/CSS/JS)
 - `state-manager.js` — Persistent state, window bounds, log streams
-- `workspace.js` — Git worktree creation and resolution
+- `projectFolder.js` — Git worktree creation and folder resolution
 - `protocol.js` — `sprout://` URL scheme registration
 - `error-pages.js` — Loading/error page HTML generators
 - `context.js`, `utils.js` — Shared state and helpers
@@ -32,5 +32,5 @@ See [roadmap/SP-080-desktop-release-security.md](../roadmap/SP-080-desktop-relea
 
 1. Add `electron`, `electron-builder`, `electron-updater` back to `package.json`
 2. Restore desktop scripts in `package.json`
-3. Rename `.github/workflows/desktop-*.yml.disabled` back to active
+3. Restore the desktop-release workflow (it was deleted with the desktop shell)
 4. Implement Phase 1 of SP-080

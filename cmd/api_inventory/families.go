@@ -13,12 +13,11 @@ var familyOrder = []string{
 	"git",
 	"settings",
 	"terminal",
-	"workspace/instances",
+	"project-folder/instances",
 	"sync/txn",
 	"sessions",
 	"search",
 	"diagnostics",
-	"design",
 	"starters",
 	"misc/static",
 }
@@ -63,8 +62,8 @@ var familyRules = []struct {
 			p == "/terminal" ||
 			strings.HasPrefix(p, "/api/lsp/")
 	}},
-	{"workspace/instances", func(p string) bool {
-		return strings.HasPrefix(p, "/api/workspace") || strings.HasPrefix(p, "/api/instances")
+	{"project-folder/instances", func(p string) bool {
+		return strings.HasPrefix(p, "/api/project-folder") || strings.HasPrefix(p, "/api/instances")
 	}},
 	{"sync/txn", func(p string) bool {
 		return strings.HasPrefix(p, "/api/sync") || strings.HasPrefix(p, "/api/txn") ||
@@ -82,9 +81,6 @@ var familyRules = []struct {
 		return p == "/api/diagnostics" || strings.HasPrefix(p, "/api/diagnostics/") ||
 			p == "/api/semantic" ||
 			p == "/api/stats" || p == "/api/ws-metrics" || p == "/api/support-bundle"
-	}},
-	{"design", func(p string) bool {
-		return strings.HasPrefix(p, "/api/design")
 	}},
 	{"starters", func(p string) bool {
 		return strings.HasPrefix(p, "/api/starters")

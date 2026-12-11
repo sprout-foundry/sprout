@@ -24,7 +24,10 @@ import (
 	"github.com/sprout-foundry/sinter/llm"
 	"github.com/sprout-foundry/sinter/llm/catalog"
 	_ "github.com/sprout-foundry/sinter/llm/gemma4"
+	_ "github.com/sprout-foundry/sinter/llm/inkling2"
 	_ "github.com/sprout-foundry/sinter/llm/lfm2"
+	_ "github.com/sprout-foundry/sinter/llm/lfm3"
+	_ "github.com/sprout-foundry/sinter/llm/qwen2"
 	_ "github.com/sprout-foundry/sinter/llm/qwen3"
 	_ "github.com/sprout-foundry/sinter/llm/qwen35"
 	"github.com/sprout-foundry/sinter/mlx"
@@ -206,6 +209,14 @@ type localBudgetModel interface {
 // under this; hitting it is reported as finish_reason "length".
 const localMaxOutputCap = 16384
 
+// localMaxThinkingTokens bounds what a single generation may spend inside
+// its thinking block. A thinking model that degenerates into a repetition
+// loop never emits its close marker, so without a bound it decodes the
+// whole output budget in silence (a 16K-token runaway took 11 minutes on a
+// degenerate prompt). Legitimate traces observed on real agent turns run a
+// few hundred tokens; this leaves them an order of magnitude of headroom.
+const localMaxThinkingTokens = 4096
+
 // localMaxOutputTokens computes the MaxTokens budget for a generation.
 //
 // sinter's DefaultGenerateConfig caps MaxTokens at 512 — a test-scale
@@ -384,18 +395,6 @@ func (p *LocalProvider) ListModels(ctx context.Context) ([]api.ModelInfo, error)
 	return TieredModelInfos(tensorTotalSystemRAM()), nil
 }
 
-func (p *LocalProvider) SupportsVision() bool { return false }
-
-func (p *LocalProvider) VisionCapabilities() api.VisionCapabilities {
-	return api.VisionCapabilities{}
-}
-
-func (p *LocalProvider) GetVisionModel() string { return "" }
-
-func (p *LocalProvider) SendVisionRequest(ctx context.Context, messages []api.Message, tools []api.Tool, reasoning string, disableThinking bool) (*api.ChatResponse, error) {
-	return nil, fmt.Errorf("local provider does not support vision")
-}
-
 func (p *LocalProvider) GetLastTPS() float64 { return float64(p.lastTPS.Load()) / 1000.0 }
 
 func (p *LocalProvider) GetAverageTPS() float64 { return float64(p.avgTPS.Load()) / 1000.0 }
@@ -442,3 +441,9 @@ func (p *LocalProvider) Close() error {
 }
 
 // --- prompt building and tool-call parsing ---
+
+// thinkingBudgetReporter is the engine surface budgetFinishReason needs;
+// *llm.Model satisfies it and tests use a fake.
+type thinkingBudgetReporter interface {
+	ThinkingBudgetExhausted() bool
+}

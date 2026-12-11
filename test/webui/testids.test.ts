@@ -7,7 +7,7 @@ import path from 'node:path';
 const srcDir = path.resolve(__dirname, '..', '..', 'webui', 'src');
 const uiPkgSrcDir = path.resolve(__dirname, '..', '..', 'packages', 'ui', 'src');
 
-/** Recursively list .tsx files (excluding test/stories). */
+/** Recursively list .tsx files (excluding tests). */
 function listTsx(dir: string): string[] {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -17,8 +17,7 @@ function listTsx(dir: string): string[] {
     } else if (
       entry.isFile() &&
       entry.name.endsWith('.tsx') &&
-      !entry.name.endsWith('.test.tsx') &&
-      !entry.name.endsWith('.stories.tsx')
+      !entry.name.endsWith('.test.tsx')
     ) {
       out.push(p);
     }

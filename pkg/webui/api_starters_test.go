@@ -24,7 +24,7 @@ import (
 
 // newStartersTestServer builds the same minimal server shape the other
 // pkg/webui handler tests use (no auth, no agent, no serving). The
-// starter handlers are stateless — no client context, no workspace root —
+// starter handlers are stateless — no client context, no project folder —
 // so no decoration is needed.
 func newStartersTestServer(t *testing.T) *ReactWebServer {
 	t.Helper()
@@ -355,6 +355,98 @@ func TestHandleAPIStartersInstantiate(t *testing.T) {
 				t.Fatalf("name %q: expected 400, got %d: %s", name, rec.Code, rec.Body.String())
 			}
 			jsonErrorCode(t, rec, "invalid_name")
+		}
+	})
+}
+
+// TestStartersInstantiateDoesNotLeakResolvedPath pins the path-echo
+// contract on /api/starters/instantiate: the 4xx bodies report only the
+// client-supplied path, never canonicalizePath-wrapped OS errors or
+// starters package errors whose messages embed the resolved target path.
+func TestStartersInstantiateDoesNotLeakResolvedPath(t *testing.T) {
+	t.Run("resolve failure echoes only the client path", func(t *testing.T) {
+		ws := newStartersTestServer(t)
+		parent := filepath.Join(ws.daemonRoot, "file.txt")
+		if err := os.WriteFile(parent, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dest := filepath.Join(parent, "child")
+		req := httptest.NewRequest(http.MethodPost, "/api/starters/instantiate", strings.NewReader(starterInstantiateBody("fixture", dest, "")))
+		rec := httptest.NewRecorder()
+		ws.handleAPIStartersInstantiate(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var body jsonError
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("error response is not {error, code} JSON: %s (%v)", rec.Body.String(), err)
+		}
+		if body.Code != "invalid_path" {
+			t.Errorf("expected invalid_path, got %q (message: %s)", body.Code, body.Error)
+		}
+		if !strings.Contains(body.Error, dest) {
+			t.Errorf("expected the client-supplied path %q in the message, got %q", dest, body.Error)
+		}
+		for _, leak := range []string{"failed to inspect path", "lstat", "stat ", "starters:"} {
+			if strings.Contains(body.Error, leak) {
+				t.Errorf("message leaks the wrapped OS error (%s): %q", leak, body.Error)
+			}
+		}
+	})
+
+	t.Run("destination_not_empty reports the client path", func(t *testing.T) {
+		ws := newStartersTestServer(t)
+		dest := filepath.Join(ws.daemonRoot, "filled")
+		if err := os.MkdirAll(dest, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dest, "keep.txt"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/starters/instantiate", strings.NewReader(starterInstantiateBody("fixture", dest, "")))
+		rec := httptest.NewRecorder()
+		ws.handleAPIStartersInstantiate(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		jsonErrorCode(t, rec, "destination_not_empty")
+		var body jsonError
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("error response is not {error, code} JSON: %s (%v)", rec.Body.String(), err)
+		}
+		if !strings.Contains(body.Error, dest) {
+			t.Errorf("expected the client-supplied path %q in the message, got %q", dest, body.Error)
+		}
+		if strings.Contains(body.Error, "starters:") {
+			t.Errorf("message echoes the starters package error (resolved path): %q", body.Error)
+		}
+	})
+
+	t.Run("instantiate_failed reports the client path", func(t *testing.T) {
+		ws := newStartersTestServer(t)
+		dest := filepath.Join(ws.daemonRoot, "notadir")
+		if err := os.WriteFile(dest, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/starters/instantiate", strings.NewReader(starterInstantiateBody("fixture", dest, "")))
+		rec := httptest.NewRecorder()
+		ws.handleAPIStartersInstantiate(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		jsonErrorCode(t, rec, "instantiate_failed")
+		var body jsonError
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("error response is not {error, code} JSON: %s (%v)", rec.Body.String(), err)
+		}
+		if !strings.Contains(body.Error, dest) {
+			t.Errorf("expected the client-supplied path %q in the message, got %q", dest, body.Error)
+		}
+		if strings.Contains(body.Error, "starters:") {
+			t.Errorf("message echoes the starters package error (resolved path): %q", body.Error)
 		}
 	})
 }

@@ -2,6 +2,7 @@ package configuration
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -16,35 +17,38 @@ const (
 	configApiKeysMigratedMarker = ".config_api_keys_migrated"
 )
 
-// MigrateLegacyCustomProviders copies any custom_providers entries that lived
-// inline in config.json into the new file-per-provider format under
-// ~/.config/sprout/providers/. Existing files win — the inline entry is only
-// promoted when no file with the same name already exists.
+// MigrateLegacyCustomProviders answers the custom providers a loaded config
+// sees: every global provider (files, then a global inline block), and the
+// config's own inline entries that are not among them. Writing inline entries
+// to files is MigrateConfigFileCustomProviders' job, run before the load.
 func MigrateLegacyCustomProviders(cfg *Config) (map[string]CustomProviderConfig, error) {
-	if cfg == nil || len(cfg.CustomProviders) == 0 {
-		return LoadCustomProviders()
-	}
-
-	fileProviders, err := LoadCustomProviders()
+	// LoadCustomProviders' error reports files it skipped (a stray or invalid
+	// JSON in the providers dir), not a failed read: the valid providers came
+	// back with it, and one bad file must not fail every Load().
+	providers, err := LoadCustomProviders()
 	if err != nil {
-		return nil, fmt.Errorf("load custom providers: %w", err)
+		log.Printf("[config] warning: custom providers partially loaded: %v", err)
 	}
-
+	if providers == nil {
+		providers = make(map[string]CustomProviderConfig)
+	}
+	if cfg == nil {
+		return providers, nil
+	}
 	for name, provider := range cfg.CustomProviders {
-		if _, exists := fileProviders[name]; exists {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			log.Printf("[config] warning: invalid inline custom provider %q: %v", name, err)
 			continue
 		}
-		legacy := provider
-		if legacy.Name == "" {
-			legacy.Name = name
+		if _, exists := providers[normalized.Name]; !exists {
+			providers[normalized.Name] = normalized
 		}
-		if err := SaveCustomProvider(legacy); err != nil {
-			return nil, fmt.Errorf("failed to migrate custom provider %s: %w", name, err)
-		}
-		fileProviders[name] = legacy
 	}
-
-	return fileProviders, nil
+	return providers, nil
 }
 
 // MigrateEmbeddedAPIKeys moves any api_key values found in custom provider JSON files
@@ -205,4 +209,145 @@ func MigrateConfigFileAPIKeys(configPath string) error {
 		log.Printf("[migration] failed to create config marker file: %v", err)
 	}
 	return nil
+}
+
+// MigrateConfigFileCustomProviders moves the custom providers still inline in
+// the config file at configPath to the global providers dir, where every
+// provider write goes, then removes the inline block from that file. Every
+// save drops the inline list, so leaving it would lose a provider that never
+// reached its file; and a block left behind after its files exist would
+// bring back a provider deleted later. The block is removed only when every
+// entry has a valid file: a provider file that is there but unreadable is
+// neither overwritten nor left without its inline copy.
+//
+// It runs before a loader reads the file (as MigrateConfigFileAPIKeys does),
+// so the rewrite never trips the loaded-file conflict check.
+func MigrateConfigFileCustomProviders(configPath string) error {
+	// Keys first: a provider's api_key goes to the credential store before
+	// its entry can leave the file (the provider file has no key field).
+	if err := MigrateConfigFileAPIKeys(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	}
+	data, err := os.ReadFile(configPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", configPath, err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil // the loader reports a config that does not parse
+	}
+	block, ok := raw["custom_providers"]
+	if !ok {
+		return nil
+	}
+	var entries map[string]CustomProviderConfig
+	if err := json.Unmarshal(block, &entries); err != nil {
+		return fmt.Errorf("%s: custom_providers is not a provider map: %w", configPath, err)
+	}
+	// An entry still carrying an api_key (its migration failed or was
+	// skipped) keeps the block: removing it would lose the credential.
+	keyLeft := inlineEntryHasAPIKey(block)
+	globalDir, err := GetGlobalProvidersDir()
+	if err != nil {
+		return err
+	}
+
+	allMoved := true
+	for name, provider := range entries {
+		if strings.TrimSpace(provider.Name) == "" {
+			provider.Name = name
+		}
+		normalized, err := NormalizeCustomProviderConfig(provider)
+		if err != nil {
+			log.Printf("[config] warning: inline custom provider %q in %s is kept: %v", name, configPath, err)
+			allMoved = false
+			continue
+		}
+		switch {
+		case validCustomProviderFile(globalDir, normalized.Name):
+		case customProviderFileExists(globalDir, normalized.Name):
+			// Present but unreadable: the person's to repair; keep the
+			// inline copy too.
+			allMoved = false
+		default:
+			if err := saveCustomProviderToDir(globalDir, normalized); err != nil {
+				log.Printf("[config] warning: migrate custom provider %s: %v", normalized.Name, err)
+				allMoved = false
+			}
+		}
+	}
+	if !allMoved || keyLeft {
+		return nil
+	}
+
+	delete(raw, "custom_providers")
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	perm := os.FileMode(0o600)
+	if info, err := os.Stat(configPath); err == nil {
+		perm = info.Mode().Perm()
+	}
+	return writeFileAtomic(configPath, out, perm)
+}
+
+// samePath reports whether two paths name the same file or directory.
+func samePath(a, b string) bool {
+	if ra, err := filepath.EvalSymlinks(a); err == nil {
+		a = ra
+	}
+	if rb, err := filepath.EvalSymlinks(b); err == nil {
+		b = rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// inlineEntryHasAPIKey reports whether any entry of a custom_providers block
+// still carries an api_key: anything but an absent key or a blank string,
+// since MigrateConfigFileAPIKeys leaves a non-string value where it is.
+func inlineEntryHasAPIKey(block json.RawMessage) bool {
+	var raw map[string]map[string]any
+	if err := json.Unmarshal(block, &raw); err != nil {
+		// Defensive: the caller has already parsed the block as a provider
+		// map, so this does not happen today; if it did, keep the block.
+		return true
+	}
+	for _, entry := range raw {
+		key, present := entry["api_key"]
+		if !present || key == nil {
+			continue
+		}
+		if s, ok := key.(string); ok && strings.TrimSpace(s) == "" {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// validCustomProviderFile reports whether providersDir holds a provider file
+// for name that loads.
+func validCustomProviderFile(providersDir, name string) bool {
+	fileName, err := CanonicalizeCustomProviderName(name)
+	if err != nil {
+		return false
+	}
+	_, err = loadCustomProviderFile(filepath.Join(providersDir, fileName+".json"))
+	return err == nil
+}
+
+// customProviderFileExists reports whether a provider's file is present in
+// providersDir, whether or not it parses: a file that exists is never
+// overwritten by a migration.
+func customProviderFileExists(providersDir, name string) bool {
+	fileName, err := CanonicalizeCustomProviderName(name)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(providersDir, fileName+".json"))
+	return err == nil
 }

@@ -48,6 +48,27 @@ type Definition struct {
 	// purely "what auto-approves at runtime"; capabilities mean "what this
 	// persona is fundamentally allowed to do".
 	Capabilities []string `json:"capabilities,omitempty"`
+	// WritePaths confines the persona. When non-empty, the persona may write
+	// files only under these project-folder-relative directories (e.g. "design/"),
+	// a tool call naming a tool outside AllowedTools is refused at execution
+	// (not only hidden from the tool list), and browse_url is limited to
+	// reading a page (no scripted steps, sessions, or file:// URLs). Tools
+	// that write to a fixed location of their own (write_plan → .sprout/)
+	// are governed by AllowedTools alone. Empty means unconfined.
+	WritePaths []string `json:"write_paths,omitempty"`
+	// HostTools names tools the host provides at run time (through the
+	// headless agent API), not Sprout's built-in registry. Each must also
+	// be in AllowedTools; without a host that registers it, it is absent.
+	HostTools []string `json:"host_tools,omitempty"`
+	// Skills names the skills the persona may see and activate, or ["*"].
+	// Absent means none. Listing any skill offers activate_skill/list_skills
+	// without naming them in AllowedTools (SP-175).
+	Skills []string `json:"skills,omitempty"`
+	// MCP names the MCP servers or tools the persona may use: "<server>" or
+	// "<server>__<tool>" (the SP-170 keys), or ["*"]. Absent means none. The
+	// person's approved_mcp_tools still decides whether each call runs
+	// without asking (SP-175).
+	MCP []string `json:"mcp,omitempty"`
 	// CanSpawnNonDelegatable lists otherwise-undelegatable persona IDs that
 	// this persona is explicitly permitted to spawn as a subagent. Replaces
 	// the implicit "hasEASpawnAuthority" carve-out: instead of detecting
@@ -178,6 +199,12 @@ func cloneDefinitions(src map[string]Definition) map[string]Definition {
 		defCopy := def
 		defCopy.AllowedTools = append([]string{}, def.AllowedTools...)
 		defCopy.Aliases = append([]string{}, def.Aliases...)
+		defCopy.Capabilities = append([]string{}, def.Capabilities...)
+		defCopy.WritePaths = append([]string{}, def.WritePaths...)
+		defCopy.HostTools = append([]string{}, def.HostTools...)
+		defCopy.Skills = append([]string{}, def.Skills...)
+		defCopy.MCP = append([]string{}, def.MCP...)
+		defCopy.CanSpawnNonDelegatable = append([]string{}, def.CanSpawnNonDelegatable...)
 		out[id] = defCopy
 	}
 	return out
@@ -194,7 +221,7 @@ func fallbackDefinitions() map[string]Definition {
 			ID:           IDOrchestrator,
 			Name:         "Orchestrator",
 			Description:  "Primary orchestration persona",
-			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "web_search", "fetch_url", "run_subagent", "run_parallel_subagents", "review_changes", "check_subagent", "stop_subagent", "view_history", "rollback_changes", "list_skills", "activate_skill", "TodoWrite", "TodoRead", "manage_memory"},
+			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "web_search", "fetch_url", "run_subagent", "run_parallel_subagents", "review_changes", "check_subagent", "stop_subagent", "view_history", "rollback_changes", "list_skills", "activate_skill", "todo_write", "todo_read", "manage_memory", "qa_record"},
 			Enabled:      true,
 			Capabilities: []string{CapabilityGitWrite},
 		},
@@ -203,7 +230,7 @@ func fallbackDefinitions() map[string]Definition {
 			Name:         "General",
 			Description:  "General-purpose persona",
 			SystemPrompt: "pkg/agent/prompts/subagent_prompts/general.md",
-			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "list_skills", "activate_skill", "TodoWrite", "TodoRead"},
+			AllowedTools: []string{"shell_command", "read_file", "write_file", "edit_file", "write_structured_file", "patch_structured_file", "search_files", "list_skills", "activate_skill", "todo_write", "todo_read", "qa_record"},
 			Enabled:      true,
 		},
 	}

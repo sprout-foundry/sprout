@@ -43,8 +43,8 @@ interface BufferManagerContextValue {
    *  re-subscribing (used by the beforeunload unsaved-changes guard). */
   buffersRef: React.MutableRefObject<Map<string, EditorBuffer>>;
   openFile: (file: EditorFileEntry) => string;
-  openWorkspaceBuffer: (options: {
-    kind: 'chat' | 'diff' | 'review' | 'file' | 'compare';
+  openProjectFolderBuffer: (options: {
+    kind: 'chat' | 'diff' | 'review' | 'file' | 'compare' | 'preview';
     path: string;
     title: string;
     content?: string;
@@ -168,7 +168,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
   buffersRef.current = buffers;
   // Buffers opened but not yet in committed state, by path. A render between
   // two opens can hand buffersRef the committed map without them; the path
-  // lookup in openWorkspaceBuffer checks here too so it never opens a second
+  // lookup in openProjectFolderBuffer checks here too so it never opens a second
   // tab for the same path.
   const pendingOpensRef = useRef(new Map<string, EditorBuffer>());
   for (const [path, pending] of pendingOpensRef.current) {
@@ -355,10 +355,10 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
     [activateBuffer, switchToBuffer, paneBridge, setFocusedBuffer],
   );
 
-  // Open workspace buffer
-  const openWorkspaceBuffer = useCallback(
+  // Open project folder buffer
+  const openProjectFolderBuffer = useCallback(
     (options: {
-      kind: 'chat' | 'diff' | 'review' | 'file' | 'compare';
+      kind: 'chat' | 'diff' | 'review' | 'file' | 'compare' | 'preview';
       path: string;
       title: string;
       content?: string;
@@ -408,6 +408,30 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
         // A background open (activate: false) refreshes the tab without
         // focusing it — focusing a chat tab switches the conversation.
         if (options.activate === false) return bufferId;
+        // A caller that named a pane wants the buffer THERE, not wherever it
+        // already sits: a re-open after a split would otherwise re-activate
+        // the old pane and leave the new one empty.
+        if (options.paneId && buffer.paneId !== options.paneId) {
+          paneBridge.setPanes((prev) =>
+            prev.map((pane) => {
+              if (pane.id === options.paneId) return { ...pane, bufferId };
+              if (pane.bufferId === bufferId) return { ...pane, bufferId: null };
+              return pane;
+            }),
+          );
+          setBuffers((prev) => {
+            const next = new Map(prev);
+            const b = next.get(bufferId);
+            if (b) next.set(bufferId, { ...b, paneId: options.paneId });
+            return next;
+          });
+          buffersRef.current = new Map(buffersRef.current);
+          const moved = buffersRef.current.get(bufferId);
+          if (moved) buffersRef.current.set(bufferId, { ...moved, paneId: options.paneId });
+          paneBridge.setActivePaneId(options.paneId);
+          setFocusedBuffer(bufferId);
+          return bufferId;
+        }
         // Navigate to the buffer's existing pane if it's in a different pane
         if (buffer.paneId && buffer.paneId !== paneBridge.activePaneId) {
           paneBridge.setActivePaneId(buffer.paneId);
@@ -419,15 +443,25 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       }
 
       const requestedPane = options.paneId ? paneBridge.panes.find((p) => p.id === options.paneId) : undefined;
+      const shouldActivate = options.activate ?? true;
+      // A caller that just split gets an id for a pane this render has not
+      // seen yet (the split's setPanes and this open land in the same commit).
+      // Honour the requested id rather than falling back to a heuristic pick,
+      // which put the buffer in the wrong pane.
+      //
+      // A background open (activate: false) refreshes a tab that already
+      // exists; it must not claim a pane, or a chat refresh lands on top of
+      // whatever the active pane holds (the preview).
       const targetPane =
         requestedPane ??
-        (options.kind === 'chat'
-          ? getRightmostPane(paneBridge.panes)
-          : paneBridge.panes.find((p) => p.id === paneBridge.activePaneId));
-      const targetPaneId = targetPane?.id ?? paneBridge.activePaneId;
+        (options.paneId || !shouldActivate
+          ? undefined
+          : options.kind === 'chat' || options.kind === 'preview'
+            ? getRightmostPane(paneBridge.panes)
+            : paneBridge.panes.find((p) => p.id === paneBridge.activePaneId));
+      const targetPaneId = options.paneId ?? targetPane?.id ?? paneBridge.activePaneId;
 
       const bufferId = nextBufferId(`buffer-${options.kind}`);
-      const shouldActivate = options.activate ?? true;
       const newBuffer: EditorBuffer = {
         id: bufferId,
         kind: options.kind,
@@ -494,7 +528,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       const bufferTitle = options.title || `Compare: ${options.fileName}`;
       const bufferPath = `__workspace/compare/${options.fileName}-${Date.now()}`;
 
-      return openWorkspaceBuffer({
+      return openProjectFolderBuffer({
         kind: 'compare',
         path: bufferPath,
         title: bufferTitle,
@@ -508,7 +542,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
         },
       });
     },
-    [openWorkspaceBuffer],
+    [openProjectFolderBuffer],
   );
 
   // Update buffer operations
@@ -739,7 +773,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
         return;
       }
 
-      // Handle virtual workspace buffers (untitled files created via Ctrl+N)
+      // Handle virtual project folder buffers (untitled files created via Ctrl+N)
       if (buffer.file.path.startsWith('__workspace/')) {
         const filePath = await showThemedPrompt('Enter a file path for the new file:', {
           title: 'Save As',
@@ -753,13 +787,13 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
 
         const trimmedPath = filePath.trim();
 
-        // Resolve the typed path against the workspace root before writing.
+        // Resolve the typed path against the project folder before writing.
         // The prompt's value is what the user sees in the tree — a
         // workspace-relative path like `src/new.ts` — while the file API
         // resolves relative paths against the daemon's process cwd. Writing
-        // the raw value would land the file outside the workspace tree
+        // the raw value would land the file outside the project folder tree
         // (and, for a synthetic buffer path, create a literal
-        // `__workspace/` directory inside the workspace).
+        // `__workspace/` directory inside the project folder).
         const resolvedPath = resolveEditorFilePath(trimmedPath);
 
         // Announce the save BEFORE the write, exactly as the normal-save
@@ -1131,7 +1165,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
   });
 
   // Saves and restores open file tabs and the pane layout across reloads,
-  // and drops stale file tabs on a workspace switch. Unmounted by an earlier
+  // and drops stale file tabs on a project folder switch. Unmounted by an earlier
   // hook consolidation, which left every reload with no open files.
   const panesRef = useRef(paneBridge.panes);
   panesRef.current = paneBridge.panes;
@@ -1157,7 +1191,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       buffers,
       buffersRef,
       openFile,
-      openWorkspaceBuffer,
+      openProjectFolderBuffer,
       openCompareBuffer,
       closeBuffer,
       reorderBuffers,
@@ -1186,7 +1220,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       buffers,
       buffersRef,
       openFile,
-      openWorkspaceBuffer,
+      openProjectFolderBuffer,
       openCompareBuffer,
       closeBuffer,
       reorderBuffers,

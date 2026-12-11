@@ -12,11 +12,11 @@ import type { SproutInstance } from '../../services/api';
 import { useActiveRepoURL } from '../../services/activeRepo';
 import { closeHome, openHome, searchForRepo, useHomeView } from '../../services/homeView';
 import { useRecentRepos } from '../../services/recentRepos';
-import { parseRepoRef } from '../../services/workspaceFs/workspaceGit';
+import { parseRepoRef } from '../../services/projectFolderFs/projectFolderGit';
 import { showThemedAlert, showThemedPrompt } from '../ThemedDialog';
 import type { ViewType } from '../../types/app';
 import { repoSlug as repoSlugFromURL } from '../../host/repoName';
-import type { WorkspaceMode, WorkspaceModeId } from '../../workspaces/registry';
+import type { Space, SpaceId } from '../../spaces/registry';
 import ProjectNav, { NAV_ICONS, type ProjectNavConversations, type ProjectNavTarget } from './ProjectNav';
 import HomeNav from './HomeNav';
 import NewProjectDialog from './NewProjectDialog';
@@ -31,28 +31,24 @@ const SECTION_TITLES: Record<string, string> = {
   automations: 'Automations',
   settings: 'Settings',
   logs: 'Logs',
-  screens: 'Design',
-  tokens: 'Design',
-  flows: 'Design',
-  feedback: 'Design',
 };
 
 function basename(path: string | undefined): string {
   const trimmed = (path ?? '').replace(/\/+$/, '');
-  return trimmed.split('/').pop() || trimmed || 'Workspace';
+  return trimmed.split('/').pop() || trimmed || 'Project folder';
 }
 
 export interface LayeredSidebarProps {
   conversations?: ProjectNavConversations;
   currentView?: ViewType;
   onViewChange?: (view: ViewType) => void;
-  modes: WorkspaceMode[];
-  activeModeId: WorkspaceModeId;
-  onSelectMode?: (id: WorkspaceModeId) => void;
+  modes: Space[];
+  activeModeId: SpaceId;
+  onSelectMode?: (id: SpaceId) => void;
   modeSection?: string;
   onModeSectionChange?: (id: string) => void;
   onSectionChange?: (section: SectionTab) => void;
-  workspaceRoot?: string;
+  projectFolder?: string;
   instances: SproutInstance[];
   onInstanceChange?: (pid: number) => void;
   /** Replaces the plain project title with a control that switches projects. */
@@ -102,7 +98,7 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
   } = useHostCapabilities();
   const host = useHost();
   // In the hosted build "projects" are repositories and the rail's account
-  // menu is the host's; the local daemon uses running workspaces instead.
+  // menu is the host's; the local daemon uses running project folders instead.
   const hosted = supportsInstances;
   const [open, setOpen] = useState<ProjectNavTarget | null>(null);
   const [creating, setCreating] = useState(false);
@@ -129,10 +125,9 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
     if (homeShown !== null && homeShown !== lastHomeShown.current) onCloseDrawer?.();
     lastHomeShown.current = homeShown;
   }, [homeShown, onCloseDrawer]);
-  const title = hosted ? (repoSlug ?? copy('workspace.none')) : basename(props.workspaceRoot);
+  const title = hosted ? (repoSlug ?? copy('workspace.none')) : basename(props.projectFolder);
 
-  const inCode = props.activeModeId !== 'design';
-  const conversationInMain = inCode && !!props.conversations?.inMain;
+  const conversationInMain = !!props.conversations?.inMain;
 
   // A new conversation opens in the main view, like picking one does.
   const createConversation = props.conversations?.onCreate;
@@ -142,7 +137,6 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
           ...props.conversations,
           onCreate: () => {
             closeHome();
-            if (!inCode) props.onSelectMode?.('code');
             setOpen(null);
             createConversation();
             props.onCloseDrawer?.();
@@ -153,7 +147,6 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
   const navigate = (target: ProjectNavTarget) => {
     closeHome();
     if (target.kind === 'conversation') {
-      if (!inCode) props.onSelectMode?.('code');
       // A named chat opens itself; the implicit single chat (no id) opens
       // whichever conversation is current.
       if (target.id) props.conversations?.onSelect(target.id);
@@ -162,19 +155,11 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
       props.onCloseDrawer?.();
       return;
     }
-    if (target.kind === 'design') {
-      if (inCode) props.onSelectMode?.('design');
-      props.onModeSectionChange?.(target.id);
-      setOpen(target);
-      return;
-    }
     if (target.id === 'terminal') {
       window.dispatchEvent(new CustomEvent('sprout:hotkey', { detail: { commandId: 'toggle_terminal' } }));
       props.onCloseDrawer?.();
       return;
     }
-    const global = target.id === 'settings' || target.id === 'logs';
-    if (!global && !inCode) props.onSelectMode?.('code');
     props.onSectionChange?.(target.id as SectionTab);
     setOpen(target);
   };
@@ -197,14 +182,13 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
   useEffect(() => {
     const onReveal = () => {
       closeHome();
-      if (props.activeModeId !== 'code') props.onSelectMode?.('code');
       setOpen({ kind: 'section', id: 'files' });
     };
     window.addEventListener('sprout:reveal-in-explorer', onReveal);
     return () => window.removeEventListener('sprout:reveal-in-explorer', onReveal);
-  }, [props.activeModeId, props.onSelectMode]);
+  }, []);
 
-  const entry = (kind: 'section' | 'design', id: keyof typeof NAV_ICONS, label: string) => ({
+  const entry = (kind: 'section', id: keyof typeof NAV_ICONS, label: string) => ({
     target: { kind, id } as ProjectNavTarget,
     label,
     icon: NAV_ICONS[id],
@@ -217,23 +201,12 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
     // Hosted: the in-browser terminal stays hidden until asked for.
     ...(hosted ? [entry('section', 'terminal', 'Terminal')] : []),
   ];
-  const designEntries = props.modes.some((m) => m.id === 'design')
-    ? [
-        entry('design', 'screens', 'Screens'),
-        entry('design', 'flows', 'Flows'),
-        entry('design', 'tokens', 'Tokens'),
-        entry('design', 'feedback', 'Feedback'),
-      ]
-    : [];
   const automationEntries = supportsAutomations ? [entry('section', 'automations', 'Workflows')] : [];
   const footerEntries = [
     ...(supportsSettings ? [entry('section', 'settings', 'Settings')] : []),
     entry('section', 'logs', 'Logs'),
   ];
 
-  // Design sections render the design assets pane, the same panel the
-  // classic sidebar shows beside the design rail; the L2 entries stand in
-  // for the rail's icons.
   const drillContent = props.renderSection();
 
   const projects: RailProject[] = hosted
@@ -305,7 +278,6 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
           current={open}
           onNavigate={navigate}
           codeEntries={codeEntries}
-          designEntries={designEntries}
           automationEntries={automationEntries}
           footerEntries={footerEntries}
           drill={

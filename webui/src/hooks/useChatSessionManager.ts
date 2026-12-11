@@ -13,11 +13,11 @@ import {
   switchChatSession,
   type ChatSessionsApi,
 } from '../services/chatSessions';
-import type { AppState, WorkspaceBusyInfo } from '../types/app';
+import type { AppState, ProjectFolderBusyInfo } from '../types/app';
 import { debugLog } from '../utils/log';
 import { toUserErrorMessage } from '../utils/errorMessage';
 import { notificationBus } from '../services/notificationBus';
-import { fetchChatRunning } from '../services/runStatus';
+import { fetchChatRunning, resolveChatRunning } from '../services/runStatus';
 import { generateMessageId } from '../utils/messageId';
 import { trimMessages } from '../utils/messageWindow';
 import { NATIVE_CHAT_ENABLED } from '../services/nativeChatStubs/nativeChatFlag';
@@ -25,7 +25,6 @@ import { chatTranscriptToMessages } from '../utils/chatTranscript';
 import { isRunEndingError, processingAfter, requestChatReplay } from '../utils/chatReplay';
 import { markSteerPending, pendingSteerBubble } from '../utils/pendingSteer';
 import { noteRunStarted, runEpoch } from '../utils/runEpoch';
-import { activeWorkspaceModeId } from '../workspaces/useWorkspaceMode';
 import { recordConversationCleared } from './bootSessionRestore';
 
 const TOOL_MARKER = /\[executing tool \[([^\]]+)\]/;
@@ -81,7 +80,7 @@ export interface QueuedMessage {
 }
 
 export interface ChatApi {
-  sendQuery: (query: string, chatId?: string, mode?: string) => Promise<void>;
+  sendQuery: (query: string, chatId?: string) => Promise<void>;
   steerQuery: (query: string, chatId?: string) => Promise<void>;
   stopQuery: (chatId?: string) => Promise<void>;
   retractSteer: (chatId?: string) => Promise<{ success: boolean; message: string }>;
@@ -93,8 +92,8 @@ export interface UseChatSessionManagerParams {
   activeChatIdRef: React.MutableRefObject<string | null>;
   queuedMessagesRef: React.MutableRefObject<QueuedMessage[]>;
   isProcessing: boolean;
-  /** The chat held back by workspace_busy, if any; its queued messages wait for the running chat. */
-  workspaceBusy?: WorkspaceBusyInfo | null;
+  /** The chat held back by project_folder_busy, if any; its queued messages wait for the running chat. */
+  projectFolderBusy?: ProjectFolderBusyInfo | null;
   /**
    * The chat transport. Omitted, the app's own `ApiService` singleton is
    * used; an embedding supplies one bound to its fetch so sends reach its
@@ -116,12 +115,9 @@ export interface UseChatSessionManagerReturn {
    * took effect (or the chat was already active), `false` when it failed
    * or was superseded by a newer switch. Boot restore uses the
    * result to fall back to a fresh chat when a persisted pin is stale.
-   * `mode` (SP-142) names the caller's lane so the server can reject a
-   * cross-mode switch (409 mode_mismatch); omit it for the legacy
-   * mode-less behavior.
    */
-  handleActiveChatChange: (id: string, mode?: 'code' | 'design') => Promise<boolean>;
-  handleCreateChat: (mode?: 'code' | 'design') => Promise<string | null>;
+  handleActiveChatChange: (id: string) => Promise<boolean>;
+  handleCreateChat: () => Promise<string | null>;
   handleCreateChatInWorktree: (
     branch: string,
     baseRef?: string,
@@ -155,7 +151,7 @@ export function useChatSessionManager({
   activeChatIdRef,
   queuedMessagesRef,
   isProcessing,
-  workspaceBusy = null,
+  projectFolderBusy: projectFolderBusy = null,
   api,
   sessions,
 }: UseChatSessionManagerParams): UseChatSessionManagerReturn {
@@ -173,7 +169,7 @@ export function useChatSessionManager({
   const chatApi: ChatApi = useMemo(
     () =>
       api ?? {
-        sendQuery: (query, chatId, mode) => apiService.sendQuery(query, chatId, mode),
+        sendQuery: (query, chatId) => apiService.sendQuery(query, chatId),
         steerQuery: (query, chatId) => apiService.steerQuery(query, chatId),
         stopQuery: (chatId) => apiService.stopQuery(chatId),
         retractSteer: (chatId) => apiService.retractSteer(chatId),
@@ -199,7 +195,11 @@ export function useChatSessionManager({
         try {
           const switchResp = await chatSessions.switchChatSession(activeChatId);
           initialMessages = chatTranscriptToMessages(activeChatId, switchResp.chat_session.messages);
-          initialActive = switchResp.chat_session.active_query === true;
+          // A turn already running on the backend shows as running and keeps
+          // streaming, even when the store serving this transcript does not
+          // know about it (a host store pinned to a platform, with the agent on
+          // the project's daemon).
+          initialActive = await resolveChatRunning(activeChatId, switchResp.chat_session.active_query === true);
           initialRunEvents = switchResp.chat_session.run_events ?? [];
           if (!activeChatIdRef.current) {
             activeChatIdRef.current = activeChatId;
@@ -215,8 +215,8 @@ export function useChatSessionManager({
       if (adoptRun && activeRequestsRef.current === 0) activeRequestsRef.current = 1;
       setState((prev) => {
         // Don't adopt this chat's transcript when the active chat
-        // moved on while we were fetching (a design-mode boot switch runs
-        // concurrently with this hook — its list refresh resolves later).
+        // moved on while we were fetching (a boot switch runs concurrently
+        // with this hook — its list refresh resolves later).
         // Showing messages for a chat the user isn't in desyncs the transcript
         // from activeChatId; the switch response already loaded the right one.
         const initialChatStillActive = !prev.activeChatId || prev.activeChatId === activeChatId;
@@ -244,7 +244,7 @@ export function useChatSessionManager({
   }, [setState, activeChatIdRef, activeRequestsRef, chatSessions]);
 
   const handleActiveChatChange = useCallback(
-    async (id: string, mode?: 'code' | 'design'): Promise<boolean> => {
+    async (id: string): Promise<boolean> => {
       const currentId = activeChatIdRef.current;
       if (currentId === id) return true;
 
@@ -330,13 +330,17 @@ export function useChatSessionManager({
       requestChatReplay(id, replayEvents);
 
       try {
-        const response = await chatSessions.switchChatSession(id, mode);
+        const response = await chatSessions.switchChatSession(id);
         // Bail if user switched to yet another chat while we were loading.
         // Report `false` so callers waiting on the switch (boot restore)
         // know it never landed and can fall back.
         if (activeChatIdRef.current !== switchId) return false;
         const backendMessages: Message[] = chatTranscriptToMessages(id, response.chat_session.messages);
-        const backendIsActive = response.chat_session.active_query;
+        // The backend that runs the agent decides whether a turn is in
+        // flight; the store's `active_query` alone misses a daemon run when
+        // the store is the host's (see resolveChatRunning).
+        const backendIsActive = await resolveChatRunning(id, response.chat_session.active_query);
+        if (activeChatIdRef.current !== switchId) return false;
 
         setState((prev) => {
           // Backend is authoritative when it has at least as many messages,
@@ -438,31 +442,28 @@ export function useChatSessionManager({
   // list refresh — a double-click fired two (or five) sessions. A ref (not
   // state) so re-entry during the same tick is also blocked.
   const createChatInFlightRef = useRef(false);
-  const handleCreateChat = useCallback(
-    async (mode?: 'code' | 'design'): Promise<string | null> => {
-      if (createChatInFlightRef.current) return null;
-      createChatInFlightRef.current = true;
-      try {
-        const response = await chatSessions.createChatSession(undefined, mode);
-        const newId = response.chat_session.id;
-        const sessionsResp = await chatSessions.listChatSessions();
-        setState((prev) => ({ chatSessions: sessionsResp.chat_sessions ?? [] }));
-        return newId;
-      } catch (error) {
-        debugLog('[chat] Failed to create chat session:', error);
-        const message = error instanceof Error ? error.message : 'Failed to create new chat';
-        setState((prev) => ({ lastError: message }));
-        // The button gave no feedback while the request ran (and shared-mode
-        // servers reject creates outright) — without a toast the click looks
-        // dead and users re-click it.
-        notificationBus.notify('error', 'Chat', toUserErrorMessage(error, 'Could not create a new chat.'), 5000);
-        return null;
-      } finally {
-        createChatInFlightRef.current = false;
-      }
-    },
-    [setState],
-  );
+  const handleCreateChat = useCallback(async (): Promise<string | null> => {
+    if (createChatInFlightRef.current) return null;
+    createChatInFlightRef.current = true;
+    try {
+      const response = await chatSessions.createChatSession();
+      const newId = response.chat_session.id;
+      const sessionsResp = await chatSessions.listChatSessions();
+      setState((prev) => ({ chatSessions: sessionsResp.chat_sessions ?? [] }));
+      return newId;
+    } catch (error) {
+      debugLog('[chat] Failed to create chat session:', error);
+      const message = error instanceof Error ? error.message : 'Failed to create new chat';
+      setState((prev) => ({ lastError: message }));
+      // The button gave no feedback while the request ran (and shared-mode
+      // servers reject creates outright) — without a toast the click looks
+      // dead and users re-click it.
+      notificationBus.notify('error', 'Chat', toUserErrorMessage(error, 'Could not create a new chat.'), 5000);
+      return null;
+    } finally {
+      createChatInFlightRef.current = false;
+    }
+  }, [setState]);
 
   const handleCreateChatInWorktree = useCallback(
     async (branch: string, baseRef?: string, name?: string, autoSwitch?: boolean): Promise<string | null> => {
@@ -471,7 +472,7 @@ export function useChatSessionManager({
           branch,
           base_ref: baseRef || undefined,
           name: name || undefined,
-          auto_switch_workspace: autoSwitch,
+          auto_switch_project_folder: autoSwitch,
         });
         const newId = response.chat_session.id;
         const sessionsResp = await chatSessions.listChatSessions();
@@ -494,15 +495,10 @@ export function useChatSessionManager({
     async (id: string, options?: { removeWorktree?: boolean }) => {
       try {
         // The server won't delete the active chat, so move to another chat
-        // in the same lane first (most recently active; the list is sorted
-        // that way).
+        // first (most recently active; the list is sorted that way).
         if (id === activeChatIdRef.current) {
           const before = await chatSessions.listChatSessions();
-          const doomed = before.chat_sessions.find((c) => c.id === id);
-          const lane = doomed?.mode === 'design' ? 'design' : 'code';
-          const next = before.chat_sessions.find(
-            (c) => c.id !== id && (c.mode === 'design' ? 'design' : 'code') === lane,
-          );
+          const next = before.chat_sessions.find((c) => c.id !== id);
           if (!next) {
             notificationBus.notify(
               'info',
@@ -678,18 +674,18 @@ export function useChatSessionManager({
 
       try {
         debugLog('[>>] Sending message:', trimmedMessage);
-        await chatApi.sendQuery(trimmedMessage, targetChatId, activeWorkspaceModeId() ?? undefined);
+        await chatApi.sendQuery(trimmedMessage, targetChatId);
         setState((prev) => ({ inputValue: '' }));
         debugLog('[OK] Message sent successfully');
       } catch (error) {
-        // workspace_busy (SP-142 §3): another chat in this client context has
+        // project_folder_busy (SP-142 §3): another chat in this client context has
         // a query running — the server refuses to start a second concurrent
-        // runner on one workspace. Queue the message for this chat and hold
+        // runner on one project folder. Queue the message for this chat and hold
         // it until the running chat finishes (the drain effect waits while
-        // workspaceBusy names this chat). The optimistic bubble comes back
+        // projectFolderBusy names this chat). The optimistic bubble comes back
         // out: until it is sent it lives in the queue panel, not the
         // transcript.
-        if (error instanceof Error && (error as Error & { code?: string }).code === 'workspace_busy') {
+        if (error instanceof Error && (error as Error & { code?: string }).code === 'project_folder_busy') {
           const busy = error as Error & { code?: string; runningChatId?: string; runningChatName?: string };
           // Roll back the optimistic active-request bump — nothing is running
           // for THIS chat; the runner lives in the other chat.
@@ -703,7 +699,7 @@ export function useChatSessionManager({
             isProcessing: false,
             inputValue: '',
             messages: prev.messages.filter((m) => m.id !== userBubbleId),
-            workspaceBusy: {
+            projectFolderBusy: {
               chatId: targetChatId ?? '',
               runningChatId: busy.runningChatId ?? '',
               runningChatName: busy.runningChatName ?? 'another chat',
@@ -740,7 +736,9 @@ export function useChatSessionManager({
             const steerMsg = steerErr instanceof Error ? steerErr.message : String(steerErr);
             setState((prev) => ({
               isProcessing: false,
-              lastError: `Failed to steer active query: ${steerMsg}`,
+              // The inline entry carries the same text, so the footer
+              // card does not repeat it.
+              lastError: steerMsg,
               messages: trimMessages([
                 ...prev.messages,
                 {
@@ -754,10 +752,10 @@ export function useChatSessionManager({
             return;
           }
         }
-        // workspace_stopping: the daemon is draining before the workspace
+        // dev_space_stopping: the daemon is draining before the project folder
         // stops. The server already reported it on the chat (a terminal error
         // event); only undo the optimistic running state here.
-        if (error instanceof Error && (error as Error & { code?: string }).code === 'workspace_stopping') {
+        if (error instanceof Error && (error as Error & { code?: string }).code === 'dev_space_stopping') {
           if (activeRequestsRef.current > 0) activeRequestsRef.current -= 1;
           setState(() => ({ isProcessing: activeRequestsRef.current > 0, lastError: error.message }));
           return;
@@ -769,7 +767,8 @@ export function useChatSessionManager({
         const errorMsg = error instanceof Error ? error.message : 'Failed to send message';
         setState((prev) => ({
           isProcessing: activeRequestsRef.current > 0,
-          lastError: `Failed to send message: ${errorMsg}`,
+          // Matches the inline entry, so the footer card does not repeat it.
+          lastError: errorMsg,
           messages: trimMessages([
             ...prev.messages,
             {
@@ -968,7 +967,7 @@ export function useChatSessionManager({
     }
     const activeChat = activeChatIdRef.current;
     // Held back behind another chat's run: wait for it to finish.
-    if (workspaceBusy && workspaceBusy.chatId === (activeChat ?? '')) {
+    if (projectFolderBusy && projectFolderBusy.chatId === (activeChat ?? '')) {
       return;
     }
     const headIdx = queuedMessagesRef.current.findIndex(
@@ -999,12 +998,12 @@ export function useChatSessionManager({
     });
     // activeChatIdRef is a ref; isProcessing/queuedMessagesCount drive re-runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isProcessing, handleSendMessage, queuedMessagesCount, activeChatIdRef.current, workspaceBusy]);
+  }, [isProcessing, handleSendMessage, queuedMessagesCount, activeChatIdRef.current, projectFolderBusy]);
 
-  // The running chat's completion normally clears workspaceBusy (event
+  // The running chat's completion normally clears projectFolderBusy (event
   // routing), but a missed event would hold the queue forever. While held,
   // poll the chat list and release once the running chat is idle.
-  const runningChatId = workspaceBusy?.runningChatId ?? '';
+  const runningChatId = projectFolderBusy?.runningChatId ?? '';
   useEffect(() => {
     if (!runningChatId) return;
     const timer = setInterval(() => {
@@ -1013,7 +1012,9 @@ export function useChatSessionManager({
         .then((resp) => {
           const running = (resp.chat_sessions ?? []).find((c) => c.id === runningChatId);
           if (running?.active_query) return;
-          setState((prev) => (prev.workspaceBusy?.runningChatId === runningChatId ? { workspaceBusy: null } : {}));
+          setState((prev) =>
+            prev.projectFolderBusy?.runningChatId === runningChatId ? { projectFolderBusy: null } : {},
+          );
         })
         .catch((err) => debugLog('[chat] busy re-check failed:', err));
     }, WORKSPACE_BUSY_RECHECK_MS);
@@ -1031,7 +1032,8 @@ export function useChatSessionManager({
         const response = await chatSessions.switchChatSession(id);
         if (activeChatIdRef.current !== id) return; // user moved on while loading
         const backendMessages: Message[] = chatTranscriptToMessages(id, response.chat_session.messages);
-        const backendIsActive = response.chat_session.active_query;
+        const backendIsActive = await resolveChatRunning(id, response.chat_session.active_query);
+        if (activeChatIdRef.current !== id) return; // user moved on while loading
         activeRequestsRef.current = backendIsActive ? 1 : 0;
         setState(() => ({
           messages: trimMessages(backendMessages),

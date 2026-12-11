@@ -157,11 +157,9 @@ func TestFileWatcher_FileRemoved_PublishesDeletedEvent(t *testing.T) {
 	}
 }
 
-// TestFileWatcher_Debounce_DeduplicatesRapidWrites verifies that multiple
-// writes within the debounce window (2s) produce only one event.
-//
-// NOTE: Because the debounce interval is 2 seconds, this test sleeps for
-// ~2.5 seconds.
+// TestFileWatcher_Debounce_DeduplicatesRapidWrites verifies that rapid
+// writes within the debounce window (2s) are reported twice at most: once as
+// they start, and once more with the file as it ends up.
 func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping debounce test in short mode (requires 2s sleep)")
@@ -184,10 +182,9 @@ func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	// The first write triggers an event (it has no prior debounce record).
-	// The subsequent 4 writes should all be debounced (dropped).
-	// We must wait longer than the debounce interval before concluding there
-	// are no more events.
+	// The first write is reported a moment later; the writes after it are
+	// reported once more, as the file ends up, when the debounce interval
+	// has passed. We must wait longer than the interval to see that report.
 	allEvents := drainEvents(ch, 3*time.Second)
 
 	// Filter to only file_content_changed events for our specific file
@@ -205,8 +202,8 @@ func TestFileWatcher_Debounce_DeduplicatesRapidWrites(t *testing.T) {
 		}
 	}
 
-	if len(fileEvents) != 1 {
-		t.Errorf("expected exactly 1 debounced event, got %d", len(fileEvents))
+	if len(fileEvents) != 2 {
+		t.Errorf("expected 2 events (the burst, then its final state), got %d", len(fileEvents))
 	}
 }
 

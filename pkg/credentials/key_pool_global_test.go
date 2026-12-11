@@ -118,43 +118,6 @@ func TestLoadKeyPool_EnvVarWinsOverGlobal(t *testing.T) {
 	assert.Equal(t, "environment", resolved.Source)
 }
 
-func TestBackendModePath_ResolvesFromGlobalRoot(t *testing.T) {
-	xdgRoot := t.TempDir()
-	globalDir := filepath.Join(xdgRoot, "sprout")
-	t.Setenv("SPROUT_CONFIG", t.TempDir())
-	t.Setenv("SPROUT_CONFIG_DIR", "")
-	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
-	t.Setenv("HOME", globalDir)
-	t.Setenv("XDG_CONFIG_HOME", xdgRoot)
-	ResetStorageBackend()
-	t.Cleanup(ResetStorageBackend)
-
-	require.NoError(t, SetStorageMode("file"))
-
-	mode, err := GetStorageMode()
-	require.NoError(t, err)
-	assert.Equal(t, "file", mode)
-
-	// The mode file lives under the global root, not the ambient repo dir.
-	globalPath := filepath.Join(globalDir, "credentials", backendModeFileName)
-	_, statErr := os.Stat(globalPath)
-	assert.NoError(t, statErr, "mode file must be written under the global root")
-}
-
-func TestGetStorageMode_LegacyAmbientFallback(t *testing.T) {
-	repoDir := t.TempDir()
-	setupGlobalFallbackEnv(t, repoDir)
-
-	// A pre-global install persisted its mode in the ambient (repo) dir.
-	credDir := filepath.Join(repoDir, "credentials")
-	require.NoError(t, os.MkdirAll(credDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(credDir, backendModeFileName), []byte("file\n"), 0o600))
-
-	mode, err := GetStorageMode()
-	require.NoError(t, err)
-	assert.Equal(t, "file", mode, "legacy ambient mode file must still apply when the global one is absent")
-}
-
 func TestSetToDirBackend_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SPROUT_CONFIG", t.TempDir())

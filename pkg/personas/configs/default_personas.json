@@ -8,6 +8,7 @@
         "git_orchestrator"
       ],
       "allowed_tools": [
+        "draw_mockup",
         "shell_command",
         "git",
         "commit",
@@ -17,8 +18,6 @@
         "write_structured_file",
         "patch_structured_file",
         "search",
-        "analyze_ui_screenshot",
-        "analyze_image_content",
         "browse_url",
         "web_search",
         "fetch_url",
@@ -33,14 +32,6 @@
         "rollback_changes",
         "list_skills",
         "activate_skill",
-        "design_assets",
-        "design_validate",
-        "design_brief",
-        "design_export_tokens",
-        "design_sync",
-        "design_render",
-        "design_critique",
-        "design_import_sketch",
         "todo_write",
         "todo_read",
         "manage_memory",
@@ -54,7 +45,8 @@
         "run_automate",
         "list_automate_workflows",
         "request_clarification",
-        "ask_user"
+        "ask_user",
+        "qa_record"
       ],
       "capabilities": [
         "git_write"
@@ -78,8 +70,6 @@
         "write_structured_file",
         "patch_structured_file",
         "search",
-        "analyze_ui_screenshot",
-        "analyze_image_content",
         "browse_url",
         "run_subagent",
         "run_parallel_subagents",
@@ -99,7 +89,8 @@
         "list_directory",
         "request_clarification",
         "register_preview_port",
-        "ask_user"
+        "ask_user",
+        "qa_record"
       ],
       "delegatable": true,
       "description": "General-purpose persona for tasks that do not require deep specialization",
@@ -119,8 +110,6 @@
         "write_structured_file",
         "patch_structured_file",
         "search",
-        "analyze_ui_screenshot",
-        "analyze_image_content",
         "browse_url",
         "web_search",
         "fetch_url",
@@ -165,8 +154,6 @@
         "write_structured_file",
         "patch_structured_file",
         "search",
-        "analyze_ui_screenshot",
-        "analyze_image_content",
         "browse_url",
         "mcp_tools",
         "view_history",
@@ -221,8 +208,6 @@
         "browse_url",
         "read_file",
         "search",
-        "analyze_ui_screenshot",
-        "analyze_image_content",
         "todo_write",
         "todo_read",
         "list_skills",

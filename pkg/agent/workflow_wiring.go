@@ -93,10 +93,10 @@ func RunWorkflowLoopInProcess(ctx context.Context, parentAgent *Agent, configPat
 	// Build system prompt.
 	systemPrompt := appendSubagentPreamble("You are a helpful coding assistant executing a TODO-based workflow.")
 
-	// Determine effective workspace root.
-	effectiveWorkspaceRoot := parentAgent.workspaceRoot
-	if effectiveWorkspaceRoot == "" {
-		effectiveWorkspaceRoot, _ = os.Getwd()
+	// Determine effective project folder.
+	effectiveProjectFolder := parentAgent.projectFolder
+	if effectiveProjectFolder == "" {
+		effectiveProjectFolder, _ = os.Getwd()
 	}
 
 	// Create interrupt context derived from the caller's context so
@@ -108,6 +108,16 @@ func RunWorkflowLoopInProcess(ctx context.Context, parentAgent *Agent, configPat
 	outputMgr := NewAgentOutputManager()
 	securityMgr := NewAgentSecurityManager()
 	mcpMgr := NewAgentMCPManager()
+
+	// Share the parent's MCP manager with the loop agent, for the same reason
+	// subagents do: a workflow step that needs an integration (issue tracker,
+	// payments, design tool) must see the tools the parent configured.
+	// IsInherited keeps the loop agent's shutdown from stopping servers the
+	// parent is still using.
+	if parentAgent.mcpSub != nil && parentAgent.mcpSub.GetManager() != nil {
+		mcpMgr.SetManager(parentAgent.mcpSub.GetManager())
+		mcpMgr.SetInherited(true)
+	}
 
 	// Construct the fresh agent struct — mirrors createSubagent() from
 	// subagent_creation.go.
@@ -123,7 +133,7 @@ func RunWorkflowLoopInProcess(ctx context.Context, parentAgent *Agent, configPat
 		interruptCtx:        interruptCtx,
 		interruptCancel:     interruptCancel,
 		parentInterruptCtx:  ctx,
-		workspaceRoot:       effectiveWorkspaceRoot,
+		projectFolder:       effectiveProjectFolder,
 		state:               stateMgr,
 		output:              outputMgr,
 		security:            securityMgr,

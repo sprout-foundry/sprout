@@ -8,6 +8,24 @@ export interface GitStatusEntry {
   staged: boolean;
 }
 
+/** A repository under the project folder (GET /api/git/repositories). */
+export interface GitRepository {
+  /** Its folder under the project folder: the `dir` every git call takes. */
+  dir: string;
+  name: string;
+  branch: string;
+  changes: number;
+  ahead: number;
+  behind: number;
+}
+
+export interface GitRepositoriesResponse {
+  message: string;
+  /** The project folder is in a repository itself: the panel shows that one. */
+  root_is_repo: boolean;
+  repositories: GitRepository[];
+}
+
 export interface GitStatusResponse {
   message: string;
   in_git_repo: boolean;

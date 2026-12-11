@@ -3,7 +3,7 @@ package configuration
 // QualityConfig controls the quality-after-edits step: after a turn that
 // changed application code, the runtime runs the project's formatter and
 // linter and repairs the findings in the same turn. The section is off by
-// default in the CLI; a config layer — global, project (workspace), or an
+// default in the CLI; a config layer — global, project (project folder), or an
 // embedding environment writing the same layers — opts in with
 // `{"quality": {"enabled": true}}`.
 //
@@ -20,7 +20,7 @@ type QualityConfig struct {
 
 	// FormatCommand is the explicit formatter command for the project's
 	// quality run. It is the "explicit project configuration" source: a
-	// human sets it in the project layer (.sprout/workspace.json) or in
+	// human sets it in the project layer (.sprout/project.json) or in
 	// global config for projects without a starter manifest (or one that
 	// declares no formatter). Model output never populates it — the
 	// quality runner ignores commands the model proposes.

@@ -101,19 +101,19 @@ func TestMergeConfig_RepetitionGuard(t *testing.T) {
 }
 
 // TestLoadConfigWithLayers_RepetitionGuard covers the key across layer files: a
-// global disable persists through a silent workspace, and a workspace enable
+// global disable persists through a silent project folder, and a project folder enable
 // overrides a global disable.
 func TestLoadConfigWithLayers_RepetitionGuard(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
 	globalDir := filepath.Join(home, ".config", "sprout")
-	workspaceDir := filepath.Join(home, "proj", ".sprout")
+	projectFolderDir := filepath.Join(home, "proj", ".sprout")
 	globalPath := filepath.Join(globalDir, ConfigFileName)
-	workspacePath := filepath.Join(workspaceDir, WorkspaceConfigFileName)
+	projectFolderPath := filepath.Join(projectFolderDir, ProjectFolderConfigFileName)
 
 	load := func() *Config {
-		cfg, err := LoadConfigWithLayers(globalPath, workspacePath, "", globalDir)
+		cfg, err := LoadConfigWithLayers(globalPath, projectFolderPath, "")
 		require.NoError(t, err)
 		return cfg
 	}
@@ -122,16 +122,16 @@ func TestLoadConfigWithLayers_RepetitionGuard(t *testing.T) {
 	cfg := load()
 	assert.True(t, cfg.RepetitionGuardEnabled(), "no layer naming the key means the guard is on")
 
-	// Global disables; the workspace never names the key — the disable persists.
+	// Global disables; the project folder never names the key — the disable persists.
 	writeFile(t, globalPath, `{"version":"2.1","repetition_guard":{"enabled":false}}`)
-	writeFile(t, workspacePath, `{"reasoning_effort":"high"}`)
+	writeFile(t, projectFolderPath, `{"reasoning_effort":"high"}`)
 	cfg = load()
-	assert.False(t, cfg.RepetitionGuardEnabled(), "a global disable must persist through a silent workspace")
+	assert.False(t, cfg.RepetitionGuardEnabled(), "a global disable must persist through a silent project folder")
 
-	// The workspace (project) re-enables over the global disable.
-	writeFile(t, workspacePath, `{"repetition_guard":{"enabled":true,"min_repetitions":5}}`)
+	// The project folder (project) re-enables over the global disable.
+	writeFile(t, projectFolderPath, `{"repetition_guard":{"enabled":true,"min_repetitions":5}}`)
 	cfg = load()
-	assert.True(t, cfg.RepetitionGuardEnabled(), "a workspace enable must override the global disable")
+	assert.True(t, cfg.RepetitionGuardEnabled(), "a project folder enable must override the global disable")
 	assert.Equal(t, 5, cfg.RepetitionGuardMinRepetitions())
 }
 
@@ -173,4 +173,127 @@ func TestRepetitionGuardConfigPath(t *testing.T) {
 	require.NotNil(t, cfg)
 	assert.False(t, cfg.RepetitionGuardEnabled())
 	assert.Equal(t, 7, cfg.RepetitionGuardMinRepetitions())
+}
+
+// TestRepetitionGuardReasoningDefaults pins the reasoning-channel defaults:
+// on by default with the tighter thresholds, and a nil config resolves to the
+// same values.
+func TestRepetitionGuardReasoningDefaults(t *testing.T) {
+	cfg := NewConfig()
+	assert.True(t, cfg.RepetitionGuardReasoningEnabled(), "the reasoning guard must be on by default")
+	assert.Equal(t, DefaultRepetitionReasoningMinRepetitions, cfg.RepetitionGuardReasoningMinRepetitions())
+	assert.Equal(t, DefaultRepetitionReasoningMaxLineChars, cfg.RepetitionGuardReasoningMaxLineChars())
+	assert.Less(t, DefaultRepetitionReasoningMinRepetitions, DefaultRepetitionMinRepetitions,
+		"the reasoning channel must flag sooner than visible prose")
+
+	var nilCfg *Config
+	assert.True(t, nilCfg.RepetitionGuardReasoningEnabled())
+	assert.Equal(t, DefaultRepetitionReasoningMinRepetitions, nilCfg.RepetitionGuardReasoningMinRepetitions())
+	assert.Equal(t, DefaultRepetitionReasoningMaxLineChars, nilCfg.RepetitionGuardReasoningMaxLineChars())
+}
+
+// TestRepetitionGuardReasoningMerge proves a narrower config layer can set the
+// reasoning thresholds and disable the reasoning guard without disturbing the
+// visible-text settings.
+func TestRepetitionGuardReasoningMerge(t *testing.T) {
+	base := NewConfig()
+	base.RepetitionGuard = &RepetitionGuardConfig{MinRepetitions: 6, MaxLineChars: 120}
+
+	override := NewConfig()
+	override.RepetitionGuard = &RepetitionGuardConfig{
+		ReasoningEnabled:        boolPtr(false),
+		ReasoningMinRepetitions: 3,
+		ReasoningMaxLineChars:   50,
+	}
+
+	merged := MergeConfig(base, override)
+
+	assert.Equal(t, 6, merged.RepetitionGuardMinRepetitions(), "visible-text threshold must survive")
+	assert.Equal(t, 120, merged.RepetitionGuardMaxLineChars())
+	assert.False(t, merged.RepetitionGuardReasoningEnabled())
+	assert.Equal(t, 3, merged.RepetitionGuardReasoningMinRepetitions())
+	assert.Equal(t, 50, merged.RepetitionGuardReasoningMaxLineChars())
+}
+
+// TestRepetitionGuardRecoveryDefaults pins the recovery-compaction
+// escalation's defaults: on by default (a nil section or a nil config both
+// resolve to enabled), the LLM-summary half on by default, and the summarizer
+// effort defaulting to "low".
+func TestRepetitionGuardRecoveryDefaults(t *testing.T) {
+	cfg := NewConfig()
+	assert.True(t, cfg.RepetitionGuardRecoveryEnabled(), "the recovery escalation must be on by default")
+	assert.True(t, cfg.RepetitionGuardRecoverySummary(), "the recovery LLM summary must be on by default")
+	assert.Equal(t, "low", cfg.RepetitionGuardRecoverySummarizerEffort())
+
+	var nilCfg *Config
+	assert.True(t, nilCfg.RepetitionGuardRecoveryEnabled())
+	assert.True(t, nilCfg.RepetitionGuardRecoverySummary())
+	assert.Equal(t, "low", nilCfg.RepetitionGuardRecoverySummarizerEffort())
+}
+
+// TestRepetitionGuardRecoveryOverrides pins that a narrower layer can disable
+// the escalation or the summary, and can raise the summarizer effort; an
+// unrecognized effort falls back to "low".
+func TestRepetitionGuardRecoveryOverrides(t *testing.T) {
+	// Disable the whole escalation.
+	cfg := NewConfig()
+	cfg.RepetitionGuard = &RepetitionGuardConfig{Recovery: &RepetitionRecoveryConfig{Enabled: boolPtr(false)}}
+	assert.False(t, cfg.RepetitionGuardRecoveryEnabled())
+	assert.True(t, cfg.RepetitionGuardRecoverySummary(), "a silent summary key keeps its default (on)")
+
+	// Disable only the LLM-summary half (the de-loop still runs).
+	cfg = NewConfig()
+	cfg.RepetitionGuard = &RepetitionGuardConfig{Recovery: &RepetitionRecoveryConfig{Summary: boolPtr(false)}}
+	assert.True(t, cfg.RepetitionGuardRecoveryEnabled())
+	assert.False(t, cfg.RepetitionGuardRecoverySummary())
+
+	// A recognized effort passes through; an unrecognized one falls back.
+	cfg = NewConfig()
+	cfg.RepetitionGuard = &RepetitionGuardConfig{Recovery: &RepetitionRecoveryConfig{SummarizerEffort: "high"}}
+	assert.Equal(t, "high", cfg.RepetitionGuardRecoverySummarizerEffort())
+	cfg.RepetitionGuard.Recovery.SummarizerEffort = "ultra"
+	assert.Equal(t, "low", cfg.RepetitionGuardRecoverySummarizerEffort(), "an unrecognized effort must fall back to the default")
+}
+
+// TestRepetitionGuardRecoveryJSONRoundTrip proves the recovery block's JSON
+// contract: the keys are omitted when unset and read back through the
+// accessors when set.
+func TestRepetitionGuardRecoveryJSONRoundTrip(t *testing.T) {
+	// Set block: all keys present.
+	cfg := NewConfig()
+	cfg.RepetitionGuard = &RepetitionGuardConfig{
+		Recovery: &RepetitionRecoveryConfig{
+			Enabled:          boolPtr(false),
+			Summary:          boolPtr(false),
+			SummarizerEffort: "high",
+		},
+	}
+	data, err := json.Marshal(cfg)
+	require.NoError(t, err)
+	var withKey map[string]interface{}
+	require.NoError(t, json.Unmarshal(data, &withKey))
+	section := withKey["repetition_guard"].(map[string]interface{})
+	recovery := section["recovery"].(map[string]interface{})
+	assert.Equal(t, false, recovery["enabled"])
+	assert.Equal(t, false, recovery["summary"])
+	assert.Equal(t, "high", recovery["summarizer_effort"])
+
+	// Unset: a nil recovery block is omitted.
+	zero := NewConfig()
+	zero.RepetitionGuard = &RepetitionGuardConfig{Enabled: boolPtr(true)}
+	data, err = json.Marshal(zero)
+	require.NoError(t, err)
+	var out map[string]interface{}
+	require.NoError(t, json.Unmarshal(data, &out))
+	section = out["repetition_guard"].(map[string]interface{})
+	assert.NotContains(t, section, "recovery", "an unset recovery block must be omitted")
+
+	// Unmarshal: explicit values are read back through the accessors.
+	var loaded Config
+	require.NoError(t, json.Unmarshal(
+		[]byte(`{"repetition_guard":{"recovery":{"enabled":true,"summary":false,"summarizer_effort":"medium"}}}`),
+		&loaded))
+	assert.True(t, loaded.RepetitionGuardRecoveryEnabled())
+	assert.False(t, loaded.RepetitionGuardRecoverySummary())
+	assert.Equal(t, "medium", loaded.RepetitionGuardRecoverySummarizerEffort())
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MutableRefObject, Dispatch, SetStateAction } from 'react';
 import { getAppStateStorageKey } from '../services/appStatePersistence';
-import { getTabWorkspacePath, persistTabWorkspacePath } from '../services/clientSession';
+import { getTabProjectFolderPath, persistTabProjectFolderPath } from '../services/clientSession';
 import {
   saveLayoutSnapshot,
   loadLayoutSnapshot,
@@ -16,16 +16,19 @@ import {
   loadSavedPanes,
   loadSavedPaneLayout,
   loadSavedPaneSizes,
+  reconcilePaneSizes,
+  evenPaneSizes,
   loadChatPanePlacement,
   loadTabOrder,
   getTabOrderStorageKey,
   type BufferLayoutEntry,
   type LayoutSnapshot,
 } from '../services/layoutPersistence';
-import { ensureWorkspace } from '../services/workspaceStore';
+import { ensureProjectFolder } from '../services/projectFolderStore';
 import type { EditorBuffer, EditorPane, PaneLayout, PaneSize } from '../types/editor';
 import { resolveEditorFilePath, getLSPClientService } from '../services/lspClientService';
 import { debugLog } from '../utils/log';
+import { onProjectFolderChanged, type ProjectFolderChangedDetail } from '../services/projectFolderEvents';
 
 interface UseLayoutPersistenceParams {
   buffersRef: MutableRefObject<Map<string, EditorBuffer>>;
@@ -116,6 +119,13 @@ export function useLayoutPersistence({
   const restoreLayout = useCallback(() => {
     // The split first: the panes must exist before tabs go back into them.
     let validPaneIds = new Set(panesRef.current.map((p) => p.id));
+    // The pane to fall back to when a saved pane id no longer exists. Set
+    // inside the pane-restore block below; defaults to whatever pane exists.
+    // Hardcoding 'pane-1' orphaned buffers when the user had closed the
+    // primary pane and kept a split-created one: the buffer's paneId matched
+    // no pane, so it appeared in no tab strip yet stayed in state and was
+    // re-saved on every boot.
+    let orphanFallbackPane: string | null = panesRef.current[0]?.id ?? null;
     const savedPanes = loadSavedPanes();
     if (savedPanes && panesRef.current.length === 1) {
       const restoredIds = new Set(savedPanes.map((p) => p.id));
@@ -130,7 +140,13 @@ export function useLayoutPersistence({
       setBuffers(moved);
       // Keep the focused tab focused (its chat stays the active chat).
       const focused = activeBufferIdRef.current ? moved.get(activeBufferIdRef.current) : undefined;
-      const activePane = focused?.paneId && restoredIds.has(focused.paneId) ? focused.paneId : 'pane-1';
+      // Fall back to a pane that actually exists. Hardcoding 'pane-1' broke
+      // when the user closed the primary pane and kept a split-created one:
+      // the active pane became an id absent from restoredIds.
+      // loadSavedPanes guarantees at least one pane.
+      const fallbackPane = savedPanes.find((p) => p.id === 'pane-1')?.id ?? savedPanes[0]?.id ?? null;
+      orphanFallbackPane = fallbackPane;
+      const activePane = focused?.paneId && restoredIds.has(focused.paneId) ? focused.paneId : fallbackPane;
       const shownIn = (paneId: string) => {
         const inPane = Array.from(moved.values()).filter((b) => b.paneId === paneId);
         if (paneId === activePane && focused) return focused.id;
@@ -145,13 +161,17 @@ export function useLayoutPersistence({
       panesRef.current = restoredPanes;
       setPanes(restoredPanes);
       setActivePaneId(activePane);
-      setPaneLayout?.(loadSavedPaneLayout() ?? 'split-vertical');
+      // With a single pane the layout must be 'single' regardless of what was
+      // saved: a stale 'split-*' value alongside one pane is exactly the
+      // broken geometry the user sees. Default the multi-pane case to a
+      // vertical split.
+      const savedLayout = loadSavedPaneLayout();
+      setPaneLayout?.(savedPanes.length === 1 ? 'single' : (savedLayout ?? 'split-vertical'));
       const sizes = loadSavedPaneSizes();
-      setPaneSizes?.(
-        sizes && savedPanes.every((p) => typeof sizes[p.id] === 'number')
-          ? sizes
-          : Object.fromEntries(savedPanes.map((p) => [p.id, 100 / savedPanes.length])),
-      );
+      const paneIds = savedPanes.map((p) => p.id);
+      // Reconcile against the panes that actually exist: a closed pane's size
+      // entry must not survive into the restored layout.
+      setPaneSizes?.(reconcilePaneSizes(sizes, paneIds) ?? evenPaneSizes(paneIds));
       validPaneIds = restoredIds;
     }
 
@@ -167,7 +187,7 @@ export function useLayoutPersistence({
       const name = filePath.split('/').pop() || filePath;
       const dotIndex = name.lastIndexOf('.');
       const ext = dotIndex > 0 ? name.substring(dotIndex + 1) : undefined;
-      const paneId = validPaneIds.has(entry.paneId) ? entry.paneId : 'pane-1';
+      const paneId = validPaneIds.has(entry.paneId) ? entry.paneId : orphanFallbackPane;
       const bufferId = `buffer-file-${Date.now()}-${index}`;
       pathToBufferId.set(filePath, bufferId);
       return {
@@ -236,26 +256,26 @@ export function useLayoutPersistence({
     }
   }, [buffersRef, panesRef, setBuffers, setPanes, setActivePaneId, setActiveBufferId, setPaneLayout, setPaneSizes]);
 
-  // Auto-restore layout on first mount, once the workspace is known.
+  // Auto-restore layout on first mount, once the project folder is known.
   //
-  // The snapshot is keyed by the tab's remembered workspace path, which this
+  // The snapshot is keyed by the tab's remembered project folder path, which this
   // fetch must NOT overwrite: at boot the server can still be at its default
   // root (the home directory) while startup restores the tab's project, and
   // persisting that interim root here replaced the saved project path — the
   // restore then saw nothing to restore. The remembered path only changes
-  // through an explicit selection or a workspace_changed event.
+  // through an explicit selection or a project_folder_changed event.
   useEffect(() => {
     let cancelled = false;
-    ensureWorkspace()
+    ensureProjectFolder()
       .then((ws) => {
-        if (!cancelled && ws.workspace_root) {
-          // Seed the LSP client service's cached workspace root so path
+        if (!cancelled && ws.project_folder) {
+          // Seed the LSP client service's cached project folder so path
           // resolution (relative → absolute) works before any LSP client connects.
-          getLSPClientService().setWorkspaceRoot(ws.workspace_root);
+          getLSPClientService().setProjectFolder(ws.project_folder);
         }
       })
       .catch((err) => {
-        debugLog('[LayoutPersistence] Failed to fetch workspace root:', err);
+        debugLog('[LayoutPersistence] Failed to fetch the project folder:', err);
       })
       .finally(() => {
         if (!cancelled) {
@@ -423,22 +443,20 @@ export function useLayoutPersistence({
     };
   }, []);
 
-  // Clear stale file buffers when the workspace root changes (e.g. worktree switch).
+  // Clear stale file buffers when the project folder changes (e.g. worktree switch).
   // Chat/welcome/diff buffers are preserved (non-default chat sessions are cleaned up
   // to avoid stale workspace-specific chats). Pinned buffers are also preserved.
   useEffect(() => {
-    const handleWorkspaceChanged = (event: Event) => {
-      const detail = (event as CustomEvent).detail;
-      const nextRoot = typeof detail?.workspaceRoot === 'string' ? detail.workspaceRoot : '';
+    const handleProjectFolderChanged = ({ projectFolder: nextRoot }: ProjectFolderChangedDetail) => {
       if (nextRoot) {
-        getLSPClientService().setWorkspaceRoot(nextRoot);
-        // The server returning to the workspace this tab already shows (a
+        getLSPClientService().setProjectFolder(nextRoot);
+        // The server returning to the project folder this tab already shows (a
         // restore after a reconnect or daemon restart) leaves the tab's
         // buffers and saved layout valid; only a different root clears them.
-        if (nextRoot === getTabWorkspacePath()) return;
-        persistTabWorkspacePath(nextRoot);
+        if (nextRoot === getTabProjectFolderPath()) return;
+        persistTabProjectFolderPath(nextRoot);
       }
-      // Clear chat persistence so stale messages from old workspace don't load
+      // Clear chat persistence so stale messages from old project folder don't load
       window.localStorage.removeItem(getAppStateStorageKey());
       setBuffers((prev) => {
         const next = new Map(prev);
@@ -472,12 +490,11 @@ export function useLayoutPersistence({
           return pane;
         }),
       );
-      // Also clear the layout snapshot since the workspace changed
+      // Also clear the layout snapshot since the project folder changed
       clearLayoutSnapshot();
     };
 
-    window.addEventListener('sprout:workspace-changed', handleWorkspaceChanged);
-    return () => window.removeEventListener('sprout:workspace-changed', handleWorkspaceChanged);
+    return onProjectFolderChanged(handleProjectFolderChanged);
   }, [buffersRef, setBuffers, setPanes]);
 
   return { restoreLayout };

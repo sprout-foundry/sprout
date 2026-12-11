@@ -87,10 +87,45 @@ func (a *Agent) RefreshSkills() error {
 // the freshly-reloaded config. Servers that were removed from config are
 // stopped and removed; servers that were added are registered and started;
 // servers whose key config fields changed are restarted.
+//
+// An agent that inherited its manager (a subagent, a workflow loop) must not
+// reconcile: the servers belong to the parent, which is using them right now.
+// Stopping them out from under the parent — which is what a subagent's
+// mcp_refresh add/remove would do — is worse than the subagent seeing a stale
+// list. The inherited agent still gets the parent's current tool set through
+// the shared manager.
 func (a *Agent) reconcileMCPServers(ctx context.Context) error {
+	if a.mcpSub.IsInherited() {
+		if a.debug {
+			a.Logger().Info("Skipping MCP reconcile: the manager is inherited from the parent agent")
+		}
+		return nil
+	}
+
 	mgr := a.mcpSub.GetManager()
 	newConfig := a.configManager.GetConfig()
-	newServers := newConfig.MCP.Servers
+
+	// Reconcile against the effective server set the agent loads at startup
+	// (initializeMCP): the main config's servers plus the standalone
+	// mcp_config.json servers, the main config winning on a name collision.
+	// Reconciling against config.json alone would prune a server written to
+	// mcp_config.json after the session started — `sprout login` does exactly
+	// that for the platform's MCP server — because this path never reads that
+	// file: the removal loop below would drop it as "no longer in config" and
+	// the add loop would never re-add it. initializeMCP merges the legacy
+	// servers regardless of the enabled flag (which only gates starting), so
+	// so does this.
+	newServers := make(map[string]mcp.MCPServerConfig, len(newConfig.MCP.Servers))
+	for name, cfg := range newConfig.MCP.Servers {
+		newServers[name] = cfg
+	}
+	if legacy, err := mcp.LoadMCPConfigForProjectFolder(a.GetProjectFolder()); err == nil {
+		for name, serverConfig := range legacy.Servers {
+			if _, exists := newServers[name]; !exists {
+				newServers[name] = serverConfig
+			}
+		}
+	}
 
 	// Build a map of currently registered servers (name -> config)
 	currentServers := make(map[string]mcp.MCPServerConfig)
@@ -99,10 +134,17 @@ func (a *Agent) reconcileMCPServers(ctx context.Context) error {
 		currentServers[srv.GetName()] = cfg
 	}
 
+	// Servers a session dialled for this agent alone appear in no config file.
+	// They are left alone: not removed as "no longer in config", not restarted.
+	sessionOwned := a.sessionOwnedMCPServers()
+
 	var errs []error
 
 	// 1. Remove servers that are no longer in config
-	for name, _ := range currentServers {
+	for name := range currentServers {
+		if sessionOwned[name] {
+			continue
+		}
 		if _, exists := newServers[name]; !exists {
 			if a.debug {
 				a.Logger().Info("Removing MCP server no longer in config: %s", name)
@@ -116,6 +158,9 @@ func (a *Agent) reconcileMCPServers(ctx context.Context) error {
 
 	// 2. Detect added / changed / unchanged servers
 	for name, newCfg := range newServers {
+		if sessionOwned[name] {
+			continue
+		}
 		curCfg, exists := currentServers[name]
 		if !exists {
 			// New server — add it

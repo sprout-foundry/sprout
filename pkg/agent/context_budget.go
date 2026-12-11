@@ -1,25 +1,64 @@
 package agent
 
-// Model-aware context reservations for compaction trigger calculation.
-// We compute the trigger fraction by subtracting conservative reservations
-// for the response, thinking budget, and tool I/O.
+import core "github.com/sprout-foundry/seed/core"
+
+// The compaction budget is seed's (core.CompactionBudgetFor); the agent
+// supplies its context profile's trigger and its configured ceiling.
 
 const (
-	reservedForResponseFraction = 0.15
-	reservedForThinkingFraction = 0.10
-	reservedForToolIOFraction   = 0.05
+	reservedForResponseFraction    = core.ReservedForResponseFraction
+	reservedForThinkingFraction    = core.ReservedForThinkingFraction
+	reservedForToolIOFraction      = core.ReservedForToolIOFraction
+	defaultCompactionCeilingTokens = core.DefaultCompactionCeilingTokens
 )
 
 func totalReservedFraction() float64 {
 	return reservedForResponseFraction + reservedForThinkingFraction + reservedForToolIOFraction
 }
 
-// computeCompactionTriggerFraction returns the share of the context window
-// at which seed should trigger compaction. In Low-Context Mode the profile
-// overrides this with a tighter fraction (0.85).
-func (a *Agent) computeCompactionTriggerFraction() float64 {
-	if f := a.contextProfile.CompactionTriggerFraction; f > 0 {
-		return f
+// compactionBudgetFor is the compaction budget for a window of contextLimit
+// tokens: when to compact, where to settle, and the continuation summary.
+func (a *Agent) compactionBudgetFor(contextLimit int) core.CompactionBudget {
+	return core.CompactionBudgetWith(contextLimit, core.CompactionBudgetOptions{
+		ProfileTrigger:    a.contextProfile.CompactionTriggerFraction,
+		Ceiling:           a.compactionCeilingFor(),
+		ContinuationShare: a.compactionContinuationShare(),
+	})
+}
+
+// compactionContinuationShare is the configured share of the trigger a
+// summary compaction settles at (0: the built-in small target).
+func (a *Agent) compactionContinuationShare() float64 {
+	if cfg := a.GetConfig(); cfg != nil && cfg.CompactionContinuationShare > 0 {
+		return cfg.CompactionContinuationShare
 	}
-	return 1.0 - totalReservedFraction()
+	return 0
+}
+
+// computeCompactionTriggerFraction is the window-share trigger, before the
+// window's own edges and the ceiling apply.
+func (a *Agent) computeCompactionTriggerFraction() float64 {
+	return a.compactionBudgetFor(0).TriggerFraction
+}
+
+// compactionTriggerFractionFor is the trigger for a window of contextLimit
+// tokens. A context cap is already reflected in contextLimit, so a cap below
+// the ceiling binds instead of it.
+func (a *Agent) compactionTriggerFractionFor(contextLimit int) float64 {
+	return a.compactionBudgetFor(contextLimit).TriggerFraction
+}
+
+// compactionCeilingFor returns the configured absolute live-context ceiling,
+// or the built-in default when unset (0 means the default).
+func (a *Agent) compactionCeilingFor() int {
+	if cfg := a.GetConfig(); cfg != nil && cfg.CompactionCeilingTokens > 0 {
+		return cfg.CompactionCeilingTokens
+	}
+	return defaultCompactionCeilingTokens
+}
+
+// CompactionCeilingTokens returns the effective absolute live-context ceiling:
+// the configured value when set, otherwise the built-in default.
+func (a *Agent) CompactionCeilingTokens() int {
+	return a.compactionCeilingFor()
 }

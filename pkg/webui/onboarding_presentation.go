@@ -132,6 +132,17 @@ var onboardingProviderPresentations = map[string]onboardingProviderPresentation{
 		RecommendedPrefixes: []string{"qwen3.5-"},
 		RecommendedModelWhy: "Best speed-to-capability ratio for local hardware.",
 	},
+	"platform": {
+		Description:         "The platform's own managed models — credentialed by your `sprout login` sign-in, like other seats on your account.",
+		SetupHint:           "Signed in with `sprout login` — no API key needed, no setup.",
+		DocsURL:             "",
+		SignupURL:           "",
+		APIKeyLabel:         "",
+		APIKeyHelp:          "",
+		Recommended:         true,
+		RecommendedPrefixes: []string{},
+		RecommendedModelWhy: "The managed model your sign-in exposes.",
+	},
 }
 
 func applyOnboardingPresentation(entry onboardingProvider) onboardingProvider {

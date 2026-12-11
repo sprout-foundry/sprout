@@ -25,8 +25,11 @@ import (
 
 const (
 	fileWatcherDebounceInterval = 2 * time.Second
-	fileWatcherStaleThreshold   = 60 * time.Second
-	fileWatcherCleanupInterval  = 30 * time.Second
+	// fileWatcherSettle is how long a report waits after the first event, so
+	// a write's truncate and content are reported as one change.
+	fileWatcherSettle          = 100 * time.Millisecond
+	fileWatcherStaleThreshold  = 60 * time.Second
+	fileWatcherCleanupInterval = 30 * time.Second
 )
 
 // watchEntry holds bookkeeping for a single watched file path.
@@ -43,6 +46,7 @@ type fileWatcher struct {
 	fsWatcher *fsnotify.Watcher
 	watches   map[string]watchEntry // canonical (absolute) path → entry
 	debounces map[string]time.Time  // path → last event emit time
+	pending   map[string]bool       // path → a report is scheduled
 	mu        sync.Mutex
 	cancel    context.CancelFunc
 }
@@ -53,6 +57,7 @@ func newFileWatcher(eventBus *events.EventBus) *fileWatcher {
 		eventBus:  eventBus,
 		watches:   make(map[string]watchEntry),
 		debounces: make(map[string]time.Time),
+		pending:   make(map[string]bool),
 	}
 	return fw
 }
@@ -167,18 +172,36 @@ func (fw *fileWatcher) eventLoopWith(ctx context.Context, eventsCh <-chan fsnoti
 	}
 }
 
-// handleFileEvent processes a single fsnotify event with debouncing.
+// handleFileEvent schedules a report of the file's state. The report reads
+// the file when it runs, a moment after the first event, so a burst (a write
+// is a truncate and then the content) is reported once, as it ends up; the
+// next report waits until fileWatcherDebounceInterval after the last one
+// rather than being dropped, so the final state is always published.
 func (fw *fileWatcher) handleFileEvent(fse fsnotify.Event) {
 	path := fse.Name
 
 	fw.mu.Lock()
-	now := time.Now()
-	lastEmit, wasDebounced := fw.debounces[path]
-	if wasDebounced && now.Sub(lastEmit) < fileWatcherDebounceInterval {
+	if fw.pending[path] {
 		fw.mu.Unlock()
 		return
 	}
-	fw.debounces[path] = now
+	delay := fileWatcherSettle
+	if last, ok := fw.debounces[path]; ok {
+		if wait := fileWatcherDebounceInterval - time.Since(last); wait > delay {
+			delay = wait
+		}
+	}
+	fw.pending[path] = true
+	fw.mu.Unlock()
+
+	time.AfterFunc(delay, func() { fw.report(path) })
+}
+
+// report publishes the file's current state.
+func (fw *fileWatcher) report(path string) {
+	fw.mu.Lock()
+	delete(fw.pending, path)
+	fw.debounces[path] = time.Now()
 	entry, exists := fw.watches[path]
 	fw.mu.Unlock()
 
@@ -188,19 +211,9 @@ func (fw *fileWatcher) handleFileEvent(fse fsnotify.Event) {
 		publishPath = entry.displayPath
 	}
 
-	if fse.Op&fsnotify.Remove != 0 {
-		// File was removed — emit with zeroed metadata.
-		data := events.FileContentChangedEvent(publishPath, 0, 0)
-		data["deleted"] = true
-		fw.eventBus.Publish(events.EventTypeFileContentChanged, data)
-		return
-	}
-
-	// Stat the file to get current metadata.
 	info, err := os.Stat(path)
 	if err != nil {
-		// File may have been removed or become inaccessible between the
-		// fsnotify event and the stat call. Treat as deleted.
+		// Removed, or inaccessible: reported as deleted.
 		data := events.FileContentChangedEvent(publishPath, 0, 0)
 		data["deleted"] = true
 		fw.eventBus.Publish(events.EventTypeFileContentChanged, data)

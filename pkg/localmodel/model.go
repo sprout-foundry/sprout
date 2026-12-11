@@ -37,6 +37,17 @@ type ModelStatus struct {
 	ParamSize       string `json:"param_size"`
 	QuantBits       string `json:"quant_bits"`
 	ServerBackend   string `json:"server_backend,omitempty"`
+	// Adapter names the sprout-tuned LoRA merged into this model at load
+	// (nil for an untuned model). AdapterInstalled reports whether the
+	// file is in Dir with the pinned digest, so a base install that
+	// predates the adapter shows up as not yet the tuned model.
+	Adapter          *catalog.AdapterSource `json:"adapter,omitempty"`
+	AdapterInstalled bool                   `json:"adapter_installed,omitempty"`
+	// DownloadBytes is the approximate download size from the catalog (0
+	// when unknown); Blurb is the catalog's one-line positioning. Both feed
+	// the pickers and the free-space check before a download starts.
+	DownloadBytes uint64 `json:"download_bytes,omitempty"`
+	Blurb         string `json:"blurb,omitempty"`
 }
 
 // ProgressCallback is called during model download with bytes downloaded
@@ -59,20 +70,19 @@ func ListModels() []ModelStatus {
 	installed := catalog.ListInstalledModels(DefaultModelsDir)
 	var statuses []ModelStatus
 
-	// dirBasenameToCatalogName maps a catalog entry's default install
-	// directory (e.g. "qwen3.5-9b-4bit") back to its stable, user-facing
-	// catalog Name ("qwen3.5-9b") — the ID /model and ResolveModelID
-	// expect. An installed model discovered by directory scan otherwise
-	// only carries its raw directory basename as Name, which is fine for
-	// sprout-tuned variants (their directory names aren't catalog
-	// entries), but for a PLAIN catalog download sitting under its
-	// default directory, using the basename as Name silently orphans the
-	// catalog Name: nothing in the returned list would carry it, so
-	// ResolveModelID("qwen3.5-9b") and the /model listing's installed-status
-	// check both fail even though the model is fully downloaded.
-	dirBasenameToCatalogName := make(map[string]string, len(catalog.ModelCatalog))
-	for _, m := range catalog.ModelCatalog {
-		dirBasenameToCatalogName[m.Dir] = m.Name
+	// dirBasenameToCatalogEntry maps a catalog entry's default install
+	// directory (e.g. "qwen3.5-9b-4bit") to the entry, so a model found by
+	// directory scan resolves to its stable, user-facing catalog Name
+	// ("qwen3.5-9b" — the ID /model and ResolveModelID expect) and keeps the
+	// fields an installed model still needs (HFRepo for a re-download,
+	// Adapter for the tuned-model upgrade). Without this an installed
+	// plain download carries only its raw basename, which silently orphans
+	// the catalog Name: nothing in the list has it, so ResolveModelID and
+	// the installed-status check fail on a fully downloaded model.
+	dirBasenameToCatalogEntry := make(map[string]*catalog.CatalogModel, len(catalog.ModelCatalog))
+	for i := range catalog.ModelCatalog {
+		m := &catalog.ModelCatalog[i]
+		dirBasenameToCatalogEntry[m.Dir] = m
 	}
 
 	seen := make(map[string]bool)
@@ -89,8 +99,15 @@ func ListModels() []ModelStatus {
 		}
 		name := im.Name
 		if !im.IsTuned {
-			if catalogName, ok := dirBasenameToCatalogName[im.Name]; ok {
-				name = catalogName
+			if cm, ok := dirBasenameToCatalogEntry[im.Name]; ok {
+				// The dir is a plain catalog download: it carries the
+				// catalog's fields (re-download source, RAM tiers, adapter
+				// upgrade) on top of what the scan learned from disk.
+				st := catalogStatus(cm, im.Dir, true)
+				st.Size, st.ParamSize, st.QuantBits = im.SizeBytes, im.ParamSize, im.QuantBits
+				statuses = append(statuses, st)
+				seen[cm.Name] = true
+				continue
 			}
 		}
 		statuses = append(statuses, ModelStatus{
@@ -106,7 +123,8 @@ func ListModels() []ModelStatus {
 	}
 
 	// Add downloadable catalog entries that aren't installed.
-	for _, m := range catalog.ModelCatalog {
+	for i := range catalog.ModelCatalog {
+		m := &catalog.ModelCatalog[i]
 		dir := filepath.Join(DefaultModelsDir, m.Dir)
 		if seen[m.Name] {
 			continue
@@ -119,31 +137,46 @@ func ListModels() []ModelStatus {
 			// panicking directory.
 			installedOnDisk = hasModelWeights(dir) && validModelConfig(dir)
 		}
-		// MinRAM reflects the "can select at all" threshold (MinRAMSelect) —
-		// this field answers "how much RAM do I need to use this model",
-		// which is what a download-decision UI needs. MinRAMSuggested is
-		// capped at MinRAM for the top-of-line model instead of dividing its
-		// real (intentionally unbounded — see catalog.go) threshold, which
-		// would otherwise display a nonsensical GB figure.
-		minRAMSuggestedGB := m.MinRAMSelect / (1024 * 1024 * 1024)
-		if m.MinRAMSuggested != math.MaxUint64 {
-			minRAMSuggestedGB = m.MinRAMSuggested / (1024 * 1024 * 1024)
-		}
-		statuses = append(statuses, ModelStatus{
-			Name:            m.Name,
-			Dir:             dir,
-			HFRepo:          m.HFRepo,
-			HFInclude:       m.HFInclude,
-			MinRAM:          m.MinRAMSelect / (1024 * 1024 * 1024),
-			MinRAMSuggested: minRAMSuggestedGB,
-			Installed:       installedOnDisk,
-			ParamSize:       catalog.ExtractParamSize(m.Name),
-			ServerBackend:   m.ServerBackend,
-		})
+		statuses = append(statuses, catalogStatus(m, dir, installedOnDisk))
 		seen[m.Name] = true
 	}
 
 	return statuses
+}
+
+// catalogStatus builds the ModelStatus for a catalog entry installed at
+// dir (installed reports whether usable weights are there). AdapterInstalled
+// is only meaningful for an installed dir — an absent one has no adapter.
+func catalogStatus(m *catalog.CatalogModel, dir string, installed bool) ModelStatus {
+	adapterInstalled := false
+	if installed && m.Adapter != nil {
+		adapterInstalled, _ = fileMatchesSHA256(filepath.Join(dir, filepath.Base(m.Adapter.File)), m.Adapter.SHA256)
+	}
+	// MinRAM reflects the "can select at all" threshold (MinRAMSelect) —
+	// this field answers "how much RAM do I need to use this model", which
+	// is what a download-decision UI needs. MinRAMSuggested is capped at
+	// MinRAM for the top-of-line model instead of dividing its real
+	// (intentionally unbounded — see catalog.go) threshold, which would
+	// otherwise display a nonsensical GB figure.
+	minRAMSuggestedGB := m.MinRAMSelect / (1024 * 1024 * 1024)
+	if m.MinRAMSuggested != math.MaxUint64 {
+		minRAMSuggestedGB = m.MinRAMSuggested / (1024 * 1024 * 1024)
+	}
+	return ModelStatus{
+		Name:             m.Name,
+		Dir:              dir,
+		HFRepo:           m.HFRepo,
+		HFInclude:        m.HFInclude,
+		MinRAM:           m.MinRAMSelect / (1024 * 1024 * 1024),
+		MinRAMSuggested:  minRAMSuggestedGB,
+		Installed:        installed,
+		ParamSize:        catalog.ExtractParamSize(m.Name),
+		ServerBackend:    m.ServerBackend,
+		Adapter:          m.Adapter,
+		AdapterInstalled: adapterInstalled,
+		DownloadBytes:    m.DownloadBytes,
+		Blurb:            m.Blurb,
+	}
 }
 
 // RecommendedModel returns the best model for the machine's RAM that is
@@ -156,14 +189,8 @@ func RecommendedModel(ramBytes uint64) *ModelStatus {
 	if err != nil || picked == nil {
 		return nil
 	}
-	return &ModelStatus{
-		Name:          picked.Name,
-		Dir:           picked.Dir,
-		HFRepo:        picked.HFRepo,
-		Installed:     true,
-		ParamSize:     catalog.ExtractParamSize(picked.Name),
-		ServerBackend: picked.ServerBackend,
-	}
+	st := catalogStatus(picked, picked.Dir, true)
+	return &st
 }
 
 // quantScore ranks quantization preference for tuned-variant selection:
@@ -269,6 +296,16 @@ func TieredModelInfos(ram uint64) []api.ModelInfo {
 		if !installed {
 			info.Tags = append(info.Tags, "not downloaded")
 		}
+		// The catalog's positioning line and the download size answer the
+		// two questions a picker row gets: "which one" and "what does it
+		// cost me". Size only matters before the download.
+		if tm.Model.Blurb != "" {
+			info.Description += " — " + tm.Model.Blurb
+		}
+		if !installed && tm.Model.DownloadBytes > 0 {
+			info.Description += fmt.Sprintf(" (%.0f GB download)", float64(tm.Model.DownloadBytes)/(1024*1024*1024))
+		}
+		info.DownloadBytes = tm.Model.DownloadBytes
 		infos = append(infos, info)
 	}
 

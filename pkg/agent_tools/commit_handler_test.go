@@ -95,7 +95,7 @@ func TestCommitHandler_GeneratesConventionalSubjectWhenMessageOmitted(t *testing
 	}
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		ToolFuncs:     &ToolFuncSet{GenerateCommitMessage: gen},
 	}, map[string]any{"notes": "context notes"})
 	require.NoError(t, err)
@@ -129,7 +129,7 @@ func TestCommitHandler_MessageWinsOverNotes(t *testing.T) {
 	}
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		ToolFuncs:     &ToolFuncSet{GenerateCommitMessage: gen},
 	}, map[string]any{"message": "explicit: my message", "notes": "ignored context"})
 	require.NoError(t, err)
@@ -152,7 +152,7 @@ func TestCommitHandler_GeneratorFailureCommitsNothing(t *testing.T) {
 	}
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		ToolFuncs:     &ToolFuncSet{GenerateCommitMessage: gen},
 	}, map[string]any{"notes": "context notes"})
 	require.NoError(t, err)
@@ -174,7 +174,7 @@ func TestCommitHandler_MissingGeneratorCommitsNothing(t *testing.T) {
 	setPackageGenerateCommitMessage(t, nil) // ensure the fallback var is clear too
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		ToolFuncs:     &ToolFuncSet{}, // GenerateCommitMessage is nil
 	}, map[string]any{"notes": "context notes"})
 	require.NoError(t, err)
@@ -196,7 +196,7 @@ func TestCommitHandler_PackageLevelGeneratorFallback(t *testing.T) {
 	})
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir, // no ToolFuncs → package-var fallback
+		ProjectFolder: dir, // no ToolFuncs → package-var fallback
 	}, map[string]any{"notes": "context notes"})
 	require.NoError(t, err)
 	require.False(t, res.IsError, "tool output: %s", res.Output)
@@ -217,7 +217,7 @@ func TestCommitHandler_NoStagedChanges(t *testing.T) {
 	}
 
 	res, err := (&commitHandler{}).Execute(context.Background(), ToolEnv{
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		ToolFuncs:     &ToolFuncSet{GenerateCommitMessage: gen},
 	}, map[string]any{"notes": "context notes"})
 	require.NoError(t, err)
@@ -225,4 +225,46 @@ func TestCommitHandler_NoStagedChanges(t *testing.T) {
 	assert.Contains(t, res.Output, "No staged changes")
 	assert.Zero(t, calls, "the generator must not run without staged changes")
 	assert.Equal(t, headBefore, gitInRepo(t, dir, "rev-parse", "HEAD"), "HEAD must not move")
+}
+
+// Outside-folder repo_dir parity tests: the commit handler must gate the
+// same way the git tool does — in-project and same-repo worktrees proceed
+// silently; unrelated outside folders route through the session permission
+// flow (session allowlist / interactive prompt) instead of being refused
+// outright.
+func TestCommitHandler_OutsideRepoPermissionFlow(t *testing.T) {
+	ws := t.TempDir()
+	outside := newTestGitRepo(t, true) // staged change, outside the project folder
+
+	approved := &fakeFSPrompter{approve: true}
+	env := ToolEnv{ProjectFolder: ws, FileAccessPrompter: approved}
+	mk := &commitHandler{}
+	res, err := mk.Execute(context.Background(), env, map[string]any{
+		"message":  "test: outside folder commit",
+		"repo_dir": outside,
+	})
+	require.NoError(t, err)
+	require.False(t, res.IsError, "approved outside-folder commit: %s", res.Output)
+	require.Equal(t, 1, approved.called, "expected prompter called once, got %d", approved.called)
+	require.Equal(t, "commit", approved.lastTool)
+	require.Equal(t, "write", approved.lastMode)
+
+	out := gitInRepo(t, outside, "log", "--format=%s", "-1")
+	require.True(t, strings.Contains(out, "test: outside folder commit"),
+		"expected commit in outside repo, got %q", out)
+}
+
+func TestCommitHandler_OutsideRepoDeniedRefuses(t *testing.T) {
+	ws := t.TempDir()
+	outside := newTestGitRepo(t, true)
+
+	denied := &fakeFSPrompter{approve: false}
+	env := ToolEnv{ProjectFolder: ws, FileAccessPrompter: denied}
+	res, _ := (&commitHandler{}).Execute(context.Background(), env, map[string]any{
+		"message":  "test: outside folder commit",
+		"repo_dir": outside,
+	})
+	require.True(t, res.IsError, "denied outside-folder commit must be refused: %s", res.Output)
+	require.Contains(t, res.Output, "outside")
+	require.Equal(t, 1, denied.called)
 }

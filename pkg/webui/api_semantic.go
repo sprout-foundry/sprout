@@ -139,27 +139,12 @@ type semanticToolHover = lspsemantic.ToolHover
 
 type semanticToolResult = lspsemantic.ToolResult
 
-var semanticAdapterRegistry = lspsemantic.NewRegistry()
+// The adapters are the process's shared ones (lspsemantic.DefaultRegistry),
+// which the agent's code navigation tools use too.
+var semanticAdapterRegistry = lspsemantic.DefaultRegistry()
 
 // semanticSessionPools holds the pools so startSemanticEviction can reach them.
-var semanticSessionPools []*lspsemantic.SessionPool
-
-func init() {
-	tsPool := lspsemantic.NewTypeScriptSessionPool(10 * time.Minute)
-	goPool := lspsemantic.NewGoSessionPool(10 * time.Minute)
-	semanticSessionPools = []*lspsemantic.SessionPool{tsPool, goPool}
-	semanticAdapterRegistry.RegisterSingleton(
-		tsPool,
-		"typescript",
-		"typescript-jsx",
-		"javascript",
-		"javascript-jsx",
-	)
-	semanticAdapterRegistry.RegisterSingleton(goPool, "go")
-	semanticAdapterRegistry.Register("python", lspsemantic.NewPythonAdapter)
-	semanticAdapterRegistry.Register("rust", lspsemantic.NewRustAdapter)
-	semanticAdapterRegistry.RegisterAliases(lspsemantic.NewCppAdapter, "c", "cpp")
-}
+var semanticSessionPools = lspsemantic.DefaultSessionPools()
 
 // startSemanticEviction runs a background goroutine that evicts idle language
 // server sessions. It stops when ctx is cancelled.
@@ -224,14 +209,14 @@ func (ws *ReactWebServer) handleAPISemantic(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
-	canonical, err := canonicalizePath(req.Path, workspaceRoot, true)
+	projectFolder := ws.getProjectFolderForRequest(r)
+	canonical, err := canonicalizePath(req.Path, projectFolder, true)
 	if err != nil {
 		writeJSONErr(w, http.StatusBadRequest, "invalid_path", "Invalid path")
 		return
 	}
-	if !isWithinWorkspace(canonical, workspaceRoot) {
-		writeJSONErr(w, http.StatusForbidden, "path_outside_workspace", "Path is outside workspace")
+	if !isWithinProjectFolder(canonical, projectFolder) {
+		writeJSONErr(w, http.StatusForbidden, "path_outside_project_folder", "Path is outside project folder")
 		return
 	}
 
@@ -244,7 +229,7 @@ func (ws *ReactWebServer) handleAPISemantic(w http.ResponseWriter, r *http.Reque
 	}
 
 	toolInput := semanticToolInput{
-		WorkspaceRoot: workspaceRoot,
+		ProjectFolder: projectFolder,
 		FilePath:      canonical,
 		Content:       req.Content,
 		Method:        req.Method,
@@ -268,7 +253,7 @@ func (ws *ReactWebServer) handleAPISemantic(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	applyToolResult(&result, toolResult, workspaceRoot)
+	applyToolResult(&result, toolResult, projectFolder)
 	result.DurationMs = toolResult.DurationMs
 	ws.writeSemanticResponse(w, result)
 }
@@ -276,7 +261,7 @@ func (ws *ReactWebServer) handleAPISemantic(w http.ResponseWriter, r *http.Reque
 // applyToolResult populates a semanticResponse from a semanticToolResult.
 // All language adapters return semanticToolResult, so this shared post-processing
 // is the seam that makes the routing language-agnostic.
-func applyToolResult(result *semanticResponse, toolResult semanticToolResult, workspaceRoot string) {
+func applyToolResult(result *semanticResponse, toolResult semanticToolResult, projectFolder string) {
 	result.Capabilities = toolResult.Capabilities
 	if toolResult.Error != "" {
 		result.Error = toolResult.Error
@@ -295,7 +280,7 @@ func applyToolResult(result *semanticResponse, toolResult semanticToolResult, wo
 	}
 	if toolResult.Definition != nil {
 		defPath := toolResult.Definition.Path
-		if rel, relErr := filepath.Rel(workspaceRoot, defPath); relErr == nil {
+		if rel, relErr := filepath.Rel(projectFolder, defPath); relErr == nil {
 			defPath = filepath.ToSlash(rel)
 		}
 		result.Definition = &semanticDefinition{
@@ -328,7 +313,7 @@ func applyToolResult(result *semanticResponse, toolResult semanticToolResult, wo
 		locs := make([]semanticReferenceLocation, 0, len(toolResult.References.Locations))
 		for _, loc := range toolResult.References.Locations {
 			refPath := loc.FilePath
-			if rel, relErr := filepath.Rel(workspaceRoot, refPath); relErr == nil {
+			if rel, relErr := filepath.Rel(projectFolder, refPath); relErr == nil {
 				refPath = filepath.ToSlash(rel)
 			}
 			locs = append(locs, semanticReferenceLocation{

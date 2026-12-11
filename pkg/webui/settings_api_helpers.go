@@ -49,6 +49,11 @@ const (
 	// (skill description, persona description).
 	maxSettingDescriptionLength = 10_000
 
+	// compactionCeilingMinimum bounds a user-set compaction ceiling. Below
+	// this the trigger would fire so early that the agent compacts on
+	// nearly every turn and never accumulates usable history.
+	compactionCeilingMinimum = 16 * 1024
+
 	// maxSettingURLLength applies to URLs and endpoint strings.
 	maxSettingURLLength = 4096
 
@@ -108,6 +113,16 @@ var validHistoryScopes = map[string]bool{
 
 // sanitizedConfig returns a JSON-serializable map of the current config with
 // sensitive fields stripped so they are never sent to the browser.
+
+// effectiveCommitAttribution reports the value the UI and other API
+// consumers should display: an unset value behaves as the trailer default.
+func effectiveCommitAttribution(v string) string {
+	if v == "" {
+		return configuration.CommitAttributionTrailer
+	}
+	return v
+}
+
 func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 	out := map[string]interface{}{
 		"version":            cfg.Version,
@@ -134,7 +149,7 @@ func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 		"subagent_parallel_enabled": cfg.GetSubagentParallelEnabled(),
 		"commit_provider":           cfg.CommitProvider,
 		"commit_model":              cfg.CommitModel,
-		"commit_attribution":        cfg.CommitAttribution,
+		"commit_attribution":        effectiveCommitAttribution(cfg.CommitAttribution),
 		"review_provider":           cfg.ReviewProvider,
 		"review_model":              cfg.ReviewModel,
 		// Per-role model selection. Carries only provider
@@ -162,6 +177,12 @@ func sanitizedConfig(cfg *configuration.Config) map[string]interface{} {
 		"risk_profile":       cfg.RiskProfile,
 		"risk_profiles":      cfg.RiskProfiles,
 		"max_context_tokens": cfg.MaxContextTokens,
+		// Compaction ceiling: the absolute live-context size at which
+		// compaction fires. 0 means the built-in default applies.
+		"compaction_ceiling_tokens": cfg.CompactionCeilingTokens,
+		// Where a summary compaction settles, as a share of its trigger;
+		// 0 means the built-in small target.
+		"compaction_continuation_share": cfg.CompactionContinuationShare,
 		// SP-076: display verbosity for inter-tool narration filtering.
 		"output_verbosity": cfg.OutputVerbosity,
 	}
@@ -230,7 +251,7 @@ func (ws *ReactWebServer) getConfigManager(r *http.Request, w http.ResponseWrite
 	//   • ErrNoProviderConfigured (no provider set up yet)
 	//   • Provider config errors (key missing, editor mode, etc.)
 	//   • Agent creation failures that don't match the provider-error patterns
-	//     (e.g. "create agent in workspace: ...", "failed to initialize configuration: ...")
+	//     (e.g. "create agent in project folder: ...", "failed to initialize configuration: ...")
 	//   • Agent exists but GetConfigManager() is nil (err is nil in that case)
 
 	// Get base directory (global config location)
@@ -241,14 +262,14 @@ func (ws *ReactWebServer) getConfigManager(r *http.Request, w http.ResponseWrite
 		return nil
 	}
 
-	// Get workspace directory if workspace is available
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
-	var workspaceDir string
-	if workspaceRoot != "" {
-		workspaceDir = configuration.WorkspaceConfigDir(workspaceRoot)
+	// Get project folder if project folder is available
+	projectFolder := ws.getProjectFolderForRequest(r)
+	var projectFolderDir string
+	if projectFolder != "" {
+		projectFolderDir = configuration.ProjectFolderConfigDir(projectFolder)
 	}
 
-	cm, createErr := configuration.NewManagerWithLayers(configBase, workspaceDir)
+	cm, createErr := configuration.NewManagerWithLayers(configBase, projectFolderDir)
 	if createErr != nil {
 		writeJSONErr(w, http.StatusServiceUnavailable, "config_unavailable",
 			"Configuration manager is not available")
@@ -277,13 +298,13 @@ func (ws *ReactWebServer) resolveConfigManagerQuietly(r *http.Request) *configur
 		return nil
 	}
 
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
-	var workspaceDir string
-	if workspaceRoot != "" {
-		workspaceDir = configuration.WorkspaceConfigDir(workspaceRoot)
+	projectFolder := ws.getProjectFolderForRequest(r)
+	var projectFolderDir string
+	if projectFolder != "" {
+		projectFolderDir = configuration.ProjectFolderConfigDir(projectFolder)
 	}
 
-	cm, createErr := configuration.NewManagerWithLayers(configBase, workspaceDir)
+	cm, createErr := configuration.NewManagerWithLayers(configBase, projectFolderDir)
 	if createErr != nil {
 		return nil
 	}

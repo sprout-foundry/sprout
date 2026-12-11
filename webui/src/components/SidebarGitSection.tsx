@@ -1,17 +1,19 @@
 import { GitBranch, GitFork, History } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { type SectionTab } from '../hooks/useSidebarState';
 import { useHostCapabilities } from '../host';
-import GitHistoryPanel from './GitHistoryPanel';
-import GitSidebarPanel from './GitSidebarPanel';
 import type { SidebarGitPanelProps } from './git/gitPanelProps';
+import GitRepositoryList from './git/GitRepositoryList';
+import GitHistoryPanel from './GitHistoryPanel';
 import WorktreePanel from './WorktreePanel';
 
 type GitSubTab = 'changes' | 'history' | 'worktrees';
 
 interface SidebarGitSectionProps {
   gitPanel?: SidebarGitPanelProps;
+  /** Shown in Changes when the project folder is not a repository and holds none. */
+  whenNoRepository?: ReactNode;
   currentView?: string;
   onSectionChange?: (section: SectionTab) => void;
 }
@@ -20,6 +22,7 @@ export default function SidebarGitSection({
   gitPanel,
   currentView,
   onSectionChange,
+  whenNoRepository,
 }: SidebarGitSectionProps): JSX.Element {
   const [gitSubTab, setGitSubTab] = useState<GitSubTab>('changes');
   const { serverGit } = useHostCapabilities();
@@ -114,7 +117,7 @@ export default function SidebarGitSection({
           aria-labelledby="git-tab-current-changes"
           className="git-subtab-panel"
         >
-          <GitSidebarPanel {...gitPanel} />
+          <GitRepositoryList gitPanel={gitPanel} whenNoRepository={whenNoRepository} />
         </div>
       )}
 
@@ -133,7 +136,7 @@ export default function SidebarGitSection({
             onCheckoutCommit={gitPanel.onCheckoutCommit}
             onRevertCommit={gitPanel.onRevertCommit}
             isActing={gitPanel.isActing}
-            openWorkspaceBuffer={gitPanel.openWorkspaceBuffer}
+            openProjectFolderBuffer={gitPanel.openProjectFolderBuffer}
           />
         </div>
       )}

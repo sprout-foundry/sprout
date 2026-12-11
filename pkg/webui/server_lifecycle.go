@@ -37,7 +37,9 @@ func (ws *ReactWebServer) Start(ctx context.Context) error {
 	// and write the cookie on every response. The cookie is essential for
 	// cross-origin session persistence (Cloudflare Pages + tunnel) where
 	// custom headers are not preserved across page reloads.
-	var handler http.Handler = securityHeadersMiddleware(mux)
+	// The mount prefix is stripped before routing so a proxy that forwards
+	// the prefixed path and one that strips it behave identically.
+	handler := securityHeadersMiddleware(ws.basePathMiddleware(gitDirMiddleware(mux)))
 	handler = ws.userActivityMiddleware(handler)
 
 	// Wrap with user ID extraction middleware for service mode
@@ -121,6 +123,16 @@ func (ws *ReactWebServer) Start(ctx context.Context) error {
 	ws.listener = listener
 	ws.isRunning = true
 	ws.mutex.Unlock()
+
+	// The preview origin is best-effort: if the loopback bind fails, the HTML
+	// preview falls back to a srcDoc iframe rather than the server refusing to
+	// start. See preview_origin.go.
+	if ws.previewOrigin == nil {
+		ws.previewOrigin = newPreviewOrigin()
+	}
+	if err := ws.previewOrigin.start(ws.projectFolder); err != nil {
+		ws.log().Warn("preview origin unavailable; HTML preview falls back to srcDoc", slog.Any("err", err))
+	}
 
 	// Start server in goroutine
 	go func() {
@@ -212,6 +224,11 @@ func (ws *ReactWebServer) Shutdown() error {
 
 	// Stop the file watcher.
 	ws.fileWatcher.stop()
+
+	// Stop the preview origin listener.
+	if ws.previewOrigin != nil {
+		ws.previewOrigin.stop()
+	}
 
 	// Clean up LSP manager (closes all language server processes)
 	if ws.lspManager != nil {

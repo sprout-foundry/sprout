@@ -341,7 +341,7 @@ func (a *Agent) autoSaveState() {
 		a.state.SetSessionID(fmt.Sprintf("session_%d", time.Now().Unix()))
 	}
 
-	if err := a.SaveStateScoped(a.state.GetSessionID(), a.currentWorkspaceRoot()); err != nil {
+	if err := a.SaveStateScoped(a.state.GetSessionID(), a.currentProjectFolder()); err != nil {
 		if a.debug {
 			a.Logger().Debug("[WARN] Failed to write state file for auto-save: %v\n", err)
 		}
@@ -385,7 +385,7 @@ func (a *Agent) RotateSession() (string, error) {
 
 	currentID := a.state.GetSessionID()
 	if currentID != "" {
-		if err := a.SaveStateScoped(currentID, a.currentWorkspaceRoot()); err != nil {
+		if err := a.SaveStateScoped(currentID, a.currentProjectFolder()); err != nil {
 			return "", agenterrors.Wrap(err, "rotate: failed to snapshot prior session")
 		}
 	}
@@ -407,6 +407,18 @@ func (a *Agent) RotateSession() (string, error) {
 
 	newID := newSessionID()
 	a.SetSessionID(newID)
+
+	// End the prior session's background work (subagent tasks, background
+	// shells, the chat's PTY sessions) and drop its queued completions —
+	// otherwise a completion from the cleared conversation auto-resumes
+	// into the new one and posts follow-ups for work the user closed out
+	// (GH #148). Runs only after the snapshot above succeeded: a failed
+	// rotate must not kill the still-current session's work. Late in the
+	// rotation so the invalidated window is as small as possible: anything
+	// a concurrent turn started before this point still counts as the old
+	// session's work, which is the intent — the conversation it reports
+	// to is gone either way.
+	a.stopSessionBackgroundWork()
 
 	// Reset the tracker for the new session: fresh revisionID under the
 	// new session, empty buffer. Committed entries above were already
@@ -443,7 +455,7 @@ func (a *Agent) Breakpoints() []Breakpoint {
 	userIdx := 1
 	for _, msg := range messages {
 		if msg.Role == "user" {
-			content := StripUserMessageTimestamp(msg.Content)
+			content := StripUserMessageEnvelope(msg.Content)
 			if len(content) > 80 {
 				content = content[:80] + "..."
 			}
@@ -488,7 +500,7 @@ func (a *Agent) ForkAtBreakpoint(breakpointIndex int) (string, error) {
 	// Save current session to disk before truncating.
 	currentID := a.state.GetSessionID()
 	if currentID != "" {
-		if err := a.SaveStateScoped(currentID, a.currentWorkspaceRoot()); err != nil {
+		if err := a.SaveStateScoped(currentID, a.currentProjectFolder()); err != nil {
 			return "", agenterrors.Wrap(err, "fork: failed to save current session")
 		}
 	}
@@ -524,7 +536,7 @@ func (a *Agent) generateSessionName() string {
 	// Otherwise derive from first user message
 	for _, msg := range messages {
 		if msg.Role == "user" {
-			content := StripUserMessageTimestamp(msg.Content)
+			content := StripUserMessageEnvelope(msg.Content)
 			if strings.TrimSpace(content) == "" {
 				continue
 			}

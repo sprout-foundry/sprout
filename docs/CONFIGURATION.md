@@ -33,7 +33,7 @@ Revoking a key in the global store propagates to every repo without a local over
 
 ## API Keys
 
-API keys for services like DeepInfra, OpenAI, Ollama, etc., are stored securely in `~/.config/sprout/api_keys.json`. If a key is not found, `sprout` will prompt you to enter it. Set environment variables like `DEEPINFRA_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY` for convenience.
+API keys for services like DeepInfra, OpenAI, Ollama, etc., are stored securely in `~/.config/sprout/api_keys.json`, encrypted at rest. Storage goes to the OS keyring when it is available; if the keyring is unavailable, sprout falls back to the encrypted file store and persists that choice. In non-interactive sessions (no TTY, `-y`/`--daemon`, CI) the keyring is never touched — a locked-keyring unlock prompt could never be answered — and the file backend is used without overwriting the persisted choice. The backend can be forced with `SPROUT_CREDENTIAL_BACKEND=keyring` or `SPROUT_CREDENTIAL_BACKEND=file`. If a key is not found, `sprout` will prompt you to enter it. Set environment variables like `DEEPINFRA_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY` for convenience.
 
 For GLM Coding Plan support, set `ZAI_API_KEY` and select the provider/model:
 
@@ -50,11 +50,13 @@ sprout agent --provider zai --model GLM-4.6 "implement feature X"
 |----------|-------------|---------|
 | `SPROUT_NO_STREAM=1` | Disable streaming mode | `SPROUT_NO_STREAM=1 sprout agent "task"` |
 | `SPROUT_NO_SUBAGENTS=1` | Disable subagent tools | `SPROUT_NO_SUBAGENTS=1 sprout agent "task"` |
+| `SPROUT_HTTP_PROXY=<url>` | Send sprout's own web requests (fetch, search, downloads) and the browser it starts through this proxy; loopback stays direct. Commands sprout runs are not given a proxy | `SPROUT_HTTP_PROXY=http://127.0.0.1:8082 sprout agent "task"` |
 | `SPROUT_NO_CONNECTION_CHECK=1` | Skip provider connection check | `SPROUT_NO_CONNECTION_CHECK=1 sprout agent "task"` |
 | `SPROUT_RESOURCE_DIRECTORY=<dir>` | Store web/vision resources | `SPROUT_RESOURCE_DIRECTORY=captures` |
 | `SPROUT_TRACE_DATASET_DIR=<dir>` | Enable dataset tracing | `SPROUT_TRACE_DATASET_DIR=traces` |
 | `SPROUT_CONFIG=<dir>` | Custom config directory | `SPROUT_CONFIG=/my/config` |
 | `CI=1` or `GITHUB_ACTIONS=1` | CI environment mode | `CI=1 sprout agent "task"` |
+| `SPROUT_CREDENTIAL_BACKEND=<mode>` | Force credential storage backend: `keyring` (OS keyring) or `file` (encrypted file). `file` is recommended for headless/automated runs — it never touches the OS keyring and cannot hang on a locked-keyring prompt | `SPROUT_CREDENTIAL_BACKEND=file sprout agent "task"` |
 | `GITHUB_PERSONAL_ACCESS_TOKEN` | GitHub token for MCP | Auto-starts a local `npx -y @modelcontextprotocol/server-github` server when present (see `pkg/agent/mcp.go`) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, etc. | API keys for providers | Set directly or in `api_keys.json` |
 
@@ -89,7 +91,7 @@ The configuration uses a flat structure focused on provider and model management
     "servers": {},
     "auto_start": false,
     "auto_discover": false,
-    "timeout": 30000000000
+    "timeout": 120000000000
   },
   "file_batch_size": 10,
   "max_concurrent_requests": 5,
@@ -133,7 +135,7 @@ Model Context Protocol configuration:
 - `servers`: Map of server names to configurations
 - `auto_start`: Auto-start MCP servers on launch (default: `false`)
 - `auto_discover`: Auto-discover available MCP servers (default: `false`)
-- `timeout`: Timeout in nanoseconds for MCP requests (default: 30s)
+- `timeout`: Per-server request timeout when a server does not set its own (default: 120s)
 
 #### `last_used_provider`
 
@@ -184,13 +186,23 @@ only the well-scoped routine work above is handed to the worker.
 
 #### `commit_attribution`
 
-Records AI assistance in the commits Sprout itself creates. `"off"` (default) adds nothing; `"trailer"` appends a git trailer per tool+model:
+Records AI assistance in the commits Sprout itself creates. `"trailer"` (default) appends a git trailer per tool+model; `"off"` adds nothing:
 
 ```
 Assisted-by: sprout/0.30.0 (deepinfra/deepseek-ai/DeepSeek-V4.1-Flash)
 ```
 
-The version is the Sprout build (`dev` for source builds). It applies to `sprout commit` and `/commit`, the agent's `commit` tool and the `git` tool's commit operation, and commits made from the web UI. A `git commit` the agent types into a shell command is not rewritten. The trailer names the agent's provider/model — in a session, the session model; for a standalone `sprout commit`, which cannot see the session that made the changes, the configured model — plus the model that generated the commit message when one did. It joins an existing trailer block (`Signed-off-by:` etc.) and is not duplicated on an amend or re-run. Sprout never writes a `Co-Authored-By` line for a tool and strips any from generated commit messages. Set it with `sprout config set commit_attribution trailer` or under Settings → Advanced → Commit & Review.
+The version is the Sprout build (`dev` for source builds). It applies to `sprout commit` and `/commit`, the agent's `commit` tool and the `git` tool's commit operation, and commits made from the web UI. A `git commit` the agent types into a shell command is not rewritten. The trailer names the agent's provider/model — in a session, the session model; for a standalone `sprout commit`, which cannot see the session that made the changes, the configured model — plus the model that generated the commit message when one did. It joins an existing trailer block (`Signed-off-by:` etc.) and is not duplicated on an amend or re-run. Sprout never writes a `Co-Authored-By` line for a tool and strips any from generated commit messages. It is on by default; set it to `"off"` with `sprout config set commit_attribution off` or under Settings → Advanced → Commit & Review to disable the trailer.
+
+Every transcript snapshot (`/transcript`, and the automatic pre/post-compaction captures) records the `provider` and `model` that served the session, so a reader of the transcript knows which model did the work. The `commit` tool accepts `transcript_provider` and `transcript_model` for exactly that case: when the committing agent is not the one that made the changes — a resumed session, a subagent, or an agent working from a transcript — the recorded pair names the trailer, and the committing agent's own pair is listed too when it differs.
+
+#### `commit_trailers`
+
+Default git trailers — `"Key: Value"` lines — appended to every commit Sprout creates, e.g. `["Assisted-by: sprout/0.30.0 (<provider>/<model>)"]`. It applies to the same surfaces as `commit_attribution`: `sprout commit` and `/commit`, the agent's `commit` tool (including the `trailers` parameter) and the `git` tool's commit operation, and commits made from the web UI.
+
+Trailers are written with `git interpret-trailers` semantics: a new trailer block is separated from the message body by exactly one blank line, a message that already ends in a trailer block is joined rather than duplicated, and an identical trailer (case-insensitive key, trimmed value) is never added twice. `--dry-run` shows the final message with the trailers included.
+
+Sources are unioned in this order: the `commit_trailers` list from the layered config (the repo's `.sprout` workspace config over the global config), the repository's `AGENTS.md` `## Commit Trailers` section (each `Key: value` line, optionally a markdown list item), and explicit `--trailer "Key: Value"` flags (CLI and `/commit`, repeatable) or the commit tool's `trailers` parameter. Duplicates collapse across sources. With `commit_attribution: trailer`, the session's `Assisted-by: sprout/...` line and a configured `Assisted-by: ...` entry can both appear — dedup only collapses identical normalized trailers. Set the config value with `sprout config set commit_trailers "Key: Value,Other: value"`.
 
 #### `coordinator_auto_activate`
 
@@ -199,6 +211,18 @@ Opt in to automatic activation of the `coordinator` persona when sprout starts i
 #### `pdf_ocr_enabled`, `pdf_ocr_provider`, `pdf_ocr_model`
 
 PDF analysis settings for OCR processing. When enabled, uses the specified provider and model for PDF text extraction.
+
+#### `memory_prompt` and `memory_prompt_max_bytes`
+
+How memories (`<config dir>/memories/*.md`) enter the conversation's first user message. Every request replays that message as prefix, so with a large memory store this is the biggest share of a request's fixed tokens.
+
+- `"index"` (default, or unset): one line per memory, its name and first line of text. The model reads the bodies it needs with `manage_memory` (`read`, `search`).
+- `"full"`: every memory body, alphabetically, up to `memory_prompt_max_bytes` (default 50 000 bytes, about 12 500 tokens).
+- `"off"`: no memories in the prompt; `manage_memory` still lists, searches and reads them.
+
+```json
+{ "memory_prompt": "full" }
+```
 
 #### `risk_profile` and `risk_profiles`
 
@@ -299,6 +323,10 @@ If the input is not clearly a command, it will be passed to the AI as normal. Th
 ```bash
 # Basic CI usage
 CI=1 sprout agent "Review changes and generate commit message"
+
+# Headless runs: force the file credential backend so startup never probes
+# the OS keyring (which can raise a locked-keyring prompt and hang):
+CI=1 SPROUT_CREDENTIAL_BACKEND=file sprout agent "Review changes and generate commit message"
 
 # With specific provider/model
 sprout agent --provider deepinfra --model "deepseek-ai/DeepSeek-V3.1-Terminus" "task"

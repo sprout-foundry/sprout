@@ -37,7 +37,7 @@ import {
   handleSessionDisplaced,
   handleSessionTerminated,
   handleTodoUpdate,
-  handleWorkspaceStopping,
+  handleDevSpaceStopping,
 } from './wsHandlers/chat';
 import {
   handleCompactCompleted,
@@ -46,8 +46,8 @@ import {
   handleMetricsUpdate,
   handleProviderNoCredential,
   handleRateLimited,
-  handleWorkspaceChanged,
-  handleWorkspacePatch,
+  handleProjectFolderChanged,
+  handleProjectFolderPatch,
 } from './wsHandlers/session';
 import {
   handleQueryCompleted,
@@ -65,6 +65,30 @@ import { chatTranscriptToMessages } from '../utils/chatTranscript';
 /** Reconnect run-status lookups: attempts and the first retry delay (doubling). */
 const RECONNECT_STATUS_ATTEMPTS = 5;
 const RECONNECT_STATUS_BASE_DELAY_MS = 500;
+
+/**
+ * Event types safe to coalesce into one dispatch per window.
+ *
+ * `subagent_activity` arrives once per line of subagent output (the server
+ * publishes per line — see pkg/agent/subagent_task.go), so routing each one
+ * individually meant a whole-app render per line while a subagent worked.
+ * `query_progress` and `metrics_update` replace a single field (last wins);
+ * `agent_message` only appends. None of them feed a decision another event
+ * makes within the window, so batching them changes no outcome.
+ *
+ * Deliberately NOT coalesced: `stream_chunk` (already buffered, and the
+ * completion heuristics compare against it) and `tool_start`/`tool_end`
+ * (their marker insertion depends on how much text has streamed so far).
+ */
+const COALESCED_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'subagent_activity',
+  'query_progress',
+  'agent_message',
+  'metrics_update',
+]);
+
+/** Coalescing window — matches the stream-chunk flush cadence (~20/s). */
+const COALESCE_WINDOW_MS = 48;
 
 // ── Hook Interface ───────────────────────────────────────────────────────
 
@@ -143,8 +167,62 @@ export function useWebSocketEventHandler({
     return () => streamFlusher.discard();
   }, [streamFlusher]);
 
+  // Coalescing state for high-frequency event types (see
+  // COALESCED_EVENT_TYPES). A burst is dispatched in one synchronous loop, so
+  // React batches it into a single render.
+  const coalesceQueueRef = useRef<WsEvent[]>([]);
+  const coalesceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCoalescedFlushRef = useRef(0);
+  /** Chat the pending batch arrived for; undefined when the queue is empty. */
+  const coalesceBatchChatIdRef = useRef<string | null | undefined>(undefined);
+  /** Cleared on unmount so a timer that already fired cannot write state. */
+  const disposedRef = useRef(false);
+  // The latest handleEvent, so the flush timer (created once) routes through
+  // the current closure instead of a stale one.
+  const handleEventRef = useRef<(event: WsEvent, immediate?: boolean) => void>(() => undefined);
+
+  const flushCoalesced = useCallback(() => {
+    if (disposedRef.current) return;
+    if (coalesceTimerRef.current !== null) {
+      clearTimeout(coalesceTimerRef.current);
+      coalesceTimerRef.current = null;
+    }
+    const queued = coalesceQueueRef.current;
+    coalesceQueueRef.current = [];
+    const batchChatId = coalesceBatchChatIdRef.current;
+    coalesceBatchChatIdRef.current = undefined;
+    lastCoalescedFlushRef.current = Date.now();
+    // The user switched chats while this batch waited. Events for a chat that
+    // was already in the background never reach this queue (the per-chat
+    // filter routes them into its cache first), so this covers the narrow
+    // mid-window switch only: routing the batch now would apply the previous
+    // chat's events to whatever is on screen. Drop it — the switch path
+    // fetches that chat's authoritative transcript, the same recovery the
+    // stream-chunk buffer relies on.
+    if (batchChatId !== undefined && activeChatIdRef.current !== batchChatId) return;
+    for (const queuedEvent of queued) {
+      handleEventRef.current(queuedEvent, true);
+    }
+  }, [activeChatIdRef]);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    return () => {
+      // Same policy as the stream buffer: a batch still in flight is dropped
+      // rather than flushed into an unmounted tree (the write would be lost,
+      // and the transcript fetch on remount is authoritative).
+      disposedRef.current = true;
+      if (coalesceTimerRef.current !== null) {
+        clearTimeout(coalesceTimerRef.current);
+        coalesceTimerRef.current = null;
+      }
+      coalesceQueueRef.current = [];
+      coalesceBatchChatIdRef.current = undefined;
+    };
+  }, []);
+
   const handleEvent = useCallback(
-    (event: WsEvent) => {
+    (event: WsEvent, immediate = false) => {
       const filteredEvents = ['liveReload', 'reconnect', 'overlay', 'hash', 'ok', 'hot', 'ping'];
       if (filteredEvents.includes(event.type)) return;
 
@@ -272,10 +350,12 @@ export function useWebSocketEventHandler({
             ? isRunEndingError(eventData, true)
             : event.type === 'query_completed' && !(Number.isFinite(bgSubagentDepth) && bgSubagentDepth > 0);
         setState((prev) => {
-          // The chat holding the workspace finished: release the chat whose
+          // The chat holding the project folder finished: release the chat whose
           // send was held back behind it (its queue drains next).
           const releaseBusy =
-            endsBackgroundRun && prev.workspaceBusy?.runningChatId === eventChatId ? { workspaceBusy: null } : {};
+            endsBackgroundRun && prev.projectFolderBusy?.runningChatId === eventChatId
+              ? { projectFolderBusy: null }
+              : {};
           const existingCache = prev.perChatCache[eventChatId];
           if (!existingCache) return releaseBusy;
           const pendingEvents = existingCache.pendingEvents ?? [];
@@ -285,7 +365,7 @@ export function useWebSocketEventHandler({
           // it on error events — without mirroring, a background chat's
           // cached banner freezes at whatever it showed when the user last
           // viewed the chat: a recovered run keeps showing "chat failed"
-          // forever, and inactive chat panes (WorkspacePane) render the
+          // forever, and inactive chat panes (SpacesPane) render the
           // stale value directly. Ordering is safe: a failed run publishes
           // query_completed BEFORE its terminal error event, so the error
           // wins the race. (session_terminated/session_displaced are not
@@ -333,6 +413,35 @@ export function useWebSocketEventHandler({
       ) {
         if (activeRequestsRef.current === 0) activeRequestsRef.current = 1;
         setState((prev) => (prev.isProcessing ? {} : { isProcessing: true }));
+      }
+
+      // Coalesce the firehose types (see COALESCED_EVENT_TYPES). The first
+      // event of a window routes immediately — the UI never waits to start
+      // showing output — and everything arriving inside the window rides one
+      // dispatch when it closes. A non-coalesced event drains the backlog
+      // first so nothing is reordered behind it.
+      if (!immediate) {
+        if (COALESCED_EVENT_TYPES.has(event.type)) {
+          const now = Date.now();
+          const windowElapsed = now - lastCoalescedFlushRef.current >= COALESCE_WINDOW_MS;
+          if (coalesceQueueRef.current.length > 0 || !windowElapsed) {
+            if (coalesceQueueRef.current.length === 0) {
+              coalesceBatchChatIdRef.current = activeChatIdRef.current;
+            }
+            coalesceQueueRef.current.push(event);
+            if (coalesceTimerRef.current === null) {
+              const delay = Math.max(0, COALESCE_WINDOW_MS - (now - lastCoalescedFlushRef.current));
+              coalesceTimerRef.current = setTimeout(() => {
+                coalesceTimerRef.current = null;
+                flushCoalesced();
+              }, delay);
+            }
+            return;
+          }
+          lastCoalescedFlushRef.current = now;
+        } else if (coalesceQueueRef.current.length > 0) {
+          flushCoalesced();
+        }
       }
 
       // Flush buffered stream chunks BEFORE any other event routes. The
@@ -390,8 +499,8 @@ export function useWebSocketEventHandler({
           return handleError(ctx);
         case 'metrics_update':
           return handleMetricsUpdate(ctx);
-        case 'workspace_changed':
-          return handleWorkspaceChanged(ctx);
+        case 'project_folder_changed':
+          return handleProjectFolderChanged(ctx);
         case 'security_approval_request':
           return handleSecurityApprovalRequest(ctx);
         case 'security_prompt_request':
@@ -428,12 +537,12 @@ export function useWebSocketEventHandler({
           return handleDelegateClarificationRequested(ctx);
         case 'delegate_clarification_responded':
           return handleDelegateClarificationResponded(ctx);
-        case 'workspace_patch':
-          return handleWorkspacePatch(ctx);
+        case 'project_folder_patch':
+          return handleProjectFolderPatch(ctx);
         case 'session_displaced':
           return handleSessionDisplaced(ctx);
-        case 'workspace_stopping':
-          return handleWorkspaceStopping(ctx);
+        case 'dev_space_stopping':
+          return handleDevSpaceStopping(ctx);
         default:
           const logEntry = createLogEntry(event);
           logEntry.level = 'warning';
@@ -453,8 +562,10 @@ export function useWebSocketEventHandler({
       pendingProviderRef,
       streamFlusher,
       isProcessingNow,
+      flushCoalesced,
     ],
   );
+  handleEventRef.current = handleEvent;
 
   // Reconnect sync. The running flag comes from the per-chat query status
   // (or, for an in-page agent, the page's own run registry), retried with

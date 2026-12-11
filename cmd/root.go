@@ -15,7 +15,9 @@ import (
 	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 	"github.com/sprout-foundry/sprout/pkg/configuration"
 	"github.com/sprout-foundry/sprout/pkg/console"
+	"github.com/sprout-foundry/sprout/pkg/gpulink"
 	"github.com/sprout-foundry/sprout/pkg/localmodel"
+	"github.com/sprout-foundry/sprout/pkg/netproxy"
 	"github.com/sprout-foundry/sprout/pkg/pythonruntime"
 )
 
@@ -25,7 +27,7 @@ var debugPprofAddr string
 var whyFlag bool
 var colorBlindFlag bool
 var noColorFlag bool
-var autoDetectedWorkspaceDir string // set when auto-detection finds a git repo
+var autoDetectedProjectFolderDir string // set when auto-detection finds a git repo
 
 // Training data collection flags (opt-in session recording).
 var trainFlag bool
@@ -46,6 +48,14 @@ var rootCmd = &cobra.Command{
   sprout agent "your intent"  run one task non-interactively and exit`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		loadServiceEnvForDaemon(os.Stderr)
+		// Mark non-interactive invocations before configuration is loaded.
+		// The credential store auto-detect probe (pkg/credentials) must never
+		// raise an OS unlock prompt when nobody can answer it; this env var is
+		// the one signal it can read. -y/--skip-prompt and --daemon both mean
+		// "no interactive session".
+		if agentSkipPrompt || daemonMode {
+			_ = os.Setenv("SPROUT_NON_INTERACTIVE", "1")
+		}
 		console.MakeStdioPollable()
 		routeGoLogForTerminal()
 		if noColorFlag {
@@ -67,7 +77,7 @@ var rootCmd = &cobra.Command{
 				}
 			}()
 		}
-		// Auto-detect workspace config when running inside a git repo.
+		// Auto-detect project folder config when running inside a git repo.
 		// Walk up from cwd looking for .git; if found, bootstrap .sprout/
 		// on first run and use isolated config. This makes --isolated-config
 		// the default for repo-backed directories.
@@ -75,17 +85,33 @@ var rootCmd = &cobra.Command{
 		// Only auto-detect when --isolated-config was not explicitly set
 		// (including --isolated-config=false) so users can opt out.
 		// Also skip for the system service daemon (SPROUT_SERVICE=1) —
-		// the daemon is a system-wide service, not workspace-scoped.
+		// the daemon is a system-wide service, not project-folder-scoped.
 		isolatedFlagExplicit := cmd.Flags().Changed("isolated-config")
 		isServiceDaemon := os.Getenv("SPROUT_SERVICE") == "1"
 		autoDetected := false
+		// `sprout gpu` manages a link that belongs to the machine and is
+		// read by a background service started outside any repo, so it
+		// always uses the machine's config. A link an earlier version saved
+		// to a repo's .sprout is moved there.
+		if isGPUCommand(cmd) && !isolatedConfig && !isolatedFlagExplicit {
+			if cwd, err := os.Getwd(); err == nil {
+				if repoDir, found := detectGitRepo(cwd); found {
+					if moved, err := gpulink.AdoptLink(repoDir); err != nil {
+						console.GlyphWarning.Printf("Could not move the GPU link from %s: %v", repoDir, err)
+					} else if moved {
+						console.GlyphInfo.Printf("Moved the GPU link from %s to this machine's sprout config", repoDir)
+					}
+				}
+			}
+			return initializeSystem()
+		}
 		if !isolatedConfig && !isolatedFlagExplicit && !isServiceDaemon {
 			if cwd, err := os.Getwd(); err == nil {
 				if isolatedDir, found := detectGitRepo(cwd); found {
 					if err := configuration.BootstrapIsolatedConfig(isolatedDir); err == nil {
 						isolatedConfig = true
 						autoDetected = true
-						autoDetectedWorkspaceDir = isolatedDir // for layered config
+						autoDetectedProjectFolderDir = isolatedDir // for layered config
 					}
 				}
 			}
@@ -111,6 +137,11 @@ var rootCmd = &cobra.Command{
 		return initializeSystem()
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// --login is a login-only entry point: run it regardless of any
+		// other flags. It exits with zero on success, non-zero otherwise.
+		if agentLogin {
+			return runLoginFlow()
+		}
 		// Default to interactive mode when no arguments provided
 		useInteractive := len(args) == 0 && cmd.Flags().NFlag() == 0
 		if useInteractive {
@@ -134,6 +165,7 @@ var rootCmd = &cobra.Command{
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() error {
 	localmodel.MaybeReexecWithBundledRuntime()
+	netproxy.Apply()
 	applyCommandGroups(rootCmd)
 	installUsageErrorHooks(rootCmd)
 	registerProviderFlagCompletion(agentCmd, commitCmd, planCmd, reviewStagedCmd, shellCmd)
@@ -153,6 +185,7 @@ func initializeSystem() error {
 	if configuration.NeedsMigration() {
 		_ = configuration.RunMigration()
 	}
+	configuration.RenameProjectFolderState()
 	isCI := os.Getenv("CI") != "" || os.Getenv("GITHUB_ACTIONS") != ""
 
 	if isCI {
@@ -297,4 +330,6 @@ func init() {
 	rootCmd.AddCommand(automateCmd)
 	rootCmd.AddCommand(shellBgCmd)
 	rootCmd.AddCommand(prCmd)
+	rootCmd.AddCommand(trustCmd)
+	rootCmd.AddCommand(personaCmd)
 }

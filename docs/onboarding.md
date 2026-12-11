@@ -92,6 +92,14 @@ sprout agent "explain this codebase"
 Each provider has its own env var (e.g. `OPENROUTER_API_KEY`,
 `MINIMAX_API_KEY`). The key is read automatically — no config file needed.
 
+In CI / non-interactive runs sprout also skips the OS keyring auto-detection
+probe (it can raise an unlock prompt that nobody can answer). To be explicit
+and avoid any keyring access, force the file backend:
+
+```bash
+SPROUT_CREDENTIAL_BACKEND=file sprout agent "explain this codebase"
+```
+
 ---
 
 ## Step 3 — Start working

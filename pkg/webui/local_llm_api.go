@@ -4,6 +4,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -33,6 +34,10 @@ type localLLMStatus struct {
 	Endpoint            string          `json:"endpoint"`      // http://127.0.0.1:18081
 	RecommendedModel    string          `json:"recommended_model"`
 	Models              []localLLMModel `json:"models"`
+	// DiskFree is the free space on the models volume, 0 when unknown.
+	// Lets the client refuse a download up front with the numbers rather
+	// than after a click.
+	DiskFree uint64 `json:"disk_free"`
 }
 
 type localLLMModel struct {
@@ -48,6 +53,12 @@ type localLLMModel struct {
 	// Description explains the tier classification (e.g. why a model is
 	// blocked, or how much RAM a stretch pick risks).
 	Description string `json:"description,omitempty"`
+	// Blurb is the catalog's one-line positioning (quality and speed
+	// relative to its neighbours). DownloadBytes is the approximate size on
+	// disk; FitsDisk says whether the models volume can hold it.
+	Blurb         string `json:"blurb,omitempty"`
+	DownloadBytes uint64 `json:"download_bytes,omitempty"`
+	FitsDisk      bool   `json:"fits_disk"`
 	// Download carries live in-process download state (nil when no job has
 	// run this session). Additive.
 	Download *localmodel.DownloadStatusPayload `json:"download,omitempty"`
@@ -67,7 +78,7 @@ const localLLMEndpoint = "http://127.0.0.1:18081"
 // same source /model in the CLI uses. IDs are catalog Names (the stable
 // selection ID everywhere else in sprout). Downloads are tracked in-process
 // by pkg/localmodel's download registry — no external binary.
-func catalogModelsForRAM(ram uint64) []localLLMModel {
+func catalogModelsForRAM(ram uint64, diskFree uint64) []localLLMModel {
 	tiered := catalog.TieredCatalogForRAM(ram)
 	models := make([]localLLMModel, 0, len(tiered))
 	for _, tm := range tiered {
@@ -86,13 +97,18 @@ func catalogModelsForRAM(ram uint64) []localLLMModel {
 		default:
 			description = fmt.Sprintf("Requires more RAM than this machine has (%.0f GB)", float64(ram)/(1024*1024*1024))
 		}
+		fits := tm.Model.DownloadBytes == 0 || diskFree == 0 ||
+			diskFree >= tm.Model.DownloadBytes+localmodel.DiskHeadroom()
 		models = append(models, localLLMModel{
-			ID:          tm.Model.Name,
-			Name:        tm.Model.Name,
-			Dir:         tm.Model.Dir,
-			SizeHint:    sizeHint,
-			Tier:        tm.Status.String(),
-			Description: description,
+			ID:            tm.Model.Name,
+			Name:          tm.Model.Name,
+			Dir:           tm.Model.Dir,
+			SizeHint:      sizeHint,
+			Tier:          tm.Status.String(),
+			Description:   description,
+			Blurb:         tm.Model.Blurb,
+			DownloadBytes: tm.Model.DownloadBytes,
+			FitsDisk:      fits,
 		})
 	}
 
@@ -146,7 +162,8 @@ func probeLocalLLMStatus() *localLLMStatus {
 	}
 
 	ram := localmodel.TotalSystemRAM()
-	status.Models = catalogModelsForRAM(ram)
+	status.DiskFree, _ = localmodel.DiskSpaceFor(localmodel.DefaultModelsDir)
+	status.Models = catalogModelsForRAM(ram, status.DiskFree)
 	// RecommendedModel is a catalog Name (the unified selection ID).
 	status.RecommendedModel = catalog.RecommendModelForRAM(ram).Name
 	status.ModelDir = localmodel.DefaultModelsDir
@@ -382,7 +399,11 @@ func (ws *ReactWebServer) handleLocalLLMDownload(w http.ResponseWriter, r *http.
 
 	job, err := localmodel.StartDownload(modelID)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "download_start_failed", err.Error())
+		code := "download_start_failed"
+		if errors.Is(err, localmodel.ErrInsufficientDisk) {
+			code = "insufficient_disk"
+		}
+		writeJSONErr(w, http.StatusBadRequest, code, err.Error())
 		return
 	}
 

@@ -191,13 +191,13 @@ func TestSetModel(t *testing.T) {
 	}
 }
 
-func TestSetWorkspaceRoot(t *testing.T) {
+func TestSetProjectFolder(t *testing.T) {
 	agent := newTestAgent(t)
 	defer agent.Shutdown()
 
-	agent.SetWorkspaceRoot("/tmp/myproject")
-	if got := agent.GetWorkspaceRoot(); got != "/tmp/myproject" {
-		t.Errorf("GetWorkspaceRoot = %q, want %q", got, "/tmp/myproject")
+	agent.SetProjectFolder("/tmp/myproject")
+	if got := agent.GetProjectFolder(); got != "/tmp/myproject" {
+		t.Errorf("GetProjectFolder = %q, want %q", got, "/tmp/myproject")
 	}
 }
 
@@ -545,7 +545,7 @@ func newCLIPathTestServer() *httptest.Server {
 // Returns an isolated config Manager, the httptest server, and a cleanup
 // func that restores the original factory state. MUST defer cleanup().
 // Env vars set: SPROUT_ALLOW_REAL_PROVIDER, SPROUT_SKIP_CONNECTION_CHECK,
-// SPROUT_MODEL_REGISTRY_URL=off, SPROUT_MODEL_REGISTRY_TIMEOUT=200ms.
+// SPROUT_MODEL_REGISTRY_URL=off, SPROUT_MODEL_REGISTRY_TIMEOUT=200ms, SPROUT_MODEL="".
 func cliPathTestEnv(t *testing.T, defaultContextLimit int) (manager *configuration.Manager, server *httptest.Server, cleanup func()) {
 	t.Helper()
 
@@ -559,6 +559,9 @@ func cliPathTestEnv(t *testing.T, defaultContextLimit int) (manager *configurati
 	// Disable the model registry fetch so GetModelContextLimit resolves through the config.
 	t.Setenv("SPROUT_MODEL_REGISTRY_URL", "off")
 	t.Setenv("SPROUT_MODEL_REGISTRY_TIMEOUT", "200ms")
+	// Pin SPROUT_MODEL out of resolution: it is step 4 in provider_resolution.go,
+	// outranking the config the test sets.
+	t.Setenv("SPROUT_MODEL", "")
 
 	// Write the provider config to a temp dir for syntactic validity proof.
 	configDir := t.TempDir()
@@ -643,7 +646,7 @@ func cliPathTestEnv(t *testing.T, defaultContextLimit int) (manager *configurati
 }
 
 // TestCLIPath_LCM_AutoActivatesAt32K is the regression test for the SP-125
-// bug: the CLI path used to load the 6.6K full prompt for a 32K model
+// bug: the CLI path used to load the full prompt for a 32K model
 // instead of the 1.5K lite prompt. After the fix, the CLI path shares
 // the profile-aware loader with NewAgentWithClient, so a 32K context
 // model in the CLI path now produces the lite prompt and an LCM profile.
@@ -664,12 +667,12 @@ func TestCLIPath_LCM_AutoActivatesAt32K(t *testing.T) {
 	manager, _, cleanup := cliPathTestEnv(t, 32_000)
 	defer cleanup()
 
-	// Workspace root is a server-side temp dir, NOT the user's $HOME —
+	// Project folder is a server-side temp dir, NOT the user's $HOME —
 	// autoActivateCoordinatorPersona would otherwise try to activate
 	// the coordinator persona and we'd be testing the wrong thing.
-	workspaceRoot := t.TempDir()
+	projectFolder := t.TempDir()
 
-	ag, err := newAgentWithConfigManagerInner(manager, workspaceRoot, "")
+	ag, err := newAgentWithConfigManagerInner(manager, projectFolder, "")
 	if err != nil {
 		t.Fatalf("newAgentWithConfigManagerInner failed: %v", err)
 	}
@@ -689,15 +692,12 @@ func TestCLIPath_LCM_AutoActivatesAt32K(t *testing.T) {
 	// configuration additions alter the loaded prompt's exact text).
 	assertPromptContainsBody(t, ag.GetSystemPrompt(), ag.contextProfile, "lite")
 
-	// Regression sanity: the LCM allowlist (now 23 tools — ask_user was
-	// added in a83ced640 for the cloud IDE ask_user/edit-approval flows;
-	// the five pure-Go design loop tools in SP-140 so auto-LCM local
-	// models keep the design workflow the lite prompt instructs;
-	// mcp_tools/mcp_refresh so MCP setup stays agent-mediated on the
-	// design empty state's import paths; and list_skills/activate_skill
-	// (SP-142) so a low-context model can actually activate the
-	// design-system skill the lite prompt tells it to — the skill
-	// mechanism must stay reachable in LCM)
+	// Regression sanity: the LCM allowlist (ask_user for the cloud IDE
+	// ask_user/edit-approval flows; draw_mockup so auto-LCM local models
+	// keep the mockup loop the lite prompt instructs; mcp_tools/mcp_refresh
+	// so MCP setup stays agent-mediated; and list_skills/activate_skill so a
+	// low-context model can activate the design-system skill the lite prompt
+	// tells it to — the skill mechanism must stay reachable in LCM)
 	// should also be active on the CLI path (proves the profile flowed
 	// all the way through, not just the prompt).
 	tools := ag.getOptimizedToolDefinitions(nil)
@@ -707,8 +707,7 @@ func TestCLIPath_LCM_AutoActivatesAt32K(t *testing.T) {
 		"web_search": true, "fetch_url": true,
 		"commit": true, "list_changes": true, "recover_file": true,
 		"run_subagent": true, "review_changes": true, "ask_user": true,
-		"design_assets": true, "design_validate": true, "design_brief": true,
-		"design_export_tokens": true, "design_sync": true,
+		"draw_mockup": true,
 		"list_skills": true, "activate_skill": true,
 		"mcp_tools": true, "mcp_refresh": true,
 	}
@@ -717,7 +716,7 @@ func TestCLIPath_LCM_AutoActivatesAt32K(t *testing.T) {
 		for _, tool := range tools {
 			names = append(names, tool.Function.Name)
 		}
-		t.Errorf("CLI path should produce LCM 23-tool allowlist at 32K; got %d tools: %v", len(tools), names)
+		t.Errorf("CLI path should produce the LCM allowlist at 32K; got %d tools: %v", len(tools), names)
 	}
 }
 
@@ -730,8 +729,8 @@ func TestCLIPath_FullContextAt200K(t *testing.T) {
 	manager, _, cleanup := cliPathTestEnv(t, 200_000)
 	defer cleanup()
 
-	workspaceRoot := t.TempDir()
-	ag, err := newAgentWithConfigManagerInner(manager, workspaceRoot, "")
+	projectFolder := t.TempDir()
+	ag, err := newAgentWithConfigManagerInner(manager, projectFolder, "")
 	if err != nil {
 		t.Fatalf("newAgentWithConfigManagerInner failed: %v", err)
 	}
@@ -754,8 +753,8 @@ func TestCLIPath_ContextFloor_4K(t *testing.T) {
 	manager, _, cleanup := cliPathTestEnv(t, 4_096)
 	defer cleanup()
 
-	workspaceRoot := t.TempDir()
-	_, err := newAgentWithConfigManagerInner(manager, workspaceRoot, "")
+	projectFolder := t.TempDir()
+	_, err := newAgentWithConfigManagerInner(manager, projectFolder, "")
 	if err == nil {
 		t.Fatal("expected context-floor error for 4K context, got nil")
 	}
@@ -786,7 +785,7 @@ func TestCLIPath_LCM_HelperConcurrencySmoke(t *testing.T) {
 	manager, _, cleanup := cliPathTestEnv(t, 32_000)
 	defer cleanup()
 
-	workspaceRoot := t.TempDir()
+	projectFolder := t.TempDir()
 
 	const goroutines = 4
 	var wg sync.WaitGroup
@@ -797,7 +796,7 @@ func TestCLIPath_LCM_HelperConcurrencySmoke(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			ag, err := newAgentWithConfigManagerInner(manager, workspaceRoot, "")
+			ag, err := newAgentWithConfigManagerInner(manager, projectFolder, "")
 			if err != nil {
 				errs <- agenterrors.Wrapf(err, "goroutine %d", idx)
 				return

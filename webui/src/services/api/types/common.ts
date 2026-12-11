@@ -86,6 +86,8 @@ export interface ProviderModelsResponse {
    * 'unavailable' | 'unknown-provider'.
    */
   reason?: string | null;
+  /** Free-text cause behind `reason`, safe to show next to it. */
+  detail?: string | null;
 }
 
 export interface LocalLLMDownloadStatus {
@@ -104,6 +106,12 @@ export interface LocalLLMModel {
   size_hint: string;
   tier?: string;
   description?: string;
+  /** One-line positioning from the catalog: quality and speed vs neighbours. */
+  blurb?: string;
+  /** Approximate size on disk in bytes (0/absent when unknown). */
+  download_bytes?: number;
+  /** False when the models volume cannot hold this download. */
+  fits_disk?: boolean;
   download?: LocalLLMDownloadStatus | null;
 }
 
@@ -118,6 +126,8 @@ export interface LocalLLMStatus {
   platform: string;
   endpoint: string;
   recommended_model: string;
+  /** Free bytes on the models volume (0 when unknown). */
+  disk_free?: number;
   models: LocalLLMModel[];
 }
 

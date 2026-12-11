@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,7 +21,9 @@ import (
 const modelregistryFetchTimeout = 2 * time.Second
 
 // ListModels returns available models, dispatching to a backend-specific fetcher (openai, vllm, llamacpp, or auto).
-// Results are cached; subsequent calls return the cached list without re-fetching.
+// Results are cached per provider, and the endpoint list is shared across all
+// GenericProvider instances in this process so session, subagents, and
+// context-size/capability lookups pay one fetch per endpoint.
 func (p *GenericProvider) ListModels(ctx context.Context) ([]api.ModelInfo, error) {
 	p.mu.RLock()
 	if p.modelsCached && len(p.models) > 0 {
@@ -30,6 +33,25 @@ func (p *GenericProvider) ListModels(ctx context.Context) ([]api.ModelInfo, erro
 	}
 	p.mu.RUnlock()
 
+	if p.config.Models.DisableDiscovery {
+		return p.fallbackToConfigOrCurrent()
+	}
+
+	// Shared per-endpoint cache: reused by every provider instance, with
+	// concurrent fetches collapsed into one in-flight request.
+	if models, ok := sharedModels(p.config.Endpoint, func() ([]api.ModelInfo, error) {
+		return p.fetchEndpointModels(ctx)
+	}); ok {
+		p.setCachedModels(models, true)
+		return models, nil
+	}
+
+	return p.fallbackToConfigOrCurrent()
+}
+
+// fetchEndpointModels fetches the model list from the provider's own endpoint
+// (without caching), dispatching to the configured backend.
+func (p *GenericProvider) fetchEndpointModels(ctx context.Context) ([]api.ModelInfo, error) {
 	backend := p.effectiveBackend()
 	if backend == BackendAuto {
 		backend = p.detectAndCacheBackend(ctx)
@@ -88,7 +110,7 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 	modelsEndpoint := strings.TrimSuffix(p.config.Endpoint, "/chat/completions") + "/models"
 	req, err := http.NewRequestWithContext(ctx, "GET", modelsEndpoint, nil)
 	if err != nil {
-		return p.fallbackToConfigOrCurrent()
+		return nil, err
 	}
 
 	token, err := p.config.GetAuthToken()
@@ -96,7 +118,7 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 		if strings.Contains(p.config.Endpoint, "127.0.0.1") || strings.Contains(p.config.Endpoint, "localhost") {
 			// No auth needed for local instances
 		} else {
-			return p.fallbackToConfigOrCurrent()
+			return nil, err
 		}
 	} else {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -113,12 +135,12 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return p.fallbackToConfigOrCurrent()
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork(fmt.Sprintf("list models: HTTP %d", resp.StatusCode), nil)
 	}
 
 	var modelsResponse struct {
@@ -133,6 +155,9 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 				Prompt     string `json:"prompt,omitempty"`
 				Completion string `json:"completion,omitempty"`
 			} `json:"pricing,omitempty"`
+			// Metadata is where some providers (DeepInfra) put a model's
+			// context length and its prices in USD per million tokens.
+			Metadata *providerModelMetadata `json:"metadata,omitempty"`
 		} `json:"data"`
 	}
 
@@ -152,6 +177,12 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 			modelInfo.ContextLength = model.ContextLength
 		} else if model.MaxModelLen > 0 {
 			modelInfo.ContextLength = model.MaxModelLen
+		} else if model.Metadata != nil && model.Metadata.ContextLength > 0 {
+			modelInfo.ContextLength = model.Metadata.ContextLength
+		}
+		if md := model.Metadata; md != nil && md.Pricing != nil && model.Pricing == nil {
+			modelInfo.InputCost = md.Pricing.InputTokens
+			modelInfo.OutputCost = md.Pricing.OutputTokens
 		}
 
 		if model.Pricing != nil {
@@ -184,10 +215,9 @@ func (p *GenericProvider) listModelsOpenAI(ctx context.Context) ([]api.ModelInfo
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models)
 	return models, nil
 }
 
@@ -208,7 +238,7 @@ func (p *GenericProvider) listModelsVLLM(ctx context.Context) ([]api.ModelInfo, 
 	rawModels, hasModels := fetchRawModelList(ctx, client, endpoint, token)
 
 	if !hasVLLMCtx && !hasModels {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork("vLLM endpoints unreachable", nil)
 	}
 
 	var models []api.ModelInfo
@@ -245,10 +275,9 @@ func (p *GenericProvider) listModelsVLLM(ctx context.Context) ([]api.ModelInfo, 
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models)
 	return models, nil
 }
 
@@ -269,7 +298,7 @@ func (p *GenericProvider) listModelsLlamaCPP(ctx context.Context) ([]api.ModelIn
 	rawModels, hasModels := fetchRawModelList(ctx, client, endpoint, token)
 
 	if !hasLlamaCtx && !hasModels {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewNetwork("llama.cpp endpoints unreachable", nil)
 	}
 
 	var models []api.ModelInfo
@@ -305,19 +334,31 @@ func (p *GenericProvider) listModelsLlamaCPP(ctx context.Context) ([]api.ModelIn
 	}
 
 	if len(models) == 0 {
-		return p.fallbackToConfigOrCurrent()
+		return nil, agenterrors.NewValidation("endpoint listed no models", nil)
 	}
 
-	p.setCachedModels(models)
 	return models, nil
 }
 
 // setCachedModels stores the fetched model list and marks the cache warm.
-func (p *GenericProvider) setCachedModels(models []api.ModelInfo) {
+// fromEndpoint records whether the list came from the provider's own
+// /models endpoint (true) or a config fallback (false).
+func (p *GenericProvider) setCachedModels(models []api.ModelInfo, fromEndpoint bool) {
 	p.mu.Lock()
 	p.models = models
 	p.modelsCached = true
+	p.modelsFromEndpoint = fromEndpoint
 	p.mu.Unlock()
+}
+
+// ModelsFromEndpoint reports whether the cached model list came from the
+// provider's own /models endpoint. False when no list is cached, or when the
+// list was synthesized from config. The vision model probe uses this to
+// avoid "verifying" a model against the config that declared it.
+func (p *GenericProvider) ModelsFromEndpoint() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.modelsCached && p.modelsFromEndpoint
 }
 
 // fallbackToConfigOrCurrent returns config model_info or current model as fallback
@@ -335,7 +376,7 @@ func (p *GenericProvider) fallbackToConfigOrCurrent() ([]api.ModelInfo, error) {
 				Tags:          mi.Tags,
 			}
 		}
-		p.setCachedModels(models)
+		p.setCachedModels(models, false)
 		return models, nil
 	}
 
@@ -364,7 +405,7 @@ func (p *GenericProvider) fallbackToConfigOrCurrent() ([]api.ModelInfo, error) {
 			}
 			models[i] = modelInfo
 		}
-		p.setCachedModels(models)
+		p.setCachedModels(models, false)
 		return models, nil
 	}
 
@@ -378,8 +419,19 @@ func (p *GenericProvider) fallbackToConfigOrCurrent() ([]api.ModelInfo, error) {
 		Provider:      p.config.Name,
 		ContextLength: p.config.GetContextLimit(currentModel),
 	}}
-	p.setCachedModels(models)
+	p.setCachedModels(models, false)
 	return models, nil
 }
 
 // SupportsVision is defined in generic_provider_vision.go
+
+// providerModelMetadata is a model entry's metadata object, as DeepInfra's
+// OpenAI-compatible model list sends it: the context length, and prices in
+// USD per million tokens (the unit ModelInfo's costs use).
+type providerModelMetadata struct {
+	ContextLength int `json:"context_length,omitempty"`
+	Pricing       *struct {
+		InputTokens  float64 `json:"input_tokens,omitempty"`
+		OutputTokens float64 `json:"output_tokens,omitempty"`
+	} `json:"pricing,omitempty"`
+}

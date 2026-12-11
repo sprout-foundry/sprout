@@ -6,15 +6,17 @@ import type {
   MetricsUpdateData,
   ProviderNoCredentialData,
   RateLimitedData,
-  WorkspaceChangedData,
+  ProjectFolderChangedData,
 } from '@sprout/events';
 import { getWebUIClientId } from '../../services/clientSession';
 import { notifyIfHidden } from '../../services/desktopNotify';
+import { resolveCopy } from '../../copy/resolve';
 import { LSPClientService } from '../../services/lspClientService';
 import { notificationBus } from '../../services/notificationBus';
 import { debugLog } from '../../utils/log';
 import { appendCappedLog } from '../../utils/logCap';
 import { createLogEntry, type EventHandlerContext } from '../webSocketEventHelpers';
+import { dispatchProjectFolderChanged } from '../../services/projectFolderEvents';
 
 // Handle metrics_update event
 export const handleMetricsUpdate = (ctx: EventHandlerContext): void => {
@@ -53,28 +55,28 @@ function endStepParagraph(messages: Message[]): Message[] {
   return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n` }];
 }
 
-// Handle workspace_changed event
+// Handle project_folder_changed event
 //
-// When the workspace root changes (e.g. switching to a git worktree via the
+// When the project folder changes (e.g. switching to a git worktree via the
 // Worktrees panel), we refresh workspace-dependent UI in place instead of
 // doing a hard page reload.  A reload destroys all in-memory React state
 // (chat messages, open files, terminal sessions) and in service mode the
-// per-client server context is re-initialised from ws.workspaceRoot — which,
+// per-client server context is re-initialised from ws.projectFolder — which,
 // combined with the old unconditional reload, caused the "lands in home
 // directory" bug.
 //
 // The in-place refresh does three things:
 //   1. Tears down cached LSP clients (their WebSocket URLs are keyed by the
-//      old workspace root).
+//      old project folder).
 //   2. Clears the recentLogs cache in React state so stale data
-//      from the previous workspace doesn't linger.
-//   3. Dispatches a `sprout:workspace-changed` DOM event so other components
-//      (WorkspaceBar, FileBrowser, editor tabs, etc.) can re-fetch fresh data
-//      from the server's new workspace root.
-export const handleWorkspaceChanged = (ctx: EventHandlerContext): void => {
+//      from the previous project folder doesn't linger.
+//   3. Dispatches a `sprout:project-folder-changed` DOM event so other components
+//      (ProjectFolderBar, FileBrowser, editor tabs, etc.) can re-fetch fresh data
+//      from the server's new project folder.
+export const handleProjectFolderChanged = (ctx: EventHandlerContext): void => {
   const { event, setState } = ctx;
-  const data = (event.data ?? {}) as WorkspaceChangedData;
-  debugLog('[workspace] Workspace changed:', data);
+  const data = (event.data ?? {}) as ProjectFolderChangedData;
+  debugLog('[projectFolder] Project folder changed:', data);
 
   // Only react to events targeting this client (or broadcasts without a
   // client_id).
@@ -86,33 +88,29 @@ export const handleWorkspaceChanged = (ctx: EventHandlerContext): void => {
   logEntry.category = 'system';
   logEntry.level = 'info';
 
-  // Tear down cached LSP clients whose connections reference the old workspace.
+  // Tear down cached LSP clients whose connections reference the old project folder.
   try {
     LSPClientService.getInstance().cleanup();
   } catch (err) {
-    debugLog('[workspace] LSP cleanup failed:', err);
+    debugLog('[projectFolder] LSP cleanup failed:', err);
   }
 
   // Clear workspace-derived caches so they re-fetch from the new root.
   // (recentFiles state was removed with the dead recents pipeline; the
   // palette's recents are workspace-scoped in localStorage and don't need
-  // clearing — the bucket IS the workspace.)
+  // clearing — the bucket IS the project folder.)
   setState((prev) => ({
     recentLogs: [],
     logs: appendCappedLog(prev.logs, logEntry),
   }));
 
   // Notify other components to refresh their workspace-dependent data.
-  const workspaceRoot = (data as Record<string, unknown>).workspace_root;
+  const projectFolder = (data as Record<string, unknown>).project_folder;
   const daemonRoot = (data as Record<string, unknown>).daemon_root;
-  window.dispatchEvent(
-    new CustomEvent('sprout:workspace-changed', {
-      detail: {
-        workspaceRoot: typeof workspaceRoot === 'string' ? workspaceRoot : '',
-        daemonRoot: typeof daemonRoot === 'string' ? daemonRoot : '',
-      },
-    }),
-  );
+  dispatchProjectFolderChanged({
+    projectFolder: typeof projectFolder === 'string' ? projectFolder : '',
+    daemonRoot: typeof daemonRoot === 'string' ? daemonRoot : '',
+  });
 };
 
 /**
@@ -184,7 +182,7 @@ export const handleRateLimited = (ctx: EventHandlerContext): void => {
     `${data.provider || 'Provider'} rate limit hit (attempt ${data.attempt ?? '?'}/${data.max_attempts ?? '?'}) — retrying in ~${retrySecs}s.`,
     Math.min(10000, retrySecs * 1000 + 2000),
   );
-  notifyIfHidden('Sprout', 'Rate limited — retrying');
+  notifyIfHidden(resolveCopy('agent.name'), 'Rate limited — retrying');
 };
 
 // Handle compact lifecycle events. Compaction rewrites the middle of the
@@ -223,11 +221,11 @@ export const handleCompactCompleted = (ctx: EventHandlerContext): void => {
   );
 };
 
-// Handle workspace_patch event (log-only; full VFS integration is a follow-up).
-// Redact file contents from the log entry — workspace_patch carries the full
+// Handle project_folder_patch event (log-only; full VFS integration is a follow-up).
+// Redact file contents from the log entry — project_folder_patch carries the full
 // written `content`, which may include secrets/PII and should not persist in
 // React state. Only path/action/seq are safe to log.
-export const handleWorkspacePatch = (ctx: EventHandlerContext): void => {
+export const handleProjectFolderPatch = (ctx: EventHandlerContext): void => {
   const { event, setState } = ctx;
   const raw = (event.data ?? {}) as { path?: unknown; action?: unknown; seq?: unknown; content?: unknown };
   const logEntry = createLogEntry({
@@ -237,5 +235,5 @@ export const handleWorkspacePatch = (ctx: EventHandlerContext): void => {
   logEntry.category = 'file';
   logEntry.level = 'info';
   setState((prev) => ({ logs: appendCappedLog(prev.logs, logEntry) }));
-  debugLog('[workspace] Patch:', String(raw.path ?? ''));
+  debugLog('[projectFolder] Patch:', String(raw.path ?? ''));
 };

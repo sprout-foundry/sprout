@@ -110,7 +110,7 @@ func extractSubagentSummary(stdout string) map[string]string {
 			}
 
 			// Extract todo list operations
-			if strings.Contains(trimmedLine, "TodoWrite") || strings.Contains(trimmedLine, "todo list") {
+			if strings.Contains(trimmedLine, "todo_write") || strings.Contains(trimmedLine, "todo list") {
 				if matches := todoRe.FindStringSubmatch(trimmedLine); len(matches) > 2 {
 					todosCreated = append(todosCreated, matches[0])
 				}

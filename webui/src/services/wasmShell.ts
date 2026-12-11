@@ -77,8 +77,8 @@ export interface WasmShell {
   /** Get the current working directory (the terminal's; `cd` moves it). */
   getCwd(): string;
   /** The project directory: relative paths given to the shell resolve here. */
-  getWorkspaceRoot(): string;
-  /** Make a directory the workspace. */
+  getProjectFolderRoot(): string;
+  /** Make a directory the project folder. */
   changeDir(dir: string): WasmChangeDirResult;
   /** Write content to a file (synced to IndexedDB). */
   writeFile(path: string, content: string): string; // error or ""
@@ -109,7 +109,7 @@ export interface WasmShell {
     chatId?: string,
     /** JSON [{role, content}] seeding a chat's agent when it is created fresh. */
     history?: string,
-    /** Workspace mode the query was sent from; selects the agent's mode skills. */
+    /** Reserved for a host-declared project folder mode; the agent ignores it. */
     mode?: string,
   ): Promise<{ response: string; provider: string; model: string }>;
   /** Clear a chat's agent history (every chat's when no id is given). */
@@ -124,12 +124,20 @@ export interface WasmShell {
   respondToEditDecision?(requestId: string, approved: boolean, acceptedHunks: string[]): { delivered: boolean };
   /** Deliver a shell approval decision to a pending shell approval request. */
   respondToShellApproval?(requestId: string, decisions: Record<string, boolean>): { delivered: boolean };
-  /** The §6b design status JSON for the workspace root (GET /api/design/status). */
-  designStatus?(): string;
   /** Build identity of the running binary (version/commit/date). Null on binaries built before the export existed. */
   getBuildInfo(): { version: string; commit: string; date: string } | null;
   /** Get the fully initialized Go global. */
   readonly wasm: typeof globalThis & { SproutWasm: unknown };
+  /**
+   * Offer a tool the host implements to the in-browser agent; false when the
+   * runtime predates host tools or refuses this one.
+   */
+  registerHostTool(
+    specJSON: string,
+    handler: (argsJSON: string, context: { chatId?: string; toolName?: string }) => string | Promise<string>,
+  ): { ok: boolean; error?: string };
+  /** Withdraw a host tool. */
+  unregisterHostTool(name: string): void;
 }
 
 // ── IndexedDB store ─────────────────────────────────────────────────────────
@@ -320,7 +328,8 @@ export interface SproutWasmAPI {
   executeCommandAsync?(input: string): Promise<string>;
   autoComplete(input: string): string;
   getCwd(): string;
-  /** Absent in binaries built before the workspace root existed. */
+  getProjectFolderRoot?(): string;
+  /** The same under its earlier name; absent in binaries built before the project folder existed. */
   getWorkspaceRoot?(): string;
   changeDir(dir: string): string;
   writeFile(path: string, content: string): string;
@@ -348,6 +357,12 @@ export interface SproutWasmAPI {
   ): Promise<{ response: string; provider: string; model: string }>;
   clearConversation?(chatId?: string): void;
   stopAgent?(chatId?: string): void;
+  // ── Host tools (cmd/wasm/host_tool_funcs.go) ──
+  registerHostTool?(
+    specJSON: string,
+    handler: (argsJSON: string, context: { chatId?: string; toolName?: string }) => string | Promise<string>,
+  ): { ok: boolean; error?: string };
+  unregisterHostTool?(name: string): boolean;
   steerAgent?(message: string, chatId?: string): Record<string, unknown>;
   respondToAskUser?(requestId: string, response: string): { delivered: boolean };
   respondToEditDecision?(requestId: string, approved: boolean, acceptedHunks: string[]): { delivered: boolean };
@@ -356,9 +371,6 @@ export interface SproutWasmAPI {
   parseFile?(filePath: string, content: Uint8Array | ArrayBuffer): string;
   extractSymbols?(filePath: string, content: Uint8Array | ArrayBuffer): string;
   supportedLanguages?(): string;
-  // ── Design health (cmd/wasm/design_funcs.go) ──
-  /** The §6b design status JSON for the workspace root. Absent in binaries built before the export existed. */
-  designStatus?(root?: string): string;
   // ── Build identity (cmd/wasm/main.go getBuildInfoFunc) ──
   /** Version/commit/date of the running binary. Absent in binaries built before the export existed. */
   getBuildInfo?(): string;
@@ -588,8 +600,8 @@ export function createWasmShellBridge(wasm: SproutWasmAPI): WasmShell {
       return wasm.getCwd();
     },
 
-    getWorkspaceRoot(): string {
-      return wasm.getWorkspaceRoot ? wasm.getWorkspaceRoot() : wasm.getCwd();
+    getProjectFolderRoot(): string {
+      return wasm.getProjectFolderRoot?.() ?? wasm.getWorkspaceRoot?.() ?? wasm.getCwd();
     },
 
     changeDir(dir: string): WasmChangeDirResult {
@@ -662,6 +674,16 @@ export function createWasmShellBridge(wasm: SproutWasmAPI): WasmShell {
         return Promise.reject(new Error('WASM binary does not expose runAgent'));
       }
       return api.runAgent(provider, model, query, onEvent, chatId, history, mode);
+    },
+
+    registerHostTool(specJSON, handler) {
+      const api = wasm as SproutWasmAPI;
+      if (!api.registerHostTool) return { ok: false, error: 'this agent runtime does not take host tools' };
+      return api.registerHostTool(specJSON, handler);
+    },
+
+    unregisterHostTool(name: string): void {
+      (wasm as SproutWasmAPI).unregisterHostTool?.(name);
     },
 
     clearConversation(chatId?: string): void {

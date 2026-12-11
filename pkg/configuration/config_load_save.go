@@ -25,10 +25,11 @@ func Load() (*Config, error) {
 		return NewConfig(), nil
 	}
 
-	// Migrate any api_key values from config.json custom_providers to the credential store
-	// before the Config struct unmarshal (which would silently discard api_key fields).
-	if err := MigrateConfigFileAPIKeys(configPath); err != nil {
-		log.Printf("[config] warning: config.json api_key migration failed: %v", err)
+	// Move the inline custom providers (their api_keys to the credential
+	// store first) before the Config struct unmarshal, which would silently
+	// discard api_key fields.
+	if err := MigrateConfigFileCustomProviders(configPath); err != nil {
+		log.Printf("[config] warning: custom provider migration failed: %v", err)
 	}
 
 	data, err := os.ReadFile(configPath)
@@ -102,7 +103,12 @@ func Load() (*Config, error) {
 	// Personas are catalog-fixed and never loaded from user config — hydrate
 	// the in-memory map fresh from the embedded catalog every time so any
 	// stale `subagent_types` data from a pre-removal config gets discarded.
+	// Custom personas (SP-175) are then merged in from the user-scope files;
+	// this path has no project folder layer, so project-scope personas wait for a
+	// project-folder-scoped manager.
 	config.SubagentTypes = defaultSubagentTypes()
+	HydrateCustomPersonas(config, "")
+	noticeLegacySubagentTypes(rawConfig)
 	if config.Skills == nil {
 		config.Skills = make(map[string]Skill)
 	}
@@ -232,9 +238,9 @@ func (c *Config) SaveToDir(dir string) error {
 	return c.SaveToDirAs(dir, ConfigFileName)
 }
 
-// SaveToDirAs writes the config to dir under an explicit filename. Workspace
-// layers use WorkspaceConfigFileName so they can never collide with the
-// user-level config.json when the workspace root is $HOME.
+// SaveToDirAs writes the config to dir under an explicit filename. Project folder
+// layers use ProjectFolderConfigFileName so they can never collide with the
+// user-level config.json when the project folder is $HOME.
 func (c *Config) SaveToDirAs(dir, fileName string) error {
 	c.prepareForPersist()
 

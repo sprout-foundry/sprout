@@ -78,7 +78,7 @@ func (a *Agent) LifetimeCtx() context.Context {
 // refreshSystemPrompt re-derives the system prompt for the active provider and context profile.
 // Used by setClient when RefreshSystemPromptOnModelChange is true. No-ops if prerequisites are missing.
 func (a *Agent) refreshSystemPrompt() {
-	if a == nil || a.configManager == nil || a.GetWorkspaceRoot() == "" {
+	if a == nil || a.configManager == nil || a.GetProjectFolder() == "" {
 		return
 	}
 	cfg := a.configManager.GetConfig()
@@ -89,14 +89,14 @@ func (a *Agent) refreshSystemPrompt() {
 	contextWindow := a.getModelContextLimit()
 	// Re-resolve the context profile against the current window so lite
 	// prompts (LCM) carry over when the new model is also sub-ContextFloor.
-	profile, err := configuration.ResolveContextProfile(cfg, contextWindow)
+	profile, err := configuration.ResolveContextProfile(cfg, contextWindow, onDeviceClientType(a.getClientType()))
 	if err != nil {
 		if a.debug {
 			a.Logger().Debug("refreshSystemPrompt: failed to resolve profile: %v", err)
 		}
 		return
 	}
-	prompt, err := GetEmbeddedSystemPromptForProfile(profile, providerName, contextWindow, a.GetWorkspaceRoot())
+	prompt, err := GetEmbeddedSystemPromptForProfile(profile, providerName, contextWindow, a.GetProjectFolder())
 	if err != nil {
 		if a.debug {
 			a.Logger().Debug("refreshSystemPrompt: failed to load prompt: %v", err)
@@ -117,7 +117,9 @@ type Agent struct {
 
 	systemPrompt     string
 	baseSystemPrompt string // Base prompt restored when persona is cleared
-	maxIterations    int
+	// personaReplacedPrompt: a persona's own prompt replaced the embedded one (workspace_context.go).
+	personaReplacedPrompt bool
+	maxIterations         int
 
 	// Conversation timing
 	conversationStartTime time.Time
@@ -138,12 +140,20 @@ type Agent struct {
 	// without a query-run context. Set once per turn in prepareQueryRun
 	// (setTurnLanguageGuard).
 	turnUserQuery string
+	// reasoningLoopNudge is the steering system message armed when the
+	// reasoning-channel guard confirms a degenerate thinking loop (see
+	// reasoning_guard.go). Guarded by turnLangMu; cleared at turn start.
+	reasoningLoopNudge string
+	// reasoningLoopSteered records that this turn has already been steered
+	// for a reasoning loop, so a flagged guard re-scrubbing on every later
+	// chunk counts one detection, not one per chunk. Guarded by turnLangMu.
+	reasoningLoopSteered bool
 
 	// Configuration
 	configManager *configuration.Manager
-	// workspaceRootMu protects workspaceRoot from concurrent access.
-	workspaceRootMu sync.RWMutex
-	workspaceRoot   string
+	// projectFolderMu protects projectFolder from concurrent access.
+	projectFolderMu sync.RWMutex
+	projectFolder   string
 	debug           bool
 	// role is the role whose model selection this agent's
 	// usage is attributed to (a configuration.Role* constant such as
@@ -170,7 +180,7 @@ type Agent struct {
 	// contextCapMu guards effectiveContextCap/nativeContextWindow and the
 	// lastResolved* user-cap snapshot. Reads happen on every seed iteration
 	// (Info/reconcile) while writes come from model switches and runtime
-	// /max-context or settings-API cap changes, so the two must not race.
+	// settings-API cap changes, so the two must not race.
 	contextCapMu sync.RWMutex
 	// lastResolvedUserCap/lastResolvedHasCap snapshot the config's
 	// MaxContextTokens at the last cap resolution so reconcileContextCap can
@@ -190,10 +200,27 @@ type Agent struct {
 	// into it for legacy SteeringChannel readers only.
 	steerStage   *steerStage
 	steerStageMu sync.Mutex
+	// steerInbox, when set, is a directory steers are read from at loop
+	// boundaries (steer_inbox.go).
+	steerInbox *steerInbox
 
 	// Notification queue for background task completions.
 	pendingNotifications []Notification
 	notifMu              sync.Mutex
+
+	// bgGeneration bumps whenever a session rotation invalidates the
+	// conversation's in-flight background work. Producers (subagent tasks,
+	// automate watchers, shell wakeup watchers) capture it when the work
+	// starts and re-check it at completion: a mismatch means the completion
+	// belongs to a rotated-away session and must not reach the new one.
+	// Guarded by notifMu.
+	bgGeneration uint64
+
+	// inProcessWorkflowCancels holds the cancel funcs of in-process
+	// automate workflows running for this agent. RunWorkflowLoopInProcess
+	// derives the loop's interrupt context from the caller's ctx, so
+	// cancelling these ends the workflow's LLM calls. Guarded by notifMu.
+	inProcessWorkflowCancels map[string]context.CancelFunc
 
 	// Turn journal for crash recovery (SP-138). Non-nil only while a turn is
 	// in flight; presence of the journal file on disk means a session ended
@@ -229,10 +256,10 @@ type Agent struct {
 	// delegatedOutcomesMu; head-trimmed past delegatedOutcomeCap.
 	delegatedOutcomes   []DelegatedTaskOutcome
 	delegatedOutcomesMu sync.Mutex
-	// pendingWakeupResume holds formatted wakeup batches stashed by
-	// TryAutoResume for the REPL to run as auto-queued turns. Guarded
+	// pendingWakeupResume holds wakeup turns stashed by TryAutoResume for
+	// the REPL to run as auto-queued turns (see wakeupResumeBatch). Guarded
 	// by wakeupMu.
-	pendingWakeupResume []string
+	pendingWakeupResume []wakeupResumeBatch
 
 	// wakeupInFlight tracks auto-resume goroutines spawned by
 	// TryAutoResume's headless path. The query guard is NOT a teardown
@@ -394,22 +421,31 @@ type Agent struct {
 	shutdown     atomic.Bool
 	shutdownOnce sync.Once
 
-	// workspaceMode is the host's workspace mode for the current query; its
-	// skills activate at turn start (see workspace_mode_skills.go).
-	workspaceMode atomic.Pointer[string]
-
 	// SubagentRunner manages in-process subagent execution.
 	subagentRunner *SubagentRunner
 
 	// subagentDepth tracks the nesting depth of this agent. 0 = primary, 1 = orchestrator, 2 = coder/tester, etc.
 	subagentDepth int
 
+	// taskLoadMu guards taskLoaded: the set of project folders whose persisted
+	// task records this process has already restored.
+	taskLoadMu sync.Mutex
+	taskLoaded map[string]bool
+
 	// rootPersonaID tracks the persona of the top-level (depth 0) agent in the spawn chain.
 	// Propagated to subagents so depth limits and spawn restrictions can be enforced based on the root persona.
 	rootPersonaID string
 
-	// allowedTools restricts which tools this agent may use. When non-nil, only tools whose names (lowercased) are keys can be invoked.
-	allowedTools map[string]bool
+	// hostPersonas holds persona definitions the embedding host minted
+	// through the headless agent API (SP-175). They live only in memory, are
+	// owned entirely by the host that created them, and take precedence over
+	// the user and project scopes when ids collide. Keyed by normalized id.
+	hostPersonasMu sync.RWMutex
+	hostPersonas   map[string]configuration.SubagentType
+
+	// queryTools limits the running query to these tools; nil is no limit.
+	queryToolsMu sync.RWMutex
+	queryTools   map[string]struct{}
 
 	// clarificationManager handles clarification requests from a subagent back to the parent/user.
 	// Shared by reference from the parent agent when spawned as a subagent; nil on root agents.
@@ -431,9 +467,36 @@ type Agent struct {
 	// Used by the staleness rule in checkWriteStaleness. Reset at turn boundaries.
 	filesReadThisTurn *turnFileTracker
 
-	// fileMetadata holds per-path WorkspaceFileMetadata populated by the platform-side sync layer.
+	// toolRepeatTracker is the per-turn, every-tool repeat guard (see
+	// tool_repeat_guard.go): it counts identical tool calls (name +
+	// normalised args) so a 3rd identical call gets a model-visible nudge
+	// and a call past the stall threshold ends the turn as "stalled".
+	// Guarded by stallMu. Reset at turn boundaries (ResetToolRepeatGuardForNewTurn).
+	toolRepeatTracker *toolRepeatTracker
+
+	// lastStallSummary is the stall summary recorded for the current/last
+	// turn (nil when the turn did not stall). Read by the workflow
+	// continuation loop (via GetStallSummary) to treat a stalled turn as a
+	// no-progress turn. Guarded by stallMu.
+	lastStallSummary *StallSummary
+
+	// stallStopFn ends the in-flight turn's conversation loop when a stall
+	// is detected (by cancelling the run context). Installed by
+	// prepareQueryRun, cleared at the turn boundary. Guarded by stallMu.
+	stallStopFn func()
+
+	// Per-turn repeat-guard stall thresholds (configurable via the workflow
+	// config; zero means "use the package defaults"). Guarded by stallMu.
+	stallIdenticalCalls int
+	stallIdleCalls      int
+
+	// stallMu guards the stall-state fields above (toolRepeatTracker,
+	// lastStallSummary, stallStopFn, stallIdenticalCalls, stallIdleCalls).
+	stallMu sync.Mutex
+
+	// fileMetadata holds per-path ProjectFolderFileMetadata populated by the platform-side sync layer.
 	// checkWriteStaleness consults it to refuse writes over files with pending unsynced browser edits.
-	fileMetadata *workspaceMetadataStore
+	fileMetadata *projectFolderMetadataStore
 
 	fileReadsMu sync.Mutex
 
@@ -477,6 +540,13 @@ type Agent struct {
 	secRetriesAfterCaution atomic.Int64
 	secLoopsDetected       atomic.Int64
 
+	// costPricingUnknown is set once per agent lifetime (rel.3) when a
+	// pay-per-token model has no usable pricing (registry or embedded
+	// catalog), so cost estimates fall to $0 and the USD budget guard is a
+	// no-op. Not reset on Reset()/Clear(); the warning names the first
+	// tripping model. Warned so the user knows cost tracking is blind.
+	costPricingUnknown atomic.Bool
+
 	// Background rollup worker. Lazily initialized via rollupOnce for test compatibility.
 	rollupOnce sync.Once
 	rollupW    *rollupWorker
@@ -502,6 +572,30 @@ type Agent struct {
 	// purposes regardless of the console's TTY status. See
 	// workflow_run_approval.go for the policy and the accessors.
 	workflowRun atomic.Bool
+
+	// taskRun marks a /task background run: a workflow run for TTY purposes,
+	// but it keeps the WebUI approval surface so a long user-initiated task
+	// can still ask. See tasks_prompt.go.
+	taskRun atomic.Bool
+
+	// pendingQuestion is the question that ended a run configured with
+	// ask_user_ends_run (see pending_question.go).
+	pendingQuestion atomic.Pointer[tools.AskUserRequest]
+
+	// gate1Decided (SP-168): set to true at the end of a successful unified
+	// Gate-1 decision for the most recent tool call (explicit user approval,
+	// an LLM-judge verdict, or a non-interactive auto-approve). Handler-level
+	// gates (Gate 2, e.g. the shell/git approval prompt) consult
+	// Gate1DecidedLastCall() so they never re-prompt a call Gate 1 already
+	// decided. Reset at the start of each unifiedSecurityGate run; a failed
+	// decision (hard block / rejection) leaves it false and the handler never
+	// runs for that call, so the value is only read on the success path.
+	//
+	// Per-agent, not per-call: the seed loop can run SafeForParallel tools
+	// concurrently, but the only Gate-2-affected handlers (shell_command,
+	// git) are SafeForParallel=false, so a concurrent call can never run a
+	// gate between this flag's write and its read for the same handler.
+	gate1Decided atomic.Bool
 }
 
 // InjectWebUIManagers replaces the agent's internal approval and ask-user managers with the webui-owned instances.

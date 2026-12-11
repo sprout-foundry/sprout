@@ -3,7 +3,7 @@ package credentials
 import (
 	"encoding/json"
 	"fmt"
-
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,55 +41,26 @@ const (
 )
 
 // getBackendModePath returns the path to the backend mode file.
-// backend.mode is a machine property, so it lives in the machine-global
-// credentials dir (never the ambient SPROUT_CONFIG, which isolated-config
-// mode repoints at <repo>/.sprout). getTrackedKeyringProviders and
-// GetStorageMode read the legacy ambient location as a fallback.
 func getBackendModePath() (string, error) {
-	globalRoot, err := envutil.GlobalConfigDir()
+	configDir, err := GetConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("failed to get global config directory: %w", err)
+		return "", fmt.Errorf("failed to get config directory: %w", err)
 	}
-	return filepath.Join(globalRoot, credentialsDirName, backendModeFileName), nil
-}
-
-// getLegacyBackendModePath returns the pre-global backend mode path under the
-// ambient credentials dir. Repos bootstrapped before the global move persisted
-// their mode file there; it is read as a fallback but never written.
-func getLegacyBackendModePath() (string, error) {
-	credDir, err := ConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get credentials dir: %w", err)
-	}
-	return filepath.Join(credDir, backendModeFileName), nil
+	return filepath.Join(configDir, backendModeFileName), nil
 }
 
 // getKeyringProvidersPath returns the path to the keyring providers tracking file.
 // This file tracks WHICH providers have entries in the keyring (just names, no secrets).
-// Like backend.mode, it is machine state and resolves from the global credentials
-// dir, with the legacy ambient location as a read fallback.
 func getKeyringProvidersPath() (string, error) {
-	globalRoot, err := envutil.GlobalConfigDir()
+	configDir, err := GetConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("failed to get global config directory: %w", err)
+		return "", fmt.Errorf("failed to get config directory: %w", err)
 	}
-	return filepath.Join(globalRoot, credentialsDirName, keyringProvidersFileName), nil
-}
-
-// getLegacyKeyringProvidersPath returns the pre-global keyring providers path
-// under the ambient credentials dir. Read as a fallback, never written.
-func getLegacyKeyringProvidersPath() (string, error) {
-	credDir, err := ConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get credentials dir: %w", err)
-	}
-	return filepath.Join(credDir, keyringProvidersFileName), nil
+	return filepath.Join(configDir, keyringProvidersFileName), nil
 }
 
 // getTrackedKeyringProviders loads the list of providers tracked in the keyring.
-// Returns an empty list (not error) if the file doesn't exist. Reads the global
-// root first; when that file is absent, falls back to the legacy ambient
-// location so pre-global installs keep their tracked list.
+// Returns an empty list (not error) if the file doesn't exist.
 func getTrackedKeyringProviders() ([]string, error) {
 	path, err := getKeyringProvidersPath()
 	if err != nil {
@@ -98,20 +69,10 @@ func getTrackedKeyringProviders() ([]string, error) {
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("failed to read keyring providers file: %w", err)
+		if os.IsNotExist(err) {
+			return []string{}, nil // No providers tracked yet
 		}
-		legacyPath, legacyErr := getLegacyKeyringProvidersPath()
-		if legacyErr != nil {
-			return nil, legacyErr
-		}
-		data, err = os.ReadFile(legacyPath)
-		if err != nil {
-			if os.IsNotExist(err) {
-				return []string{}, nil // No providers tracked yet
-			}
-			return nil, fmt.Errorf("failed to read keyring providers file: %w", err)
-		}
+		return nil, fmt.Errorf("failed to read keyring providers file: %w", err)
 	}
 
 	var providers []string
@@ -127,9 +88,6 @@ func saveTrackedKeyringProviders(providers []string) error {
 	path, err := getKeyringProvidersPath()
 	if err != nil {
 		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("failed to create keyring providers directory: %w", err)
 	}
 
 	data, err := json.MarshalIndent(providers, "", "  ")
@@ -192,8 +150,6 @@ func GetBackendModePath() (string, error) {
 
 // GetStorageMode returns the persisted storage mode ("keyring", "file", or "").
 // Returns empty string if no mode file exists (will be auto-detected on first use).
-// Reads the global root first; when that file is absent, falls back to the
-// legacy ambient location so a mode persisted before the global move still applies.
 func GetStorageMode() (string, error) {
 	path, err := getBackendModePath()
 	if err != nil {
@@ -202,20 +158,10 @@ func GetStorageMode() (string, error) {
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if !os.IsNotExist(err) {
-			return "", fmt.Errorf("failed to read backend mode file: %w", err)
+		if os.IsNotExist(err) {
+			return "", nil // No mode file yet - will auto-detect
 		}
-		legacyPath, legacyErr := getLegacyBackendModePath()
-		if legacyErr != nil {
-			return "", legacyErr
-		}
-		data, err = os.ReadFile(legacyPath)
-		if err != nil {
-			if os.IsNotExist(err) {
-				return "", nil // No mode file yet - will auto-detect
-			}
-			return "", fmt.Errorf("failed to read backend mode file: %w", err)
-		}
+		return "", fmt.Errorf("failed to read backend mode file: %w", err)
 	}
 
 	mode := strings.TrimSpace(string(data))
@@ -235,9 +181,6 @@ func SetStorageMode(mode string) error {
 	path, err := getBackendModePath()
 	if err != nil {
 		return fmt.Errorf("failed to get backend mode path: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("failed to create backend mode directory: %w", err)
 	}
 
 	if err := AtomicWriteFile(path, []byte(mode+"\n"), 0600); err != nil {
@@ -293,10 +236,28 @@ func resolveBackend() (Backend, error) {
 		return NewFileBackend(), nil
 	}
 
-	// Check persisted mode
+	// Check persisted mode. In a non-interactive session the OS keyring is
+	// never used, even with a persisted "keyring" choice: the probe (or the
+	// first keyring access) can raise a locked-keyring unlock prompt that
+	// nobody can answer. The persisted choice is left untouched so an
+	// interactive run still picks the keyring.
 	persistedMode, err := GetStorageMode()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get storage mode: %w", err)
+	}
+
+	if !probeInteractive() {
+		if persistedMode == "keyring" {
+			// The keyring must never be touched from a non-interactive
+			// session: any first access can raise an unlock prompt that
+			// nobody can answer. The persisted keyring choice is left
+			// untouched so an interactive run still picks the keyring; the
+			// visible hint says so explicitly instead of failing silently.
+			log.Printf("[credentials] Persisted keyring mode ignored in non-interactive session (stdin is not a terminal); keys stored in the OS keyring may not be readable here. Use an interactive session or set SPROUT_CREDENTIAL_BACKEND=file for headless/automated use")
+			return NewFileBackend(), nil
+		}
+		log.Printf("[credentials] Keyring probe skipped: non-interactive session. Using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
+		return NewFileBackend(), nil
 	}
 
 	if persistedMode == "keyring" {
@@ -309,9 +270,8 @@ func resolveBackend() (Backend, error) {
 	}
 
 	// Auto-detect: try to use keyring, fall back to file.
-
 	debugLogf("[credentials] Auto-detecting storage backend...")
-	if IsKeyringAvailable() {
+	if isKeyringAvailableBounded() {
 		debugLogf("[credentials] OS keyring available, using keyring backend")
 		if err := SetStorageMode("keyring"); err != nil {
 			debugLogf("[credentials] Warning: failed to persist keyring mode: %v", err)
@@ -319,7 +279,7 @@ func resolveBackend() (Backend, error) {
 		return NewOSKeyringBackend(), nil
 	}
 
-	debugLogf("[credentials] OS keyring not available, using file backend")
+	log.Printf("[credentials] OS keyring unavailable or probe timed out: using file backend. For headless/automated use, set SPROUT_CREDENTIAL_BACKEND=file")
 	if err := SetStorageMode("file"); err != nil {
 		debugLogf("[credentials] Warning: failed to persist file mode: %v", err)
 	}
@@ -392,6 +352,27 @@ func SetToActiveBackend(provider, value string) error {
 	}
 
 	return nil
+}
+
+// SetForDir stores a credential in the file store under an explicit config
+// root, bypassing the process's resolved backend. The OS keyring is
+// process-wide and has no per-project-folder notion, so an explicit scope choice
+// (user-level vs project folder) can only be honoured by the file store — which
+// is exactly the store whose root differs between the two.
+func SetForDir(configDir, provider, value string) error {
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		return fmt.Errorf("provider name cannot be empty")
+	}
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return fmt.Errorf("credential value cannot be empty")
+	}
+
+	return AtomicModifyForDir(configDir, func(store Store) error {
+		store[provider] = value
+		return nil
+	})
 }
 
 // GetFromActiveBackend gets a credential using the active backend.

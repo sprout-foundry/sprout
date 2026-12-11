@@ -10,7 +10,7 @@
  *
  * This module supplies the `ChatSessionsApi` the chat unit consumes. The
  * chat unit selects it when the capability is on (see
- * `views/WorkspaceChatContext.tsx`); with the capability off the daemon's
+ * `views/SpacesChatContext.tsx`); with the capability off the daemon's
  * endpoints (or the browser-local store for the in-browser agent) are used
  * unchanged.
  *
@@ -42,8 +42,8 @@ export function hostApiURL(apiBaseURL: string, path: string): string {
 /**
  * The project the host's chat session store is scoped to. A host store keeps
  * one chat list per project (see `docs/integration/host-contract.md`), so every
- * host session call names the project of the mounted workspace. Recorded by
- * the chat unit (`WorkspaceChatProvider`'s `chatSessionsProject`) for the
+ * host session call names the project of the mounted project folder. Recorded by
+ * the chat unit (`SpacesChatProvider`'s `chatSessionsProject`) for the
  * module-level paths — the turn append and the list/messages refreshes — the
  * same way the active host is recorded for them; the chat unit's own session
  * API binds its project explicitly. Empty means no project: the host's
@@ -54,7 +54,7 @@ let activeChatSessionsProject = '';
 /**
  * Record the project the host chat session calls are scoped to, returning a
  * restore function that puts back the previous one (the `registerActiveHost`
- * pattern, so an unmounting workspace hands the scope back).
+ * pattern, so an unmounting project folder hands the scope back).
  */
 export function registerActiveChatSessionsProject(project: string | undefined): () => void {
   const previous = activeChatSessionsProject;
@@ -112,12 +112,19 @@ export function withChatSessionsProject(
  * honoured; only the URL (and the project) change, pointing at the host's
  * store. `project` omitted, the call uses the recorded active project at call
  * time.
+ *
+ * The store is the host's whatever agent backend runs the turns, so the call
+ * is pinned to the host's base: `''` (the same-origin sentinel) is resolved to
+ * the page origin here, otherwise `clientFetch` would route the relative path
+ * to a daemon backend's base and the session list would land on the wrong
+ * store.
  */
 export function hostChatSessionsFetch(apiBaseURL: string, project?: string): typeof fetch {
+  const base = apiBaseURL || (typeof window !== 'undefined' ? window.location.origin : '');
   return (input, init) => {
     if (typeof input !== 'string' || !input.startsWith('/')) return clientFetch(input, init);
     const [path, scoped] = withChatSessionsProject(input, init, project ?? activeChatSessionsProject);
-    return clientFetch(hostApiURL(apiBaseURL, path), scoped);
+    return clientFetch(hostApiURL(base, path), scoped);
   };
 }
 

@@ -7,7 +7,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
@@ -23,7 +25,7 @@ func newReviewTestRunner(t *testing.T) (*Agent, *SubagentRunner) {
 		EventBus:      events.NewEventBus(),
 		TodoManager:   tools.NewTodoManager(),
 		ConfigManager: parent.configManager,
-		WorkspaceRoot: parent.workspaceRoot,
+		ProjectFolder: parent.projectFolder,
 	}
 	return parent, NewSubagentRunner(parent, shared)
 }
@@ -87,7 +89,7 @@ func TestCreateSubagent_NoPersonaKeepsWriteTools(t *testing.T) {
 func TestResolveSubagentProviderModel_FallsBackToEmbeddedPersonaPrompt(t *testing.T) {
 	parent, _ := newReviewTestRunner(t)
 
-	// A workspace that is not the sprout source tree: the repo-relative
+	// A project folder that is not the sprout source tree: the repo-relative
 	// persona prompt path does not exist on disk there.
 	_, _, _, prompt, err := resolveSubagentProviderModel(parent, "reviewer", true, t.TempDir())
 	if err != nil {
@@ -201,7 +203,7 @@ func TestResolveParallelTaskPersonas(t *testing.T) {
 	parent, _ := newReviewTestRunner(t)
 	dir := initReviewRepo(t)
 	writeFile(t, dir, "main.go", "package main\n\nfunc main() { println(1) }\n")
-	parent.workspaceRoot = dir
+	parent.projectFolder = dir
 
 	tasks := []SubagentTask{
 		{ID: "r1", Prompt: "review main.go", Persona: "Code-Reviewer"},
@@ -239,10 +241,20 @@ func TestResolveParallelTaskPersonas(t *testing.T) {
 func TestRunParallel_UsesPerTaskSystemPrompt(t *testing.T) {
 	_, runner := newReviewTestRunner(t)
 
-	clients := make(chan *ScriptedClient, 2)
+	// The factory is called once per subagent AND from the context-limit
+	// probe, so the number of calls is not the task count. A fixed-size
+	// channel blocked the factory (and the run) forever once it filled, and
+	// a send racing the close below would panic; a mutex-guarded slice has
+	// neither failure mode.
+	var (
+		clientsMu sync.Mutex
+		clients   []*ScriptedClient
+	)
 	runner.testClientFactory = func(api.ClientType, string) (api.ClientInterface, error) {
 		c := NewScriptedClient(NewScriptedResponseBuilder().Content("finished reviewing the assigned slice; no issues found in it.").Build())
-		clients <- c
+		clientsMu.Lock()
+		clients = append(clients, c)
+		clientsMu.Unlock()
 		return c, nil
 	}
 
@@ -250,7 +262,6 @@ func TestRunParallel_UsesPerTaskSystemPrompt(t *testing.T) {
 		{ID: "a", Prompt: "review a", Persona: "reviewer", SystemPrompt: "SYSTEM-PROMPT-A"},
 		{ID: "b", Prompt: "review b", Persona: "reviewer", SystemPrompt: "SYSTEM-PROMPT-B"},
 	}, SubagentOptions{})
-	close(clients)
 
 	for _, r := range results {
 		if r.Error != nil {
@@ -258,8 +269,12 @@ func TestRunParallel_UsesPerTaskSystemPrompt(t *testing.T) {
 		}
 	}
 
+	clientsMu.Lock()
+	created := append([]*ScriptedClient(nil), clients...)
+	clientsMu.Unlock()
+
 	seen := map[string]bool{}
-	for c := range clients {
+	for _, c := range created {
 		for _, req := range c.GetSentRequests() {
 			for _, m := range req {
 				if m.Role != "system" {
@@ -282,7 +297,7 @@ func TestCreateSubagent_SystemPromptIncludesRepoConventions(t *testing.T) {
 	parent, runner := newReviewTestRunner(t)
 	dir := t.TempDir()
 	writeFile(t, dir, "AGENTS.md", "Always wrap errors with context.\n")
-	runner.shared.WorkspaceRoot = dir
+	runner.shared.ProjectFolder = dir
 	_ = parent
 
 	sub, err := runner.createSubagent(SubagentOptions{Persona: "coder"}, context.Background())
@@ -294,14 +309,14 @@ func TestCreateSubagent_SystemPromptIncludesRepoConventions(t *testing.T) {
 		t.Errorf("conventions missing from subagent system prompt:\n%s", truncateString(sub.systemPrompt, 300))
 	}
 
-	runner.shared.WorkspaceRoot = t.TempDir()
+	runner.shared.ProjectFolder = t.TempDir()
 	bare, err := runner.createSubagent(SubagentOptions{Persona: "coder"}, context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer bare.Shutdown()
 	if strings.Contains(bare.systemPrompt, "Repo Conventions") {
-		t.Error("conventions section added for a workspace without a conventions file")
+		t.Error("conventions section added for a project folder without a conventions file")
 	}
 }
 
@@ -381,7 +396,7 @@ func TestPrepareSubagentLaunch_ReviewerFilesBecomeFocusList(t *testing.T) {
 	parent, _ := newReviewTestRunner(t)
 	dir := initReviewRepo(t)
 	writeFile(t, dir, "main.go", "package main\n\nfunc main() { println(\"changed\") }\n")
-	parent.workspaceRoot = dir
+	parent.projectFolder = dir
 
 	spec, err := prepareSubagentLaunch(context.Background(), parent, map[string]interface{}{
 		"prompt":  "review it",
@@ -408,5 +423,37 @@ func TestPrepareSubagentLaunch_ReviewerFilesBecomeFocusList(t *testing.T) {
 	}
 	if !strings.Contains(coder.enhancedPrompt, "# Relevant Files") {
 		t.Error("non-reviewer personas should still get whole files inlined")
+	}
+}
+
+// A long task in a fleet must be able to raise its own run budget, exactly as
+// a single spawn can; otherwise it stops at the persona cap mid-way.
+func TestParseParallelTasks_ReadsRunBudget(t *testing.T) {
+	tasks, err := parseParallelTasks(map[string]interface{}{
+		"subagents": []interface{}{
+			map[string]interface{}{
+				"prompt":          "long audit",
+				"max_iterations":  float64(600),
+				"timeout_seconds": float64(5400),
+			},
+			map[string]interface{}{"prompt": "short"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("parseParallelTasks: %v", err)
+	}
+	if tasks[0].MaxIterations != 600 {
+		t.Errorf("MaxIterations = %d, want 600", tasks[0].MaxIterations)
+	}
+	if tasks[0].Timeout != 90*time.Minute {
+		t.Errorf("Timeout = %s, want 90m", tasks[0].Timeout)
+	}
+	if tasks[1].MaxIterations != 0 || tasks[1].Timeout != 0 {
+		t.Errorf("unset budget leaked into a plain task: %+v", tasks[1])
+	}
+
+	built := buildParallelSubagentTasks(tasks)
+	if built[0].MaxIterations != 600 || built[0].Timeout != 90*time.Minute {
+		t.Errorf("buildParallelSubagentTasks dropped the budget: %+v", built[0])
 	}
 }

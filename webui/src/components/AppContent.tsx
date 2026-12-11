@@ -10,13 +10,14 @@ import { useHotkeyCommandHandler } from '../hooks/useHotkeyCommandHandler';
 import { useChatSessionsSync } from '../hooks/useChatSessionsSync';
 import { getPluginViewIds } from '../services/pluginRegistry';
 import { useFileHandler } from '../hooks/useFileHandler';
-import { useGitWorkspace } from '../hooks/useGitWorkspace';
+import { useGitProjectFolder } from '../hooks/useGitProjectFolder';
 import { buildGitPanelProps } from './git/gitPanelProps';
 import { useHotkeysConfig } from '../hooks/useHotkeysConfig';
+import { useShallowStable } from '../hooks/useShallowStable';
 import { useInstances } from '../hooks/useInstances';
 import { type SectionTab } from '../hooks/useSidebarState';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
-import { useWorkspace } from '../hooks/useWorkspace';
+import { useProjectFolder } from '../hooks/useProjectFolder';
 import { requestComposerFocus } from '../hooks/useComposerFocusRequest';
 import { ApiService } from '../services/api';
 import type { ChatSession } from '../services/chatSessions';
@@ -26,21 +27,16 @@ import { clientFetch } from '../services/clientSession';
 import { notificationBus } from '../services/notificationBus';
 import type { AppState, PerChatState, ViewType } from '../types/app';
 import { useLog } from '../utils/log';
-import type { WorkspaceModeId, WorkspaceShellProps } from '../views';
-import { SproutWorkspace, useWorkspaceMode, useWorkspaceChatProps, useWorkspaceEditor } from '../views';
-import { useDesignSectionPersistence } from '../workspaces/useDesignSectionPersistence';
+import type { SpaceId, SpacesShellProps } from '../views';
+import { SproutSpaces, useSpace, useSpacesChatProps, useSpacesEditor } from '../views';
 import { closeBuffersMatching } from './closeBuffers';
 import CommandPalette, { type PaletteMode } from './CommandPalette';
 import { useCommandPaletteSources } from './CommandPalette/useCommandPaletteSources';
-import type { ContextPanelHandle } from './contextPanel/types';
-import DesignRail from './design/DesignRail';
-import { DesignWorkspaceProvider } from './design/DesignWorkspaceContext';
-import type { DesignTab } from './design/DesignView';
-import { useDesignPresence } from './design/useDesignPresence';
 import ErrorBoundary from './ErrorBoundary';
 import Sidebar from './Sidebar';
+import { useMockupPresence } from './useMockupPresence';
 import Terminal from './Terminal';
-import WorkspaceGateModal from './WorkspaceGateModal';
+import ProjectFolderGateModal from './ProjectFolderGateModal';
 import { WorktreeChatDialog } from './WorktreeChatDialog';
 import { isLayeredLayout, OPEN_COMMAND_PALETTE_EVENT } from '../config/layout';
 import { ChatHistorySwitcher } from './chat/ChatHistorySwitcher';
@@ -160,7 +156,7 @@ const AppContent: React.FC<AppContentProps> = ({
     activeBufferId,
     activePaneId,
     openFile,
-    openWorkspaceBuffer,
+    openProjectFolderBuffer,
     updateBufferTitle,
     updateBufferMetadata,
     closeBuffer,
@@ -172,17 +168,17 @@ const AppContent: React.FC<AppContentProps> = ({
     saveAllBuffers,
     toggleBufferPin,
   } = useEditorManager();
-  const { openFile: openWorkspaceFile } = useWorkspaceEditor();
+  const { openFile: openProjectFolderFile } = useSpacesEditor();
   const apiService = ApiService.getInstance();
   const sproutFetch = useSproutFetch();
-  // SP-130: home-directory gate. `useWorkspace` fetches workspace metadata
-  // (is_project, needs_workspace_selection, workspace_is_home, …). When the
-  // resolved workspace is the user's home directory without consent, a
+  // SP-130: home-directory gate. `useProjectFolder` fetches project folder metadata
+  // (is_project, needs_project_folder_selection, project_folder_is_home, …). When the
+  // resolved project folder is the user's home directory without consent, a
   // blocking overlay renders on top of the normal UI until the user either
   // selects a project folder or explicitly consents to running in home.
-  const { workspaceInfo, setWorkspace: setWorkspaceViaHook, consentHome } = useWorkspace();
+  const { projectFolderInfo, setProjectFolder: setProjectFolderViaHook, consentHome } = useProjectFolder();
   const handleConsentHome = useCallback(async () => {
-    // Re-reads the workspace first; a successful consent reloads the page,
+    // Re-reads the project folder first; a successful consent reloads the page,
     // and a project restored meanwhile closes the modal through the store.
     await consentHome();
   }, [consentHome]);
@@ -227,7 +223,7 @@ const AppContent: React.FC<AppContentProps> = ({
           params.autoSwitch,
         );
         if (chatId) {
-          openWorkspaceBuffer({
+          openProjectFolderBuffer({
             kind: 'chat',
             path: `__workspace/chat/${chatId}`,
             title: 'Worktree Chat',
@@ -245,7 +241,7 @@ const AppContent: React.FC<AppContentProps> = ({
         setWorktreeCreating(false);
       }
     },
-    [onCreateChatInWorktree, openWorkspaceBuffer],
+    [onCreateChatInWorktree, openProjectFolderBuffer],
   );
 
   const setAppState = useAppStoreSetState();
@@ -283,12 +279,12 @@ const AppContent: React.FC<AppContentProps> = ({
 
   // SP-139 Phase 2: the turn change strip fetched an agent-session diff;
   // open it as a review buffer. Shaped as a GitDiffResponse so the
-  // DiffWorkspaceTab text view renders it directly (no staged/unstaged
+  // DiffSpacesTab text view renders it directly (no staged/unstaged
   // modes; defaultView text — the fragment diff has no full-file pair for
   // the merge view).
   const handleReviewChange = useCallback(
     (path: string, diff: { stats?: string; diff?: string }) => {
-      openWorkspaceBuffer({
+      openProjectFolderBuffer({
         kind: 'diff',
         path: `__workspace/changes/${path}`,
         title: `Agent change: ${path.split('/').pop() || path}`,
@@ -310,7 +306,7 @@ const AppContent: React.FC<AppContentProps> = ({
         },
       });
     },
-    [openWorkspaceBuffer],
+    [openProjectFolderBuffer],
   );
 
   // Opens the ModelSelectionModal for the currently active provider when
@@ -372,41 +368,21 @@ const AppContent: React.FC<AppContentProps> = ({
 
   const initialViewSyncRef = useRef(false);
 
-  // SP-140 / workspace modes: which mode the shell is showing. Availability
-  // depends on the workspace's own content (a design tree), probed once here so
-  // the switcher and the surface agree on what exists. Declared before the
-  // chat-tab wiring below: the tab-driven switch handler must record the mode
-  // pin, which needs the pinning hook's callbacks in scope.
-  const {
-    present: hasDesignTree,
-    loading: designPresenceLoading,
-    treeState: designTreeState,
-    frontendLike: frontendCodePresent,
-    recheck: recheckDesignPresence,
-  } = useDesignPresence();
-  const {
-    mode: workspaceMode,
-    modes: workspaceModes,
-    select: selectWorkspaceMode,
-  } = useWorkspaceMode({ hasDesignTree });
-
-  // One conversation per project (SP-147): the chat list is unfiltered —
-  // design and code chats are stages of the same project conversation
-  // history, and the mode shapes the agent, not the session list. Creates
-  // still carry the lane for the server's mode stamp; a mode switch keeps
-  // the active chat (no per-mode pins, no boot-time fresh design chat).
-  const chatLane: 'code' | 'design' = workspaceMode.id === 'design' ? 'design' : 'code';
+  // The project folder's mockup, probed once here and handed to the Code shell's
+  // preview panel. A mockup is a view of the work, not a mode: `draw_mockup`
+  // writes `design/mockup.html` and the panel shows it beside the code.
+  const { present: hasMockup, loading: mockupLoading } = useMockupPresence();
+  const { mode: space, modes: spaces, select: selectSpace } = useSpace({ hasMockup });
 
   useChatSessionsSync({
     chatSessions,
     activeChatId,
-    mode: workspaceMode.id,
     buffersRef,
     updateBufferTitle,
     setBufferPinned,
     setBufferClosable,
     closeBuffer,
-    openWorkspaceBuffer,
+    openProjectFolderBuffer,
   });
   // Tab-driven switches (clicking a chat tab) must record the
   // mode pin too — the raw handler would switch without recording, leaving
@@ -422,7 +398,7 @@ const AppContent: React.FC<AppContentProps> = ({
         const ownTab = Array.from(buffersRef.current?.values() ?? []).find(
           (b) => b.kind === 'chat' && activeChatId && b.metadata?.chatId === activeChatId,
         );
-        openWorkspaceBuffer({
+        openProjectFolderBuffer({
           kind: 'chat',
           path: ownTab?.file.path ?? '__workspace/chat',
           title: ownTab?.file.name ?? 'Chat',
@@ -432,10 +408,10 @@ const AppContent: React.FC<AppContentProps> = ({
       }
       onViewChange(view);
     },
-    [onViewChange, openWorkspaceBuffer, buffersRef, activeChatId],
+    [onViewChange, openProjectFolderBuffer, buffersRef, activeChatId],
   );
 
-  const { handleFileClick } = useFileHandler({ onViewChange, openFile: openWorkspaceFile });
+  const { handleFileClick } = useFileHandler({ onViewChange, openFile: openProjectFolderFile });
 
   // Open a conversation from outside the tabs (the layered sidebar): focus its
   // chat tab — or open one bound to it — exactly as clicking the tab would,
@@ -452,7 +428,7 @@ const AppContent: React.FC<AppContentProps> = ({
       if (existing) {
         switchToBuffer(existing.id);
       } else {
-        openWorkspaceBuffer({
+        openProjectFolderBuffer({
           kind: 'chat',
           path: `__workspace/chat/${id}`,
           title: title ?? chatSessions?.find((c) => c.id === id)?.name ?? 'Chat',
@@ -461,101 +437,42 @@ const AppContent: React.FC<AppContentProps> = ({
           metadata: { chatId: id },
         });
       }
-      const chatMode = chatSessions?.find((c) => c.id === id)?.mode;
-      const switched = Promise.resolve(onActiveChatChange?.(id, chatMode === 'design' ? 'design' : 'code'));
+      const switched = Promise.resolve(onActiveChatChange?.(id));
       onViewChange('chat');
       // A phone keyboard would cover the conversation being opened.
       if (!isMobile) void switched.finally(() => requestComposerFocus(id));
     },
-    [chatSessions, isMobile, onActiveChatChange, onViewChange, openWorkspaceBuffer, switchToBuffer],
+    [chatSessions, isMobile, onActiveChatChange, onViewChange, openProjectFolderBuffer, switchToBuffer],
   );
 
-  // SP-140-5: the Design mode's active section (its rail entries). Owned here
-  // because the rail (Sidebar) and the surface are siblings and must agree on
-  // it: the rail drives it, the surface renders it. Persisted per instance
-  // (SP-140-8 item 8.5) so a reload returns to the section the user left.
-  const { section: designSection, setSection: setDesignSection } = useDesignSectionPersistence();
-
   /**
-   * Selecting a mode moves the view. The workspace-mode state is the source of
+   * Selecting a mode moves the view. The spaces-mode state is the source of
    * truth for "which surface am I in"; `currentView` remains the intra-mode
-   * route (chat/editor/git inside Code, the design surface inside Design), so
-   * the two are kept in step here rather than each mode re-deriving it.
+   * route (chat/editor/git inside Code), so the two are kept in step here
+   * rather than each mode re-deriving it.
    */
   const handleSelectMode = useCallback(
-    (id: WorkspaceModeId) => {
-      selectWorkspaceMode(id);
-      if (id === 'design') onViewChange('design');
-      else if (
-        // The target mode is Code. Reset the view only when the current view
-        // belongs to some other mode's surface (design today, future modes
-        // later); chat/editor/git and plugin views are Code's own routes and
-        // switching back to Code must not yank the user out of them.
-        !['chat', 'editor', 'git', ...getPluginViewIds()].includes(state.currentView)
-      ) {
+    (id: SpaceId) => {
+      selectSpace(id);
+      // Reset the view only when it belongs to a surface the target mode does
+      // not own (a mode that has since been unregistered). chat/editor/git and
+      // plugin views are Code's own routes and must not be yanked.
+      if (!['chat', 'editor', 'git', ...getPluginViewIds()].includes(state.currentView)) {
         onViewChange('chat');
       }
     },
-    [selectWorkspaceMode, onViewChange, state.currentView],
+    [selectSpace, onViewChange, state.currentView],
   );
-
-  /**
-   * A file picked from the Design surface (a flow-edge hand-off) opens in the
-   * real editor: the mode moves to Code first so CodeShell mounts the pane the
-   * buffer lands in; handleFileClick then sets the view to the editor and
-   * opens the file. Plain handleFileClick would leave the Design surface
-   * mounted over the opened buffer.
-   */
-  const handleDesignFileOpen = useCallback(
-    (filePath: string, lineNumber?: number) => {
-      selectWorkspaceMode('code');
-      handleFileClick(filePath, lineNumber);
-    },
-    [selectWorkspaceMode, handleFileClick],
-  );
-
-  /**
-   * Reconcile the view with the persisted mode once the design-presence probe
-   * settles. `currentView` alone can't decide this: it is restored before the
-   * probe answers, so a Design-mode workspace whose `design/` check is still in
-   * flight would briefly (or permanently) sit on chat. Runs only until it has
-   * acted once, so it never fights the user's own navigation.
-   *
-   * Design mode is offered on every workspace now: an empty tree renders the
-   * onboarding surface rather than disqualifying the mode, so the second
-   * branch below only fires for hosts whose surface is genuinely gone
-   * (none today) — an explicit `design` view with no tree is the empty
-   * state and is left alone.
-   */
-  const modeViewSyncedRef = useRef(false);
-  useEffect(() => {
-    if (modeViewSyncedRef.current) return;
-    if (designPresenceLoading) return; // probe still in flight
-    modeViewSyncedRef.current = true;
-    // Both branches key on the literal 'design' view id, so only the Design
-    // surface's route is ever touched here: Code-owned routes (chat/editor/
-    // git, plugin views included) match neither branch and are never reset.
-    // Resetting foreign views on mode switch is handleSelectMode's job.
-    if (workspaceMode.id === 'design' && state.currentView !== 'design') onViewChange('design');
-  }, [designPresenceLoading, workspaceMode.id, state.currentView, onViewChange]);
 
   const handleOutlineNavigateToSymbol = useCallback((line: number) => {
     document.dispatchEvent(new CustomEvent('editor-goto-line', { detail: { line } }));
   }, []);
 
   const currentBuffer = activeBufferId ? buffers.get(activeBufferId) : null;
-  const contextPanelRef = useRef<ContextPanelHandle>(null);
   const showContextSidebar = currentBuffer?.kind === 'chat';
 
   useEffect(() => {
     if (initialViewSyncRef.current) {
-      return;
-    }
-    // A persisted Design mode owns the view: the design surface renders outside
-    // the chat buffer, so forcing `chat` here would undo the mode the user left
-    // the workspace in. Mode reconciliation is handled by the effect above.
-    if (workspaceMode.id === 'design') {
-      initialViewSyncRef.current = true;
       return;
     }
     if (currentBuffer?.kind === 'chat' && state.currentView !== 'chat') {
@@ -566,14 +483,7 @@ const AppContent: React.FC<AppContentProps> = ({
     if (currentBuffer) {
       initialViewSyncRef.current = true;
     }
-  }, [currentBuffer, onViewChange, state.currentView, workspaceMode.id]);
-
-  const handleToggleContextPanel = () => {
-    // Direct ref call (the old custom-event hop depended on a listener that
-    // lived in ContextSidebar and silently toggled hidden state when the
-    // panel was unmounted in file view).
-    contextPanelRef.current?.togglePanel();
-  };
+  }, [currentBuffer, onViewChange, state.currentView]);
 
   const { handleOpenHotkeysConfig } = useAppContentHotkeys({
     activeBufferId,
@@ -581,7 +491,7 @@ const AppContent: React.FC<AppContentProps> = ({
     onSidebarToggle,
     onTerminalExpandedChange,
     isTerminalExpanded,
-    openWorkspaceBuffer,
+    openProjectFolderBuffer,
     onViewChange,
     handlePrimaryViewChange,
     closeBuffer,
@@ -592,7 +502,7 @@ const AppContent: React.FC<AppContentProps> = ({
   });
 
   // The editor, tab and terminal commands (menu items, shortcuts, palette).
-  // useAppContentHotkeys above owns the app-level ones and EditorWorkspace the
+  // useAppContentHotkeys above owns the app-level ones and EditorSpaces the
   // pane splits, so every command has exactly one handler.
   const handleCloseAllBuffers = useCallback(
     () =>
@@ -629,17 +539,17 @@ const AppContent: React.FC<AppContentProps> = ({
 
   // ── Command palette plumbing ─────────────────────────────────────────
   // The palette's data sources (commands, the file index, recents, symbol
-  // search) are shared with the composed workspace's palette unit.
+  // search) are shared with the composed project folder's palette unit.
   const {
     commands: paletteCommands,
     isLoading: paletteIsLoading,
     recentFiles: paletteRecentFiles,
-    workspaceRoot: paletteWorkspaceRoot,
+    projectFolder: paletteProjectFolder,
     onSearchFiles: handlePaletteSearchFiles,
     onSearchSymbols: handlePaletteSearchSymbols,
     onSearchWorkspaceSymbols: handlePaletteSearchWorkspaceSymbols,
     onOpenFileAtLine: handlePaletteOpenFileAtLine,
-  } = useCommandPaletteSources({ isOpen: isCommandPaletteOpen, openFile: openWorkspaceFile });
+  } = useCommandPaletteSources({ isOpen: isCommandPaletteOpen, openFile: openProjectFolderFile });
   // Open a file in a new editor pane (split). Bound to ⌘/Ctrl+↵ in the
   // palette. Splits the currently-active pane to the right, then opens the
   // file in the newly-focused pane.
@@ -650,9 +560,9 @@ const AppContent: React.FC<AppContentProps> = ({
       if (newPaneId) {
         switchPane(newPaneId);
       }
-      openWorkspaceFile(filePath);
+      openProjectFolderFile(filePath);
     },
-    [activePaneId, splitPane, switchPane, openWorkspaceFile],
+    [activePaneId, splitPane, switchPane, openProjectFolderFile],
   );
   // Returning `false` from onExecuteCommand keeps the palette open — used by
   // commands that change the palette's own mode (quick_open, goto_symbol).
@@ -691,13 +601,13 @@ const AppContent: React.FC<AppContentProps> = ({
         return;
       }
       // Everything else routes through the hotkey handlers (useAppContentHotkeys,
-      // useHotkeyCommandHandler, EditorWorkspace), the path menus and shortcuts take.
+      // useHotkeyCommandHandler, EditorSpaces), the path menus and shortcuts take.
       window.dispatchEvent(new CustomEvent('sprout:hotkey', { detail: { commandId } }));
     },
     [onSidebarToggle, onTerminalExpandedChange, isTerminalExpanded, handleOpenHotkeysConfig],
   );
 
-  const gitWorkspace = useGitWorkspace({
+  const gitProjectFolder = useGitProjectFolder({
     fetchFn: sproutFetch,
     gitRefreshToken,
     selectedGitFilePath: null,
@@ -707,13 +617,13 @@ const AppContent: React.FC<AppContentProps> = ({
     onGitStage,
     onGitUnstage,
     onGitDiscard,
-    openWorkspaceBuffer,
+    openProjectFolderBuffer,
   });
 
   const {
     gitStatus,
     gitBranches,
-    workspaceRoot,
+    projectFolder,
     activeDiffPath,
     activeDiff,
     diffMode,
@@ -728,7 +638,7 @@ const AppContent: React.FC<AppContentProps> = ({
     deepReview,
     handleFixFromReview,
     handleDiffModeChange,
-  } = gitWorkspace;
+  } = gitProjectFolder;
 
   // Open/close the inline tool detail from a tool pill. The chat
   // renders the detail inline (below the message) instead of routing it to
@@ -782,7 +692,7 @@ const AppContent: React.FC<AppContentProps> = ({
   // The chat unit assembles the view props from its own chat state and the
   // app-specific callbacks below; the queue mapping and the input value live
   // there too, so the app no longer threads them through props.
-  const { chatProps, reviewProps, diffState } = useWorkspaceChatProps({
+  const { chatProps, reviewProps, diffState } = useSpacesChatProps({
     activeToolDetail,
     onToolDetailToggle: handleToolDetailToggle,
     onChatCleared: handleChatCleared,
@@ -813,10 +723,10 @@ const AppContent: React.FC<AppContentProps> = ({
     },
   });
 
-  // The active mode's shell (workspaceMode.Shell) owns the <main> column and
-  // the chrome that belongs to that mode — see workspaces/shell.ts. Each
+  // The active mode's shell (space.Shell) owns the <main> column and
+  // the chrome that belongs to that mode — see spaces/shell.ts. Each
   // shell reads only the slice of this object its mode renders.
-  const shellProps: WorkspaceShellProps = {
+  const shellProps: SpacesShellProps = {
     isMobile,
     isTablet,
     isSidebarOpen,
@@ -824,19 +734,9 @@ const AppContent: React.FC<AppContentProps> = ({
     currentView: state.currentView,
     onViewChange,
     onToggleSidebar,
-    onToggleContextPanel: handleToggleContextPanel,
     supportsLocalTerminal,
     isTerminalExpanded,
     onTerminalExpandedChange,
-    showContextSidebar,
-    contextPanelRef,
-    toolExecutions: state.toolExecutions,
-    logs: state.logs,
-    subagentActivities: state.subagentActivities,
-    messages: state.messages,
-    isProcessing: state.isProcessing,
-    lastError: state.lastError,
-    queryProgress: state.queryProgress,
     currentBuffer: currentBuffer ?? null,
     handleOutlineNavigateToSymbol,
     chat: {
@@ -844,9 +744,7 @@ const AppContent: React.FC<AppContentProps> = ({
       activeChatId,
       chatSessions,
       onActiveChatChange,
-      // New Chat stamps the lane it was created in (SP-142): EditorTabs
-      // invokes this with no args, so the current mode is bound here.
-      onCreateChat: onCreateChat ? () => onCreateChat(chatLane) : undefined,
+      onCreateChat,
       onCreateChatInWorktree: onCreateChatInWorktree ? () => setWorktreeDialogOpen(true) : undefined,
       onDeleteChat,
       onDeleteAllChats,
@@ -855,25 +753,14 @@ const AppContent: React.FC<AppContentProps> = ({
       reviewProps,
       diffState,
     },
-    design: {
-      loading: designPresenceLoading,
-      present: hasDesignTree,
-      treeState: designTreeState,
-      frontendLike: frontendCodePresent,
-      recheck: recheckDesignPresence,
-      tab: designSection,
-      onTabChange: setDesignSection,
-      onOpenFile: handleDesignFileOpen,
-      // SP-142 142.5: the agent panel header names the design-lane chat and
-      // offers New Chat scoped to the lane (create stamps 'design').
-      agentChatName:
-        workspaceMode.id === 'design' ? ((chatSessions ?? []).find((s) => s.id === activeChatId)?.name ?? null) : null,
-      onAgentCreateChat: onCreateChat ? () => void onCreateChat('design') : undefined,
+    mockup: {
+      loading: mockupLoading,
+      present: hasMockup,
     },
     git: {
       gitBranches,
       gitStatus,
-      workspaceRoot,
+      projectFolder,
     },
     // Ship payload. The deploy data source is the backend deploy API via the
     // app's services; until it is wired, Ship renders its not-yet-deployed
@@ -886,8 +773,8 @@ const AppContent: React.FC<AppContentProps> = ({
     },
   };
 
-  // The workspace composition (SP-160 §160a): the app renders the active space
-  // through `SproutWorkspace` — the same component a host mounts — rather than
+  // The project folder composition (SP-160 §160a): the app renders the active space
+  // through `SproutSpaces` — the same component a host mounts — rather than
   // assembling the registry shell itself. The space is the app's resolved
   // mode; the app owns "which space" (its switcher lives in the Sidebar) and
   // feeds the resolved id down, so the switcher and the mounted space agree.
@@ -899,11 +786,86 @@ const AppContent: React.FC<AppContentProps> = ({
   // the ambient one and renders only the space.
   //
   // `project` mirrors how the web UI already identifies a project: the local
-  // workspace root (falling back to the workspace metadata's root), which is
+  // project folder (falling back to the project folder metadata's root), which is
   // the stable identifier a local/daemon host uses.
   const project = useMemo(
-    () => ({ id: workspaceRoot || workspaceInfo.workspace_root || '' }),
-    [workspaceRoot, workspaceInfo.workspace_root],
+    () => ({ id: projectFolder || projectFolderInfo.project_folder || '' }),
+    [projectFolder, projectFolderInfo.project_folder],
+  );
+
+  // ── Sidebar props ────────────────────────────────────────────────
+  // The Sidebar (and the file tree inside it) is memoized, but it was being
+  // handed freshly-built object literals and closures on every render, so the
+  // memo never matched. The app root re-renders on every chat stream flush
+  // (~20/s), which dragged the whole sidebar — and the file tree — along with
+  // it. Stable callbacks + a shallow-stable object keep that subtree out of
+  // the streaming path.
+  const chatSessionList = useMemo(() => chatSessions ?? [], [chatSessions]);
+
+  const isChatWorking = useCallback(
+    (id: string) => (id === activeChatId ? state.isProcessing : !!perChatCache?.[id]?.isProcessing),
+    [activeChatId, state.isProcessing, perChatCache],
+  );
+  const handleConversationSelect = useCallback((id: string) => openConversation(id), [openConversation]);
+  const handleConversationDelete = useMemo(
+    () => (onDeleteChat ? (id: string) => void onDeleteChat(id) : undefined),
+    [onDeleteChat],
+  );
+  const canDeleteConversation = useCallback((id: string) => id !== 'default', []);
+  const handleConversationClear = useCallback((id: string) => void clearConversation(id), [clearConversation]);
+  const handleConversationOpen = useCallback(
+    () => (activeChatId ? openConversation(activeChatId) : handlePrimaryViewChange('chat')),
+    [activeChatId, openConversation, handlePrimaryViewChange],
+  );
+  const handleConversationCreate = useMemo(
+    () =>
+      onCreateChat
+        ? () => {
+            void (async () => {
+              const id = await onCreateChat('code');
+              if (id) openConversation(id, 'New Chat');
+            })();
+          }
+        : undefined,
+    [onCreateChat, openConversation],
+  );
+  const conversationHistory = useMemo(
+    () =>
+      isLayeredLayout ? (
+        <ChatHistorySwitcher
+          chatId={activeChatId ?? undefined}
+          onRestoreSession={handleSessionSearchRestore}
+          iconOnly
+        />
+      ) : undefined,
+    [activeChatId, handleSessionSearchRestore],
+  );
+  const conversations = useShallowStable({
+    // The mode's own lane, like its chat tabs (SP-142).
+    sessions: chatSessionList,
+    activeId: activeChatId,
+    // The chat list is only refetched on switch, so its
+    // active_query goes stale; the per-chat UI state is live.
+    isWorking: isChatWorking,
+    inMain: showContextSidebar,
+    onSelect: handleConversationSelect,
+    onRename: onRenameChat,
+    onDelete: handleConversationDelete,
+    // The daemon keeps its built-in chat; hosted chats can all go.
+    canDelete: canDeleteConversation,
+    // The kept chat can still be emptied.
+    onClear: handleConversationClear,
+    history: conversationHistory,
+    onOpen: handleConversationOpen,
+    onCreate: handleConversationCreate,
+  });
+
+  // `useGitProjectFolder` returns a fresh object each render, so mapping it inline
+  // rebuilt the panel props every time. The values inside are what matter —
+  // rebuild them each render (no stale closures) and keep the identity only
+  // when they are unchanged.
+  const gitPanel = useShallowStable(
+    buildGitPanelProps(gitProjectFolder, { openProjectFolderBuffer, onOpenFile: handleFileClick }),
   );
 
   return (
@@ -911,16 +873,16 @@ const AppContent: React.FC<AppContentProps> = ({
       {/* SP-130: blocking home-workspace gate. Renders as a full-screen
        * overlay on top of the normal UI when the workspace resolves to the
        * user's home directory without consent. The component itself also
-       * short-circuits in cloud mode (supportsWorkspaceSwitching = false). */}
-      {workspaceInfo.needs_workspace_selection && workspaceInfo.workspace_is_home && (
-        <WorkspaceGateModal
-          workspaceInfo={workspaceInfo}
-          onSelectWorkspace={(path) => setWorkspaceViaHook(path)}
+       * short-circuits in cloud mode (supportsProjectFolderSwitching = false). */}
+      {projectFolderInfo.needs_project_folder_selection && projectFolderInfo.project_folder_is_home && (
+        <ProjectFolderGateModal
+          projectFolderInfo={projectFolderInfo}
+          onSelectProjectFolder={(path) => setProjectFolderViaHook(path)}
           onConsentHome={handleConsentHome}
         />
       )}
       {isMobile && isSidebarOpen && <div className="mobile-overlay" onClick={onCloseSidebar} />}
-      <DesignWorkspaceProvider tab={designSection} active={workspaceMode.id === 'design'}>
+      <>
         <ErrorBoundary panelName="Sidebar">
           <Sidebar
             isConnected={state.isConnected}
@@ -942,44 +904,10 @@ const AppContent: React.FC<AppContentProps> = ({
             isMobile={isMobile}
             sidebarCollapsed={sidebarCollapsed}
             onSidebarToggle={onSidebarToggle}
-            conversations={{
-              // The mode's own lane, like its chat tabs (SP-142).
-              sessions: chatSessions ?? [],
-              activeId: activeChatId,
-              // The chat list is only refetched on switch, so its
-              // active_query goes stale; the per-chat UI state is live.
-              isWorking: (id) => (id === activeChatId ? state.isProcessing : !!perChatCache?.[id]?.isProcessing),
-              inMain: showContextSidebar,
-              onSelect: (id) => openConversation(id),
-              onRename: onRenameChat,
-              onDelete: onDeleteChat ? (id) => void onDeleteChat(id) : undefined,
-              // The daemon keeps its built-in chat; hosted chats can all go.
-              canDelete: (id) => id !== 'default',
-              // The kept chat can still be emptied.
-              onClear: (id) => void clearConversation(id),
-              history: isLayeredLayout ? (
-                <ChatHistorySwitcher
-                  chatId={activeChatId ?? undefined}
-                  onRestoreSession={handleSessionSearchRestore}
-                  iconOnly
-                />
-              ) : undefined,
-              onOpen: () => (activeChatId ? openConversation(activeChatId) : handlePrimaryViewChange('chat')),
-              onCreate: onCreateChat
-                ? () => {
-                    void (async () => {
-                      const id = await onCreateChat('code');
-                      if (id) openConversation(id, 'New Chat');
-                    })();
-                  }
-                : undefined,
-            }}
-            modes={workspaceModes}
-            activeModeId={workspaceMode.id}
+            conversations={conversations}
+            modes={spaces}
+            activeModeId={space.id}
             onSelectMode={handleSelectMode}
-            modeRail={workspaceMode.id === 'design' ? DesignRail : undefined}
-            modeSection={designSection}
-            onModeSectionChange={(id) => setDesignSection(id as DesignTab)}
             selectedSection={selectedSection}
             onSectionChange={onSectionChange}
             sidebarWidth={sidebarWidth}
@@ -988,19 +916,19 @@ const AppContent: React.FC<AppContentProps> = ({
             onSidebarWidthPersist={onSidebarWidthPersist}
             onSidebarWidthReset={onSidebarWidthReset}
             onProviderChange={onProviderChange}
-            gitPanel={buildGitPanelProps(gitWorkspace, { openWorkspaceBuffer, onOpenFile: handleFileClick })}
+            gitPanel={gitPanel}
           />
         </ErrorBoundary>
-        <SproutWorkspace
+        <SproutSpaces
           providers="ambient"
           project={project}
-          space={workspaceMode.id}
+          space={space.id}
           shellProps={shellProps}
-          hasDesignTree={hasDesignTree}
-          onSpaceChange={selectWorkspaceMode}
-          className="app-workspace"
+          hasMockup={hasMockup}
+          onSpaceChange={selectSpace}
+          className="app-spaces"
         />
-      </DesignWorkspaceProvider>
+      </>
       {supportsLocalTerminal ? (
         <ErrorBoundary panelName="Terminal">
           <Terminal isExpanded={isTerminalExpanded} onToggleExpand={onTerminalExpandedChange} />
@@ -1023,7 +951,7 @@ const AppContent: React.FC<AppContentProps> = ({
         onOpenFile={(filePath) => {
           // Search stays usable above Home; what it opens shows in the editor.
           closeHome();
-          openWorkspaceFile(filePath);
+          openProjectFolderFile(filePath);
           // Recents are populated by the buffer-watcher effect — no explicit
           // recordRecentFile call needed here.
         }}
@@ -1038,7 +966,7 @@ const AppContent: React.FC<AppContentProps> = ({
         commands={paletteCommands}
         isLoading={paletteIsLoading}
         recentFiles={paletteRecentFiles}
-        workspaceRoot={paletteWorkspaceRoot}
+        projectFolder={paletteProjectFolder}
         onSearchFiles={handlePaletteSearchFiles}
         onSearchSymbols={handlePaletteSearchSymbols}
         onSearchWorkspaceSymbols={handlePaletteSearchWorkspaceSymbols}

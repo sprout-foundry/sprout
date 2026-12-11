@@ -8,6 +8,7 @@ package configuration
 // ModelsEndpoint derives the /models URL for a provider.
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 
@@ -90,10 +91,12 @@ func (c CustomProviderConfig) ToProviderConfig() (*providers.ProviderConfig, err
 		},
 		Conversion: conversion,
 		Streaming: providers.StreamingConfig{
-			Format:         "sse",
-			ChunkTimeoutMs: normalized.ChunkTimeoutMs,
-			DoneMarker:     "[DONE]",
-			IncludeUsage:   normalized.IncludeUsage,
+			Format:              "sse",
+			ChunkTimeoutMs:      normalized.ChunkTimeoutMs,
+			FirstChunkTimeoutMs: normalized.FirstChunkTimeoutMs,
+			IdleChunkTimeoutMs:  normalized.IdleChunkTimeoutMs,
+			DoneMarker:          "[DONE]",
+			IncludeUsage:        normalized.IncludeUsage,
 		},
 		Models: providers.ModelConfig{
 			DefaultContextLimit: normalized.ContextSize,
@@ -102,6 +105,7 @@ func (c CustomProviderConfig) ToProviderConfig() (*providers.ProviderConfig, err
 			DefaultModel:        normalized.ModelName,
 			SupportsVision:      normalized.SupportsVision,
 			VisionModel:         normalized.VisionModel,
+			DisableDiscovery:    normalized.DisableModelDiscovery,
 		},
 		Retry: providers.RetryConfig{
 			MaxAttempts:       3,
@@ -122,6 +126,7 @@ func (c CustomProviderConfig) ToProviderConfig() (*providers.ProviderConfig, err
 		// estimates a fake "charged cost" from the live pricing catalog.
 		// An explicit billing_type in the user JSON is preserved as-is.
 		BillingType: defaultCustomProviderBillingType(normalized.BillingType, normalized.Endpoint),
+		SendChatID:  normalized.SendChatID,
 	}, nil
 }
 
@@ -178,31 +183,30 @@ func LookupKnownProvider(name string) (info KnownProviderInfo, ok bool) {
 
 	// User's custom provider config takes precedence — it overrides
 	// any embedded config the user may have customized.
-	// LoadCustomProviders reads directly from the providers/ directory
-	// (both SPROUT_CONFIG-scoped and global), which is where custom
-	// provider JSON files live. LoadOrInitConfig/Load() only reads
-	// config.json and does NOT populate CustomProviders from the
-	// providers/ directory — that merge happens in the layered manager
-	// path (LoadConfigWithLayers).
+	// Load() does not populate CustomProviders from the global providers
+	// dir; only the layered manager path does, so read them directly.
 	customProviders, err := LoadCustomProviders()
-	if err == nil {
-		if custom, exists := customProviders[normalized]; exists {
-			envVar := strings.TrimSpace(custom.EnvVar)
-			displayName := strings.TrimSpace(custom.Name)
-			if displayName == "" {
-				displayName = normalized
-			}
-			return KnownProviderInfo{
-				Source:         "custom",
-				Name:           normalized,
-				DisplayName:    displayName,
-				EnvVar:         envVar,
-				RequiresAPIKey: custom.RequiresAPIKey || envVar != "",
-				Endpoint:       strings.TrimSpace(custom.Endpoint),
-				DefaultModel:   strings.TrimSpace(custom.ModelName),
-				ContextSize:    custom.ContextSize,
-			}, true
+	if err != nil {
+		log.Printf("[config] warning: custom providers partially loaded: %v", err)
+	}
+	// The map is valid even when err reports skipped files (see
+	// LoadCustomProvidersFromDir): consult it either way.
+	if custom, exists := customProviders[normalized]; exists {
+		envVar := strings.TrimSpace(custom.EnvVar)
+		displayName := strings.TrimSpace(custom.Name)
+		if displayName == "" {
+			displayName = normalized
 		}
+		return KnownProviderInfo{
+			Source:         "custom",
+			Name:           normalized,
+			DisplayName:    displayName,
+			EnvVar:         envVar,
+			RequiresAPIKey: custom.RequiresAPIKey || envVar != "",
+			Endpoint:       strings.TrimSpace(custom.Endpoint),
+			DefaultModel:   strings.TrimSpace(custom.ModelName),
+			ContextSize:    custom.ContextSize,
+		}, true
 	}
 
 	// Fallback to the embedded / factory view. This catches skill-installed

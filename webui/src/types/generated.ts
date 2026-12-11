@@ -52,8 +52,6 @@ export interface ChatSession {
   provider?: string;
   model?: string;
   worktree_path?: string;
-  /** Workspace-mode lane ("design"); absent = code/legacy (SP-142). */
-  mode?: string;
 }
 
 /**
@@ -85,9 +83,9 @@ export type ServerEventType =
   | 'ask_user_request'
   | 'password_request'
   | 'agent_message'
-  | 'workspace_changed'
+  | 'project_folder_changed'
   | 'session_terminated'
-  | 'workspace_stopping'
+  | 'dev_space_stopping'
   | 'session_changed'
   | 'delegate_clarification_requested'
   | 'delegate_clarification_responded'
@@ -96,6 +94,12 @@ export type ServerEventType =
   | 'progress_question'
   | 'progress_verification'
   | 'progress_complete'
+  // The draw_mockup tool: a mockup drawn as it is written (start, each
+  // chunk of the document, done with the whole document, or error).
+  | 'mockup_start'
+  | 'mockup_chunk'
+  | 'mockup_done'
+  | 'mockup_error'
   // The agent's register_preview_port tool
   // publishes this on the shared event bus after a successful platform
   // registration. In hosted workspaces the agent runs in-process in the
@@ -166,16 +170,16 @@ export interface ConfigConflictData {
 }
 
 /**
- * Payload of the `409 workspace_busy` rejection (SP-142 §3): a query was
+ * Payload of the `409 project_folder_busy` rejection (SP-142 §3): a query was
  * submitted from a chat while another chat in the same client context
- * (workspace) had one running. The composer turns this into an inline
+ * (project folder) had one running. The composer turns this into an inline
  * busy notice with a send-anyway (local queue) affordance.
  *
- * Go: pkg/webui/api_query_shared.go::runChatQuery (workspace gate)
+ * Go: pkg/webui/api_query_shared.go::runChatQuery (project folder gate)
  */
-export interface WorkspaceBusyData {
+export interface ProjectFolderBusyData {
   error: string;
-  code: 'workspace_busy';
+  code: 'project_folder_busy';
   running_chat_id: string;
   running_chat_name: string;
 }

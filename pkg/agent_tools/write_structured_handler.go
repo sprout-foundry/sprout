@@ -109,12 +109,12 @@ func (h *writeStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 	}
 	// "prompt" → interactive approval; on deny fall through to the raw error.
 	if decision == "prompt" {
-		if ctx2, approved := promptForOffWorkspacePath(ctx, env, "write_structured_file", path, resolvedStructured, "write"); approved {
+		if ctx2, approved := promptForOffProjectFolderPath(ctx, env, "write_structured_file", path, resolvedStructured, "write"); approved {
 			ctx = ctx2
 		}
 	}
 
-	format := inferStructuredFormat(path, getOptionalString(args, "format"))
+	format := InferStructuredFormat(path, getOptionalString(args, "format"))
 	if format == "" {
 		return ToolResult{Output: "unsupported structured format: use json or yaml", IsError: true},
 			agenterrors.NewValidation("unsupported structured format: use json or yaml", nil)
@@ -133,8 +133,8 @@ func (h *writeStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 			return ToolResult{Output: fmt.Sprintf("failed to parse schema: %v", err), IsError: true}, err
 		}
 		if errs := validateDataAgainstSchema(data, schema, "$"); len(errs) > 0 {
-			return ToolResult{Output: formatStructuredValidationError("write_structured_file", errs, "").Error(), IsError: true},
-				formatStructuredValidationError("write_structured_file", errs, "")
+			return ToolResult{Output: FormatStructuredValidationError("write_structured_file", errs, "").Error(), IsError: true},
+				FormatStructuredValidationError("write_structured_file", errs, "")
 		}
 	}
 
@@ -157,7 +157,7 @@ func (h *writeStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 	// Capture pre-write content for change tracking BEFORE WriteFile
 	// mutates the file (same contract as write_file). Empty = create.
 	// Resolve the path the way the write itself does (against the
-	// workspace root on ctx) so a daemon run outside the workspace
+	// project folder on ctx) so a daemon run outside the project folder
 	// records the true pre-state of the file it overwrites.
 	trackPath := trackingPath(ctx, path)
 	var preWriteOriginal string
@@ -183,6 +183,9 @@ func (h *writeStructuredFileHandler) Execute(ctx context.Context, env ToolEnv, a
 			log.Printf("[write_structured_file] change tracking failed for %q: %v", path, trackErr)
 		}
 	}
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Best-effort, same contract as the tracker.
+	publishFileChanged(env, trackPath, "write", content)
 
 	// Write to output writer if available
 	if env.OutputWriter != nil {

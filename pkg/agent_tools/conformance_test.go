@@ -21,11 +21,11 @@ import (
 // helpers
 // ---------------------------------------------------------------------------
 
-func newTestEnv(t *testing.T, workspaceRoot string) ToolEnv {
+func newTestEnv(t *testing.T, projectFolder string) ToolEnv {
 	t.Helper()
 	return ToolEnv{
 		EventBus:      events.NewEventBus(),
-		WorkspaceRoot: workspaceRoot,
+		ProjectFolder: projectFolder,
 		OutputWriter:  os.Stderr,
 		MaxTokensFunc: func() int { return 128000 },
 		// Hermetic config manager. Without this, handlers that fall
@@ -55,7 +55,7 @@ func newHermeticConfigManager(t *testing.T) *configuration.Manager {
 }
 
 func newTestCtx(root string) context.Context {
-	return filesystem.WithWorkspaceRoot(context.Background(), root)
+	return filesystem.WithProjectFolder(context.Background(), root)
 }
 
 // ---------------------------------------------------------------------------
@@ -1199,11 +1199,11 @@ func TestAllToolsConformance_InterfaceContract(t *testing.T) {
 			switch name {
 			case "read_file", "fetch_url", "search_files",
 				"write_file", "write_structured_file", "edit_file", "shell_command",
-				"get_callers", "get_callees", "design_brief":
+				"get_callers", "get_callees":
 				require.Error(t, err, "Validate(nil) should return error for tools with required params")
 			case "list_directory", "repo_map", "list_skills", "rollback_changes", "view_history",
-				"list_automate_workflows", "list_changes", "revert_my_changes", "find_dead_code", "design_validate", "design_assets", "design_export_tokens", "design_sync",
-				"review_changes", "check_subagent", "deploy", "deploy_status", "checkpoint":
+				"list_automate_workflows", "list_changes", "revert_my_changes", "find_dead_code",
+				"review_changes", "check_subagent", "deploy", "deploy_status", "checkpoint", "draw_mockup", "check_app":
 				require.NoError(t, err, "Validate(nil) should succeed for tools with no required params")
 			default:
 				require.Error(t, err, "Validate(nil) should return error for tool %q", name)
@@ -1212,11 +1212,11 @@ func TestAllToolsConformance_InterfaceContract(t *testing.T) {
 			switch name {
 			case "read_file", "fetch_url", "search_files",
 				"write_file", "write_structured_file", "edit_file", "shell_command",
-				"get_callers", "get_callees", "design_brief":
+				"get_callers", "get_callees":
 				require.Error(t, err, "Validate({}) should return error for tools with required params")
 			case "list_directory", "repo_map", "list_skills", "rollback_changes", "view_history",
-				"list_automate_workflows", "list_changes", "revert_my_changes", "find_dead_code", "design_validate", "design_assets", "design_export_tokens", "design_sync",
-				"review_changes", "check_subagent", "deploy", "deploy_status", "checkpoint":
+				"list_automate_workflows", "list_changes", "revert_my_changes", "find_dead_code",
+				"review_changes", "check_subagent", "deploy", "deploy_status", "checkpoint", "draw_mockup", "check_app":
 				require.NoError(t, err, "Validate({}) should succeed for tools with no required params")
 			default:
 				require.Error(t, err, "Validate({}) should return error for tool %q", name)
@@ -1281,7 +1281,7 @@ func TestReadFileHandlerConformance_RelativePath(t *testing.T) {
 	path := filepath.Join(dir, "relative.txt")
 	require.NoError(t, os.WriteFile(path, []byte("relative content"), 0o644))
 
-	// Use relative path (relative to workspace root)
+	// Use relative path (relative to project folder)
 	res, err := h.Execute(ctx, newTestEnv(t, dir), map[string]any{"path": "relative.txt"})
 	require.NoError(t, err)
 	require.Contains(t, res.Output, "relative content")
@@ -1823,10 +1823,10 @@ func TestCommitHandlerConformance(t *testing.T) {
 		t.Errorf("Validate(notes) should return nil, got: %v", err)
 	}
 
-	// Execute: with valid args and workspace root (should not panic)
+	// Execute: with valid args and project folder (should not panic)
 	ctx := context.Background()
 	tmpDir := t.TempDir()
-	env := ToolEnv{WorkspaceRoot: tmpDir}
+	env := ToolEnv{ProjectFolder: tmpDir}
 	_, err := h.Execute(ctx, env, map[string]any{"message": "test"})
 	// We don't assert specific output since git won't work in a temp dir,
 	// but we verify it doesn't panic
@@ -2132,8 +2132,8 @@ func TestPatchStructuredFileHandlerConformance(t *testing.T) {
 	jsonPath := filepath.Join(tmpDir, "test.json")
 	os.WriteFile(jsonPath, []byte(`{"name": "original", "value": 1}`), 0644)
 
-	ctx := filesystem.WithWorkspaceRoot(context.Background(), tmpDir)
-	env := ToolEnv{WorkspaceRoot: tmpDir}
+	ctx := filesystem.WithProjectFolder(context.Background(), tmpDir)
+	env := ToolEnv{ProjectFolder: tmpDir}
 	result, err := h.Execute(ctx, env, map[string]any{
 		"path": jsonPath,
 		"patch_ops": []interface{}{
@@ -2330,114 +2330,4 @@ func (f *fakeSearchEngine) Search(ctx context.Context, query string) (string, er
 		return "", f.failErr
 	}
 	return f.results[query], nil
-}
-
-func TestAnalyzeImageContentHandlerConformance(t *testing.T) {
-	h := &analyzeImageContentHandler{}
-
-	// Test Name
-	if h.Name() != "analyze_image_content" {
-		t.Errorf("Name() = %q, want %q", h.Name(), "analyze_image_content")
-	}
-
-	// Test Definition
-	d := h.Definition()
-	if d.Name != "analyze_image_content" {
-		t.Errorf("Definition().Name = %q, want %q", d.Name, "analyze_image_content")
-	}
-	if d.Description == "" {
-		t.Error("Definition().Description should not be empty")
-	}
-
-	hasParam := func(name string) bool {
-		for _, p := range d.Parameters {
-			if p.Name == name {
-				return true
-			}
-		}
-		return false
-	}
-	for _, name := range []string{"image_path", "analysis_prompt", "analysis_mode"} {
-		if !hasParam(name) {
-			t.Errorf("Definition missing '%s' parameter", name)
-		}
-	}
-
-	// Validate: missing required
-	if err := h.Validate(nil); err == nil {
-		t.Error("Validate(nil) should return error")
-	}
-	if err := h.Validate(map[string]any{}); err == nil {
-		t.Error("Validate(empty) should return error for missing image_path")
-	}
-
-	// Validate: valid image_path
-	if err := h.Validate(map[string]any{"image_path": "/tmp/test.png"}); err != nil {
-		t.Errorf("Validate(image_path) should return nil, got: %v", err)
-	}
-
-	// Validate: valid with optional params
-	if err := h.Validate(map[string]any{"image_path": "/tmp/test.png", "analysis_prompt": "extract text", "analysis_mode": "ocr"}); err != nil {
-		t.Errorf("Validate(full args) should return nil, got: %v", err)
-	}
-
-	// Validate: non-string image_path
-	if err := h.Validate(map[string]any{"image_path": 123}); err == nil {
-		t.Error("Validate(non-string image_path) should return error")
-	}
-}
-
-func TestAnalyzeUIScreenshotHandlerConformance(t *testing.T) {
-	h := &analyzeUIScreenshotHandler{}
-
-	// Test Name
-	if h.Name() != "analyze_ui_screenshot" {
-		t.Errorf("Name() = %q, want %q", h.Name(), "analyze_ui_screenshot")
-	}
-
-	// Test Definition
-	d := h.Definition()
-	if d.Name != "analyze_ui_screenshot" {
-		t.Errorf("Definition().Name = %q, want %q", d.Name, "analyze_ui_screenshot")
-	}
-	if d.Description == "" {
-		t.Error("Definition().Description should not be empty")
-	}
-
-	hasParam := func(name string) bool {
-		for _, p := range d.Parameters {
-			if p.Name == name {
-				return true
-			}
-		}
-		return false
-	}
-	for _, name := range []string{"image_path", "analysis_prompt", "viewport_width", "viewport_height"} {
-		if !hasParam(name) {
-			t.Errorf("Definition missing '%s' parameter", name)
-		}
-	}
-
-	// Validate: missing required
-	if err := h.Validate(nil); err == nil {
-		t.Error("Validate(nil) should return error")
-	}
-	if err := h.Validate(map[string]any{}); err == nil {
-		t.Error("Validate(empty) should return error for missing image_path")
-	}
-
-	// Validate: valid image_path
-	if err := h.Validate(map[string]any{"image_path": "/tmp/screenshot.png"}); err != nil {
-		t.Errorf("Validate(image_path) should return nil, got: %v", err)
-	}
-
-	// Validate: valid with optional params
-	if err := h.Validate(map[string]any{"image_path": "/tmp/screenshot.png", "analysis_prompt": "check layout", "viewport_width": 1920, "viewport_height": 1080}); err != nil {
-		t.Errorf("Validate(full args) should return nil, got: %v", err)
-	}
-
-	// Validate: non-string image_path
-	if err := h.Validate(map[string]any{"image_path": 123}); err == nil {
-		t.Error("Validate(non-string image_path) should return error")
-	}
 }

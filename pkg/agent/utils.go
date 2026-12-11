@@ -102,7 +102,7 @@ func (a *Agent) setContextCapState(effectiveCap, nativeWindow int, cfg *configur
 }
 
 // RefreshContextCapFromConfig re-resolves the effective context cap from the
-// current config and client. Called by /max-context and the settings API after
+// current config and client. Called by the settings API after
 // they persist a MaxContextTokens change, so the running session picks up the
 // new cap without waiting for a model switch.
 func (a *Agent) RefreshContextCapFromConfig() {
@@ -140,7 +140,7 @@ func (a *Agent) refreshEffectiveContextCap() {
 // cap, re-resolving when the live window diverges from the one the cached cap
 // was resolved against (e.g. the creation-time lookup failed to 32K and the
 // runtime lookup now succeeds with 200K) or when the user's configured cap
-// changed since the last resolution (e.g. /max-context or the settings API
+// changed since the last resolution (e.g. a settings-API cap change)
 // mutated MaxContextTokens at runtime). Returns the effective context size.
 //
 // The config snapshot is read on every call (an in-memory clone under the
@@ -202,7 +202,7 @@ func (a *Agent) resolveAndApplyContextProfile() error {
 		cfg = a.configManager.GetConfig()
 	}
 
-	profile, err := configuration.ResolveContextProfile(cfg, a.state.GetMaxContextTokens())
+	profile, err := configuration.ResolveContextProfile(cfg, a.state.GetMaxContextTokens(), onDeviceClientType(a.getClientType()))
 	if err != nil {
 		return agenterrors.NewConfig("resolving context profile", err)
 	}
@@ -371,17 +371,17 @@ func (a *Agent) suggestCorrectToolName(invalidName string) string {
 		"structured_write":            "write_structured_file",
 		"json_patch":                  "patch_structured_file",
 		"patch_json":                  "patch_structured_file",
-		"todo":                        "TodoWrite",
-		"task":                        "TodoWrite",
-		"todos":                       "TodoWrite",
-		"tasks":                       "TodoWrite",
-		"TodoRead":                    "TodoRead",
-		"list_todos":                  "TodoRead",
+		"todo":                        "todo_write",
+		"task":                        "todo_write",
+		"todos":                       "todo_write",
+		"tasks":                       "todo_write",
+		"TodoRead":                    "todo_read",
+		"list_todos":                  "todo_read",
 		"search":                      "search_files",
 		"find":                        "search_files",
 		"grep":                        "search_files",
-		"list":                        "TodoRead",
-		"show":                        "TodoRead",
+		"list":                        "todo_read",
+		"show":                        "todo_read",
 		"web":                         "web_search",
 		"google":                      "web_search",
 		"bing":                        "web_search",
@@ -390,10 +390,8 @@ func (a *Agent) suggestCorrectToolName(invalidName string) string {
 		"download":                    "fetch_url",
 		"url":                         "fetch_url",
 		"fetch_urljson":               "fetch_url",
-		"screenshot":                  "analyze_ui_screenshot",
-		"ui":                          "analyze_ui_screenshot",
-		"image":                       "analyze_image_content",
-		"vision":                      "analyze_image_content",
+		"image":                       "read_file",
+		"vision":                      "read_file",
 		"history":                     "view_history",
 		"logs":                        "view_history",
 		"rollback":                    "rollback_changes",

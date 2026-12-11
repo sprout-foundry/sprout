@@ -13,7 +13,7 @@ import type { SlashCommand } from './slashCommands';
  *   Response: {"command": "risk-profile", "completions": [{"text": "permissive", "description": ""}]}
  *
  * The component that consumes this stays fully usable without a server
- * (Storybook, tests, standalone): everything here degrades to an empty
+ * (tests, standalone): everything here degrades to an empty
  * result on any error, and CommandInput only calls the API once the user
  * is past the command name (a space separates the name from the argument).
  */

@@ -18,20 +18,25 @@ const (
 	ConfigDirName  = ".sprout"
 	ConfigFileName = "config.json"
 
-	// WorkspaceConfigFileName is the per-workspace config file. Deliberately
-	// different from ConfigFileName to avoid a collision when the workspace
+	// ProjectFolderConfigFileName is the per-project-folder config file. Deliberately
+	// different from ConfigFileName to avoid a collision when the project folder
 	// root is $HOME (both layers would otherwise share the same directory).
-	WorkspaceConfigFileName = "workspace.json"
+	ProjectFolderConfigFileName = "project.json"
+	// LegacyProjectFolderConfigFileName is its earlier name: still read, and
+	// still written where it is the file present.
+	LegacyProjectFolderConfigFileName = "workspace.json"
 
 	// ConfigLocalFileName is the user-scope machine-local override file.
 	// Same schema as ConfigFileName, higher precedence, never committed.
 	// Lives in the config dir alongside config.json.
 	ConfigLocalFileName = "config.local.json"
 
-	// WorkspaceLocalFileName is the workspace-scope personal override file.
-	// Same schema as WorkspaceConfigFileName, higher precedence within the
-	// workspace layer, gitignored.
-	WorkspaceLocalFileName = "workspace.local.json"
+	// ProjectFolderLocalFileName is the project-folder-scope personal override file.
+	// Same schema as ProjectFolderConfigFileName, higher precedence within the
+	// project folder layer, gitignored.
+	ProjectFolderLocalFileName = "project.local.json"
+	// LegacyProjectFolderLocalFileName is its earlier name, still read.
+	LegacyProjectFolderLocalFileName = "workspace.local.json"
 
 	APIKeysFileName = "api_keys.json"
 
@@ -39,7 +44,8 @@ const (
 	OutputVerbosityDefault = "default"
 	OutputVerbosityVerbose = "verbose"
 
-	// CommitAttributionOff (the default) writes no AI-assistance marker.
+	// CommitAttributionOff writes no AI-assistance marker; it is the
+	// explicit opt-out. The default is CommitAttributionTrailer.
 	CommitAttributionOff = "off"
 	// CommitAttributionTrailer appends an Assisted-by git trailer.
 	CommitAttributionTrailer = "trailer"
@@ -96,6 +102,19 @@ type Config struct {
 	// legacy dual-gate path. Default: true.
 	UnifiedRiskResolver bool `json:"unified_risk_resolver,omitempty"`
 
+	// AutoRiskJudge enables the auto LLM risk-judge mode (SP-168). The LLM
+	// security analysis that already runs for Medium/High shell commands
+	// (cached, 2-second budget) doubles as the approver: an "approve"
+	// recommendation runs the command without a human prompt, "reject"
+	// fails the call fast with the LLM's reasoning so the agent takes a
+	// different path, and "review" keeps the human prompt when a surface is
+	// answerable (or fails fast in autonomous runs, which must not block or
+	// auto-approve an uncertain command). When false — or when the analysis
+	// is unavailable (no LLM client, timeout, hard block) — behavior falls
+	// back to the mode defaults: interactive surfaces prompt, non-interactive
+	// runs auto-approve Medium from the risk profile. Default: true.
+	AutoRiskJudge bool `json:"auto_risk_judge,omitempty"`
+
 	// DaemonMultiSession enables concurrent browser windows in daemon mode.
 	// Each connection gets its own chat session and agent. Default: true.
 	DaemonMultiSession bool `json:"daemon_multi_session,omitempty"`
@@ -121,6 +140,16 @@ type Config struct {
 	// Empty means use the embedded default prompt.
 	SystemPromptText string `json:"system_prompt_text,omitempty"`
 
+	// SystemPromptCore replaces only the embedded core instructions: the
+	// project's AGENTS.md, memories and working directory are still added.
+	// SystemPromptText, when set, wins and replaces everything.
+	SystemPromptCore string `json:"system_prompt_core,omitempty"`
+
+	// AskUserEndsRun makes a question from the agent in a non-interactive
+	// run end that run, with the question as its result, so the host can
+	// ask the person and continue the work with their answer.
+	AskUserEndsRun bool `json:"ask_user_ends_run,omitempty"`
+
 	// RefreshSystemPromptOnModelChange re-derives the agent's system prompt
 	// on every provider/model swap. Defaults to false.
 	RefreshSystemPromptOnModelChange bool `yaml:"refresh_system_prompt_on_model_change,omitempty" json:"refresh_system_prompt_on_model_change,omitempty"`
@@ -134,6 +163,9 @@ type Config struct {
 
 	// ContextMode selects a named context-engine preset: "" (full default) | "full" | "low_context".
 	ContextMode ContextMode `json:"context_mode,omitempty"`
+	// MemoryPrompt: how memories enter the system prompt: "" or "index" (names; bodies via manage_memory), "full" (bodies), "off".
+	MemoryPrompt         string `json:"memory_prompt,omitempty"`
+	MemoryPromptMaxBytes int    `json:"memory_prompt_max_bytes,omitempty"` // 0: the 50 KB default
 
 	// RiskProfiles allows the user to override the baked-in rules for any named profile.
 	RiskProfiles map[string]AutoApproveRules `json:"risk_profiles,omitempty"`
@@ -145,6 +177,14 @@ type Config struct {
 	// ApprovedShellCommandPatterns is the user's persistent allowlist of glob
 	// patterns for shell commands that auto-approve through the high-risk cascade.
 	ApprovedShellCommandPatterns []string `json:"approved_shell_command_patterns,omitempty"`
+
+	// ApprovedMCPTools is the user's persistent allowlist of MCP tools that
+	// run without an approval prompt (SP-170). Entries are either `<server>`
+	// (every tool on that server) or `<server>__<tool>` (one tool). The double
+	// underscore is the separator because server names may contain single
+	// underscores; matching is on whole segments, so `acme` never matches
+	// `acmecorp`. Case-sensitive and exact — no globs in v1.
+	ApprovedMCPTools []string `json:"approved_mcp_tools,omitempty"`
 
 	// CommandPolicies is the unified command policy layer with three actions:
 	// allow (auto-approve), ask (force prompt), deny (hard block).
@@ -159,6 +199,11 @@ type Config struct {
 	// Command History Configuration
 	CommandHistoryByPath map[string][]string `json:"command_history_by_path,omitempty"`
 	HistoryIndexByPath   map[string]int      `json:"history_index_by_path,omitempty"`
+
+	// TrustedContentRoots records, per absolute project folder, which paths the
+	// user classified as third-party content. Keyed by project folder, then by
+	// path relative to it ("." for the root itself). true = third-party.
+	TrustedContentRoots map[string]map[string]bool `json:"trusted_content_roots,omitempty"`
 
 	// Change History Configuration
 	HistoryScope string `json:"history_scope,omitempty"` // "project" or "global"
@@ -180,6 +225,15 @@ type Config struct {
 	// `/persona <id> disable`. The catalog entries themselves are never
 	// mutated; resolution checks this list and treats disabled IDs as absent.
 	DisabledPersonas []string `json:"disabled_personas,omitempty"`
+	// AcceptedPersonas records, per absolute project folder, the content hash
+	// of each project-scope persona file the person accepted (SP-175). A
+	// project persona is unusable until its current file hash matches its
+	// accepted hash; editing the file withdraws the acceptance.
+	AcceptedPersonas map[string]map[string]string `json:"accepted_personas,omitempty"`
+	// PersonaIssues reports custom personas that did not load, or loaded but
+	// are shadowed by a higher-precedence scope. Derived from disk at load
+	// time, never persisted.
+	PersonaIssues PersonaIssues `json:"-"`
 	// DefaultSubagentPersona is the persona ID used when run_subagent is called
 	// without a persona argument. Defaults to "general" if unset. Setting this
 	// lets users redirect default spawns without editing the catalog.
@@ -192,10 +246,19 @@ type Config struct {
 	CommitProvider string `json:"commit_provider,omitempty"` // Provider for commit message generation (defaults to LastUsedProvider)
 	CommitModel    string `json:"commit_model,omitempty"`    // Model for commit message generation (defaults to provider's default model)
 	// CommitAttribution controls whether commits sprout creates record the
-	// AI assistance: "off" (default, also when empty) or "trailer", which
-	// appends "Assisted-by: sprout/<version> (<provider>/<model>)". Sprout
-	// never writes a Co-Authored-By line for a tool.
+	// AI assistance: "trailer" (the default, also when empty) appends
+	// "Assisted-by: sprout/<version> (<provider>/<model>)"; "off" opts out.
+	// Sprout never writes a Co-Authored-By line for a tool.
 	CommitAttribution string `json:"commit_attribution,omitempty"`
+	// CommitTrailers is the default list of git trailers ("Key: Value"
+	// lines) appended to commits sprout creates — the `commit.trailers`
+	// setting (docs: commit.trailers), e.g.
+	// ["Assisted-by: sprout (<provider>/<model>)"]. Written
+	// with git interpret-trailers semantics: a blank line before a new
+	// trailer block, identical trailers never duplicated. The repository's
+	// AGENTS.md "Commit Trailers" section contributes defaults too
+	// (git.DefaultCommitTrailers merges both sources).
+	CommitTrailers []string `json:"commit_trailers,omitempty"`
 
 	// Review Configuration
 	ReviewProvider string `json:"review_provider,omitempty"` // Provider for review commands (defaults to LastUsedProvider)
@@ -230,6 +293,13 @@ type Config struct {
 	// MaxContextTokens caps the effective context window. Nil or 0 means no cap.
 	MaxContextTokens *int `json:"max_context_tokens,omitempty"`
 
+	// CompactionCeilingTokens caps the live conversation: compaction fires at
+	// the lower of this size and the window share (0: the built-in 300K).
+	CompactionCeilingTokens int `json:"compaction_ceiling_tokens,omitempty"`
+	// CompactionContinuationShare is where a summary compaction settles, as a
+	// share of its trigger (0: the built-in small target).
+	CompactionContinuationShare float64 `json:"compaction_continuation_share,omitempty"`
+
 	// Notifications controls how the agent notifies the user when long-running turns complete.
 	Notifications *NotificationsConfig `json:"notifications,omitempty"`
 
@@ -239,7 +309,7 @@ type Config struct {
 	// Verification controls the turn-end verification run ("verified done"):
 	// the turn-end gate that runs the plan's acceptance checks and
 	// the repair loop. Off by default in the CLI; any config layer —
-	// global, project (workspace), or an embedding environment writing the
+	// global, project (project folder), or an embedding environment writing the
 	// same layers — enables it through the same "verification" section.
 	// Nil means off with the default repair-attempt limit.
 	Verification *VerificationConfig `json:"verification,omitempty"`
@@ -247,7 +317,7 @@ type Config struct {
 	// Quality controls the quality-after-edits step: the turn-end gate that
 	// runs the project's formatter and linter after a turn that changed
 	// application code and repairs the findings in the same turn. Off by
-	// default in the CLI; any config layer — global, project (workspace),
+	// default in the CLI; any config layer — global, project (project folder),
 	// or an embedding environment writing the same layers — enables it
 	// through the same "quality" section. Nil means off.
 	Quality *QualityConfig `json:"quality,omitempty"`
@@ -273,6 +343,12 @@ type Config struct {
 	// calls are collapsed/hidden. Defaults to true.
 	ShowToolInvocations bool `json:"show_tool_invocations,omitempty"`
 
+	// MouseClickToPosition lets a click in the CLI's input place the caret.
+	// It needs the terminal's click reporting, which also captures the
+	// scroll wheel, so it is off by default: on, the plain wheel no longer
+	// scrolls the terminal's own history while sprout runs.
+	MouseClickToPosition bool `json:"mouse_click_to_position,omitempty"`
+
 	// Language is the user's preferred conversation language, used by the
 	// outbound language guard as a fallback when the user's
 	// recent messages are too short or too mixed to resolve a majority
@@ -285,7 +361,7 @@ type Config struct {
 
 	// DisableLanguageGuard turns off the outbound language guard,
 	// which is on by default everywhere, including the CLI. Any
-	// config layer (global, workspace, session) may set this to true; the
+	// config layer (global, project folder, session) may set this to true; the
 	// layer merge tracks the key's presence, so an explicit false in a
 	// narrower layer re-enables the guard even over a broader layer's
 	// disable. Default: false (guard enabled). See LanguageGuardEnabled.
@@ -403,7 +479,7 @@ type APIKeys map[string]string
 var defaultProviderModels = map[string]string{
 	"openai":       "gpt-5-mini",
 	"zai":          "GLM-4.6",
-	"deepinfra":    "deepseek-ai/DeepSeek-V4-Flash-0731",
+	"deepinfra":    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
 	"openrouter":   "openai/gpt-5",
 	"ollama-local": "qwen3-coder:30b",
 	"ollama-cloud": "deepseek-v4-flash",
@@ -449,6 +525,7 @@ func NewConfig() *Config {
 		CustomProviders:      make(map[string]CustomProviderConfig),
 		CommandHistoryByPath: make(map[string][]string),
 		HistoryIndexByPath:   make(map[string]int),
+		TrustedContentRoots:  make(map[string]map[string]bool),
 		MCP:                  mcp.DefaultMCPConfig(),
 		Preferences:          make(map[string]interface{}),
 		APITimeouts: &APITimeoutConfig{
@@ -462,10 +539,12 @@ func NewConfig() *Config {
 		EnableZshCommandDetection:   true,      // Enable zsh command detection by default
 		AutoExecuteDetectedCommands: true,      // Auto-execute detected commands without prompting
 		DaemonMultiSession:          true,      // SP-118 Phase 4: daemon default-on for multi-window
+		AutoRiskJudge:               true,      // SP-168: auto LLM risk-judge mode (LLM analysis is the approver)
 		SubagentTypes:               defaultSubagentTypes(),
 		Skills:                      defaultSkills(),
 		SubagentMaxParallel:         2,                                       // Default max parallel subagents
 		SubagentParallelEnabled:     func() *bool { t := true; return &t }(), // Default to enabling parallel subagents
+		CommitAttribution:           CommitAttributionTrailer,                // Default: record AI assistance as a trailer
 		Wakeup:                      DefaultWakeupConfig(),
 	}
 }
@@ -497,7 +576,8 @@ func (c *Config) Validate() error {
 }
 
 // CommitAttributionEnabled reports whether commits sprout creates should
-// carry the Assisted-by trailer. Off unless explicitly set to "trailer".
+// carry the Assisted-by trailer. On by default; only the explicit "off"
+// setting disables it.
 func (c *Config) CommitAttributionEnabled() bool {
-	return c != nil && c.CommitAttribution == CommitAttributionTrailer
+	return c != nil && c.CommitAttribution != CommitAttributionOff
 }

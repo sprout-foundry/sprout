@@ -1,10 +1,10 @@
-import { MonitorPlay, PanelRightClose } from 'lucide-react';
+import { MonitorPlay } from 'lucide-react';
 import React, { useState } from 'react';
 import { isLayeredLayout } from '../config/layout';
 import { LayeredSearchButton } from './layered/LayeredTopBar';
 import { useHost } from '../host';
 import { useActiveRepoURL } from '../services/activeRepo';
-import { startFullWorkspace, useFullWorkspacesAvailable } from '../services/fullWorkspace';
+import { startDevSpace, useDevSpacesAvailable } from '../services/cloudDevSpace';
 import { notificationBus } from '../services/notificationBus';
 import HostNotificationCount from '../host/HostNotificationCount';
 import { githubRepoSlug } from '../host/repoName';
@@ -12,7 +12,7 @@ import MenuBar from './MenuBar';
 import { CreditsChip } from './CreditsChip';
 import { UsageChip } from './UsageChip';
 import { UserMenu } from './UserMenu';
-import WorkspaceBar from './WorkspaceBar';
+import DevSpaceBar from './ProjectFolderBar';
 
 export interface HeaderBarProps {
   isMobile: boolean;
@@ -20,9 +20,6 @@ export interface HeaderBarProps {
   isSidebarOpen: boolean;
   isConnected: boolean;
   onToggleSidebar: () => void;
-  onToggleContextPanel: () => void;
-  /** Whether there is a context panel to toggle. */
-  hasContextPanel?: boolean;
   /** Toggle the preview panel. Rendered when provided. */
   onTogglePreviewPanel?: () => void;
   /** Whether the preview panel is currently open (drives the toggle's state). */
@@ -35,8 +32,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   isSidebarOpen,
   isConnected,
   onToggleSidebar,
-  onToggleContextPanel,
-  hasContextPanel = true,
   onTogglePreviewPanel,
   previewPanelOpen = false,
 }) => {
@@ -57,9 +52,14 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     host.navigation.intentPath?.({ type: 'account' }) ??
     null;
   const backHref = backPath ? (host.navigation.platformPagePath?.(backPath) ?? backPath) : undefined;
-  // Hidden on deployments without workspace compute rather than offering an
-  // action that can only fail.
-  const workspacesAvailable = useFullWorkspacesAvailable(hosted);
+  // Hidden on deployments without dev space compute rather than offering an
+  // action that can only fail, when the agent already runs on a dev space's
+  // daemon (that dev space is the dev space the button would start, and
+  // the host owns its lifecycle), and when the host offers the move itself
+  // (capabilities.containerUpgrade off).
+  const onDaemon = host.transport.agent?.kind === 'daemon';
+  const offersUpgrade = hosted && !onDaemon && host.capabilities.containerUpgrade === true;
+  const devSpacesAvailable = useDevSpacesAvailable(offersUpgrade);
 
   const retry = () => {
     // Defer so the toast's dismiss finishes before the next request starts.
@@ -74,32 +74,32 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
       notificationBus.notify(
         'info',
         'Add a repository first',
-        'A full workspace is created for a repository. Use "Add repository" in the Files panel, then start one.',
+        'A dev space is created for a repository. Use "Add repository" in the Files panel, then start one.',
       );
       return;
     }
 
     setBusy(true);
     try {
-      const result = await startFullWorkspace(repoURL);
+      const result = await startDevSpace(repoURL);
       if (result.kind === 'unavailable') {
         notificationBus.notify(
           'warning',
-          'Full workspaces unavailable',
-          "This deployment doesn't offer full workspaces. You can keep working in the browser workspace.",
+          'Dev spaces unavailable',
+          "This deployment doesn't offer dev spaces. You can keep working in the browser.",
         );
       } else if (result.kind === 'error') {
-        notificationBus.notify('error', 'Failed to start workspace', result.message, undefined, {
+        notificationBus.notify('error', 'Failed to start the dev space', result.message, undefined, {
           label: 'Retry',
           onClick: retry,
         });
       } else if (result.kind === 'status') {
-        notificationBus.notify('info', 'Workspace status', result.status);
+        notificationBus.notify('info', 'Dev space status', result.status);
       }
     } catch (e) {
       notificationBus.notify(
         'error',
-        'Error starting workspace',
+        'Error starting the dev space',
         e instanceof Error ? e.message : String(e),
         undefined,
         { label: 'Retry', onClick: retry },
@@ -124,12 +124,12 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
       )}
       {!hosted && <MenuBar />}
       <div className="header-bar-actions">
-        {hosted && workspacesAvailable && (
+        {offersUpgrade && devSpacesAvailable && (
           <button
             className="btn btn-sm btn-accent start-building-btn"
             onClick={handleStartBuilding}
             disabled={busy}
-            title="Upgrade to a full workspace with real compute, persistent storage, and git push."
+            title="Upgrade to a dev space with real compute, persistent storage, and git push."
           >
             {busy ? 'Starting…' : 'Start Building'}
           </button>
@@ -154,20 +154,10 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             <MonitorPlay size={14} />
           </button>
         )}
-        {!isMobile && hasContextPanel && (
-          <button
-            className="header-context-toggle-btn"
-            onClick={onToggleContextPanel}
-            aria-label="Toggle context panel"
-            title="Toggle context panel"
-          >
-            <PanelRightClose size={14} />
-          </button>
-        )}
         {/* SP-016 P0.6: ambient usage signal — cloud mode only, renders
          * nothing when the bootstrap carried no badge values. */}
         <UsageChip />
-        <WorkspaceBar isConnected={isConnected} isMobile={isMobile} isMobileMenuOpen={isSidebarOpen} />
+        <DevSpaceBar isConnected={isConnected} isMobile={isMobile} isMobileMenuOpen={isSidebarOpen} />
       </div>
     </div>
   );

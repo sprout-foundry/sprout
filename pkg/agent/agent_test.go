@@ -169,12 +169,12 @@ func TestAgentStructFields(t *testing.T) {
 
 // newTestAgentWithSecurity creates a minimal agent with initialized sub-managers
 // for testing cd-target validation.
-func newTestAgentWithSecurity(workspaceRoot string) *Agent {
-	if workspaceRoot == "" {
-		workspaceRoot, _ = os.MkdirTemp("", "test-workspace-*")
+func newTestAgentWithSecurity(projectFolder string) *Agent {
+	if projectFolder == "" {
+		projectFolder, _ = os.MkdirTemp("", "test-project-folder-*")
 	}
 	return &Agent{
-		workspaceRoot: workspaceRoot,
+		projectFolder: projectFolder,
 		state:         NewAgentStateManager(false),
 		output:        NewAgentOutputManager(),
 		security:      NewAgentSecurityManager(),
@@ -193,7 +193,7 @@ func absFixture(p string) string {
 	return p
 }
 
-func TestIsCdTargetAllowed_Workspace(t *testing.T) {
+func TestIsCdTargetAllowed_ProjectFolder(t *testing.T) {
 	a := newTestAgentWithSecurity(absFixture("/workspace"))
 
 	tests := []struct {
@@ -201,7 +201,7 @@ func TestIsCdTargetAllowed_Workspace(t *testing.T) {
 		target   string
 		expected bool
 	}{
-		{"workspace root", absFixture("/workspace"), true},
+		{"project folder", absFixture("/workspace"), true},
 		{"subdirectory", absFixture("/workspace/sub/dir"), true},
 		{"another subdirectory", absFixture("/workspace/a/b/c"), true},
 	}
@@ -230,7 +230,7 @@ func TestIsCdTargetAllowed_AllowedPath(t *testing.T) {
 		{"allowed path root", absFixture("/tmp/workspace"), true},
 		{"allowed path subdirectory", absFixture("/tmp/workspace/sub"), true},
 		{"allowed path deep subdirectory", absFixture("/tmp/workspace/a/b/c"), true},
-		{"workspace not allowed path", absFixture("/other/path"), false},
+		{"project folder not allowed path", absFixture("/other/path"), false},
 	}
 
 	for _, tt := range tests {
@@ -308,14 +308,14 @@ func TestListAllowedCdTargets(t *testing.T) {
 
 	targets := a.ListAllowedCdTargets()
 
-	// Should contain workspace root first, then sorted allowlisted folders.
+	// Should contain project folder first, then sorted allowlisted folders.
 	if len(targets) < 3 {
 		t.Fatalf("expected at least 3 targets, got %d: %v", len(targets), targets)
 	}
 
-	// First should be workspace root.
+	// First should be project folder.
 	if normalizePath(targets[0]) != normalizePath(absFixture("/workspace")) {
-		t.Errorf("first target should be workspace root, got %q", targets[0])
+		t.Errorf("first target should be project folder, got %q", targets[0])
 	}
 
 	// Rest should be sorted.
@@ -337,16 +337,16 @@ func TestListAllowedCdTargets(t *testing.T) {
 // --- Tests for updateShellCwd ---
 
 func TestUpdateShellCwd_AllowedTarget(t *testing.T) {
-	// Create a temp workspace.
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	// Create a temp project folder.
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
-	// cd to a subdirectory of workspace should work.
-	subdir := filepath.Join(workspace, "sub")
+	// cd to a subdirectory of project folder should work.
+	subdir := filepath.Join(projectFolder, "sub")
 	os.MkdirAll(subdir, 0755)
 
 	a.updateShellCwd("cd " + subdir)
@@ -358,18 +358,18 @@ func TestUpdateShellCwd_AllowedTarget(t *testing.T) {
 }
 
 func TestUpdateShellCwd_AllowedPath(t *testing.T) {
-	// Create a temp workspace.
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	// Create a temp project folder.
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
 	// Create a temp allowed folder.
 	allowed, _ := os.MkdirTemp("", "test-allowed-*")
 	defer os.RemoveAll(allowed)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	a.AddSessionAllowedFolder(allowed)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// cd to the allowed folder should work.
 	a.updateShellCwd("cd " + allowed)
@@ -381,100 +381,100 @@ func TestUpdateShellCwd_AllowedPath(t *testing.T) {
 }
 
 func TestUpdateShellCwd_RejectedTarget(t *testing.T) {
-	// Create a temp workspace.
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	// Create a temp project folder.
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// cd to /etc should be rejected.
 	a.updateShellCwd("cd /etc")
 
 	cwd, _ := tracker.GetBoth()
 	// cwd should NOT change.
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q after rejected cd, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q after rejected cd, got %q", projectFolder, cwd)
 	}
 }
 
 func TestUpdateShellCwd_CdDash(t *testing.T) {
-	// Create a temp workspace.
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	// Create a temp project folder.
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
 	// Create a temp rejected folder.
 	rejected, _ := os.MkdirTemp("", "test-rejected-*")
 	defer os.RemoveAll(rejected)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
-	// cd to workspace should succeed.
-	a.updateShellCwd("cd " + workspace)
+	// cd to project folder should succeed.
+	a.updateShellCwd("cd " + projectFolder)
 	cwd, prev := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to be %q after first cd, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to be %q after first cd, got %q", projectFolder, cwd)
 	}
 
 	// Attempted cd to rejected folder should fail.
 	a.updateShellCwd("cd " + rejected)
 	cwd, _ = tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q after rejected cd, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q after rejected cd, got %q", projectFolder, cwd)
 	}
 
-	// cd - should succeed (prev is workspace, which is allowed).
+	// cd - should succeed (prev is project folder, which is allowed).
 	a.updateShellCwd("cd -")
 	cwd, prev = tracker.GetBoth()
-	if cwd != workspace || prev != workspace {
-		t.Errorf("expected cwd and prev to be %q, got cwd=%q prev=%q", workspace, cwd, prev)
+	if cwd != projectFolder || prev != projectFolder {
+		t.Errorf("expected cwd and prev to be %q, got cwd=%q prev=%q", projectFolder, cwd, prev)
 	}
 }
 
 func TestUpdateShellCwd_CdDashRejectsPrevious(t *testing.T) {
-	// Create a temp workspace.
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	// Create a temp project folder.
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
 	// Create a temp rejected folder.
 	rejected, _ := os.MkdirTemp("", "test-rejected-*")
 	defer os.RemoveAll(rejected)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// cd to rejected folder should fail.
 	a.updateShellCwd("cd " + rejected)
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q, got %q", projectFolder, cwd)
 	}
 
 	// cd - should also fail because the previous (rejected) is not allowed.
-	// The previous is the current directory, which is still workspace.
+	// The previous is the current directory, which is still project folder.
 	// Wait, actually for cd - the current becomes previous. Let me trace:
-	// - initial: cwd=workspace, prev=""
-	// - after failed cd: cwd=workspace, prev="" (unchanged)
+	// - initial: cwd=project folder, prev=""
+	// - after failed cd: cwd=project folder, prev="" (unchanged)
 	// - cd - would swap: cwd=""... but wait, SwapPrevious swaps without going through IsCdTargetAllowed
 	// Actually looking at the code, cd - calls SwapPrevious() which just swaps,
 	// then returns. So the prev (which would be empty) is now cwd.
 	// But with our new code, we check IsCdTargetAllowed(current) first.
-	// Since current is workspace, which is allowed, cd - proceeds.
-	// After swap: cwd="" (was prev), prev=workspace
+	// Since current is project folder, which is allowed, cd - proceeds.
+	// After swap: cwd="" (was prev), prev=project folder
 	// This is a corner case - let me check what happens when prev is empty.
 }
 
 func TestUpdateShellCwd_NonCdCommand(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// Non-cd commands should not trigger the gate.
 	a.updateShellCwd("ls")
@@ -483,21 +483,21 @@ func TestUpdateShellCwd_NonCdCommand(t *testing.T) {
 	a.updateShellCwd("cat file.txt")
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q after non-cd commands, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q after non-cd commands, got %q", projectFolder, cwd)
 	}
 }
 
 func TestUpdateShellCwd_CompoundCommand(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	subdir := filepath.Join(workspace, "sub")
+	subdir := filepath.Join(projectFolder, "sub")
 	os.MkdirAll(subdir, 0755)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// Compound command with cd should work.
 	a.updateShellCwd("cd " + subdir + " && ls")
@@ -509,79 +509,79 @@ func TestUpdateShellCwd_CompoundCommand(t *testing.T) {
 }
 
 func TestUpdateShellCwd_CompoundCommandRejected(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// Compound command with rejected cd should not change cwd.
 	a.updateShellCwd("cd /etc && ls")
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q after rejected cd, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q after rejected cd, got %q", projectFolder, cwd)
 	}
 }
 
 func TestUpdateShellCwd_Subshell(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	subdir := filepath.Join(workspace, "sub")
+	subdir := filepath.Join(projectFolder, "sub")
 	os.MkdirAll(subdir, 0755)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// Subshell cd should not affect parent shell cwd.
 	a.updateShellCwd("(cd " + subdir + ")")
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to remain %q after subshell cd, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to remain %q after subshell cd, got %q", projectFolder, cwd)
 	}
 }
 
 func TestUpdateShellCwd_BareCd(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	// Set HOME to the workspace.
-	t.Setenv("HOME", workspace)
+	// Set HOME to the project folder.
+	t.Setenv("HOME", projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	// Bare cd (without arguments) goes to HOME.
 	a.updateShellCwd("cd")
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to be HOME (%q), got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to be HOME (%q), got %q", projectFolder, cwd)
 	}
 }
 
 func TestUpdateShellCwd_CdDotdot(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	subdir := filepath.Join(workspace, "sub")
+	subdir := filepath.Join(projectFolder, "sub")
 	os.MkdirAll(subdir, 0755)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
 	tracker.Set(subdir)
 
-	// cd .. from subdir should go back to workspace.
+	// cd .. from subdir should go back to project folder.
 	a.updateShellCwd("cd ..")
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to be %q, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to be %q, got %q", projectFolder, cwd)
 	}
 }
 
@@ -657,12 +657,12 @@ func TestCaptureStderr_PanicRestoresStderr(t *testing.T) {
 }
 
 func TestUpdateShellCwd_RejectionMessage(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.Set(workspace)
+	tracker.Set(projectFolder)
 
 	msg := captureStderr(t, func() {
 		a.updateShellCwd("cd /etc")
@@ -674,7 +674,7 @@ func TestUpdateShellCwd_RejectionMessage(t *testing.T) {
 	if !strings.Contains(msg, "/etc") {
 		t.Errorf("expected rejection message to contain '/etc', got: %s", msg)
 	}
-	if !strings.Contains(msg, "workspace") {
+	if !strings.Contains(msg, "project folder") {
 		t.Errorf("expected rejection message to list allowed paths, got: %s", msg)
 	}
 	if !strings.Contains(msg, "permission model") {
@@ -689,12 +689,12 @@ func TestUpdateShellCwd_RejectionMessage(t *testing.T) {
 }
 
 func TestUpdateShellCwd_RejectionMessage_CdPrevious(t *testing.T) {
-	workspace, _ := os.MkdirTemp("", "test-workspace-*")
-	defer os.RemoveAll(workspace)
+	projectFolder, _ := os.MkdirTemp("", "test-project-folder-*")
+	defer os.RemoveAll(projectFolder)
 
-	a := newTestAgentWithSecurity(workspace)
+	a := newTestAgentWithSecurity(projectFolder)
 	tracker := a.ensureShellCwd()
-	tracker.SetWithPrev(workspace, "/etc")
+	tracker.SetWithPrev(projectFolder, "/etc")
 
 	msg := captureStderr(t, func() {
 		a.updateShellCwd("cd -")
@@ -720,8 +720,8 @@ func TestUpdateShellCwd_RejectionMessage_CdPrevious(t *testing.T) {
 	}
 
 	cwd, _ := tracker.GetBoth()
-	if cwd != workspace {
-		t.Errorf("expected cwd to stay %q after refused cd -, got %q", workspace, cwd)
+	if cwd != projectFolder {
+		t.Errorf("expected cwd to stay %q after refused cd -, got %q", projectFolder, cwd)
 	}
 }
 
@@ -807,7 +807,7 @@ func TestAgent_EnableChangeTracking_PreservesExistingTracker(t *testing.T) {
 	ws := t.TempDir()
 	a := &Agent{
 		state:         NewAgentStateManager(false),
-		workspaceRoot: ws,
+		projectFolder: ws,
 	}
 	a.EnableChangeTracking("first instructions")
 	firstID := a.GetRevisionID()
@@ -1516,32 +1516,82 @@ type visionProbeTestClient struct {
 	api.ClientInterface
 	model          string
 	supportsVision bool
+	selfHeals      bool
 }
 
 func (c *visionProbeTestClient) GetModel() string     { return c.model }
 func (c *visionProbeTestClient) SupportsVision() bool { return c.supportsVision }
 func (c *visionProbeTestClient) GetProvider() string  { return "test" }
+func (c *visionProbeTestClient) RecoversFromVisionRejection() bool {
+	return c.selfHeals
+}
 func (c *visionProbeTestClient) VisionCapabilities() api.VisionCapabilities {
 	return api.VisionCapabilities{}
 }
 
-// TestResolveVisionCapability_ProbeOverridesDeclaration mirrors the old
-// effectiveVisionSupport semantics through the SP-140 resolver: probe
-// ground truth wins over the client's declared flag.
-func TestResolveVisionCapability_ProbeOverridesDeclaration(t *testing.T) {
-	// The "test" provider is not in the catalog, so the probe layer finds
-	// nothing and the declaration decides. AcceptsImages follows
-	// SupportsVision in both directions.
-	a := &visionProbeTestClient{model: "test-model", supportsVision: false}
-	if api.ResolveVisionCapability(a).AcceptsImages {
-		t.Error("declared=false with no probe should resolve AcceptsImages=false")
+// TestResolveVisionCapability_OptimisticDefault pins the SP-140 Phase 2
+// posture: for a client that can recover from a rejection on the wire, an
+// image is always attempted on the active model. A negative declaration is a
+// config guess, not a verified rejection, so it does not withhold images —
+// only a structural transport veto or a runtime-recorded rejection does.
+func TestResolveVisionCapability_OptimisticDefault(t *testing.T) {
+	t.Setenv("SPROUT_STATE_DIR", t.TempDir())
+
+	// Declared false, self-healing, no probe and no learned observation:
+	// optimistic.
+	a := &visionProbeTestClient{model: "test-model", supportsVision: false, selfHeals: true}
+	capability := api.ResolveVisionCapability(a)
+	if !capability.AcceptsImages {
+		t.Error("declared=false with no verified rejection should still try the image")
 	}
+	if capability.Source != "optimistic" {
+		t.Errorf("source = %q, want optimistic", capability.Source)
+	}
+
+	// Declared false with no recovery path: the declaration stands, so an
+	// image cannot hard-fail the turn.
+	c := &visionProbeTestClient{model: "test-model", supportsVision: false}
+	capability = api.ResolveVisionCapability(c)
+	if capability.AcceptsImages {
+		t.Error("a client with no recovery path must keep its declared answer")
+	}
+	if capability.Source != "declared" {
+		t.Errorf("source = %q, want declared", capability.Source)
+	}
+
+	// Declared true: try the image, record the declaration as the basis.
 	b := &visionProbeTestClient{model: "test-model", supportsVision: true}
-	if !api.ResolveVisionCapability(b).AcceptsImages {
-		t.Error("declared=true with no probe should resolve AcceptsImages=true")
+	capability = api.ResolveVisionCapability(b)
+	if !capability.AcceptsImages {
+		t.Error("declared=true should resolve AcceptsImages=true")
 	}
+	if capability.Source != "declared" {
+		t.Errorf("source = %q, want declared", capability.Source)
+	}
+
 	if api.ResolveVisionCapability(nil).AcceptsImages {
 		t.Error("nil client should resolve to zero capability")
+	}
+}
+
+// structuralVisionTestClient reports a transport that cannot carry images at
+// all — the one static way to turn them off.
+type structuralVisionTestClient struct {
+	visionProbeTestClient
+}
+
+func (c *structuralVisionTestClient) CannotAcceptImages() bool { return true }
+
+func TestResolveVisionCapability_StructuralVeto(t *testing.T) {
+	t.Setenv("SPROUT_STATE_DIR", t.TempDir())
+
+	c := &structuralVisionTestClient{visionProbeTestClient{model: "test-model", supportsVision: true}}
+	capability := api.ResolveVisionCapability(c)
+	if capability.AcceptsImages {
+		t.Error("a structural veto must withhold images even when the client declares vision")
+	}
+	if capability.Source != "structural" {
+		t.Errorf("source = %q, want structural", capability.Source)
 	}
 }
 
@@ -1858,9 +1908,10 @@ func fetchNewHandler(t *testing.T, name string) tools.ToolHandler {
 // handler exercises the same underlying logic as the legacy handler.
 func buildToolEnvWithAgent(a *Agent) tools.ToolEnv {
 	return tools.ToolEnv{
-		SkillLoader:  newSkillLoaderAdapter(a),
-		SearchEngine: newSearchEngineAdapter(a),
-		WebBrowser:   tools.NewBrowserAdapter(),
+		SkillLoader:   newSkillLoaderAdapter(a),
+		ActivateSkill: a.activateSkillByID,
+		SearchEngine:  newSearchEngineAdapter(a),
+		WebBrowser:    tools.NewBrowserAdapter(),
 	}
 }
 
@@ -2105,79 +2156,17 @@ func TestSP079_BrowseURL_AdapterPassThrough(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// 4. analyze_image_content — handler calls tools.AnalyzeImage
-//
-// The legacy pkg/agent handleAnalyzeImageContent path was deleted (SP-137 B4:
-// dead code — never wired). The interface-based handler is the only path.
-// ============================================================================
-
-func TestSP079_AnalyzeImageContent_HandlerBehavior(t *testing.T) {
-	// NOTE: cannot use t.Parallel() — newIsolatedTestAgent uses t.Setenv()
-	ctx := context.Background()
-
-	imagePath := "/tmp/sp079-nonexistent-test-image-12345.png"
-
-	env := tools.ToolEnv{}
-	newHandler := fetchNewHandler(t, "analyze_image_content")
-	newArgs := map[string]any{
-		"image_path":      imagePath,
-		"analysis_prompt": "test prompt",
-		"analysis_mode":   "general",
-	}
-	newResult, newExecErr := newHandler.Execute(ctx, env, newArgs)
-
-	haveNewError := newExecErr != nil || newResult.IsError || newResult.Output == ""
-	if !haveNewError {
-		return // unexpected success; nothing to assert
-	}
-	// The error should be about the missing file, not a missing dependency.
-	if strings.Contains(newResult.Output, "not configured") {
-		t.Errorf("handler error suggests missing dependency rather than missing file: %s", newResult.Output)
-	}
-}
-
-// ============================================================================
-// 5. analyze_ui_screenshot — handler calls tools.AnalyzeImage
-//
-// Legacy pkg/agent handleAnalyzeUIScreenshot deleted with the SP-137 B4
-// dead-code pass; the interface-based handler is the only path.
-// ============================================================================
-
-func TestSP079_AnalyzeUIScreenshot_HandlerBehavior(t *testing.T) {
-	// NOTE: cannot use t.Parallel() — newIsolatedTestAgent uses t.Setenv()
-	ctx := context.Background()
-
-	imagePath := "/tmp/sp079-nonexistent-test-screenshot-12345.png"
-
-	env := tools.ToolEnv{}
-	newHandler := fetchNewHandler(t, "analyze_ui_screenshot")
-	newArgs := map[string]any{
-		"image_path":      imagePath,
-		"analysis_prompt": "check layout",
-	}
-	newResult, newExecErr := newHandler.Execute(ctx, env, newArgs)
-
-	haveNewError := newExecErr != nil || newResult.IsError || newResult.Output == ""
-	if haveNewError {
-		// The error should be about the missing file, not a missing dependency.
-		if strings.Contains(newResult.Output, "not configured") {
-			t.Errorf("handler error suggests missing dependency rather than missing file: %s", newResult.Output)
-		}
-	}
-}
-
 // TestAgent_EnableChangeTracking_SubagentSkipsShellPrime pins the memory
 // guard: subagents must not eagerly prime the shell snapshot cache at
 // EnableChangeTracking time. Each primed cache holds up to the 32 MiB
 // content budget; N parallel subagents multiplied that by N, and
-// read-only subagents paid the cold workspace walk for nothing.
+// read-only subagents paid the cold project folder walk for nothing.
 // TrackShellTurn auto-primes on the first tracked shell command, so
 // shell-heavy subagents keep full mutation coverage.
 func TestAgent_EnableChangeTracking_SubagentSkipsShellPrime(t *testing.T) {
 	a := &Agent{
 		state:         NewAgentStateManager(false),
-		workspaceRoot: t.TempDir(),
+		projectFolder: t.TempDir(),
 		subagentDepth: 1,
 	}
 	a.EnableChangeTracking("subagent run")
@@ -2196,7 +2185,7 @@ func TestAgent_EnableChangeTracking_SubagentSkipsShellPrime(t *testing.T) {
 	// Primary agents still prime eagerly.
 	b := &Agent{
 		state:         NewAgentStateManager(false),
-		workspaceRoot: t.TempDir(),
+		projectFolder: t.TempDir(),
 	}
 	b.EnableChangeTracking("primary run")
 	bt := b.GetChangeTracker()

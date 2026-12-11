@@ -5,7 +5,7 @@ package configuration
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
+	"log"
 	"reflect"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
@@ -17,31 +17,21 @@ func (m *Manager) GetMCPConfig() mcp.MCPConfig {
 	return m.config.MCP
 }
 
-// EnrichCustomProviders loads custom provider files from the global providers
-// directory into the config. This is needed before provider name lookups
-// because config.json never stores custom providers directly.
+// EnrichCustomProviders loads the global custom providers into the config.
+// This is needed before provider name lookups because config.json never
+// stores custom providers directly.
 func (m *Manager) EnrichCustomProviders() {
+	providers, err := LoadCustomProviders()
+	if err != nil {
+		log.Printf("[config] warning: %v", err)
+	}
+
 	m.mu.Lock()
 	defer m.mu.Unlock()
-
 	if m.config.CustomProviders == nil {
 		m.config.CustomProviders = make(map[string]CustomProviderConfig)
 	}
-	// Use manager's explicit configDir if set, otherwise fall back to env-based resolution.
-	configDir := m.configDir
-	if configDir == "" {
-		var err error
-		configDir, err = GetConfigDir()
-		if err != nil {
-			return
-		}
-	}
-	providersDir := filepath.Join(configDir, ProvidersDirName)
-	fileProviders, err := LoadCustomProvidersFromDir(providersDir)
-	if err != nil {
-		return
-	}
-	for name, provider := range fileProviders {
+	for name, provider := range providers {
 		m.config.CustomProviders[name] = provider
 	}
 }

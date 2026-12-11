@@ -4,7 +4,7 @@
 # the runner publishes that port on the host's loopback only.
 #
 # Two kinds of workspace:
-#   - WORKSPACE_DIR set: /workspace is the user's own directory, bind-mounted
+#   - DEV_SPACE_DIR (or WORKSPACE_DIR) set: /workspace is the user's own directory, bind-mounted
 #     by the runner. It is served in place; nothing is cloned into it or
 #     removed from it.
 #   - otherwise /workspace is a runner-managed volume. When it holds no
@@ -33,7 +33,18 @@ fatal() {
 configure_git() {
     # HOME is a tmpfs in the container, so this global config lives only as
     # long as the workspace runs and never reaches the image or the volume.
-    git config --global credential.helper sprout
+    #
+    # The image sets HOME=/home/sprout for its non-root runtime user. When the
+    # image runs as root that home is usually owned by the non-root user —
+    # and under --cap-drop ALL it is unwritable even to root — so fall back
+    # to a home the current user can write. The fallback is inside /tmp,
+    # dies with the container and never reaches the volume.
+    if ! git config --global credential.helper sprout 2>/dev/null; then
+        log "home '$HOME' is not usable; falling back to /tmp/sprout-home"
+        export HOME=/tmp/sprout-home
+        mkdir -p "$HOME"
+        git config --global credential.helper sprout
+    fi
     # The bind-mounted directory is usually owned by the host user, whose
     # uid need not be 1000; git would otherwise refuse to work in it.
     git config --global --add safe.directory "$root"
@@ -118,7 +129,7 @@ clone_repo() {
 
 prepare_workspace() {
     [ -d "$root" ] || fatal "$root does not exist; the workspace must be mounted there"
-    if [ -n "${WORKSPACE_DIR:-}" ]; then
+    if [ -n "${DEV_SPACE_DIR:-${WORKSPACE_DIR:-}}" ]; then
         log "serving the local directory in place"
         return 0
     fi

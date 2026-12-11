@@ -610,22 +610,22 @@ describe('per-chat cache error lifecycle (background chats)', () => {
     expect(stateHolder.current.perChatCache['chat-1'].stats).toMatchObject({ total_tokens: 42 });
   });
 
-  it('releases a chat held back by workspace_busy when the running chat finishes in the background', () => {
+  it('releases a chat held back by project_folder_busy when the running chat finishes in the background', () => {
     const { stateHolder } = setupWithCache('chat-1', { isProcessing: true });
     stateHolder.current = {
       ...stateHolder.current,
-      workspaceBusy: { chatId: 'other-chat', runningChatId: 'chat-1', runningChatName: 'Chat 1' },
+      projectFolderBusy: { chatId: 'other-chat', runningChatId: 'chat-1', runningChatName: 'Chat 1' },
     };
 
     act(() => {
       hookHandleEvent!({ id: 'evt-sub', type: 'query_completed', data: { chat_id: 'chat-1', subagent_depth: 1 } });
     });
-    expect(stateHolder.current.workspaceBusy).not.toBeNull();
+    expect(stateHolder.current.projectFolderBusy).not.toBeNull();
 
     act(() => {
       hookHandleEvent!({ id: 'evt-done', type: 'query_completed', data: { chat_id: 'chat-1', response: 'done' } });
     });
-    expect(stateHolder.current.workspaceBusy).toBeNull();
+    expect(stateHolder.current.projectFolderBusy).toBeNull();
   });
 
   it('clears cached lastError when a background chat starts a new primary query', () => {
@@ -933,22 +933,22 @@ describe('error cause surfacing', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: workspace_changed handler — in-place refresh, NOT page reload
+// Tests: project_folder_changed handler — in-place refresh, NOT page reload
 //
 // Bug: the old handler called window.location.reload() unconditionally,
 // which in service mode caused the user to land in the home directory
-// because per-client server state was re-initialised from ws.workspaceRoot
+// because per-client server state was re-initialised from ws.projectFolder
 // (home) after the reload destroyed in-memory React state.
 //
 // Fix: the handler now does an in-place refresh — LSP teardown, cache
-// clearing, and a `sprout:workspace-changed` DOM event dispatch — instead
+// clearing, and a `sprout:project-folder-changed` DOM event dispatch — instead
 // of a hard reload.
 // ---------------------------------------------------------------------------
 
-describe('workspace_changed', () => {
+describe('project_folder_changed', () => {
   function setup(clientId?: string) {
     const stateHolder = { current: createDefaultState() };
-    // Seed caches that should be cleared on workspace change.
+    // Seed caches that should be cleared on project folder change.
     stateHolder.current.recentLogs = ['old log entry'];
 
     const setStateMock = vi.fn((updater: unknown) => {
@@ -964,22 +964,22 @@ describe('workspace_changed', () => {
       root.render(createElement(HookWrapper, { stateHolder, setStateMock, activeChatIdRef }));
     });
 
-    // Track sprout:workspace-changed DOM events.
-    const events: Array<{ workspaceRoot: string; daemonRoot: string }> = [];
+    // Track sprout:project-folder-changed DOM events.
+    const events: Array<{ projectFolder: string; daemonRoot: string }> = [];
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
-      events.push({ workspaceRoot: detail?.workspaceRoot, daemonRoot: detail?.daemonRoot });
+      events.push({ projectFolder: detail?.projectFolder, daemonRoot: detail?.daemonRoot });
     };
-    window.addEventListener('sprout:workspace-changed', handler);
+    window.addEventListener('sprout:project-folder-changed', handler);
 
-    return { stateHolder, events, cleanup: () => window.removeEventListener('sprout:workspace-changed', handler) };
+    return { stateHolder, events, cleanup: () => window.removeEventListener('sprout:project-folder-changed', handler) };
   }
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('does NOT call window.location.reload on workspace_changed', () => {
+  it('does NOT call window.location.reload on project_folder_changed', () => {
     const reloadSpy = vi.fn();
     Object.defineProperty(window, 'location', {
       value: { reload: reloadSpy },
@@ -990,26 +990,26 @@ describe('workspace_changed', () => {
     act(() => {
       hookHandleEvent!({
         id: 'e',
-        type: 'workspace_changed',
-        data: { workspace_root: '/new/path', daemon_root: '/home', client_id: 'test-client-id' },
+        type: 'project_folder_changed',
+        data: { project_folder: '/new/path', daemon_root: '/home', client_id: 'test-client-id' },
       });
     });
 
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 
-  it('dispatches sprout:workspace-changed DOM event with the new workspace root', () => {
+  it('dispatches sprout:project-folder-changed DOM event with the new workspace root', () => {
     const { events, cleanup } = setup();
     act(() => {
       hookHandleEvent!({
         id: 'e',
-        type: 'workspace_changed',
-        data: { workspace_root: '/new/worktree', daemon_root: '/home/user', client_id: 'test-client-id' },
+        type: 'project_folder_changed',
+        data: { project_folder: '/new/worktree', daemon_root: '/home/user', client_id: 'test-client-id' },
       });
     });
 
     expect(events).toHaveLength(1);
-    expect(events[0].workspaceRoot).toBe('/new/worktree');
+    expect(events[0].projectFolder).toBe('/new/worktree');
     expect(events[0].daemonRoot).toBe('/home/user');
     cleanup();
   });
@@ -1019,8 +1019,8 @@ describe('workspace_changed', () => {
     act(() => {
       hookHandleEvent!({
         id: 'e',
-        type: 'workspace_changed',
-        data: { workspace_root: '/new/path', daemon_root: '/home', client_id: 'test-client-id' },
+        type: 'project_folder_changed',
+        data: { project_folder: '/new/path', daemon_root: '/home', client_id: 'test-client-id' },
       });
     });
 
@@ -1028,13 +1028,13 @@ describe('workspace_changed', () => {
     cleanup();
   });
 
-  it('ignores workspace_changed events for a different client_id', () => {
+  it('ignores project_folder_changed events for a different client_id', () => {
     const { events, cleanup } = setup();
     act(() => {
       hookHandleEvent!({
         id: 'e',
-        type: 'workspace_changed',
-        data: { workspace_root: '/other/path', daemon_root: '/home', client_id: 'different-client-id' },
+        type: 'project_folder_changed',
+        data: { project_folder: '/other/path', daemon_root: '/home', client_id: 'different-client-id' },
       });
     });
 
@@ -1047,13 +1047,13 @@ describe('workspace_changed', () => {
     act(() => {
       hookHandleEvent!({
         id: 'e',
-        type: 'workspace_changed',
-        data: { workspace_root: '/broadcast/path', daemon_root: '/home' },
+        type: 'project_folder_changed',
+        data: { project_folder: '/broadcast/path', daemon_root: '/home' },
       });
     });
 
     expect(events).toHaveLength(1);
-    expect(events[0].workspaceRoot).toBe('/broadcast/path');
+    expect(events[0].projectFolder).toBe('/broadcast/path');
     cleanup();
   });
 });
@@ -1480,27 +1480,39 @@ describe('file_changed stamping', () => {
 
 describe('text from consecutive model steps', () => {
   it('starts a new paragraph after each step instead of running on', () => {
-    const stateHolder = { current: { ...createDefaultState(), messages: [] as unknown[] } };
-    const setStateMock = vi.fn((updater: unknown) => {
-      const prev = stateHolder.current;
-      stateHolder.current = { ...prev, ...((updater as (p: unknown) => object)(prev) as object) };
-    });
-    const activeChatIdRef: MutableRefObject<string | null> = { current: null };
-    act(() => {
-      root.render(createElement(HookWrapper, { stateHolder, setStateMock, activeChatIdRef }));
-    });
-    const fire = (type: string, data: Record<string, unknown>) =>
+    // High-frequency events (metrics_update, query_progress) coalesce into one
+    // dispatch per ~48ms window, so the batch lands on a timer rather than
+    // synchronously. Advance past the window before asserting.
+    vi.useFakeTimers();
+    try {
+      const stateHolder = { current: { ...createDefaultState(), messages: [] as unknown[] } };
+      const setStateMock = vi.fn((updater: unknown) => {
+        const prev = stateHolder.current;
+        stateHolder.current = { ...prev, ...((updater as (p: unknown) => object)(prev) as object) };
+      });
+      const activeChatIdRef: MutableRefObject<string | null> = { current: null };
       act(() => {
-        hookHandleEvent!({ id: `e-${Math.random()}`, type, data } as never);
+        root.render(createElement(HookWrapper, { stateHolder, setStateMock, activeChatIdRef }));
+      });
+      const fire = (type: string, data: Record<string, unknown>) =>
+        act(() => {
+          hookHandleEvent!({ id: `e-${Math.random()}`, type, data } as never);
+        });
+
+      fire('query_started', { query: 'Edit the README' });
+      fire('stream_chunk', { chunk: 'DONE', content_type: 'assistant_text' });
+      fire('metrics_update', { iteration: 1, total_tokens: 10 });
+      fire('stream_chunk', { chunk: 'The edit is complete.', content_type: 'assistant_text' });
+      fire('query_progress', {});
+
+      act(() => {
+        vi.advanceTimersByTime(200);
       });
 
-    fire('query_started', { query: 'Edit the README' });
-    fire('stream_chunk', { chunk: 'DONE', content_type: 'assistant_text' });
-    fire('metrics_update', { iteration: 1, total_tokens: 10 });
-    fire('stream_chunk', { chunk: 'The edit is complete.', content_type: 'assistant_text' });
-    fire('query_progress', {});
-
-    const messages = stateHolder.current.messages as Array<{ type: string; content: string }>;
-    expect(messages[messages.length - 1].content).toBe('DONE\n\nThe edit is complete.');
+      const messages = stateHolder.current.messages as Array<{ type: string; content: string }>;
+      expect(messages[messages.length - 1].content).toBe('DONE\n\nThe edit is complete.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

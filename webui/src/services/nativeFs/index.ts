@@ -15,8 +15,8 @@
  *
  * Exports:
  *   - a narrow structural type + detector for the `window.SproutStudio`
- *     bridge subset the webui uses (getCapabilities / readWorkspaceFile /
- *     writeWorkspaceFile / listWorkspace),
+ *     bridge subset the webui uses (getCapabilities / readProjectFolderFile /
+ *     writeProjectFolderFile / listProjectFolder),
  *   - a PURE gate-decision function (`resolveNativeFsGate`) plus a cached
  *     async resolver (`nativeFsGate`),
  *   - PURE path normalization (webui path → workspace-relative),
@@ -53,8 +53,8 @@ export interface SproutStudioCapabilities {
   servable: boolean;
 }
 
-/** One entry in a `listWorkspace` result. */
-export interface WorkspaceFileEntry {
+/** One entry in a `listProjectFolder` result. */
+export interface ProjectFolderFileEntry {
   path: string;
   size: number;
   isDir: boolean;
@@ -62,49 +62,97 @@ export interface WorkspaceFileEntry {
 
 /**
  * The narrow `window.SproutStudio` subset the webui uses for FS deferral.
- * The workspace helpers never reject — validation failures and timeouts
+ * The project folder helpers never reject — validation failures and timeouts
  * resolve `{ ok: false, error: "<code>" }` (see bridge-protocol.md §10.1).
  */
 export type SproutStudioFsBridge = {
   getCapabilities(): Promise<SproutStudioCapabilities>;
-  readWorkspaceFile(
+  readProjectFolderFile(
     path: string,
   ): Promise<{ ok: true; path: string; content?: string; contentBase64?: string } | { ok: false; error: string }>;
-  writeWorkspaceFile(
+  writeProjectFolderFile(
     path: string,
     payload: string | { content?: string; contentBase64?: string },
   ): Promise<{ ok: true; path: string } | { ok: false; error: string }>;
-  listWorkspace(maxDepth?: number): Promise<{ ok: true; files: WorkspaceFileEntry[] } | { ok: false; error: string }>;
+  listProjectFolder(
+    maxDepth?: number,
+  ): Promise<{ ok: true; files: ProjectFolderFileEntry[] } | { ok: false; error: string }>;
 };
 
 /**
- * The narrow `window.SproutStudio` subset used by the workspace-gate studio
+ * The narrow `window.SproutStudio` subset used by the project-folder-gate studio
  * variant (bridge files channel, §10.1). Same never-reject contract as above:
  * user-cancel and failures resolve `{ ok: false, error: "<code>" }`.
  */
-export type SproutStudioWorkspaceBridge = {
+export type SproutStudioProjectFolderBridge = {
   /** Presents the system folder picker; persists the chosen root. */
-  pickWorkspace(): Promise<{ ok: true; rootName: string } | { ok: false; error: string }>;
-  /** Creates a fresh project folder and makes it the workspace root. */
-  createWorkspace(
+  pickProjectFolder(): Promise<{ ok: true; rootName: string } | { ok: false; error: string }>;
+  /** Creates a fresh project folder and makes it the project folder. */
+  createProjectFolder(
     name: string,
   ): Promise<{ ok: true; rootName: string } | { ok: false; error: 'invalidName' | 'alreadyExists' | string }>;
 };
 
-/** Result shape of the two workspace ops above (discriminated on `ok`). */
-export type NativeWorkspaceResult = { ok: true; rootName: string } | { ok: false; error: string };
+/** Result shape of the two project folder ops above (discriminated on `ok`). */
+export type NativeProjectFolderResult = { ok: true; rootName: string } | { ok: false; error: string };
 
 /**
- * Type guard: is `obj` a usable studio workspace bridge? Checks that both
- * workspace op methods are functions. Pure and synchronous; safe to call
+ * Type guard: is `obj` a usable studio project folder bridge? Checks that both
+ * project folder op methods are functions. Pure and synchronous; safe to call
  * with `null`, `undefined`, or a plain object. Deliberately narrower than
  * `hasSproutStudioFsBridge` — the gate must not render the studio variant
  * against a bridge that only implements the file ops.
  */
-export function hasSproutStudioWorkspaceBridge(obj: unknown): obj is SproutStudioWorkspaceBridge {
-  if (!obj || typeof obj !== 'object') return false;
-  const c = obj as Record<string, unknown>;
-  return typeof c.pickWorkspace === 'function' && typeof c.createWorkspace === 'function';
+export function hasSproutStudioProjectFolderBridge(obj: unknown): obj is SproutStudioProjectFolderBridge {
+  const c = currentStudioBridge(obj);
+  if (!c) return false;
+  return typeof c.pickProjectFolder === 'function' && typeof c.createProjectFolder === 'function';
+}
+
+// ── Method and error names across shell versions ──────────────────────────────
+
+/** The bridge methods under their current names, and the names shells built before the rename give them. */
+const EARLIER_STUDIO_METHODS: Readonly<Record<string, string>> = {
+  readProjectFolderFile: 'readWorkspaceFile',
+  writeProjectFolderFile: 'writeWorkspaceFile',
+  listProjectFolder: 'listWorkspace',
+  pickProjectFolder: 'pickWorkspace',
+  createProjectFolder: 'createWorkspace',
+  clearProjectFolder: 'clearWorkspace',
+};
+
+/** Error codes shells built before the rename answer with, and their names now. */
+export const EARLIER_PROJECT_FOLDER_ERRORS: Readonly<Record<string, string>> = {
+  notInWorkspace: 'notInProjectFolder',
+  workspaceNotSet: 'projectFolderNotSet',
+};
+
+/** A bridge result with an earlier error code rewritten to its current name. */
+export function withCurrentErrorCode<T>(result: T): T {
+  const r = result as { ok?: unknown; error?: unknown } | null;
+  if (r && typeof r === 'object' && typeof r.error === 'string' && r.error in EARLIER_PROJECT_FOLDER_ERRORS) {
+    return { ...(result as object), error: EARLIER_PROJECT_FOLDER_ERRORS[r.error] } as T;
+  }
+  return result;
+}
+
+/**
+ * `window.SproutStudio` under the current method names. A shell that
+ * predates them is called through the earlier names; either way its results
+ * carry the current error codes. Every other member passes through.
+ */
+export function currentStudioBridge(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const shell = raw as Record<string, unknown>;
+  const view = Object.create(shell) as Record<string, unknown>;
+  for (const [current, earlier] of Object.entries(EARLIER_STUDIO_METHODS)) {
+    const fn = typeof shell[current] === 'function' ? shell[current] : shell[earlier];
+    if (typeof fn === 'function') {
+      view[current] = (...args: unknown[]) =>
+        Promise.resolve((fn as (...a: unknown[]) => unknown).apply(shell, args)).then(withCurrentErrorCode);
+    }
+  }
+  return view;
 }
 
 // ── Structural detector ───────────────────────────────────────────────────────
@@ -115,13 +163,13 @@ export function hasSproutStudioWorkspaceBridge(obj: unknown): obj is SproutStudi
  * `undefined`, or a plain object.
  */
 export function hasSproutStudioFsBridge(obj: unknown): obj is SproutStudioFsBridge {
-  if (!obj || typeof obj !== 'object') return false;
-  const c = obj as Record<string, unknown>;
+  const c = currentStudioBridge(obj);
+  if (!c) return false;
   return (
     typeof c.getCapabilities === 'function' &&
-    typeof c.readWorkspaceFile === 'function' &&
-    typeof c.writeWorkspaceFile === 'function' &&
-    typeof c.listWorkspace === 'function'
+    typeof c.readProjectFolderFile === 'function' &&
+    typeof c.writeProjectFolderFile === 'function' &&
+    typeof c.listProjectFolder === 'function'
   );
 }
 
@@ -132,14 +180,14 @@ export function hasSproutStudioFsBridge(obj: unknown): obj is SproutStudioFsBrid
  */
 export function detectSproutStudio(): SproutStudioFsBridge | null {
   if (typeof window === 'undefined') return null;
-  const candidate = (window as unknown as { SproutStudio?: unknown }).SproutStudio;
+  const candidate = currentStudioBridge((window as unknown as { SproutStudio?: unknown }).SproutStudio);
   return hasSproutStudioFsBridge(candidate) ? (candidate as SproutStudioFsBridge) : null;
 }
 
 // ── Gate decision (pure) + cached resolver ────────────────────────────────────
 
 export interface NativeFsGateDecision {
-  /** True only when the webui defers workspace FS ops to the shell. */
+  /** True only when the webui defers project folder FS ops to the shell. */
   active: boolean;
   /** Human-readable reason for the decision (for logging/tests). */
   reason: string;
@@ -238,7 +286,7 @@ export function __resetNativeFsGateForTests(): void {
  * Pure and synchronous. Throws an `Error` on an invalid path; returns the
  * normalized string otherwise.
  */
-export function normalizeWorkspacePath(input: string): string {
+export function normalizeProjectFolderPath(input: string): string {
   if (typeof input !== 'string' || input.length === 0) {
     throw new Error('normalizeWorkspacePath: path must be a non-empty string');
   }
@@ -252,7 +300,7 @@ export function normalizeWorkspacePath(input: string): string {
     if (segment === '..') {
       throw new Error(
         `normalizeWorkspacePath: '${input}' contains a '..' segment ` +
-          '(paths must be workspace-relative, no parent traversal)',
+          '(paths must be project-folder-relative, no parent traversal)',
       );
     }
   }
@@ -262,35 +310,35 @@ export function normalizeWorkspacePath(input: string): string {
 // ── Bridge-result → Response mapping ──────────────────────────────────────────
 
 /**
- * Error-code → HTTP-status table for the files-channel workspace ops
+ * Error-code → HTTP-status table for the files-channel project folder ops
  * (bridge-protocol.md §10.1). Exported as a pure constant + a pure lookup
  * so it is unit-testable without jsdom. `ioFailed` and any unknown code map
  * to 500.
  *
  *   - notFound        → 404  (target or a parent does not exist)
  *   - invalidParams   → 400  (missing/empty path, bad payload)
- *   - notInWorkspace  → 400  (path fails the workspace safety rules)
+ *   - notInProjectFolder → 400  (path fails the project folder safety rules)
  *   - isDirectory     → 400  (the op targeted a directory)
  *   - userCancelled   → 409  (the pending native op was cancelled by the user;
  *                              not a hard error, but we must still return a
  *                              non-2xx so callers see it failed)
- *   - workspaceNotSet → 503  (no workspace picked/restored)
+ *   - projectFolderNotSet → 503  (no project folder picked/restored)
  *   - ioFailed / unknown → 500
  */
-export const WORKSPACE_ERROR_STATUS: Readonly<Record<string, number>> = {
+export const PROJECT_FOLDER_ERROR_STATUS: Readonly<Record<string, number>> = {
   notFound: 404,
   invalidParams: 400,
-  notInWorkspace: 400,
+  notInProjectFolder: 400,
   isDirectory: 400,
   userCancelled: 409,
-  workspaceNotSet: 503,
+  projectFolderNotSet: 503,
   ioFailed: 500,
 };
 
 /** Pure lookup: error code → HTTP status. Unknown/`ioFailed` → 500. */
-export function workspaceErrorStatus(error: string | undefined): number {
+export function projectFolderErrorStatus(error: string | undefined): number {
   if (error !== undefined && error !== '') {
-    const mapped = WORKSPACE_ERROR_STATUS[error];
+    const mapped = PROJECT_FOLDER_ERROR_STATUS[EARLIER_PROJECT_FOLDER_ERRORS[error] ?? error];
     if (mapped !== undefined) return mapped;
   }
   return 500;
@@ -326,20 +374,20 @@ function errorJsonResponse(error: string, status: number): Response {
 }
 
 /**
- * Map a `readWorkspaceFile` result to a synthesized `Response`.
+ * Map a `readProjectFolderFile` result to a synthesized `Response`.
  *   - `{ ok: false, error }`            → mapped status + JSON error body
  *   - `{ ok, contentBase64 }`          → 200, application/octet-stream bytes
  *   - `{ ok, content }` (utf-8 text)   → 200, text/plain; charset=utf-8
  * Consumers rely on the standard `Response` interface (`.ok`, `.text()`,
  * `.blob()`, `.status`, `.statusText`).
  */
-export function readWorkspaceResponse(result: unknown): Response {
+export function readProjectFolderResponse(result: unknown): Response {
   const r = result as
     | { ok: true; path: string; content?: string; contentBase64?: string }
     | { ok: false; error: string };
   if (r && (r as { ok?: boolean }).ok === false) {
     const err = (r as { ok: false; error: string }).error;
-    return errorJsonResponse(err, workspaceErrorStatus(err));
+    return errorJsonResponse(err, projectFolderErrorStatus(err));
   }
   const success = r as { ok: true; path: string; content?: string; contentBase64?: string };
   if (typeof success.contentBase64 === 'string' && success.contentBase64.length > 0) {
@@ -367,9 +415,9 @@ export function readWorkspaceResponse(result: unknown): Response {
   });
 }
 
-// ── listWorkspace → file-tree mapping (pure) ─────────────────────────────────
+// ── listProjectFolder → file-tree mapping (pure) ─────────────────────────────────
 //
-// The `files` channel's `listWorkspace(maxDepth)` lists the workspace ROOT
+// The `files` channel's `listProjectFolder(maxDepth)` lists the project folder ROOT
 // only (no sub-directory arg) and returns `{path, size, isDir}` per entry
 // (no `modified`, no `gitStatus`). To list the direct children of an
 // arbitrary requested directory, we (a) request a depth deep enough to reach
@@ -381,17 +429,17 @@ function segmentCount(p: string): number {
 }
 
 /**
- * The `maxDepth` to pass to `listWorkspace` so that the direct children of
+ * The `maxDepth` to pass to `listProjectFolder` so that the direct children of
  * `requestedPath` are visible. "maxDepth = 1 relative to the requested path":
  * root (`.`/`''`) → 1; a depth-N directory → N + 1. Pure.
  */
-export function workspaceListDepth(requestedPath: string): number {
-  // Root forms ('.', '', '/') list the direct children of the workspace root.
-  // (normalizeWorkspacePath rejects '' and '/', so handle them explicitly.)
+export function projectFolderListDepth(requestedPath: string): number {
+  // Root forms ('.', '', '/') list the direct children of the project folder.
+  // (normalizeProjectFolderPath rejects '' and '/', so handle them explicitly.)
   if (requestedPath === '.' || requestedPath === '' || requestedPath === '/') {
     return 1;
   }
-  return segmentCount(normalizeWorkspacePath(requestedPath)) + 1;
+  return segmentCount(normalizeProjectFolderPath(requestedPath)) + 1;
 }
 
 export interface NativeFileInfo {
@@ -425,7 +473,7 @@ export function sortNativeFileInfo(items: NativeFileInfo[]): NativeFileInfo[] {
 }
 
 /**
- * Pure: turn a `listWorkspace` result into the sorted file-tree listing for
+ * Pure: turn a `listProjectFolder` result into the sorted file-tree listing for
  * the direct children of `requestedPath`.
  *
  *   - validates the result (must be `{ ok: true, files }`); an error /
@@ -433,22 +481,22 @@ export function sortNativeFileInfo(items: NativeFileInfo[]): NativeFileInfo[] {
  *     how a failed fetch degrades),
  *   - filters the flat root listing down to the direct children of
  *     `requestedPath` (depth + prefix),
- *   - maps each entry to the file-tree shape. `listWorkspace` carries no
+ *   - maps each entry to the file-tree shape. `listProjectFolder` carries no
  *     `modified`/`gitStatus`, so `modified` is `0` and `gitStatus` is
  *     `undefined`; `name` is the last path segment and `ext` is derived from
  *     it exactly as the `clientFetch` path does.
  *
  * The result is returned already sorted (dirs first, then by name).
  */
-export function mapWorkspaceListing(result: unknown, requestedPath: string): NativeFileInfo[] {
-  const r = result as { ok?: boolean; files?: WorkspaceFileEntry[]; error?: string };
+export function mapProjectFolderListing(result: unknown, requestedPath: string): NativeFileInfo[] {
+  const r = result as { ok?: boolean; files?: ProjectFolderFileEntry[]; error?: string };
   if (!r || r.ok !== true || !Array.isArray(r.files)) {
     return [];
   }
   const normalized =
-    requestedPath === '.' || requestedPath === '' || normalizeWorkspacePath(requestedPath) === '.'
+    requestedPath === '.' || requestedPath === '' || normalizeProjectFolderPath(requestedPath) === '.'
       ? ''
-      : normalizeWorkspacePath(requestedPath);
+      : normalizeProjectFolderPath(requestedPath);
   const baseDepth = normalized === '' ? 0 : segmentCount(normalized);
   const childDepth = baseDepth + 1;
 
@@ -480,12 +528,12 @@ export function mapWorkspaceListing(result: unknown, requestedPath: string): Nat
   return sortNativeFileInfo(items);
 }
 
-/** Map a `writeWorkspaceFile` result to a synthesized `Response`. */
-export function writeWorkspaceResponse(result: unknown): Response {
+/** Map a `writeProjectFolderFile` result to a synthesized `Response`. */
+export function writeProjectFolderResponse(result: unknown): Response {
   const r = result as { ok: true; path: string } | { ok: false; error: string };
   if (r && (r as { ok?: boolean }).ok === false) {
     const err = (r as { ok: false; error: string }).error;
-    return errorJsonResponse(err, workspaceErrorStatus(err));
+    return errorJsonResponse(err, projectFolderErrorStatus(err));
   }
   const success = r as { ok: true; path: string };
   return new Response(JSON.stringify({ ok: true, path: success.path }), {
@@ -497,54 +545,54 @@ export function writeWorkspaceResponse(result: unknown): Response {
 // ── High-level accessors (used by the nativeFsStubs/fileAccess stub) ─────────
 
 /**
- * Read a workspace file through the bridge and synthesize a `Response`.
- * `path` must already be normalized (call `normalizeWorkspacePath` first).
+ * Read a project folder file through the bridge and synthesize a `Response`.
+ * `path` must already be normalized (call `normalizeProjectFolderPath` first).
  * The bridge never rejects; a transport failure is surfaced as a 500.
  */
-export async function nativeReadWorkspaceFile(path: string): Promise<Response> {
+export async function nativeReadProjectFolderFile(path: string): Promise<Response> {
   const bridge = detectSproutStudio();
   if (!bridge) {
-    throw new Error('nativeReadWorkspaceFile: no SproutStudio bridge available (Track R --native-fs)');
+    throw new Error('nativeReadProjectFolderFile: no SproutStudio bridge available (Track R --native-fs)');
   }
   let result: unknown;
   try {
-    result = await bridge.readWorkspaceFile(path);
+    result = await bridge.readProjectFolderFile(path);
   } catch {
     // The bridge helpers are "never-reject"; a hard throw means the transport
     // itself is broken. Surface as ioFailed (500) rather than crashing.
     return errorJsonResponse('ioFailed', 500);
   }
-  return readWorkspaceResponse(result);
+  return readProjectFolderResponse(result);
 }
 
 /**
- * Write a workspace file through the bridge and synthesize a `Response`.
+ * Write a project folder file through the bridge and synthesize a `Response`.
  * `path` must already be normalized; `content` is a utf-8 text string.
  */
-export async function nativeWriteWorkspaceFile(path: string, content: string): Promise<Response> {
+export async function nativeWriteProjectFolderFile(path: string, content: string): Promise<Response> {
   const bridge = detectSproutStudio();
   if (!bridge) {
-    throw new Error('nativeWriteWorkspaceFile: no SproutStudio bridge available (Track R --native-fs)');
+    throw new Error('nativeWriteProjectFolderFile: no SproutStudio bridge available (Track R --native-fs)');
   }
   let result: unknown;
   try {
-    result = await bridge.writeWorkspaceFile(path, content);
+    result = await bridge.writeProjectFolderFile(path, content);
   } catch {
     return errorJsonResponse('ioFailed', 500);
   }
-  return writeWorkspaceResponse(result);
+  return writeProjectFolderResponse(result);
 }
 
 // ── Workspace-gate studio helpers (bridge files channel, §10.1) ──────────────
 //
-// Used by WorkspaceGateModal's studio variant (native folder picker +
+// Used by ProjectFolderGateModal's studio variant (native folder picker +
 // new-project create). Like the bridge helpers above, these NEVER reject:
 // a hard transport throw resolves the `ioFailed` result instead of crashing
 // the modal, and the caller inspects `ok`/`error` directly (no synthesized
 // `Response` — the gate renders inline UI, it does not consume Responses).
 
 /** Reusable bridge-result coercion: `{ok:true,rootName}` or a failed result. */
-function workspaceResult(result: unknown): NativeWorkspaceResult {
+function projectFolderResult(result: unknown): NativeProjectFolderResult {
   const r = result as { ok?: boolean; rootName?: unknown; error?: unknown };
   if (r && r.ok === true) {
     return { ok: true, rootName: typeof r.rootName === 'string' ? r.rootName : '' };
@@ -553,32 +601,32 @@ function workspaceResult(result: unknown): NativeWorkspaceResult {
 }
 
 /**
- * Present the native folder picker and persist the chosen workspace root.
+ * Present the native folder picker and persist the chosen project folder.
  * Resolves `{ ok: true, rootName }` on a pick, `{ ok: false, error: 'userCancelled' }`
  * when the user dismisses the picker, and `ioFailed` on transport failure.
  */
-export async function pickWorkspaceNative(): Promise<NativeWorkspaceResult> {
+export async function pickProjectFolderNative(): Promise<NativeProjectFolderResult> {
   const bridge = detectSproutStudio();
-  const workspaceBridge = hasSproutStudioWorkspaceBridge(bridge) ? bridge : null;
-  if (!workspaceBridge) {
+  const projectFolderBridge = hasSproutStudioProjectFolderBridge(bridge) ? bridge : null;
+  if (!projectFolderBridge) {
     return { ok: false, error: 'ioFailed' };
   }
   try {
-    return workspaceResult(await workspaceBridge.pickWorkspace());
+    return projectFolderResult(await projectFolderBridge.pickProjectFolder());
   } catch {
     return { ok: false, error: 'ioFailed' };
   }
 }
 
 /**
- * Create a new project folder through the bridge and make it the workspace
+ * Create a new project folder through the bridge and make it the project folder
  * root. The shell validates the name; `invalidName` / `alreadyExists` (and
  * any other code) surface verbatim so the gate can map them to friendly copy.
  */
-export async function createWorkspaceNative(name: string): Promise<NativeWorkspaceResult> {
+export async function createProjectFolderNative(name: string): Promise<NativeProjectFolderResult> {
   const bridge = detectSproutStudio();
-  const workspaceBridge = hasSproutStudioWorkspaceBridge(bridge) ? bridge : null;
-  if (!workspaceBridge) {
+  const projectFolderBridge = hasSproutStudioProjectFolderBridge(bridge) ? bridge : null;
+  if (!projectFolderBridge) {
     return { ok: false, error: 'ioFailed' };
   }
   const trimmed = typeof name === 'string' ? name.trim() : '';
@@ -586,7 +634,7 @@ export async function createWorkspaceNative(name: string): Promise<NativeWorkspa
     return { ok: false, error: 'invalidName' };
   }
   try {
-    return workspaceResult(await workspaceBridge.createWorkspace(trimmed));
+    return projectFolderResult(await projectFolderBridge.createProjectFolder(trimmed));
   } catch {
     return { ok: false, error: 'ioFailed' };
   }

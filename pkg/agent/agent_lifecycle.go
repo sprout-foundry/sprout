@@ -15,7 +15,7 @@ func (a *Agent) Shutdown() {
 }
 
 // IsShutdown reports whether Shutdown() has completed. The WebUI releases
-// agents on background goroutines (workspace switch, chat deletion, idle
+// agents on background goroutines (project folder switch, chat deletion, idle
 // eviction), so callers that need teardown to have finished — flushed history,
 // stopped MCP servers — have to be able to observe it.
 func (a *Agent) IsShutdown() bool {
@@ -43,8 +43,10 @@ func (a *Agent) shutdownLocked() {
 		a.saveHistoryToConfig()
 	}
 
-	// Stop MCP servers (best-effort)
-	if a.mcpSub != nil {
+	// Stop MCP servers (best-effort). A subagent or workflow agent shares the
+	// parent's manager, so it must not stop servers the parent is still
+	// using — the parent's own shutdown does that.
+	if a.mcpSub != nil && !a.mcpSub.IsInherited() {
 		if mgr := a.mcpSub.GetManager(); mgr != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			_ = mgr.StopAll(ctx)

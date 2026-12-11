@@ -20,9 +20,13 @@ func handleMCPRefresh(ctx context.Context, agent *Agent, args map[string]interfa
 		return "", agenterrors.NewInvalidInputError("operation is required", nil)
 	}
 
+	if err := rejectInheritedMCPMutation(agent, operation); err != nil {
+		return "", err
+	}
+
 	switch operation {
 	case "list":
-		return handleMCPList(agent)
+		return handleMCPList(ctx, agent)
 	case "refresh":
 		return handleMCPRefreshConfig(ctx, agent)
 	case "add":
@@ -42,6 +46,33 @@ func handleMCPRefresh(ctx context.Context, agent *Agent, args map[string]interfa
 	default:
 		return "", agenterrors.NewInvalidInputError(fmt.Sprintf("unknown operation %q: must be one of: list, refresh, add, remove, set-credential, remove-credential, login, logout, oauth-status", operation), nil)
 	}
+}
+
+// mcpMutationOperations are the mcp_refresh operations that change the server
+// set or its credentials. They are refused on an agent that inherited its
+// manager: the servers belong to the parent agent, which is using them, and a
+// subagent reconfiguring them would stop or replace the parent's live
+// connections.
+var mcpMutationOperations = map[string]bool{
+	"add":               true,
+	"remove":            true,
+	"refresh":           true,
+	"set-credential":    true,
+	"remove-credential": true,
+	"login":             true,
+	"logout":            true,
+}
+
+// rejectInheritedMCPMutation refuses a server-mutating mcp_refresh operation
+// on an agent whose MCP manager is shared with its parent.
+func rejectInheritedMCPMutation(agent *Agent, operation string) error {
+	if agent.mcpSub == nil || !agent.mcpSub.IsInherited() || !mcpMutationOperations[operation] {
+		return nil
+	}
+	return agenterrors.NewPermission(fmt.Sprintf(
+		"mcp_refresh %s is not available here: this agent shares the parent's MCP servers and must not reconfigure them. "+
+			"Use mcp_refresh list to see the available servers and tools, or make the change from the main agent.",
+		operation), nil)
 }
 
 // handleMCPLogin runs the browser OAuth flow for an HTTP MCP server and
@@ -116,13 +147,24 @@ func handleMCPOAuthStatus(ctx context.Context, agent *Agent, args map[string]int
 	return string(out), nil
 }
 
-func handleMCPList(agent *Agent) (string, error) {
+func handleMCPList(ctx context.Context, agent *Agent) (string, error) {
 	mgr := agent.mcpSub.GetManager()
 	if mgr == nil {
 		return "", agenterrors.NewAgent("mcp", "MCP manager is not available", nil)
 	}
 
 	servers := mgr.ListServers()
+
+	// Probe what each server actually serves, not just what is configured:
+	// a running server whose tools/list fails (bad path, auth, protocol) is
+	// the case where the model would otherwise see "running" and still have
+	// zero tools to call, with nothing naming the cause.
+	probes := mcp.ProbeServerTools(ctx, servers)
+	byName := make(map[string]mcp.ServerToolProbe, len(probes))
+	for _, p := range probes {
+		byName[p.Name] = p
+	}
+
 	result := struct {
 		Operation string                   `json:"operation"`
 		Servers   []map[string]interface{} `json:"servers"`
@@ -142,6 +184,18 @@ func handleMCPList(agent *Agent) (string, error) {
 			"working_dir": cfg.WorkingDir,
 			"auto_start":  cfg.AutoStart,
 			"running":     srv.IsRunning(),
+		}
+		if probe, ok := byName[cfg.Name]; ok {
+			entry["tool_count"] = probe.ToolCount
+			if probe.Error != "" {
+				entry["tools_error"] = probe.Error
+			}
+			if len(probe.Tools) > 0 {
+				entry["tools"] = probe.Tools
+			}
+			if srv.IsRunning() && probe.ToolCount == 0 && probe.Error == "" {
+				entry["tools_error"] = "server is running but reports no tools"
+			}
 		}
 		if cfg.Env != nil {
 			keys := make([]string, 0, len(cfg.Env))
@@ -375,6 +429,19 @@ func handleMCPAdd(ctx context.Context, agent *Agent, args map[string]interface{}
 		}
 	}
 
+	// Parse headers map (HTTP servers). Secret-looking header values are
+	// migrated to the credential store below, exactly as env secrets are, so
+	// a bearer token passed here never reaches config.json in plaintext.
+	var headerMap map[string]string
+	if headersRaw, ok := args["headers"]; ok {
+		if m, ok := headersRaw.(map[string]interface{}); ok {
+			headerMap = make(map[string]string, len(m))
+			for k, v := range m {
+				headerMap[k] = fmt.Sprintf("%v", v)
+			}
+		}
+	}
+
 	serverConfig := mcp.MCPServerConfig{
 		Name:        name,
 		Type:        serverType,
@@ -382,6 +449,7 @@ func handleMCPAdd(ctx context.Context, agent *Agent, args map[string]interface{}
 		Args:        cmdArgs,
 		URL:         url,
 		Env:         envMap,
+		Headers:     headerMap,
 		WorkingDir:  workingDir,
 		AutoStart:   true,
 		MaxRestarts: 3,
@@ -395,6 +463,14 @@ func handleMCPAdd(ctx context.Context, agent *Agent, args map[string]interface{}
 	if migErr != nil {
 		return "", errors.NewTool("mcp", "migrate plaintext env secrets to the credential backend (add the server again with a non-secret env, or set the value via set-credential)", migErr)
 	}
+
+	// Header values get the same treatment: an Authorization bearer token
+	// supplied inline is a secret and must not reach config.json.
+	migratedHeaders, headerMigErr := mcp.MigrateHeaderSecretsFromServer(name, &serverConfig)
+	if headerMigErr != nil {
+		return "", errors.NewTool("mcp", "migrate plaintext header secrets to the credential backend (add the server again with a placeholder header, or set the value via set-credential)", headerMigErr)
+	}
+	migrated += migratedHeaders
 
 	// Add to config and persist
 	if err := agent.GetConfigManager().UpdateConfig(func(cfg *configuration.Config) error {
@@ -420,8 +496,48 @@ func handleMCPAdd(ctx context.Context, agent *Agent, args map[string]interface{}
 		"message":   fmt.Sprintf("MCP server %q added and started", name),
 	}
 	if migrated > 0 {
-		result["message"] = fmt.Sprintf("MCP server %q added and started; %d secret env value(s) were migrated to the credential store (config carries placeholders only)", name, migrated)
+		result["message"] = fmt.Sprintf("MCP server %q added and started; %d secret value(s) were migrated to the credential store (config carries placeholders only)", name, migrated)
 	}
+
+	// Verify the server actually serves tools before declaring success:
+	// an HTTP server can be "running" (a boolean the transport sets) while
+	// every tools/list fails on a wrong URL, rejected auth, or a protocol
+	// mismatch. The agent then sees the failure and the cause in the same
+	// turn instead of discovering an empty tool set on first use.
+	if server, exists := agent.mcpSub.GetManager().GetServer(name); exists && server != nil && server.IsRunning() {
+		probes := mcp.ProbeServerTools(ctx, []mcp.MCPServer{server})
+		if len(probes) == 0 {
+			// ProbeServerTools only skips nil servers, so this cannot happen
+			// with the non-nil check above — guarded anyway to keep the
+			// indexing safe if that invariant changes.
+			probes = []mcp.ServerToolProbe{{Name: name, Running: true}}
+		}
+		probe := probes[0]
+		result["tool_count"] = probe.ToolCount
+		switch {
+		case probe.Error != "":
+			result["status"] = "added_but_discovery_failed"
+			result["tools_error"] = probe.Error
+			result["message"] = fmt.Sprintf(
+				"MCP server %q was added and is running, but tools/list failed: %s. "+
+					"The server is reachable but is not serving tools — check the URL/endpoint path, "+
+					"authentication (mcp_refresh set-credential or login), and that it speaks MCP.",
+				name, probe.Error)
+		case probe.ToolCount == 0:
+			result["status"] = "added_but_no_tools"
+			result["message"] = fmt.Sprintf(
+				"MCP server %q was added and is running, but it advertises no tools. "+
+					"Nothing to call until the server exposes tools.",
+				name)
+		default:
+			result["tools"] = probe.Tools
+			result["message"] = fmt.Sprintf(
+				"MCP server %q added and verified: %d tools available (%s). "+
+					"Call them as mcp_%s_<tool>, or via mcp_tools action=call.",
+				name, probe.ToolCount, strings.Join(probe.Tools, ", "), name)
+		}
+	}
+
 	out, _ := json.MarshalIndent(result, "", "  ")
 	return string(out), nil
 }

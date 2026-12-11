@@ -61,6 +61,7 @@ var (
 	// responses, so redaction is the safe default and raw capture is opt-in.
 	agentTraceUnredacted bool
 	agentPromptStdin     bool
+	agentSteerInbox      string
 	agentRiskProfile     string
 	agentEconomy         bool
 	// Workflow budget overrides — populated from CLI flags on `sprout
@@ -74,6 +75,13 @@ var (
 	// agentNoDaemon forces this invocation to run in-process, never handing
 	// the turn to a running daemon even when one is reachable and compatible.
 	agentNoDaemon bool
+	// agentACPMode serves the Agent Client Protocol over stdio instead of
+	// running the CLI agent (no REPL, no WebUI, no daemon).
+	agentACPMode bool
+	// agentLogin runs the interactive login flow (provider selection + API
+	// key setup) and exits non-zero on failure (zero on success). It is the
+	// login-only entry point the ACP terminal-authentication flow invokes.
+	agentLogin bool
 )
 
 // runStartupPermissionCheck performs a security check on config file permissions
@@ -103,15 +111,12 @@ func runStartupPermissionCheck() error {
 }
 
 // resolveGlobalConfigDir returns the global config directory for layering a
-// workspace config on top. SPROUT_CONFIG is not consulted: isolated-config
-// mode repoints it at the workspace's own .sprout directory. An explicit
+// project folder config on top. SPROUT_CONFIG is not consulted: isolated-config
+// mode repoints it at the project folder's own .sprout directory. An explicit
 // SPROUT_CONFIG_DIR still wins, and otherwise $XDG_CONFIG_HOME/sprout or
 // ~/.config/sprout — the same place the isolated config was seeded from.
 func resolveGlobalConfigDir() string {
-	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
-		return dir
-	}
-	dir, err := configuration.DefaultConfigDir()
+	dir, err := configuration.GlobalConfigDir()
 	if err != nil {
 		return ""
 	}
@@ -215,7 +220,7 @@ func createChatAgent() (*agent.Agent, error) {
 	// web UI without an agent — rather than failing on the missing provider.
 	if onboardingDeclined && !daemonMode {
 		daemonMode = true
-		fmt.Println()
+		console.SectionBreak()
 		console.GlyphInfo.Printf("Starting in editor-only mode: browse and edit your files in the web UI.")
 		fmt.Println("Add an AI provider any time in the web UI's settings, or run 'sprout keys set <provider>' and start sprout again.")
 		return nil, nil
@@ -259,12 +264,12 @@ func createChatAgent() (*agent.Agent, error) {
 	var chatAgent *agent.Agent
 	var err error
 
-	// Use layered config when workspace config was auto-detected, so the agent
-	// inherits API keys from global config while using workspace overrides.
-	if autoDetectedWorkspaceDir != "" {
+	// Use layered config when project folder config was auto-detected, so the agent
+	// inherits API keys from global config while using project folder overrides.
+	if autoDetectedProjectFolderDir != "" {
 		globalDir := resolveGlobalConfigDir()
 		if globalDir != "" {
-			chatAgent, err = agent.NewAgentWithLayers(globalDir, autoDetectedWorkspaceDir, providerModelSpec(agentProvider, agentModel))
+			chatAgent, err = agent.NewAgentWithLayers(globalDir, autoDetectedProjectFolderDir, providerModelSpec(agentProvider, agentModel))
 		}
 	}
 	if chatAgent == nil {
@@ -359,8 +364,11 @@ func init() {
 	agentCmd.Flags().StringVar(&agentTraceDatasetDir, "trace-dataset-dir", "", "Enable dataset trace mode and write to directory (also settable via SPROUT_TRACE_DATASET_DIR env var)")
 	agentCmd.Flags().BoolVar(&agentTraceUnredacted, "trace-unredacted", false, "Write trace content without the secret-detection backstop (raw prompts/responses; use only for trusted datasets)")
 	agentCmd.Flags().BoolVar(&agentPromptStdin, "prompt-stdin", false, "Read the prompt from stdin (avoids OS ARG_MAX limits for large prompts)")
+	agentCmd.Flags().StringVar(&agentSteerInbox, "steer-inbox", "", "Read steer messages from this directory while the run works: each <id>.msg file is delivered at the next step and renamed <id>.taken (in-process runs only)")
 	agentCmd.Flags().BoolVar(&agentMockLLM, "mock-llm", false, "Use a stub LLM provider that returns canned responses (for testing)")
 	agentCmd.Flags().BoolVar(&agentNoDaemon, "no-daemon", false, "Run this turn in-process instead of handing it to a running daemon (also set by SPROUT_DAEMON_AGENT=0)")
+	agentCmd.Flags().BoolVar(&agentACPMode, "acp", false, "Run as an Agent Client Protocol (ACP v1.0) server: speak JSON-RPC over stdin/stdout until the client disconnects (no REPL, no WebUI)")
+	agentCmd.Flags().BoolVar(&agentLogin, "login", false, "Run the interactive login flow (provider selection + API key setup) and exit")
 	_ = agentCmd.RegisterFlagCompletionFunc("persona", completePersonaFlag)
 
 	// Initialize environment-based defaults

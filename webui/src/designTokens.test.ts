@@ -222,7 +222,7 @@ describe('the web UI consumes the design tokens from the package', () => {
 
   it('declares the package dependency in webui/package.json', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf-8'));
-    // The same `file:` form the sibling internal packages use, so the workspace
+    // The same `file:` form the sibling internal packages use, so the project folder
     // symlink resolves it in dev and the build bundles it.
     expect(pkg.dependencies['@sprout-foundry/design']).toBe('file:../packages/design');
   });
@@ -384,25 +384,5 @@ describe('motion tokens', () => {
     const stripped = packageCss.replace(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\n\}/, '');
     const media = stripped.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
     expect(media).toBe('');
-  });
-});
-
-describe('the storybook token mirror stays in sync with the package', () => {
-  const STORYBOOK_TOKENS = path.resolve(__dirname, '../../packages/ui/.storybook/tokens.css');
-  const storybookCss = fs.readFileSync(STORYBOOK_TOKENS, 'utf-8');
-  const storybookDark = declarationsIn(blockBody(storybookCss, ':root'));
-  const storybookLight = declarationsIn(blockBody(storybookCss, ":root[data-theme='light']"));
-
-  it('mirrors the brand tokens in both theme blocks', () => {
-    for (const token of ['--brand-teal', '--brand-frost', '--brand-sprout', '--brand-active-cyan']) {
-      expect(storybookDark.get(token)).toBe(darkRoot.get(token));
-      expect(storybookLight.get(token)).toBe(lightRoot.get(token));
-    }
-  });
-
-  it('mirrors the motion tokens', () => {
-    for (const token of ['--duration-fast', '--duration-base', '--duration-slow']) {
-      expect(storybookDark.get(token)).toBe(darkRoot.get(token));
-    }
   });
 });

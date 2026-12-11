@@ -4,8 +4,8 @@ package api
 // the genericConfigListModelsWrapper + its config types (configModelInfo,
 // configModels, config, configAuth, customProviderFile), the built-in /
 // custom-provider model loaders (loadBuiltInProviderModels,
-// loadCustomProviderModels), the custom-provider path resolvers
-// (customProviderFilePath, globalCustomProviderFilePath), and the
+// loadCustomProviderModels), the custom-provider path resolver
+// (customProviderFilePath), and the
 // OpenAI-compatible model fetch (fetchOpenAICompatibleModels). Split out of
 // models_providers.go.
 
@@ -31,6 +31,13 @@ import (
 type genericConfigListModelsWrapper struct {
 	providerName string
 }
+
+// ModelsFromEndpoint reports false: this wrapper synthesizes its list from
+// the provider's config JSON and never asks the endpoint. A caller that needs
+// to know whether a model is still served cannot use this list as evidence —
+// it restates the config, so it would confirm a retired model against the
+// config that still names it.
+func (w *genericConfigListModelsWrapper) ModelsFromEndpoint() bool { return false }
 
 // configModelInfo mirrors providers.ModelInfo for our local use
 type configModelInfo struct {
@@ -63,10 +70,14 @@ type configAuth struct {
 }
 
 type customProviderFile struct {
-	Name     string `json:"name"`
-	Endpoint string `json:"endpoint"`
-	Model    string `json:"model_name,omitempty"`
-	EnvVar   string `json:"env_var,omitempty"`
+	Name        string `json:"name"`
+	Endpoint    string `json:"endpoint"`
+	Model       string `json:"model_name,omitempty"`
+	EnvVar      string `json:"env_var,omitempty"`
+	ContextSize int    `json:"context_size,omitempty"`
+	// DisableModelDiscovery: the configured model is the provider's only
+	// model; its /models endpoint is never asked.
+	DisableModelDiscovery bool `json:"disable_model_discovery,omitempty"`
 }
 
 func (w *genericConfigListModelsWrapper) ListModels(ctx context.Context) ([]ModelInfo, error) {
@@ -116,30 +127,23 @@ func (w *genericConfigListModelsWrapper) loadBuiltInProviderModels() ([]ModelInf
 }
 
 func (w *genericConfigListModelsWrapper) loadCustomProviderModels(ctx context.Context) ([]ModelInfo, error) {
-	// Try the scoped config dir first (e.g. workspace .sprout/ when isolated
-	// config is active). If the provider file isn't there, fall back to the
-	// global home dir. This mirrors LoadCustomProviders' merge behavior —
-	// without it, /model select fails for providers registered globally when
-	// running inside a workspace with isolated config.
-	data, scopedErr := os.ReadFile(customProviderFilePath(w.providerName))
-	if scopedErr != nil {
-		// Try the global home dir as fallback
-		globalPath := globalCustomProviderFilePath(w.providerName)
-		if globalPath != "" {
-			globalData, globalErr := os.ReadFile(globalPath)
-			if globalErr == nil {
-				data = globalData
-				scopedErr = nil
-			}
-		}
+	path, err := customProviderFilePath(w.providerName)
+	if err != nil {
+		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to locate %s provider config", w.providerName), err)
 	}
-	if scopedErr != nil {
-		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to load %s provider config", w.providerName), scopedErr)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to load %s provider config", w.providerName), err)
 	}
 
 	var providerConfig customProviderFile
 	if err := json.Unmarshal(data, &providerConfig); err != nil {
 		return nil, agenterrors.NewConfig(fmt.Sprintf("failed to parse %s provider config", w.providerName), err)
+	}
+
+	if providerConfig.DisableModelDiscovery && strings.TrimSpace(providerConfig.Model) != "" {
+		model := strings.TrimSpace(providerConfig.Model)
+		return []ModelInfo{{ID: model, Name: model, Provider: w.providerName, ContextLength: providerConfig.ContextSize}}, nil
 	}
 
 	models, err := fetchOpenAICompatibleModels(ctx, w.providerName, providerConfig.Endpoint)
@@ -161,35 +165,33 @@ func (w *genericConfigListModelsWrapper) loadCustomProviderModels(ctx context.Co
 	if err != nil {
 		return nil, agenterrors.Wrap(err, fmt.Sprintf("failed to fetch models from %s", w.providerName))
 	}
-	return nil, agenterrors.NewNotFound(fmt.Sprintf("models for provider %s", w.providerName))
+	// The endpoint answered and listed nothing. Say what resolves it: without
+	// a model name there is nothing to offer, and the provider reads as
+	// broken rather than as one whose models are not published.
+	return nil, agenterrors.NewNotFound(fmt.Sprintf(
+		"provider %s published no models at its models endpoint; set \"model_name\" in its provider config, and \"disable_model_discovery\": true if it has no models endpoint",
+		w.providerName))
 }
 
-func customProviderFilePath(providerName string) string {
-	configDir, err := envutil.GetConfigDir()
-	if err != nil {
-		// Fallback to env-based resolution if GetConfigDir fails
-		configRoot := strings.TrimSpace(envutil.GetEnvSimple("CONFIG"))
-		if configRoot == "" {
-			if homeDir, homeErr := envutil.HomeDir(); homeErr == nil {
-				configRoot = filepath.Join(homeDir, ".config", "sprout")
-			}
+// customProviderFilePath returns the provider's file in the global providers
+// dir: a relocated config home (SPROUT_CONFIG_DIR), else $XDG_CONFIG_HOME/sprout
+// or ~/.config/sprout. SPROUT_CONFIG (isolated-config mode) is never read. It
+// matches the configuration package's globalConfigDir, which this package
+// cannot import.
+func customProviderFilePath(providerName string) (string, error) {
+	configRoot := ""
+	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
+		configRoot = filepath.Clean(dir)
+	} else if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+		configRoot = filepath.Join(xdg, "sprout")
+	} else {
+		homeDir, err := envutil.HomeDir()
+		if err != nil {
+			return "", err
 		}
-		return filepath.Join(configRoot, "providers", providerName+".json")
+		configRoot = filepath.Join(homeDir, ".config", "sprout")
 	}
-	return filepath.Join(configDir, "providers", providerName+".json")
-}
-
-// globalCustomProviderFilePath returns the provider config path under the
-// user's home ~/.config/sprout/providers/ directory, ignoring SPROUT_CONFIG
-// overrides. Used as a fallback when customProviderFilePath (which honors
-// SPROUT_CONFIG) doesn't find the file — e.g. when running inside a
-// workspace with isolated config but the provider was registered globally.
-func globalCustomProviderFilePath(providerName string) string {
-	homeDir, err := envutil.HomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(homeDir, ".config", "sprout", "providers", providerName+".json")
+	return filepath.Join(configRoot, "providers", providerName+".json"), nil
 }
 
 func fetchOpenAICompatibleModels(ctx context.Context, providerName, endpoint string) ([]ModelInfo, error) {

@@ -82,8 +82,8 @@ export interface ErrorData {
   subagent_depth?: number;
 }
 
-/** A warning that the hosting platform is about to stop the workspace. */
-export interface WorkspaceStoppingData {
+/** A warning that the hosting platform is about to stop the project folder. */
+export interface ProjectFolderStoppingData {
   /** Why: idle, max_runtime, credits, drain, user, txn_finish. */
   reason: string;
   /** RFC 3339 time the notice was issued. */
@@ -254,8 +254,8 @@ export interface FileContentChangedData {
   size?: number;
 }
 
-/** File-change notification payload from WorkspacePatchEvent (no content — see WorkspacePatchEvent). */
-export interface WorkspacePatchData {
+/** File-change notification payload from ProjectFolderPatchEvent (no content — see ProjectFolderPatchEvent). */
+export interface ProjectFolderPatchData {
   file_path: string;
   /**
    * @deprecated No longer transmitted — the event never carried content the
@@ -503,10 +503,10 @@ export interface ProgressCompleteData {
   not_verified_reason?: string;
 }
 
-export interface WorkspaceChangedData {
+export interface ProjectFolderChangedData {
   daemon_root?: string;
-  workspace_root?: string;
-  previous_workspace_root?: string;
+  project_folder?: string;
+  previous_project_folder?: string;
   client_id?: string;
   source?: string;
 }
@@ -608,6 +608,10 @@ export interface PasswordRequestData {
   request_id: string;
   command: string;
   prompt: string;
+  /** True when the answer is a credential: mask the field and redact the value.
+   *  False for an ordinary prompt (a confirmation or a value), which is shown
+   *  in plain text and belongs to the transcript. */
+  secret?: boolean;
   timestamp: string;
   status?: string;
   chat_id?: string;
@@ -712,8 +716,8 @@ export type WsEvent =
     }
   | { type: "error"; data?: ErrorData; id?: string; timestamp?: string }
   | {
-      type: "workspace_stopping";
-      data?: WorkspaceStoppingData;
+      type: "dev_space_stopping";
+      data?: ProjectFolderStoppingData;
       id?: string;
       timestamp?: string;
     }
@@ -791,8 +795,8 @@ export type WsEvent =
       timestamp?: string;
     }
   | {
-      type: "workspace_patch";
-      data?: WorkspacePatchData;
+      type: "project_folder_patch";
+      data?: ProjectFolderPatchData;
       id?: string;
       timestamp?: string;
     }
@@ -809,8 +813,8 @@ export type WsEvent =
       timestamp?: string;
     }
   | {
-      type: "workspace_changed";
-      data?: WorkspaceChangedData;
+      type: "project_folder_changed";
+      data?: ProjectFolderChangedData;
       id?: string;
       timestamp?: string;
     }
@@ -1013,4 +1017,24 @@ export interface EventsProvider {
 
   /** Manually flush all queued messages if connected. Returns count flushed, or 0 if not connected. */
   flushQueuedMessages(): number;
+
+  /**
+   * Report this window's focus to the server when it changes (optional).
+   *
+   * A client can have several windows open sharing one event bus; the server
+   * only shows a question to the user (ask_user) on the window that is on
+   * screen. Implementations report focus here so a window that comes forward
+   * starts receiving questions. Providers without window-level focus simply
+   * omit it, and the server keeps its default (every window is a candidate).
+   */
+  reportFocus?(): void;
+
+  /**
+   * Tell the transport which chat is on screen (optional).
+   *
+   * A transport that reattaches to a chat after a reconnect, or attaches to
+   * it on connect where the server cannot learn it otherwise, needs to know
+   * which chat that is. Providers without per-chat delivery omit it.
+   */
+  setActiveChatId?(chatId: string | null): void;
 }

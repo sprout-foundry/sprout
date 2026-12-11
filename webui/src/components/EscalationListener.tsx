@@ -4,14 +4,14 @@
  * out, in priority order:
  *
  *   Txn  — "Run in cloud container" / "Run on <runner>" (ETH-2, primary):
- *          open a transaction on the user's workspace on the chosen host (one
+ *          open a transaction on the user's dev space on the chosen host (one
  *          of their runners, or the cloud), push the browser's dirty files,
  *          run the exact command that returned 127 there, pull the resulting
  *          deltas back into the browser VFS, finish. The user never leaves
  *          the IDE; cloud runs pay only for the machine time used.
  *   Mode A — "Run as cloud task": submit the work to the platform task queue
  *          (POST /api/tasks) and poll it to completion inline.
- *   Mode B — "Start Full Workspace": provision a full cloud workspace and
+ *   Mode B — "Start a Dev Space": provision a cloud dev space and
  *          navigate to it (the original escalation path).
  *
  * Listens for sprout:escalation-trigger events with severity='blocking'.
@@ -24,9 +24,15 @@ import type { EscalationTriggerEvent } from '../hooks/useEscalationTriggers';
 import { ESCALATION_TRIGGER_EVENT } from '../hooks/useEscalationTriggers';
 import { useRunHostChoice } from '../hooks/useRunHostChoice';
 import { isTerminalCloudTaskStatus, pollCloudTask, submitCloudTask, type CloudTask } from '../services/cloudTasks';
-import { HostUnavailableError, runTxnCommand, txnPhaseLabel, type TxnProgress } from '../services/cloudTxnEscalate';
+import {
+  collectTxnPushFiles,
+  HostUnavailableError,
+  runTxnCommand,
+  txnPhaseLabel,
+  type TxnProgress,
+} from '../services/cloudTxnEscalate';
 import { CLOUD_HOST, hostDisplayName, rememberHost, type EscalationHost } from '../services/escalationHost';
-import { startFullWorkspace, useFullWorkspacesAvailable } from '../services/fullWorkspace';
+import { startDevSpace, useDevSpacesAvailable } from '../services/cloudDevSpace';
 import { onPlatformLinkClick, openPlatformPage } from '../services/homeView';
 import { RunHostPicker } from './RunHostPicker';
 import './EscalationToast.css';
@@ -64,7 +70,7 @@ export function deriveEscalationPrompt(trigger: EscalationTriggerEvent): string 
 /** Plain-language context for each escalation trigger, for the platform agent. */
 const ESCALATION_REASON_CONTEXT: Record<string, string> = {
   git_push_failed: 'Pushing from the browser failed; commit and push the current changes.',
-  vfs_quota_exceeded: 'The browser workspace ran out of storage.',
+  vfs_quota_exceeded: 'The browser ran out of storage for this project.',
   command_timeout: 'A command timed out in the browser shell.',
   command_unavailable_in_browser: "The browser shell couldn't run a command this work needs.",
   build_command_detected: 'The next step needs a full build environment.',
@@ -84,9 +90,21 @@ export function EscalationListener() {
   const [cloudTask, setCloudTask] = useState<CloudTaskProgress | null>(null);
   const [txn, setTxn] = useState<(TxnProgress & { host: EscalationHost; offerCloud?: boolean }) | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [startingWorkspace, setStartingWorkspace] = useState(false);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const workspacesAvailable = useFullWorkspacesAvailable();
+  const [startingDevSpace, setStartingDevSpace] = useState(false);
+  const [devSpaceError, setDevSpaceError] = useState<string | null>(null);
+  // The confirmation step: opened by the txn CTA, closed by confirming or
+  // cancelling. The command reaches a remote machine only from there.
+  const [confirmTxn, setConfirmTxn] = useState(false);
+  // Mode A's own confirmation step, opened by the cloud-task CTA. Until it is
+  // confirmed nothing is submitted to the platform.
+  const [confirmCloudTask, setConfirmCloudTask] = useState(false);
+  // The prompt the user will submit, seeded from the trigger when the step
+  // opens and then owned by the textarea.
+  const [cloudTaskPrompt, setCloudTaskPrompt] = useState('');
+  // What the push phase would carry, counted when the step opens (null =
+  // still counting / not countable).
+  const [pendingPushCount, setPendingPushCount] = useState<number | null>(null);
+  const devSpacesAvailable = useDevSpacesAvailable();
   const mountedRef = useRef(true);
   // Bumped whenever the toast is dismissed or a new trigger replaces the
   // current one. Async txn/cloud-task callbacks capture the value at start
@@ -115,7 +133,11 @@ export function EscalationListener() {
         setCloudTask(null);
         setTxn(null);
         setSubmitting(false);
-        setWorkspaceError(null);
+        setDevSpaceError(null);
+        setConfirmTxn(false);
+        setConfirmCloudTask(false);
+        setCloudTaskPrompt('');
+        setPendingPushCount(null);
         setEscalation({ trigger: detail, visible: true });
       }
     };
@@ -132,12 +154,16 @@ export function EscalationListener() {
     setCloudTask(null);
     setTxn(null);
     setSubmitting(false);
-    setWorkspaceError(null);
+    setDevSpaceError(null);
+    setConfirmTxn(false);
+    setConfirmCloudTask(false);
+    setCloudTaskPrompt('');
+    setPendingPushCount(null);
   }, []);
 
   /**
    * ETH-2: run the triggering command transactionally in the user's
-   * workspace on `host` — open → push browser deltas → run → pull deltas
+   * dev space on `host` — open → push browser deltas → run → pull deltas
    * back into the VFS → finish. `finish` is ALWAYS called (success, failure
    * or timeout) so the pay-per-run machine is never left running: the
    * finally block is the guarantee, the in-flow call just avoids an extra
@@ -200,29 +226,75 @@ export function EscalationListener() {
     [escalation, submitting],
   );
 
+  /**
+   * The txn CTA opens the confirmation step instead of starting the run: the
+   * command executes on a machine the browser does not control, so it needs
+   * an explicit go-ahead naming what will run, where, and what it costs.
+   */
   const handleRunTxn = useCallback(() => {
     if (txn || !hostChoice.loaded) return;
+    setPendingPushCount(null);
+    setConfirmTxn(true);
+  }, [txn, hostChoice.loaded]);
+
+  /** The confirmed run: starts the transaction on the currently chosen host. */
+  const handleConfirmTxn = useCallback(() => {
+    setConfirmTxn(false);
     startTxn(hostChoice.host);
-  }, [txn, hostChoice.loaded, hostChoice.host, startTxn]);
+  }, [hostChoice.host, startTxn]);
+
+  const handleCancelTxnConfirm = useCallback(() => setConfirmTxn(false), []);
+
+  // What the push phase would carry, counted with the same enumerator the run
+  // itself uses so the number is what will really be sent. Zero means the
+  // machine would run without the browser's edits (the step warns); a failed
+  // count only omits the line, it never blocks the run.
+  useEffect(() => {
+    if (!confirmTxn) return;
+    let cancelled = false;
+    collectTxnPushFiles()
+      .then(({ inputs, deletes }) => {
+        if (!cancelled) setPendingPushCount(inputs.length + deletes.length);
+      })
+      .catch(() => {
+        if (!cancelled) setPendingPushCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmTxn]);
 
   const handleRunInCloudInstead = useCallback(() => startTxn(CLOUD_HOST), [startTxn]);
 
   /**
-   * Mode A: submit the escalation as a platform task, then poll it inline.
-   * Status is rendered from the submit response first (usually 'pending') so
-   * the user sees progress before the first poll tick.
+   * Mode A, step 1: the cloud-task CTA opens a confirmation step holding the
+   * derived prompt, rather than submitting. The task runs on the repository as
+   * last pushed — without the browser's edits — and spends platform credits,
+   * so the user gets to read and edit the prompt before anything is sent.
    */
   const handleRunCloudTask = useCallback(() => {
     const trigger = escalation?.trigger;
-    const repoURL = trigger?.repoURL;
-    if (!repoURL || submitting || cloudTask) return;
+    // confirmTxn too: its step owns the toast while open, so the CTA (hidden
+    // by showCloudTaskButton then) must not arm Mode A behind it either.
+    if (!trigger?.repoURL || submitting || cloudTask || confirmTxn) return;
+    setCloudTaskPrompt(deriveEscalationPrompt(trigger));
+    setConfirmCloudTask(true);
+  }, [escalation, submitting, cloudTask, confirmTxn]);
 
+  /** Mode A, step 2: submit exactly what the prompt box holds, then poll. */
+  const handleConfirmCloudTask = useCallback(() => {
+    const trigger = escalation?.trigger;
+    const repoURL = trigger?.repoURL;
+    const prompt = cloudTaskPrompt.trim();
+    if (!repoURL || !prompt || submitting || cloudTask) return;
+
+    setConfirmCloudTask(false);
     setSubmitting(true);
     const epoch = epochRef.current;
     const live = () => mountedRef.current && epochRef.current === epoch;
     submitCloudTask({
       repo_url: repoURL,
-      prompt: deriveEscalationPrompt(trigger),
+      prompt,
     })
       .then(({ task }: { task: CloudTask }) => {
         if (!live()) return;
@@ -252,38 +324,41 @@ export function EscalationListener() {
       .finally(() => {
         if (live()) setSubmitting(false);
       });
-  }, [escalation, submitting, cloudTask]);
+  }, [escalation, cloudTaskPrompt, submitting, cloudTask]);
 
-  const handleStartWorkspace = useCallback(() => {
+  /** Mode A: leave the confirmation step without submitting anything. */
+  const handleBackFromCloudTask = useCallback(() => setConfirmCloudTask(false), []);
+
+  const handleStartDevSpace = useCallback(() => {
     const repoURL = escalation?.trigger?.repoURL;
     if (!repoURL) {
       // No repo context: the host's account/dashboard page is where a
-      // workspace gets picked. The host owns the path (and its outward URL).
+      // dev space gets picked. The host owns the path (and its outward URL).
       const dashboard = navigation.intentPath?.({ type: 'account' }) ?? null;
       if (dashboard && !openPlatformPage(dashboard)) {
         window.location.href = navigation.platformPagePath?.(dashboard) ?? dashboard;
       }
       return;
     }
-    setWorkspaceError(null);
-    setStartingWorkspace(true);
-    startFullWorkspace(repoURL)
+    setDevSpaceError(null);
+    setStartingDevSpace(true);
+    startDevSpace(repoURL)
       .then((result) => {
         if (!mountedRef.current) return;
         if (result.kind === 'unavailable') {
-          setWorkspaceError("This deployment doesn't offer full workspaces.");
+          setDevSpaceError("This deployment doesn't offer dev spaces.");
         } else if (result.kind === 'error') {
-          setWorkspaceError(`Couldn't start the workspace: ${result.message}`);
+          setDevSpaceError(`Couldn't start the dev space: ${result.message}`);
         } else if (result.kind === 'status') {
-          setWorkspaceError(`Workspace is ${result.status}; try again shortly.`);
+          setDevSpaceError(`The dev space is ${result.status}; try again shortly.`);
         }
       })
       .catch((err: unknown) => {
         if (!mountedRef.current) return;
-        setWorkspaceError(`Couldn't start the workspace: ${err instanceof Error ? err.message : String(err)}`);
+        setDevSpaceError(`Couldn't start the dev space: ${err instanceof Error ? err.message : String(err)}`);
       })
       .finally(() => {
-        if (mountedRef.current) setStartingWorkspace(false);
+        if (mountedRef.current) setStartingDevSpace(false);
       });
   }, [escalation, navigation]);
 
@@ -292,11 +367,18 @@ export function EscalationListener() {
   const repoURL = escalation.trigger.repoURL;
   // The txn CTA needs both the command (what to run) and repo context (where
   // to run it); without either the toast falls back to Mode A / Mode B.
-  const showTxnButton = canRunTxn && !txn && !cloudTask;
+  // A runnable command with nothing in flight: the user acts on the CTA, or
+  // on the confirmation step once the CTA has been clicked.
+  const canStartTxn = canRunTxn && !txn && !cloudTask;
+  const showTxnButton = canStartTxn && !confirmTxn;
+  const showTxnConfirm = canStartTxn && confirmTxn;
   const txnOnRunner = hostChoice.host.kind === 'runner';
   // Shown only when there is repo context (same gate the Mode B path uses for
   // a meaningful task) and no txn/cloud task is already in flight.
-  const showCloudTaskButton = Boolean(repoURL) && !cloudTask && !txn;
+  const showCloudTaskButton = Boolean(repoURL) && !cloudTask && !txn && !confirmCloudTask;
+  // The Mode A confirmation step: repo context, nothing in flight, and the
+  // txn confirmation not already holding the toast.
+  const showCloudTaskConfirm = Boolean(repoURL) && confirmCloudTask && !cloudTask && !txn && !showTxnConfirm;
   // The task page's route for the deep link, resolved host-side: a cloud
   // host maps it to its platform route; the local host maps it to its own
   // hash route. When the host has no page for it the link is not rendered —
@@ -413,13 +495,66 @@ export function EscalationListener() {
               </div>
             ) : null}
 
-            {workspaceError ? (
-              <p className="escalation-toast-task-error" data-testid="escalation-toast-workspace-error">
-                {workspaceError}
+            {/* Mode A's confirm step: the CTA opens this instead of
+                submitting, so the prompt — editable — and the fact that the
+                task runs from the pushed repository are read before the task
+                is created. */}
+            {showCloudTaskConfirm ? (
+              <div
+                className="escalation-toast-confirm"
+                data-testid="escalation-cloud-task-confirm"
+                role="group"
+                aria-label="Confirm running a cloud task"
+              >
+                <p className="escalation-toast-confirm-lead">
+                  Run an agent on <strong>{repoURL}</strong> as your cloud task?
+                </p>
+                <label className="escalation-toast-confirm-label" htmlFor="escalation-cloud-task-prompt">
+                  Prompt
+                </label>
+                <textarea
+                  id="escalation-cloud-task-prompt"
+                  className="escalation-toast-confirm-prompt"
+                  data-testid="escalation-cloud-task-prompt"
+                  value={cloudTaskPrompt}
+                  onChange={(e) => setCloudTaskPrompt(e.target.value)}
+                  rows={3}
+                  disabled={submitting}
+                />
+                <p className="escalation-toast-confirm-detail">
+                  Runs on the repository as last pushed — browser edits aren&apos;t included. Uses platform credits.
+                </p>
+                <div className="escalation-toast-actions">
+                  <button
+                    className="escalation-toast-action"
+                    onClick={handleConfirmCloudTask}
+                    disabled={submitting || cloudTaskPrompt.trim() === ''}
+                    data-testid="escalation-cloud-task-start"
+                  >
+                    {submitting ? <Loader2 size={14} className="spinner" aria-hidden="true" /> : <Cloud size={14} />}
+                    Start task
+                  </button>
+                  <button
+                    className="escalation-toast-action escalation-toast-action-secondary"
+                    onClick={handleBackFromCloudTask}
+                    disabled={submitting}
+                    data-testid="escalation-cloud-task-back"
+                  >
+                    Back
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {devSpaceError ? (
+              <p className="escalation-toast-task-error" data-testid="escalation-toast-dev-space-error">
+                {devSpaceError}
               </p>
             ) : null}
 
-            {showTxnButton && hostChoice.runners.length > 0 ? (
+            {/* The host stays switchable while confirming: the choice is read
+                when the run is confirmed, not when the step opens. */}
+            {canStartTxn && hostChoice.runners.length > 0 ? (
               <RunHostPicker
                 runners={hostChoice.runners}
                 value={hostChoice.host}
@@ -428,52 +563,103 @@ export function EscalationListener() {
               />
             ) : null}
 
-            <div className="escalation-toast-actions">
-              {showTxnButton ? (
-                <button
-                  className="escalation-toast-action"
-                  onClick={handleRunTxn}
-                  disabled={submitting || !hostChoice.loaded}
-                  data-testid="escalation-toast-txn"
-                >
-                  {submitting ? (
-                    <Loader2 size={14} className="spinner" aria-hidden="true" />
-                  ) : txnOnRunner ? (
-                    <Server size={14} />
-                  ) : (
-                    <Container size={14} />
-                  )}
-                  {txnOnRunner ? `Run on ${hostDisplayName(hostChoice.host)}` : 'Run in cloud container'}
-                </button>
-              ) : null}
-              {showCloudTaskButton ? (
-                <button
-                  className="escalation-toast-action escalation-toast-action-secondary"
-                  onClick={handleRunCloudTask}
-                  disabled={submitting}
-                  data-testid="escalation-toast-cloud-task"
-                  title="Runs an agent on the repository as last pushed; edits made in the browser aren't included. Uses platform credits."
-                >
-                  {submitting ? <Loader2 size={14} className="spinner" aria-hidden="true" /> : <Cloud size={14} />}
-                  Run as cloud task
-                </button>
-              ) : null}
-              {workspacesAvailable ? (
-                <button
-                  className="escalation-toast-action"
-                  onClick={handleStartWorkspace}
-                  disabled={startingWorkspace}
-                  data-testid="escalation-toast-start-workspace"
-                >
-                  {startingWorkspace ? (
-                    <Loader2 size={14} className="spinner" aria-hidden="true" />
-                  ) : (
-                    <Rocket size={14} />
-                  )}
-                  Start Full Workspace
-                </button>
-              ) : null}
-            </div>
+            {showTxnConfirm ? (
+              <div
+                className="escalation-toast-confirm"
+                data-testid="escalation-toast-txn-confirm"
+                role="group"
+                aria-label="Confirm running this command on another machine"
+              >
+                <p className="escalation-toast-confirm-lead">
+                  Run <code>{escalation.trigger.command}</code> on{' '}
+                  <strong>{txnOnRunner ? hostDisplayName(hostChoice.host) : 'a cloud container'}</strong>?
+                </p>
+                <p className="escalation-toast-confirm-detail" data-testid="escalation-toast-txn-confirm-changes">
+                  {pendingPushCount === null
+                    ? 'Counting your browser changes…'
+                    : pendingPushCount === 0
+                      ? 'No browser changes detected.'
+                      : `${pendingPushCount} changed ${pendingPushCount === 1 ? 'file' : 'files'} will be sent.`}
+                </p>
+                {pendingPushCount === 0 ? (
+                  <p className="escalation-toast-task-error" data-testid="escalation-toast-txn-confirm-empty-push">
+                    The command would run without your browser edits.
+                  </p>
+                ) : null}
+                <p className="escalation-toast-confirm-detail" data-testid="escalation-toast-txn-confirm-cost">
+                  Cloud and runner machines bill per minute while they run. A run that fails or is cancelled is billed
+                  for the time it used.
+                </p>
+                <div className="escalation-toast-actions">
+                  <button
+                    className="escalation-toast-action"
+                    onClick={handleConfirmTxn}
+                    disabled={submitting}
+                    data-testid="escalation-toast-txn-confirm-run"
+                  >
+                    {submitting ? <Loader2 size={14} className="spinner" aria-hidden="true" /> : <Rocket size={14} />}
+                    Run command
+                  </button>
+                  <button
+                    className="escalation-toast-action escalation-toast-action-secondary"
+                    onClick={handleCancelTxnConfirm}
+                    disabled={submitting}
+                    data-testid="escalation-toast-txn-confirm-cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {showTxnConfirm || showCloudTaskConfirm ? null : (
+              <div className="escalation-toast-actions">
+                {showTxnButton ? (
+                  <button
+                    className="escalation-toast-action"
+                    onClick={handleRunTxn}
+                    disabled={submitting || !hostChoice.loaded}
+                    data-testid="escalation-toast-txn"
+                  >
+                    {submitting ? (
+                      <Loader2 size={14} className="spinner" aria-hidden="true" />
+                    ) : txnOnRunner ? (
+                      <Server size={14} />
+                    ) : (
+                      <Container size={14} />
+                    )}
+                    {txnOnRunner ? `Run on ${hostDisplayName(hostChoice.host)}` : 'Run in cloud container'}
+                  </button>
+                ) : null}
+                {showCloudTaskButton ? (
+                  <button
+                    className="escalation-toast-action escalation-toast-action-secondary"
+                    onClick={handleRunCloudTask}
+                    disabled={submitting}
+                    data-testid="escalation-toast-cloud-task"
+                    title="Runs an agent on the repository as last pushed; edits made in the browser aren't included. Uses platform credits."
+                  >
+                    {submitting ? <Loader2 size={14} className="spinner" aria-hidden="true" /> : <Cloud size={14} />}
+                    Run as cloud task
+                  </button>
+                ) : null}
+                {devSpacesAvailable ? (
+                  <button
+                    className="escalation-toast-action"
+                    onClick={handleStartDevSpace}
+                    disabled={startingDevSpace}
+                    data-testid="escalation-toast-start-dev-space"
+                  >
+                    {startingDevSpace ? (
+                      <Loader2 size={14} className="spinner" aria-hidden="true" />
+                    ) : (
+                      <Rocket size={14} />
+                    )}
+                    Start a Dev Space
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
         </div>
       </div>

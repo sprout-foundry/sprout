@@ -10,7 +10,7 @@
  * mocked to stubs that render a distinct testid and echo a received prop —
  * they need the webui context stack, which these tests do not provide (and
  * which is not the unit under test). FileTree is stubbed within a partial
- * @sprout/ui mock for the same reason (it fetches a workspace tree when
+ * @sprout/ui mock for the same reason (it fetches a project folder tree when
  * rendered bare). PreviewPane is NOT mocked: it is presentational and
  * renders without providers, so one case pins a real view in a slot.
  */
@@ -21,16 +21,20 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../components/ChatView', () => ({
   default: (props: { inputValue?: string }) => <div data-testid="views-test-chat">input={props.inputValue ?? ''}</div>,
 }));
-vi.mock('../components/AgentChangesPanel', () => ({ default: () => <div data-testid="views-test-changes" /> }));
+// Echoes the presentation mode so the per-kind props seam is pinned: a host
+// places the changes view in a slot and passes `{ changes: { mode: 'builder' } }`.
+vi.mock('../components/AgentChangesPanel', () => ({
+  default: (props: { mode?: string }) => <div data-testid="views-test-changes" data-mode={props.mode ?? 'developer'} />,
+}));
 vi.mock('../components/PreviewPanel', () => ({
   PreviewPanel: (props: { open?: boolean }) => (
     <div data-testid="views-test-preview-panel" data-open={String(!!props.open)} />
   ),
 }));
-vi.mock('./WorkspaceCommandPalette', () => ({
-  WorkspaceCommandPalette: () => <div data-testid="views-test-command-palette" />,
+vi.mock('./SpacesCommandPalette', () => ({
+  SpacesCommandPalette: () => <div data-testid="views-test-command-palette" />,
 }));
-vi.mock('./WorkspaceTerminalView', () => ({ WorkspaceTerminalView: () => <div data-testid="views-test-terminal" /> }));
+vi.mock('./SpacesTerminalView', () => ({ SpacesTerminalView: () => <div data-testid="views-test-terminal" /> }));
 // Partial mock: FileTree stubbed (it fetches when rendered bare), the rest
 // of the barrel — notably the real PreviewPane — untouched.
 vi.mock('@sprout/ui', async (importOriginal) => {
@@ -105,6 +109,11 @@ describe('ViewsLayout', () => {
   it('passes per-view props through to the views', () => {
     render(<ViewsLayout props={{ chat: { inputValue: 'hello from the host' } }} />);
     expect(screen.getByTestId('views-test-chat')).toHaveTextContent('input=hello from the host');
+  });
+
+  it("carries the changes view's builder mode through the per-kind props", () => {
+    render(<ViewsLayout props={{ changes: { mode: 'builder' } }} />);
+    expect(screen.getByTestId('views-test-changes')).toHaveAttribute('data-mode', 'builder');
   });
 
   it('honors an embedding-supplied arrangement wholesale', () => {

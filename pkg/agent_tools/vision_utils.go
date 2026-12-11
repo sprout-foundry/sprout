@@ -5,11 +5,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/configuration"
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
@@ -20,7 +18,7 @@ import (
 //  1. Output-text truncation (limitVisionOutputText)
 //  2. Vision-output persistence helpers (persistVisionFullText*, resolveVisionOutputDirectory*, sanitizeVisionFileComponent)
 //  3. Small file/path utilities (classifyPDFProcessingErrorCode, GetFileExtension,
-//     GetBaseName, IsHTMLInput, IsRenderableInput)
+//     GetBaseName)
 
 // ============================================================================
 // Output Text Handling
@@ -47,16 +45,16 @@ func limitVisionOutputText(text string) (string, bool, int) {
 // Persistence Helpers
 // ============================================================================
 
-// persistVisionFullTextWithRoot persists full vision text to a file rooted at workspaceRoot.
-// If workspaceRoot is empty, it falls back to os.Getwd() for the CWD-based output dir.
-// The relative path for display also uses workspaceRoot (or os.Getwd() as fallback).
-func persistVisionFullTextWithRoot(sourcePath, fullText, workspaceRoot string) (string, error) {
+// persistVisionFullTextWithRoot persists full vision text to a file rooted at projectFolder.
+// If projectFolder is empty, it falls back to os.Getwd() for the CWD-based output dir.
+// The relative path for display also uses projectFolder (or os.Getwd() as fallback).
+func persistVisionFullTextWithRoot(sourcePath, fullText, projectFolder string) (string, error) {
 	fullText = strings.TrimSpace(fullText)
 	if fullText == "" {
 		return "", fmt.Errorf("full text is empty")
 	}
 
-	dir := resolveVisionOutputDirectoryWithRoot(workspaceRoot)
+	dir := resolveVisionOutputDirectoryWithRoot(projectFolder)
 	if dir == "" {
 		return "", fmt.Errorf("vision output directory unavailable")
 	}
@@ -77,7 +75,7 @@ func persistVisionFullTextWithRoot(sourcePath, fullText, workspaceRoot string) (
 		return "", fmt.Errorf("write full vision output: %w", err)
 	}
 
-	wd := workspaceRoot
+	wd := projectFolder
 	if wd == "" {
 		var err error
 		wd, err = os.Getwd()
@@ -103,8 +101,8 @@ func persistVisionFullText(sourcePath, fullText string) (string, error) {
 }
 
 // resolveVisionOutputDirectoryWithRoot resolves the vision output directory using the given
-// workspace root. If workspaceRoot is empty, it falls back to os.Getwd().
-func resolveVisionOutputDirectoryWithRoot(workspaceRoot string) string {
+// project folder. If projectFolder is empty, it falls back to os.Getwd().
+func resolveVisionOutputDirectoryWithRoot(projectFolder string) string {
 	raw := strings.TrimSpace(configuration.GetEnvSimple("RESOURCE_DIRECTORY"))
 	if raw == "" {
 		raw = ".sprout_ocr_outputs"
@@ -116,7 +114,7 @@ func resolveVisionOutputDirectoryWithRoot(workspaceRoot string) string {
 		}
 		cleaned = strings.TrimLeft(cleaned, `/\`)
 	}
-	wd := workspaceRoot
+	wd := projectFolder
 	if wd == "" {
 		var err error
 		wd, err = os.Getwd()
@@ -225,87 +223,4 @@ func GetFileExtension(path string) string {
 // GetBaseName returns the base name of a file path
 func GetBaseName(path string) string {
 	return filepath.Base(path)
-}
-
-// IsHTMLInput checks if the input path appears to be HTML content.
-// For URLs, it does a HEAD request to check Content-Type.
-// For local files, it checks the file extension.
-func IsHTMLInput(path string) bool {
-	lp := strings.ToLower(path)
-	if strings.HasPrefix(lp, "http://") || strings.HasPrefix(lp, "https://") {
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Head(path)
-		if err != nil {
-			return false
-		}
-		defer resp.Body.Close()
-		ct := strings.ToLower(resp.Header.Get("Content-Type"))
-		return strings.Contains(ct, "text/html") || strings.Contains(ct, "application/xhtml")
-	}
-	ext := strings.ToLower(GetFileExtension(path))
-	return ext == ".html" || ext == ".htm"
-}
-
-// ---------------------------------------------------------------------------
-// Renderable input detection (shared browser-render path)
-// ---------------------------------------------------------------------------
-
-// RenderMode selects how the shared browser-render helper treats its input.
-//
-// It exists so tools that know their source format (design_render's SVG,
-// HTML, and mermaid paths) can render without a content sniff, while
-// tools whose input is user-supplied (analyze_ui_screenshot) keep their
-// existing HTML-only auto-detection semantics.
-type RenderMode int
-
-const (
-	// RenderModeAuto infers behaviour from the input path: http(s) URLs,
-	// local .html/.htm, and local .svg sources are rendered via the
-	// browser; anything else falls through to the caller's non-render
-	// branch. This is the default for analyze_ui_screenshot.
-	RenderModeAuto RenderMode = iota
-	// RenderModeBrowser forces the browser-render path regardless of the
-	// input extension or content type. A URL is browsed as-is; a local
-	// path is converted to a file:// URL and browsed with
-	// allow_file_url: true.
-	RenderModeBrowser
-	// RenderModeImage forces the non-render path: the caller analyzes the
-	// input directly (via AnalyzeImage or an equivalent) and the browser
-	// is never invoked.
-	RenderModeImage
-)
-
-// String renders the mode for error messages and tests.
-func (m RenderMode) String() string {
-	switch m {
-	case RenderModeAuto:
-		return "auto"
-	case RenderModeBrowser:
-		return "browser"
-	case RenderModeImage:
-		return "image"
-	default:
-		return "unknown"
-	}
-}
-
-// IsRenderableInput reports whether path should be rendered via the browser
-// before analysis. It is a superset of IsHTMLInput: in addition to
-// http(s) URLs serving HTML and local .html/.htm files, it treats local
-// .svg sources as renderable so SVG is rasterized to PNG instead of
-// falling through to the raw image/svg+xml vision branch.
-//
-// RenderModeBrowser callers may bypass this check entirely (see
-// renderInputToPNG); RenderModeImage callers never reach it.
-func IsRenderableInput(path string) bool {
-	if IsHTMLInput(path) {
-		return true
-	}
-	// URL content sniffing already happened in IsHTMLInput; a non-HTML
-	// URL is not auto-rendered. Only local SVG files are added.
-	if strings.HasPrefix(strings.ToLower(path), "http://") ||
-		strings.HasPrefix(strings.ToLower(path), "https://") {
-		return false
-	}
-	return GetFileExtension(path) == ".svg"
 }

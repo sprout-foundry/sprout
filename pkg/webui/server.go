@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	agenttools "github.com/sprout-foundry/sprout/pkg/agent_tools"
@@ -34,20 +35,23 @@ func (ws *ReactWebServer) log() *slog.Logger {
 
 // ReactWebServer provides the React web UI
 type ReactWebServer struct {
-	logger              *slog.Logger
-	agent               *agent.Agent
-	eventBus            *events.EventBus
-	daemonRoot          string
-	workspaceRoot       string
-	sshHostAlias        string
-	sshSessionKey       string
-	sshLauncherURL      string
-	sshHomePath         string
-	fileConsents        *fileConsentManager
-	clientContexts      map[string]*webClientContext
-	chatSubscribers     *chatSubscribersRegistry
-	port                int
-	bindAddr            string
+	logger          *slog.Logger
+	agent           *agent.Agent
+	eventBus        *events.EventBus
+	daemonRoot      string
+	projectFolder   string
+	sshHostAlias    string
+	sshSessionKey   string
+	sshLauncherURL  string
+	sshHomePath     string
+	fileConsents    *fileConsentManager
+	clientContexts  map[string]*webClientContext
+	chatSubscribers *chatSubscribersRegistry
+	port            int
+	bindAddr        string
+	// basePath is the mount prefix the UI is served under ("" for the origin
+	// root). See mount_base_path.go.
+	basePath            string
 	server              *http.Server
 	listener            net.Listener
 	upgrader            websocket.Upgrader
@@ -66,27 +70,27 @@ type ReactWebServer struct {
 	activeQueryClientID string
 	fixReviewJobs       map[string]*gitFixReviewJob
 	fixReviewMu         sync.RWMutex
-	sshSessions         map[string]*sshWorkspaceSession
+	sshSessions         map[string]*sshProjectFolderSession
 	sshSessionsMu       sync.Mutex
 	sshInFlight         map[string]chan struct{}
 	sshInFlightMu       sync.Mutex
 	sshLaunchStatuses   map[string]*sshLaunchStatus
 	sshLaunchStatusMu   sync.RWMutex
-	workspaceExecMu     sync.Mutex
+	projectFolderExecMu sync.Mutex
 
-	// clientWorkspaces remembers the last workspace each non-default client
-	// explicitly selected (via setClientWorkspaceRoot or worktree switches).
+	// clientProjectFolders remembers the last project folder each non-default client
+	// explicitly selected (via setClientProjectFolder or worktree switches).
 	// When the idle-eviction worker removes a client context, the tab is
 	// still alive on the other end; the next request recreates the context,
 	// and without this map that recreated context silently falls back to
 	// the daemon's launch directory — every new terminal session spawned
-	// in the wrong cwd while the UI still displayed the chosen workspace.
-	clientWorkspaces map[string]string
-	// clientWorkspacesUpdatedAt and clientWorkspacesPath back the on-disk
-	// copy of clientWorkspaces (client_workspaces.go), so a selection also
+	// in the wrong cwd while the UI still displayed the chosen project folder.
+	clientProjectFolders map[string]string
+	// clientProjectFoldersUpdatedAt and clientProjectFoldersPath back the on-disk
+	// copy of clientProjectFolders (client_project_folders.go), so a selection also
 	// survives a daemon restart. An empty path disables persistence.
-	clientWorkspacesUpdatedAt map[string]time.Time
-	clientWorkspacesPath      string
+	clientProjectFoldersUpdatedAt map[string]time.Time
+	clientProjectFoldersPath      string
 
 	// agentTeardownWg tracks in-flight releaseAgents goroutines so Shutdown
 	// (and tests) can wait for agent teardown — which writes history — to
@@ -122,8 +126,22 @@ type ReactWebServer struct {
 	hostedPreview   *hostedPreviewInfo
 	hostedPreviewMu sync.RWMutex
 
+	// previewOrigin serves project folder files to the HTML preview iframe from a
+	// loopback listener with its own origin, so previewed HTML cannot reach
+	// the app's sessionStorage/cookies. nil until started; see
+	// preview_origin.go.
+	previewOrigin *previewOrigin
+
 	// lifecycle tracks activity and the prepare-stop drain (workspace_lifecycle.go).
 	lifecycle lifecycleState
+
+	// agentCreation collapses concurrent getClientAgent builds for one
+	// client into a single agent build; see getClientAgent.
+	agentCreation singleflight.Group
+
+	// providerModels caches each provider's live model list so provider
+	// listings never wait on a remote catalog; see provider_models_cache.go.
+	providerModels providerModelsCache
 }
 
 // IsSharedMode reports whether the server is in "shared agent" mode —
@@ -156,11 +174,11 @@ func (ws *ReactWebServer) GetPort() int {
 	return ws.port
 }
 
-// GetWorkspaceRoot returns the current workspace root.
-func (ws *ReactWebServer) GetWorkspaceRoot() string {
+// GetProjectFolder returns the current project folder.
+func (ws *ReactWebServer) GetProjectFolder() string {
 	ws.mutex.RLock()
 	defer ws.mutex.RUnlock()
-	return ws.workspaceRoot
+	return ws.projectFolder
 }
 
 // looksLikeUserHome heuristically reports whether dir resembles a real
@@ -269,10 +287,10 @@ func (ws *ReactWebServer) HasActiveWebUIClients() bool {
 	return hasWebUI
 }
 
-// SetWorkspaceRoot updates the active workspace root, changes the process cwd,
+// SetProjectFolder updates the active project folder, changes the process cwd,
 // and resets terminal state.
-func (ws *ReactWebServer) SetWorkspaceRoot(path string) (string, error) {
-	return ws.setClientWorkspaceRoot(defaultWebClientID, path)
+func (ws *ReactWebServer) SetProjectFolder(path string) (string, error) {
+	return ws.setClientProjectFolder(defaultWebClientID, path)
 }
 
 // countConnections returns the current number of WebSocket connections

@@ -97,6 +97,7 @@ Notes:
 | POST | `/api/git/pull` | gitPull | daemon, browser-local |
 | POST | `/api/git/pull-request` | gitPullRequest | daemon, browser-local |
 | POST | `/api/git/push` | gitPush | daemon, browser-local |
+| GET | `/api/git/repositories` | gitRepositories | daemon, browser-local |
 | POST | `/api/git/revert` | gitRevert | daemon, browser-local |
 | POST | `/api/git/stage` | gitStage | daemon, browser-local |
 | POST | `/api/git/stage-all` | gitStageAll | daemon, browser-local |
@@ -181,7 +182,7 @@ Notes:
 | GET | `/api/terminal/shells` | terminalShells | daemon, in-browser WASM agent |
 | any | `/terminal` | handleTerminalWebSocket | daemon |
 
-## workspace/instances
+## project-folder/instances
 
 | Method | Path | Handler | Served by |
 |---|---|---|---|
@@ -193,18 +194,17 @@ Notes:
 | GET | `/api/instances/ssh-launch-status` | sshLaunchStatus | daemon, browser-local |
 | POST | `/api/instances/ssh-open` | sshOpen | daemon, browser-local |
 | GET | `/api/instances/ssh-sessions` | sshSessions | daemon, browser-local |
-| GET | `/api/workspace` | workspaceGet | daemon, browser-local |
-| POST | `/api/workspace` | workspaceSet | daemon, browser-local |
-| GET | `/api/workspace/browse` | workspaceBrowse | daemon, in-browser WASM agent |
-| GET | `/api/workspace/projects` | workspaceProjects | daemon |
-| GET | `/api/workspace/symbols` | workspaceSymbols | daemon, browser-local |
-| POST | `/api/workspace/sync` | workspaceSync | daemon |
-| POST | `/api/workspace/takeover` | workspaceTakeover | daemon |
+| GET | `/api/project-folder` | projectFolderGet | daemon, browser-local |
+| POST | `/api/project-folder` | projectFolderSet | daemon, browser-local |
+| GET | `/api/project-folder/browse` | projectFolderBrowse | daemon, in-browser WASM agent |
+| GET | `/api/project-folder/projects` | projectFolderProjects | daemon |
+| POST | `/api/project-folder/sync` | projectFolderSync | daemon |
+| POST | `/api/project-folder/takeover` | projectFolderTakeover | daemon |
 
 Notes:
-- `/api/workspace/projects` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
-- `/api/workspace/sync` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
-- `/api/workspace/takeover` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
+- `/api/project-folder/projects` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
+- `/api/project-folder/sync` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
+- `/api/project-folder/takeover` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 
 ## sync/txn
 
@@ -299,12 +299,6 @@ Notes:
 Notes:
 - `/api/ws-metrics` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 
-## design
-
-| Method | Path | Handler | Served by |
-|---|---|---|---|
-| GET | `/api/design/status` | designStatus | daemon, in-browser WASM agent |
-
 ## starters
 
 | Method | Path | Handler | Served by |
@@ -330,6 +324,7 @@ Notes:
 | GET | `/api/file-index` | fileIndex | daemon, in-browser WASM agent |
 | POST | `/api/open-in-file-browser` | openInFileBrowser | daemon, browser-local |
 | POST | `/api/preview/restart` | handleAPIPreviewRestart | daemon |
+| GET | `/api/preview/source` | previewSource | daemon |
 | POST | `/api/preview/start` | handleAPIPreviewStart | daemon |
 | GET | `/api/preview/status` | handleAPIPreviewStatus | daemon |
 | POST | `/api/preview/stop` | handleAPIPreviewStop | daemon |
@@ -337,6 +332,7 @@ Notes:
 | GET | `/api/proxy/chat/status` | proxyChatStatus | daemon |
 | POST | `/api/proxy/chat/stop` | proxyChatStop | daemon |
 | GET | `/api/proxy/stats` | proxyStats | daemon |
+| GET | `/api/workspace/symbols` | workspaceSymbols | daemon, browser-local |
 | any | `/asset-manifest.json` | handleAssetManifest | daemon |
 | any | `/assets/` | handleAssets | daemon |
 | any | `/browserconfig.xml` | handleBrowserConfig | daemon |
@@ -363,6 +359,7 @@ Notes:
 - `/api/automate/workflows` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 - `/api/bootstrap` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 - `/api/preview/restart` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
+- `/api/preview/source` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 - `/api/preview/start` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 - `/api/preview/status` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)
 - `/api/preview/stop` — not listed in the endpoint registry or an intercept; proxied to the host backend in cloud mode (gap)

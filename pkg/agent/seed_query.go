@@ -140,6 +140,10 @@ func (a *Agent) processQueryWithSeed(source, userQuery string) (string, error) {
 	// marker is set once and the model switch is once-guarded.
 	a.markSessionStarted()
 	a.applyEconomyMainLoopModel()
+	// Out-of-process MCP config changes (a terminal `sprout login` adding
+	// the platform's MCP server) are picked up before this turn builds its
+	// tool list; a per-turn stat until the file's mtime moves.
+	a.maybeRefreshMCPFromDisk()
 	defer func() {
 		a.turnTimestampMu.Lock()
 		a.turnTimestamp = time.Time{}
@@ -165,6 +169,10 @@ func (a *Agent) processQueryWithSeed(source, userQuery string) (string, error) {
 	defer func() {
 		a.endTurnJournal()
 		qc.runCancel()
+		// Clear the repeat guard's stall-stop callback now that the turn's
+		// run context is done; the next turn installs its own. The stall
+		// summary itself is retained for the continuation loop to read.
+		a.setStallStop(nil)
 	}()
 
 	result, err := qc.seedAgent.Run(qc.runCtx, qc.processedQuery)
@@ -229,6 +237,14 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// Enable change tracking
 	a.EnableChangeTracking(userQuery)
 
+	// Per-turn repeat guard (every tool): clear the previous turn's stall
+	// summary and reset the call counters so a repeat in this turn is a
+	// fresh call. The continuation loop has already consumed the prior
+	// turn's summary (it reads it after the turn ends), so clearing it here
+	// cannot lose it.
+	a.ClearStallSummary()
+	a.ResetToolRepeatGuardForNewTurn()
+
 	// Reset the per-turn verification state at the
 	// same per-turn point change tracking opens its window: a previous
 	// turn's stored result, repair attempts, and limit must never attach
@@ -252,7 +268,7 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// verification is enabled for this turn; a disabled turn takes none.
 	if a.configManager != nil {
 		if cfg := a.configManager.GetConfig(); cfg != nil && cfg.VerificationEnabled() {
-			a.setTurnVerifySnapshot(verify.New().Snapshot(a.GetWorkspaceRoot()))
+			a.setTurnVerifySnapshot(verify.New().Snapshot(a.GetProjectFolder()))
 		}
 	}
 
@@ -287,6 +303,7 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// (StripUserMessageTimestamp consumers keep working on disk state).
 	// Applied after image processing so placeholders see clean text; the
 	// query_started event above already published the raw display text.
+	processedQuery = a.withProjectFolderContext(processedQuery)
 	a.turnTimestampMu.RLock()
 	turnStamp := a.turnTimestamp
 	a.turnTimestampMu.RUnlock()
@@ -304,6 +321,10 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// streaming) for subagents, when the guard is disabled, or when the user
 	// language is undetermined.
 	a.resolveTurnLanguageGuard(processedQuery)
+
+	// A reasoning-loop nudge armed by a previous turn never carries over:
+	// the loop it steered was that turn's.
+	a.clearReasoningLoopNudge()
 
 	// Group extracted images for provider registration. All images from this
 	// query are attached to the first user message by attachPastedImages.
@@ -359,10 +380,17 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	steerDeliverer := &steerBoundaryDeliverer{agent: a}
 	setProviderSteerHook(prov, func() { steerDeliverer.deliverOne() })
 
+	// Wrap the steer-flush executor with the per-turn repeat guard so every
+	// tool call is observed (repeat note + stall detection). The guard's
+	// stall-stop callback (which cancels the run context) is installed once
+	// runCtx/runCancel exist below (a.setStallStop).
+	turnExecutor := newRepeatGuardExecutor(
+		&steerFlushExecutor{inner: seedRegistry, deliverer: steerDeliverer}, a)
+
 	// Build seed Agent options
 	opts := core.Options{
 		Provider:       prov,
-		Executor:       &steerFlushExecutor{inner: seedRegistry, deliverer: steerDeliverer},
+		Executor:       turnExecutor,
 		MaxIterations:  a.maxIterations,
 		Debug:          a.debug,
 		EventPublisher: seedPublisher,
@@ -373,24 +401,32 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// recovery-on-overflow) uses sprout's configuration end-to-end. All three
 	// fields are nil-tolerant on the seed side, so any that aren't configured
 	// here simply fall back to seed's defaults.
+	//
+	// Note the seed side pins the run's opening brief (the first user message)
+	// verbatim through every compaction path — substitution, checkpoint
+	// compaction, the LLM summarizer and continuation compaction — and
+	// preserves it across pruner strategies and the agentic headroom pass.
+	// Do not pass a demoting/stubbing summarizer or a pruner that drops the
+	// first user message here; that is the bug this cascade is pinned against.
 	if optWrap := a.state.GetOptimizer(); optWrap != nil {
 		opts.Optimizer = optWrap.Inner()
 	}
 	if pruner := a.state.GetConversationPruner(); pruner != nil {
 		opts.Pruner = pruner
 	}
-	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider()), a)
+	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider(), logCompactionSummaryUsage), a)
+	// The file-change record renders once per pass (seed merges the summary).
+	opts.CompactionArtifacts = CompactionArtifactBlock
 
-	// Model-aware compaction trigger fraction. seed's default (0.85) leaves only 15% of the
-	// context window for response + thinking + tool I/O, which thinking-budget models exhaust
-	// before emitting any user-visible text. computeCompactionTriggerFraction subtracts the
-	// reservation fractions so substitution fires earlier — by default at 0.70 instead of 0.85.
-	opts.CompactionTriggerFraction = a.computeCompactionTriggerFraction()
+	// When to compact and where to settle: seed's budget for this window.
+	budget := a.compactionBudgetFor(a.getModelContextLimit())
+	opts.CompactionTriggerFraction = budget.TriggerFraction
+	opts.CompactionSettleMargin = budget.SettleMargin
+	// Whole-session summary: cheap only when the provider serves the prefix from cache.
+	if supportsPromptCaching(clientSnap) {
+		opts.ContinuationCompaction = budget.Continuation
+	}
 	opts.SubstitutionTargetFraction = 0.50
-
-	// Folded here, after every prompt rebuild and before the prompt is
-	// handed to the seed agent, so the mode's skills reach this turn.
-	a.autoActivateModeSkills()
 
 	// When the project's starter manifest names a starter, its
 	// stack skill auto-activates at turn start — folded into the system
@@ -519,6 +555,14 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	}
 	runCtx, runCancel := context.WithCancel(ctx)
 
+	// Install the repeat guard's stall-stop callback: when a call crosses a
+	// stall threshold, the executor wrapper ends this turn by cancelling the
+	// run context (seed's loop then returns ErrInterrupted at the next
+	// iteration boundary, classified as a stall because a stall summary is
+	// set). processQueryWithSeed clears the callback when the run ends (the
+	// deferred runCancel), so a later turn installs its own.
+	a.setStallStop(runCancel)
+
 	// Attach the per-call audit context to the run context: the provider reads
 	// it to stamp model-call events with this chat's identity and whether the
 	// call came from a subagent. It rides the context (not the process-wide
@@ -533,6 +577,16 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// seed agent. Everything else (provider hook, executor wrapper) was
 	// wired above before core.NewAgent consumed the options.
 	steerDeliverer.setSeedAgent(seedAgent)
+
+	// Recovery-compaction wiring: the repetition guard's escalation (when
+	// the nudge retry also loops) persists its durable de-loop into seed's
+	// LIVE per-query State, not the durable store — the running loop reads
+	// its own state on every iteration, so a de-loop that only reached the
+	// provider's local slice (or sprout's durable state) would not stop the
+	// CURRENT query from re-reading the loop. syncSeedStateToSprout carries
+	// it into the durable store at query end, as it does for every seed
+	// compaction.
+	setRecoveryState(prov, seedAgent.State())
 
 	return &queryRunContext{
 		seedAgent:       seedAgent,

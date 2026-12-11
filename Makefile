@@ -1,10 +1,10 @@
 # Ledit Testing and Build Makefile
 # Provides clear commands for different types of tests and builds
 
-.PHONY: help test test-unit test-unit-lowmem test-race test-smoke test-wasm test-desktop-smoke test-all test-ci test-coverage \
+.PHONY: help test test-unit test-unit-lowmem test-race test-smoke test-cli-e2e test-acp-e2e test-wasm test-desktop-smoke test-all test-ci test-coverage \
        clean build build-all install build-version build-ui deploy-ui build-wasm \
-       verify-ui-embedded test-webui lint lint-fix lint-go lint-go-new dev build-webui-dist build-webui-dist-local \
-       verify-dist verify-dist-local automate-run studio-providers build-workspace-package
+       verify-ui-embedded test-webui lint lint-fix lint-go lint-go-new check-file-size dev build-webui-dist build-webui-dist-local \
+       verify-dist verify-dist-local automate-run studio-providers build-spaces-package
 
 # Default target
 help:
@@ -14,6 +14,8 @@ help:
 	@echo "  make test-unit-lowmem - Run unit tests in ~4GB RAM (no -race, low parallelism)"
 	@echo "  make test-race        - Run unit tests with race detector (required CI check)"
 	@echo "  make test-smoke       - Run smoke tests (basic functionality)"
+	@echo "  make test-cli-e2e     - Drive the REPL in a pty and check the rendered screen"
+	@echo "  make test-acp-e2e     - Drive `sprout agent --acp` over stdio and assert the session updates it emits"
 	@echo "  make test-wasm        - Run the browser WASM bridge tests (cmd/wasm) under Node"
 	@echo "  make test-desktop-smoke - Run desktop Electron smoke tests"
 	@echo "  make test-all         - Run unit + smoke tests"
@@ -22,7 +24,7 @@ help:
 	@echo ""
 	@echo "Build Commands:"
 	@echo "  make build            - Build sprout binary only"
-	@echo "  make build-all        - Full build (UI + WASM + binary + workspace package)"
+	@echo "  make build-all        - Full build (UI + WASM + binary + spaces package)"
 	@echo "  make install          - Build and install to ~/.local/bin/sprout"
 	@echo "  make build-fast       - Fast incremental build (skips unchanged UI)"
 	@echo "  make build-version    - Build with version information"
@@ -37,6 +39,7 @@ help:
 	@echo "  make lint-fix         - Auto-fix frontend linting issues"
 	@echo "  make lint-go          - Lint Go code (golangci-lint, full repo)"
 	@echo "  make lint-go-new      - Lint Go code for new code only (CI gate)"
+	@echo "  make check-file-size  - Enforce the 500-line-per-file budget (CI gate)"
 	@echo "Distribution Bundles:"
 	@echo "  make build-webui-dist       - Build cloud-mode distributable WebUI bundle"
 	@echo "  make build-webui-dist-local - Build local-mode distributable WebUI bundle"
@@ -103,6 +106,8 @@ test-unit: prepare-grammars
 		grep -naE "^(FAIL|--- FAIL:|panic:)" /tmp/sprout-test-unit.log || true; \
 		exit $$status; \
 	fi'
+	@echo "Running the mockup module's tests (its own module, ./mockup)..."
+	@cd mockup && go test $(TEST_RACE) ./... -timeout=120s
 
 # Unit Tests, minimal memory footprint - drops the race detector (its ~5-10x
 # shadow memory is the single biggest multiplier) and tightens parallelism so
@@ -135,11 +140,31 @@ test-smoke:
 	@echo "Running smoke tests..."
 	cd smoke_tests && chmod +x run_api_test.sh && ./run_api_test.sh
 
+# CLI end-to-end tests: drive the built REPL (agent --mock-llm) in a pty and
+# assert the rendered screen. Opt-in because they launch the binary.
+test-cli-e2e: build
+	@echo "Running CLI end-to-end tests..."
+	SPROUT_CLI_E2E=1 SPROUT_E2E_BIN=$(CURDIR)/sprout go test ./test/clie2e/ -count=1
+
+# ACP end-to-end tests: drive `sprout agent --acp` over stdio and assert the
+# session updates the agent emits (diff/plan/status). Opt-in because they
+# launch the binary.
+test-acp-e2e: build
+	@echo "Running ACP end-to-end tests..."
+	SPROUT_ACP_E2E=1 SPROUT_E2E_BIN=$(CURDIR)/sprout go test ./test/acp-e2e/ -count=1
+
 # WASM bridge tests - cmd/wasm is js/wasm only; Go's Node runner executes it.
+# The harness exports multi-KB SPROUT_* prompt strings (SPROUT_TASK_PROMPT and
+# friends); the Node wasm_exec.js runner copies argv+env into the WASM data
+# section and fails with "total length of command line and environment
+# variables exceeds limit". Those prompts are irrelevant to the bridge tests,
+# so strip them before running (SPROUT_WASM_AGENT_TIMEOUT is left intact -
+# it is a legitimate user override read by cmd/wasm).
 test-wasm:
 	@echo "Running WASM bridge tests..."
-	PATH="$$PATH:$$(go env GOROOT)/lib/wasm" GOOS=js GOARCH=wasm \
-		go test -p 1 -tags "grammar_blobs_external osusergo" ./cmd/wasm/
+	@(unset SPROUT_SYSTEM_PROMPT_CORE SPROUT_TASK_PROMPT SPROUT_TASK_PROMPT_GZ SPROUT_TOOL_ALLOWLIST; \
+		PATH="$$PATH:$$(go env GOROOT)/lib/wasm" GOOS=js GOARCH=wasm \
+		go test -p 1 -tags "grammar_blobs_external osusergo" ./cmd/wasm/)
 
 # Desktop Electron Smoke Tests - Run with Playwright under xvfb
 test-desktop-smoke:
@@ -160,6 +185,17 @@ clean:
 	rm -f /tmp/sprout-test-coverage.log /tmp/sprout-test-unit.log
 	find . -name "*.test" -delete
 	find . -name "test_failure_*.log" -delete
+
+# Starter templates are embedded whole into the WASM binary, so an npm
+# install inside one ends up inside the artifact: the platform-specific
+# native binaries in node_modules take the binary from ~60 MB to hundreds
+# of megabytes and add tens of minutes of brotli. They are gitignored and
+# regenerated when a starter is used, so removing them is always safe.
+clean-starters:
+	@echo "Removing node_modules from starter templates..."
+	@find pkg/starters/data -name node_modules -type d -prune -exec rm -rf {} +
+	@echo "Done."
+.PHONY: clean-starters
 
 # Quick test for development (just unit tests)
 test: test-unit
@@ -193,7 +229,9 @@ test-coverage: prepare-grammars
 	done); \
 	cover_flag=""; \
 	[ "$(TEST_COVER)" = "no" ] || cover_flag="-coverprofile=/tmp/sprout-coverage.out"; \
-	go test $(TEST_RACE) -tags "browser grammar_blobs_external" $$test_pkgs -timeout=1200s -p $(TEST_P) -parallel $(TEST_PARALLEL) $$cover_flag > /tmp/sprout-test-coverage.log 2>&1; \
+	verbose_flag=""; \
+	[ "$(TEST_VERBOSE)" = "1" ] && verbose_flag="-v"; \
+	go test $(TEST_RACE) -tags "browser grammar_blobs_external" $$test_pkgs -timeout=1200s -p $(TEST_P) -parallel $(TEST_PARALLEL) $$cover_flag $$verbose_flag > /tmp/sprout-test-coverage.log 2>&1; \
 	status=$$?; \
 	if [ $$status -ne 0 ]; then \
 		echo ""; \
@@ -213,10 +251,41 @@ test-coverage: prepare-grammars
 			tail -n 100 /tmp/sprout-test-coverage.log || true; \
 			exit $$status; \
 		fi; \
-		echo "WARNING: go test exited with status $$status, but no test failures found in the log."; \
-		echo "This is typically a coverage-tooling crash (e.g. STATUS_DLL_INIT_FAILED on Windows,"; \
-		echo "or \"no such tool covdata\" on some Linux toolchains) that occurs AFTER all tests"; \
-		echo "pass. Proceeding with coverage report generation."; \
+		if grep -qaE "requires cgo|no such tool covdata|STATUS_DLL_INIT_FAILED" /tmp/sprout-test-coverage.log; then \
+			echo "ERROR: the Go toolchain cannot run this coverage run (see log)."; \
+			grep -aE "requires cgo|no such tool covdata|STATUS_DLL_INIT_FAILED" /tmp/sprout-test-coverage.log | head -10 || true; \
+			echo ""; \
+			echo "Last 100 lines of test log:"; \
+			tail -n 100 /tmp/sprout-test-coverage.log || true; \
+			exit $$status; \
+		fi; \
+		if grep -qaE "\[build failed\]|cannot find package" /tmp/sprout-test-coverage.log; then \
+			echo "ERROR: a package failed to build (build failure, not a coverage-tooling crash)."; \
+			echo "Failing packages and build errors:"; \
+			grep -aE "\[build failed\]|cannot find package" /tmp/sprout-test-coverage.log | head -40 || true; \
+			echo ""; \
+			echo "Last 100 lines of test log:"; \
+			tail -n 100 /tmp/sprout-test-coverage.log || true; \
+			exit $$status; \
+		fi; \
+		echo "ERROR: go test exited with status $$status, but no --- FAIL lines were found in the log."; \
+		echo "That means the run crashed outside a test (an unknown tooling or build issue — not a"; \
+		echo "go test test-failure, which would be reported above). A crashed run collects no"; \
+		echo "coverage data, so it cannot prove the coverage threshold — failing instead of passing."; \
+		echo "On Windows, use TEST_COVER=no (that skips coverage and still requires tests to pass)."; \
+		echo ""; \
+		echo "Failing packages and their exit status:"; \
+		grep -aE "^FAIL|^exit status|panic:|test killed|got SIGQUIT" /tmp/sprout-test-coverage.log | head -40 || true; \
+		echo ""; \
+		echo "Kernel OOM evidence (empty means the binary was not OOM-killed):"; \
+		sudo dmesg -T 2>/dev/null | grep -iE "out of memory|oom-kill|killed process" | tail -5 || true; \
+		echo ""; \
+		echo "Log lines that are neither ok-rows nor progress, first 30:"; \
+		grep -avE "^ok |^=== |^--- PASS|^--- SKIP|^    --- |^ Elapsed|^=== RUN|^[[:space:]]*$$" /tmp/sprout-test-coverage.log | head -30 || true; \
+		echo ""; \
+		echo "Last 100 lines of test log:"; \
+		tail -n 100 /tmp/sprout-test-coverage.log || true; \
+		exit $$status; \
 	fi; \
 	if [ "$(TEST_COVER)" = "no" ]; then \
 		echo ""; \
@@ -226,30 +295,25 @@ test-coverage: prepare-grammars
 	echo ""; \
 	echo "Generating coverage report..."; \
 	if [ ! -f /tmp/sprout-coverage.out ]; then \
-		echo "WARNING: Coverage file not found. Skipping coverage check."; \
-		total_coverage=100; \
-		min_coverage=0; \
-		echo "" > /tmp/sprout-coverage-func.txt; \
+		echo "ERROR: Coverage file /tmp/sprout-coverage.out not found after a successful test run."; \
+		echo "Coverage cannot be verified, so this run fails. Set TEST_COVER=no to skip coverage."; \
+		exit 1; \
 	elif ! go tool cover -func=/tmp/sprout-coverage.out > /tmp/sprout-coverage-func.txt 2>/dev/null; then \
-		echo "WARNING: Coverage file is corrupt or incomplete (go tool cover failed)."; \
+		echo "ERROR: Coverage file is corrupt or incomplete (go tool cover failed)."; \
 		echo "This can happen when go test crashes during coverage merge on some platforms."; \
-		echo "Skipping coverage check."; \
-		total_coverage=100; \
-		min_coverage=0; \
-		echo "" > /tmp/sprout-coverage-func.txt; \
+		echo "Coverage cannot be verified, so this run fails. Set TEST_COVER=no to skip coverage."; \
+		exit 1; \
 	else \
 		go tool cover -func=/tmp/sprout-coverage.out > /tmp/sprout-coverage-func.txt; \
 	fi; \
 	total_coverage=$$(awk "/^total:/ {gsub(/[\r%]/,\"\",\$$NF); print \$$NF}" /tmp/sprout-coverage-func.txt); \
 	if [ -z "$${total_coverage}" ]; then \
-		echo "WARNING: Failed to extract coverage information. Skipping coverage check."; \
-		total_coverage=100; \
-		min_coverage=0; \
+		echo "ERROR: Failed to extract coverage information from /tmp/sprout-coverage-func.txt."; \
+		exit 1; \
 	fi; \
 	if ! echo "$${total_coverage}" | grep -qE "^[0-9]+\.?[0-9]*$$"; then \
-		echo "WARNING: Invalid coverage value \"$${total_coverage}\". Skipping coverage check."; \
-		total_coverage=100; \
-		min_coverage=0; \
+		echo "ERROR: Invalid coverage value \"$${total_coverage}\"."; \
+		exit 1; \
 	fi; \
 	echo ""; \
 	echo "Total coverage: $${total_coverage}%"; \
@@ -271,6 +335,16 @@ test-coverage: prepare-grammars
 # when the library is absent (brew install mlx-c enables it).
 BUILD_TAGS := grammar_blobs_external
 
+# Vite bundles for webui + the spaces package hold the full module graph
+# in one process and OOM at Node's default ~1.2 GB heap on low-memory
+# machines (Termux/Android), crashing `deploy-ui` with
+# "FATAL ERROR: Ineffective mark-compacts near heap limit". 8 GB matches
+# the vitest-worker precedent in webui/vite.config.ts; the ceiling is a
+# limit, not a reservation, so it is harmless on larger machines.
+# Respect a caller-provided NODE_OPTIONS (env or make command line).
+NODE_OPTIONS ?= --max-old-space-size=8192
+export NODE_OPTIONS
+
 build: prepare-grammars
 	@echo "Building sprout (tags: $(BUILD_TAGS))..."
 	GO111MODULE=on go build -tags $(BUILD_TAGS) -o sprout .
@@ -284,7 +358,7 @@ build: prepare-grammars
 # "Taskgated Invalid Signature" until it's replaced at a fresh inode
 # (rm+cp, same effect as an atomic rename here since these are same-volume
 # copies into a directory only this install step writes to).
-install: build build-workspace-package
+install: build build-spaces-package
 	@echo "Installing sprout..."
 	@mkdir -p ~/.local/bin ~/go/bin
 	rm -f ~/.local/bin/sprout && cp sprout ~/.local/bin/sprout
@@ -397,8 +471,8 @@ lint:
 	@cd webui && npm run lint && npm run format:check && npm run type-check && echo "Lint completed successfully"
 	@echo "Validating docs/CONSUMPTION_GUIDE.md against packages/ui..."
 	@node docs/__tests__/consumption-guide.test.js
-	@echo "Validating the @sprout-foundry/workspace build artifact..."
-	@node docs/__tests__/workspace-package.test.js
+	@echo "Validating the @sprout-foundry/spaces build artifact..."
+	@node docs/__tests__/spaces-package.test.js
 
 # Auto-fix frontend linting issues
 lint-fix:
@@ -409,22 +483,40 @@ lint-fix:
 # the historical backlog; CI gates on lint-go-new so it doesn't block PRs.
 # GOMAXPROCS=2 keeps the run inside ~2GB on small machines.
 GOLANGCI_LINT_VERSION ?= v2.13.2
+# golangci-lint 2.13.2 bundles a go/packages that cannot decode a newer Go's
+# export data ("version 5 is greater than maximum supported version 4"), so on
+# a machine whose installed Go is newer than go.mod's toolchain every package
+# fails to typecheck. Pin the run to go.mod's toolchain — read from the file
+# rather than repeated here, so a toolchain bump cannot leave lint behind.
+GOLANGCI_LINT_GOTOOLCHAIN ?= $(shell sed -n 's/^toolchain //p' go.mod)
 .PHONY: lint-go lint-go-new
 lint-go: prepare-grammars
 	@command -v golangci-lint >/dev/null 2>&1 || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	@GOMAXPROCS=2 golangci-lint run ./...
+	@GOTOOLCHAIN=$(GOLANGCI_LINT_GOTOOLCHAIN) GOMAXPROCS=2 golangci-lint run ./...
 
 # New-code gate: only issues introduced after NEW_FROM_REV (default HEAD~1).
 # CI passes the PR base ref via NEW_FROM_REV so merge commits work.
 lint-go-new: prepare-grammars
 	@command -v golangci-lint >/dev/null 2>&1 || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 	@rev="$(NEW_FROM_REV)"; [ -z "$$rev" ] && rev="HEAD~1"; \
-	GOMAXPROCS=2 golangci-lint run --new-from-rev="$$rev" ./...
+	GOTOOLCHAIN=$(GOLANGCI_LINT_GOTOOLCHAIN) GOMAXPROCS=2 golangci-lint run --new-from-rev="$$rev" ./...
+
+check-file-size:
+	@bash scripts/check-file-size.sh
 
 # Quality gates
-.PHONY: vet fmt-check
+.PHONY: vet fmt-check vulncheck
 vet: prepare-grammars
 	go vet ./...
+	cd mockup && go vet ./...
+
+# Reachable-vulnerability scan. Reports only advisories the code actually
+# calls, so a clean run is a real signal rather than a dependency-count
+# report. Pinned to go.mod's toolchain for the same reason as lint-go.
+GOVULNCHECK_VERSION ?= latest
+vulncheck:
+	@command -v govulncheck >/dev/null 2>&1 || go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+	@GOTOOLCHAIN=$(GOLANGCI_LINT_GOTOOLCHAIN) govulncheck ./...
 
 fmt-check:
 	@gofmt_bin="$$(scripts/gofmt-toolchain.sh)"; \
@@ -582,21 +674,21 @@ studio-providers:
 	@cp ../sprout-studio/shared/studio-bridge.js ../sprout-studio/android/app/src/main/assets/studio-bridge.js
 	@echo "Done. Review with: git -C ../sprout-studio diff shared/studio-bridge.js"
 
-# Build the @sprout-foundry/workspace package (the hosted artifact, SP-160
+# Build the @sprout-foundry/spaces package (the hosted artifact, SP-160
 # §160e): the Vite library build that emits dist/index.js + its lazily loaded
 # chunks + the type declarations. `deploy-ui` builds the workspace packages it
 # federates (@sprout/events, @sprout/ui) first, so this depends on it and
 # inputs are edge-driven — an unchanged tree rebuilds nothing.
 #
-# The artifact assertions (docs/__tests__/workspace-package.test.js) run from
+# The artifact assertions (docs/__tests__/spaces-package.test.js) run from
 # `make lint` and from the `install` step below, so the built dist is always
 # checked before it is used.
-build-workspace-package: deploy-ui build-wasm
-	@echo "Building @sprout-foundry/workspace package..."
-	@npm run build -w @sprout-foundry/workspace || { echo "@sprout-foundry/workspace build failed" >&2; exit 1; }
-	@echo "Validating the @sprout-foundry/workspace build artifact..."
-	@node docs/__tests__/workspace-package.test.js
-	@echo "@sprout-foundry/workspace package build completed in packages/workspace/dist/"
+build-spaces-package: deploy-ui build-wasm
+	@echo "Building @sprout-foundry/spaces package..."
+	@npm run build -w @sprout-foundry/spaces || { echo "@sprout-foundry/spaces build failed" >&2; exit 1; }
+	@echo "Validating the @sprout-foundry/spaces build artifact..."
+	@node docs/__tests__/spaces-package.test.js
+	@echo "@sprout-foundry/spaces package build completed in packages/spaces/dist/"
 
 # Full development build: UI + WASM + Go binary + the hosted package
 # Optimized: skips React rebuild if source files haven't changed
@@ -607,13 +699,13 @@ build-workspace-package: deploy-ui build-wasm
 # blob into pkg/webui/static and ship it inside the Go binary, leaving
 # users on the prior turn's WASM until the next full build.
 #
-# build-workspace-package comes last (and itself depends on deploy-ui for the
+# build-spaces-package comes last (and itself depends on deploy-ui for the
 # @sprout/events + @sprout/ui dists its library build federates): the signed
 # binary is produced before the artifact assertions run, and the step sits on
 # the same edge-driven build-deploy-ui prerequisite, so the default local
 # build still rebuilds only what changed.
-build-all: build-wasm deploy-ui build build-workspace-package
-	@echo "Full build completed: React UI + WASM shell + Go binary + workspace package"
+build-all: build-wasm deploy-ui build build-spaces-package
+	@echo "Full build completed: React UI + WASM shell + Go binary + spaces package"
 
 # Generate the shared Go→TS type contract at webui/src/types/generated.ts.
 #

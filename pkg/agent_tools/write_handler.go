@@ -100,7 +100,7 @@ func (h *writeFileHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	}
 	// "prompt" → interactive approval; on deny fall through to the raw error.
 	if decision == "prompt" {
-		if ctx2, approved := promptForOffWorkspacePath(ctx, env, "write_file", path, resolvedWrite, "write"); approved {
+		if ctx2, approved := promptForOffProjectFolderPath(ctx, env, "write_file", path, resolvedWrite, "write"); approved {
 			ctx = ctx2
 		}
 	}
@@ -142,6 +142,9 @@ func (h *writeFileHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 			log.Printf("[write_file] change tracking failed for %q: %v", path, trackErr)
 		}
 	}
+	// Surface the change over the event bus (WebUI feed, ACP diff update).
+	// Best-effort, same contract as the tracker.
+	publishFileChanged(env, trackPath, "write", content)
 
 	// Write to output writer if available
 	if env.OutputWriter != nil {

@@ -553,17 +553,14 @@ func TestGoAdapterRunDiagnosticsValidCode(t *testing.T) {
 func TestGoAdapterRunDefinitionNoGopls(t *testing.T) {
 	// This test verifies the "gopls_not_available" path
 	// It will only trigger if gopls is not installed
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
 		Method:        "definition",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -575,17 +572,14 @@ func TestGoAdapterRunDefinitionNoGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunHoverNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
 		Method:        "hover",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -597,17 +591,14 @@ func TestGoAdapterRunHoverNoGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunRenameNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
 		Method:        "rename",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -619,17 +610,14 @@ func TestGoAdapterRunRenameNoGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunReferencesNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
 		Method:        "references",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -661,10 +649,7 @@ func TestGoAdapterRunCodeActionsNoGoimports(t *testing.T) {
 }
 
 func TestGoAdapterRunInlayHintsNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
@@ -681,10 +666,7 @@ func TestGoAdapterRunInlayHintsNoGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunSignatureHelpNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	adapter := NewGoAdapter()
 	result, err := adapter.Run(ToolInput{
@@ -1196,10 +1178,7 @@ func TestParseGoplsSignatureHelpNilPosition(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterRunRenameNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1208,7 +1187,7 @@ func TestGoSessionAdapterRunRenameNoGopls(t *testing.T) {
 		Method:        "rename",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -1220,10 +1199,7 @@ func TestGoSessionAdapterRunRenameNoGopls(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunReferencesNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1232,7 +1208,7 @@ func TestGoSessionAdapterRunReferencesNoGopls(t *testing.T) {
 		Method:        "references",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -1266,10 +1242,7 @@ func TestGoSessionAdapterRunCodeActionsNoGoimports(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunSignatureHelpNoGopls(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1288,10 +1261,7 @@ func TestGoSessionAdapterRunSignatureHelpNoGopls(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunRenameNilPosition(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1301,7 +1271,7 @@ func TestGoSessionAdapterRunRenameNilPosition(t *testing.T) {
 		Method:        "rename",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      nil,
 	})
 	if err != nil {
@@ -1317,9 +1287,7 @@ func TestGoSessionAdapterRunRenameNilPosition(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterEnsureServerAlreadyRunning(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1347,9 +1315,7 @@ func TestGoSessionAdapterEnsureServerAlreadyRunning(t *testing.T) {
 }
 
 func TestGoSessionAdapterResetServerWithNonNilFields(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1433,7 +1399,7 @@ func TestRunGoDefinitionWithRemoteNilPosition(t *testing.T) {
 	result, _ := runGoDefinitionWithRemote(ToolInput{
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      nil,
 	}, "gopls", "unix;/nonexistent/socket")
 	// The result will have no definition since gopls won't be available
@@ -1447,9 +1413,7 @@ func TestRunGoDefinitionWithRemoteNilPosition(t *testing.T) {
 // =============================================================================
 
 func TestNewGoSessionPoolWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	pool := NewGoSessionPool(5 * time.Minute)
 	defer pool.Close()
@@ -1462,7 +1426,7 @@ func TestNewGoSessionPoolWithGopls(t *testing.T) {
 		Method:        "definition",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 1},
 	})
 	if err != nil {
@@ -1477,7 +1441,7 @@ func TestNewGoSessionPoolWithGopls(t *testing.T) {
 		Method:        "definition",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 1},
 	})
 	if err != nil {
@@ -1514,8 +1478,10 @@ func TestTypeScriptSessionAdapterResetWorkerWithNonNilFields(t *testing.T) {
 
 func TestTypeScriptSessionAdapterHealthyNoCmd(t *testing.T) {
 	a := &typeScriptSessionAdapter{}
-	if a.Healthy() {
-		t.Error("should not be healthy with no cmd")
+	// A not-yet-started worker is healthy: Run starts it lazily, and the pool
+	// evicts unhealthy sessions, so false here would prevent it ever starting.
+	if !a.Healthy() {
+		t.Error("a session whose worker has not started yet should be healthy")
 	}
 }
 
@@ -1578,16 +1544,14 @@ func TestRunGoDiagnosticsTriggerEditSkipsVet(t *testing.T) {
 // =============================================================================
 
 func TestRunGoHoverNilPosition(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	dir, file := setupGoTestModule(t, "package main\n\nfunc main() {}\n")
 
 	result, err := runGoHover(ToolInput{
 		Content:       "package main\n\nfunc main() {}\n",
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      nil, // should default to 1:1
 	})
 	if err != nil {
@@ -1627,16 +1591,14 @@ func TestRunGoCodeActionsNoChanges(t *testing.T) {
 // =============================================================================
 
 func TestRunGoSignatureHelpNilPosition(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	dir, file := setupGoTestModule(t, "package main\n\nfunc main() {}\n")
 
 	result, err := runGoSignatureHelp(ToolInput{
 		Content:       "package main\n\nfunc main() {}\n",
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      nil, // should default to 1:1
 	})
 	if err != nil {
@@ -1654,12 +1616,12 @@ func TestRunGoSignatureHelpNilPosition(t *testing.T) {
 func TestRequestEvictMismatchedAdapter(t *testing.T) {
 	first := &fakeSessionAdapter{healthy: true}
 	second := &fakeSessionAdapter{healthy: true}
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		return first, nil
 	}, 0)
 
 	// Run to create session
-	_, _ = pool.Run(ToolInput{WorkspaceRoot: "/repo-a"})
+	_, _ = pool.Run(ToolInput{ProjectFolder: "/repo-a"})
 
 	// Request evict with a different adapter — should be a no-op
 	pool.requestEvict("/repo-a", second)
@@ -1678,7 +1640,7 @@ func TestRequestEvictMismatchedAdapter(t *testing.T) {
 func TestReleaseMismatchedAdapter(t *testing.T) {
 	first := &fakeSessionAdapter{healthy: true}
 	second := &fakeSessionAdapter{healthy: true}
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		return first, nil
 	}, 0)
 
@@ -1736,13 +1698,11 @@ func TestGoAdapterRunCodeActionsSyntaxError(t *testing.T) {
 }
 
 // =============================================================================
-// runGoReferences with workspace-relative paths
+// runGoReferences with project-folder-relative paths
 // =============================================================================
 
-func TestRunGoReferencesWorkspaceRelativePath(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+func TestRunGoReferencesProjectFolderRelativePath(t *testing.T) {
+	requireGopls(t)
 
 	content := "package main\n\nfunc main() { println() }\n"
 	dir, file := setupGoTestModule(t, content)
@@ -1750,7 +1710,7 @@ func TestRunGoReferencesWorkspaceRelativePath(t *testing.T) {
 	result, err := runGoReferences(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 17}, // on println
 	})
 	if err != nil {
@@ -1774,9 +1734,7 @@ func TestRunGoReferencesWorkspaceRelativePath(t *testing.T) {
 // =============================================================================
 
 func TestRunGoRenameMultipleOccurrences(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nvar x int\n\nfunc main() {\n\ty := x\n\t_ = y + x\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -1784,7 +1742,7 @@ func TestRunGoRenameMultipleOccurrences(t *testing.T) {
 	result, err := runGoRename(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5}, // on 'x' in "var x int"
 	})
 	if err != nil {
@@ -1849,9 +1807,7 @@ func TestRunGoCodeActionsEmptyBaseName(t *testing.T) {
 // =============================================================================
 
 func TestRunGoInlayHintsDirectlyWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nfunc main() {\n\tx := 1\n\t_ = x\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -1859,7 +1815,7 @@ func TestRunGoInlayHintsDirectlyWithGopls(t *testing.T) {
 	result, err := runGoInlayHints(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -1874,9 +1830,7 @@ func TestRunGoInlayHintsDirectlyWithGopls(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterRunDefinitionWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -1888,7 +1842,7 @@ func TestGoSessionAdapterRunDefinitionWithGopls(t *testing.T) {
 		Method:        "definition",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 6},
 	})
 	if err != nil {
@@ -1904,9 +1858,7 @@ func TestGoSessionAdapterRunDefinitionWithGopls(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterHealthyWithServer(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -1940,9 +1892,7 @@ func TestGoSessionAdapterHealthyAfterClose(t *testing.T) {
 // =============================================================================
 
 func TestRunGoReferencesExtractsLineText(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Define a variable used on multiple lines so references span different lines.
 	content := "package main\n\nvar config string\n\nfunc init() {\n\tconfig = \"default\"\n}\n\nfunc main() {\n\t_ = config\n}\n"
@@ -1951,7 +1901,7 @@ func TestRunGoReferencesExtractsLineText(t *testing.T) {
 	result, err := runGoReferences(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5}, // on 'config' in "var config string"
 	})
 	if err != nil {
@@ -1968,7 +1918,7 @@ func TestRunGoReferencesExtractsLineText(t *testing.T) {
 		if loc.LineText == "" {
 			t.Errorf("location[%d] has empty LineText", i)
 		}
-		// Paths should be relative (workspace-root-relative)
+		// Paths should be relative (project-folder-root-relative)
 		if strings.HasPrefix(loc.FilePath, "/") {
 			t.Errorf("location[%d] has absolute path: %s", i, loc.FilePath)
 		}
@@ -1976,9 +1926,7 @@ func TestRunGoReferencesExtractsLineText(t *testing.T) {
 }
 
 func TestRunGoReferencesMultiFileSymbolSorting(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Define a function used in two files to test current-file-first sorting.
 	mainContent := "package main\n\nfunc greet() string { return \"hi\" }\n\nfunc main() {\n\tprintln(greet())\n}\n"
@@ -2001,7 +1949,7 @@ func TestRunGoReferencesMultiFileSymbolSorting(t *testing.T) {
 	result, err := runGoReferences(ToolInput{
 		Content:       mainContent,
 		FilePath:      mainFile,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 6}, // on 'greet'
 	})
 	if err != nil {
@@ -2026,9 +1974,7 @@ func TestRunGoReferencesMultiFileSymbolSorting(t *testing.T) {
 // =============================================================================
 
 func TestRunGoRenameWithSameFileRefs(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Variable used multiple times in the same file.
 	content := "package main\n\nvar x int\n\nfunc main() {\n\ty := x\n\t_ = y + x\n}\n"
@@ -2037,7 +1983,7 @@ func TestRunGoRenameWithSameFileRefs(t *testing.T) {
 	result, err := runGoRename(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5}, // on 'x' in "var x int"
 	})
 	if err != nil {
@@ -2065,9 +2011,7 @@ func TestRunGoRenameWithSameFileRefs(t *testing.T) {
 }
 
 func TestRunGoRenameFiltersOtherFiles(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Define a function used in two files — rename should only return locations
 	// from the current file.
@@ -2091,7 +2035,7 @@ func TestRunGoRenameFiltersOtherFiles(t *testing.T) {
 	result, err := runGoRename(ToolInput{
 		Content:       mainContent,
 		FilePath:      mainFile,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 6}, // on 'greet' in main.go
 	})
 	if err != nil {
@@ -2113,9 +2057,7 @@ func TestRunGoRenameFiltersOtherFiles(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterRunHoverWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2127,7 +2069,7 @@ func TestGoSessionAdapterRunHoverWithGopls(t *testing.T) {
 		Method:        "hover",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 6}, // on fmt
 	})
 	if err != nil {
@@ -2139,9 +2081,7 @@ func TestGoSessionAdapterRunHoverWithGopls(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunRenameWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nfunc greet() string { return \"hi\" }\n\nfunc main() {\n\tprintln(greet())\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2153,7 +2093,7 @@ func TestGoSessionAdapterRunRenameWithGopls(t *testing.T) {
 		Method:        "rename",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 6}, // on 'greet'
 	})
 	if err != nil {
@@ -2165,9 +2105,7 @@ func TestGoSessionAdapterRunRenameWithGopls(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunReferencesWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nvar config string\n\nfunc main() {\n\t_ = config\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2179,7 +2117,7 @@ func TestGoSessionAdapterRunReferencesWithGopls(t *testing.T) {
 		Method:        "references",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5}, // on 'config'
 	})
 	if err != nil {
@@ -2215,9 +2153,7 @@ func TestGoSessionAdapterRunCodeActionsWithGoimports(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunSignatureHelpWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2229,7 +2165,7 @@ func TestGoSessionAdapterRunSignatureHelpWithGopls(t *testing.T) {
 		Method:        "signature_help",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 14}, // inside Println(
 	})
 	if err != nil {
@@ -2241,9 +2177,7 @@ func TestGoSessionAdapterRunSignatureHelpWithGopls(t *testing.T) {
 }
 
 func TestGoSessionAdapterRunInlayHintsWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nfunc main() {\n\tx := 1\n\t_ = x\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2255,7 +2189,7 @@ func TestGoSessionAdapterRunInlayHintsWithGopls(t *testing.T) {
 		Method:        "inlay_hints",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -2270,9 +2204,7 @@ func TestGoSessionAdapterRunInlayHintsWithGopls(t *testing.T) {
 // =============================================================================
 
 func TestRunGoHoverEmptyContent(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Hover on an empty line — gopls returns empty stdout
 	content := "package main\n\nfunc main() {}\n"
@@ -2281,7 +2213,7 @@ func TestRunGoHoverEmptyContent(t *testing.T) {
 	result, err := runGoHover(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 2, Column: 1}, // empty line
 	})
 	if err != nil {
@@ -2297,9 +2229,7 @@ func TestRunGoHoverEmptyContent(t *testing.T) {
 }
 
 func TestRunGoHoverCommentLine(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n// just a comment\nfunc main() {}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -2307,7 +2237,7 @@ func TestRunGoHoverCommentLine(t *testing.T) {
 	result, err := runGoHover(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 2, Column: 3}, // on comment
 	})
 	if err != nil {
@@ -2327,9 +2257,7 @@ func TestGoSessionAdapterEnsureServerStartFailure(t *testing.T) {
 	// This covers the path where gopls server fails to become ready (timeout).
 	// We can't easily simulate this, so we verify that after reset, subsequent
 	// ensureServerLocked can recover.
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -2371,7 +2299,7 @@ func TestRunTypeScriptToolDiagnostics(t *testing.T) {
 	result, err := runTypeScriptTool(ToolInput{
 		Content:       content,
 		FilePath:      "test.ts",
-		WorkspaceRoot: t.TempDir(),
+		ProjectFolder: t.TempDir(),
 		Method:        "diagnostics",
 	})
 	if err != nil {
@@ -2399,7 +2327,7 @@ func TestRunTypeScriptToolDiagnosticsNoTs(t *testing.T) {
 	result, err := runTypeScriptTool(ToolInput{
 		Content:       "const x = 1\n",
 		FilePath:      "test.ts",
-		WorkspaceRoot: tmpDir,
+		ProjectFolder: tmpDir,
 		Method:        "diagnostics",
 	})
 	// When typescript is not available, we expect an error about it
@@ -2596,7 +2524,7 @@ func TestRunTypeScriptToolNodeError(t *testing.T) {
 	result, err := runTypeScriptTool(ToolInput{
 		Content:       "const x = 1\n",
 		FilePath:      "test.ts",
-		WorkspaceRoot: tmpDir,
+		ProjectFolder: tmpDir,
 		Method:        "diagnostics",
 	})
 	// The error should contain info about typescript not being available
@@ -2616,7 +2544,7 @@ func TestRunTypeScriptToolNodeError(t *testing.T) {
 
 func TestRequestEvictEvictsOnRelease(t *testing.T) {
 	callCount := 0
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		callCount++
 		return &fakeSessionAdapter{healthy: true}, nil
 	}, 0)
@@ -2653,15 +2581,15 @@ func TestRequestEvictEvictsOnRelease(t *testing.T) {
 }
 
 // =============================================================================
-// session_pool requestEvict — uncovered path: nonexistent workspace key
+// session_pool requestEvict — uncovered path: nonexistent project folder key
 // =============================================================================
 
-func TestRequestEvictNonexistentWorkspace(t *testing.T) {
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+func TestRequestEvictNonexistentProjectFolder(t *testing.T) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		return &fakeSessionAdapter{healthy: true}, nil
 	}, 0)
 
-	// requestEvict on a workspace that was never created — should be a no-op
+	// requestEvict on a project folder that was never created — should be a no-op
 	pool.requestEvict("/nonexistent", &fakeSessionAdapter{healthy: true})
 
 	pool.Close()
@@ -2714,13 +2642,13 @@ func (a *errSessionAdapter) Close() error {
 
 func TestSessionPoolRunWithAdapterRunError(t *testing.T) {
 	callCount := 0
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		callCount++
 		return &errSessionAdapter{err: errors.New("adapter crashed")}, nil
 	}, 0)
 	defer pool.Close()
 
-	_, err := pool.Run(ToolInput{WorkspaceRoot: "/repo-a"})
+	_, err := pool.Run(ToolInput{ProjectFolder: "/repo-a"})
 	if err == nil {
 		t.Fatal("expected error from adapter Run")
 	}
@@ -2729,7 +2657,7 @@ func TestSessionPoolRunWithAdapterRunError(t *testing.T) {
 	}
 
 	// After error, the adapter should be evicted, and the next call creates a new one
-	_, err = pool.Run(ToolInput{WorkspaceRoot: "/repo-a"})
+	_, err = pool.Run(ToolInput{ProjectFolder: "/repo-a"})
 	if err == nil {
 		t.Fatal("expected error from second adapter Run")
 	}
@@ -2741,7 +2669,7 @@ func TestSessionPoolRunWithAdapterRunError(t *testing.T) {
 func TestSessionPoolReleasesInUseOnSuccess(t *testing.T) {
 	var mu sync.Mutex
 	runCount := 0
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		return &trackRunAdapter{runFn: func() {
 			mu.Lock()
 			runCount++
@@ -2750,7 +2678,7 @@ func TestSessionPoolReleasesInUseOnSuccess(t *testing.T) {
 	}, 0)
 	defer pool.Close()
 
-	_, err := pool.Run(ToolInput{WorkspaceRoot: "/repo-a"})
+	_, err := pool.Run(ToolInput{ProjectFolder: "/repo-a"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -2793,7 +2721,7 @@ func TestTypeScriptSessionAdapterRunStdoutReadError(t *testing.T) {
 		Method:        "diagnostics",
 		Content:       "const x = 1",
 		FilePath:      "test.ts",
-		WorkspaceRoot: t.TempDir(),
+		ProjectFolder: t.TempDir(),
 	})
 	if err == nil {
 		t.Fatal("expected error when stdout read fails")
@@ -2815,7 +2743,7 @@ func TestTypeScriptSessionAdapterRunWriteError(t *testing.T) {
 		Method:        "diagnostics",
 		Content:       "const x = 1",
 		FilePath:      "test.ts",
-		WorkspaceRoot: t.TempDir(),
+		ProjectFolder: t.TempDir(),
 	})
 	if err == nil {
 		t.Fatal("expected error when stdin write fails")
@@ -2837,7 +2765,7 @@ func TestTypeScriptSessionAdapterRunJSONParseError(t *testing.T) {
 		Method:        "diagnostics",
 		Content:       "const x = 1",
 		FilePath:      "test.ts",
-		WorkspaceRoot: t.TempDir(),
+		ProjectFolder: t.TempDir(),
 	})
 	if err == nil {
 		t.Fatal("expected JSON parse error")
@@ -2864,7 +2792,7 @@ func TestTypeScriptSessionAdapterRunWithSuccessResponse(t *testing.T) {
 		Method:        "diagnostics",
 		Content:       "const x = 1",
 		FilePath:      "test.ts",
-		WorkspaceRoot: t.TempDir(),
+		ProjectFolder: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -2910,7 +2838,7 @@ func TestRunTypeScriptToolNodeExecError(t *testing.T) {
 	result, err := runTypeScriptTool(ToolInput{
 		Content:       "const x = 1",
 		FilePath:      "test.ts",
-		WorkspaceRoot: tmpDir,
+		ProjectFolder: tmpDir,
 		Method:        "diagnostics",
 	})
 	// Either the tool runs successfully or returns an error — both are valid.
@@ -2932,7 +2860,7 @@ func TestRunTypeScriptToolWithUnknownMethod(t *testing.T) {
 	result, err := runTypeScriptTool(ToolInput{
 		Content:       "",
 		FilePath:      "test.ts",
-		WorkspaceRoot: tmpDir,
+		ProjectFolder: tmpDir,
 		Method:        "unknown_method",
 	})
 	// Either outcome is valid; the test ensures no panic.
@@ -2949,10 +2877,7 @@ func TestRunTypeScriptToolWithUnknownMethod(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterRunReferencesNoGoplsDispatch(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
@@ -2961,7 +2886,7 @@ func TestGoSessionAdapterRunReferencesNoGoplsDispatch(t *testing.T) {
 		Method:        "references",
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 		Position:      &Position{Line: 1, Column: 1},
 	})
 	if err != nil {
@@ -2977,16 +2902,13 @@ func TestGoSessionAdapterRunReferencesNoGoplsDispatch(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterEnsureServerGoplsNotAvailable(t *testing.T) {
-	_, err := exec.LookPath("gopls")
-	if err == nil {
-		t.Skip("gopls is available; skipping not-available path test")
-	}
+	skipIfGoplsInstalled(t)
 
 	a := &goSessionAdapter{}
 	defer a.Close()
 
 	a.mu.Lock()
-	err = a.ensureServerLocked(t.TempDir())
+	err := a.ensureServerLocked(t.TempDir())
 	a.mu.Unlock()
 
 	if err == nil {
@@ -3052,7 +2974,7 @@ func TestRegistrySingletonOverridesFactory(t *testing.T) {
 func TestSessionPoolConcurrentAccess(t *testing.T) {
 	var createMu sync.Mutex
 	created := 0
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		createMu.Lock()
 		created++
 		createMu.Unlock()
@@ -3069,8 +2991,8 @@ func TestSessionPoolConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			root := fmt.Sprintf("/repo-%d", idx%3) // 3 different workspaces
-			if _, err := pool.Run(ToolInput{WorkspaceRoot: root}); err != nil {
+			root := fmt.Sprintf("/repo-%d", idx%3) // 3 different project folders
+			if _, err := pool.Run(ToolInput{ProjectFolder: root}); err != nil {
 				errMu.Lock()
 				errs = append(errs, fmt.Errorf("goroutine %d: %w", idx, err))
 				errMu.Unlock()
@@ -3084,7 +3006,7 @@ func TestSessionPoolConcurrentAccess(t *testing.T) {
 	}
 
 	if created != 3 {
-		t.Errorf("expected 3 adapters (one per workspace), got %d", created)
+		t.Errorf("expected 3 adapters (one per project folder), got %d", created)
 	}
 }
 
@@ -3392,9 +3314,7 @@ func TestRunGoDiagnosticsWithSaveTrigger(t *testing.T) {
 // =============================================================================
 
 func TestGoSessionAdapterEnsureServerAndReset(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	a := &goSessionAdapter{}
 
@@ -3433,9 +3353,7 @@ func TestGoSessionAdapterEnsureServerAndReset(t *testing.T) {
 // =============================================================================
 
 func TestRunGoRenameOnlyCurrentFile(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	// Create a multi-file Go module
 	dir := t.TempDir()
@@ -3455,7 +3373,7 @@ func TestRunGoRenameOnlyCurrentFile(t *testing.T) {
 	result, err := runGoRename(ToolInput{
 		Content:       mainContent,
 		FilePath:      filepath.Join(dir, "main.go"),
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5},
 	})
 	if err != nil {
@@ -3476,9 +3394,7 @@ func TestRunGoRenameOnlyCurrentFile(t *testing.T) {
 // =============================================================================
 
 func TestRunGoReferencesSymbolName(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nvar myVar int\n\nfunc main() {\n\t_ = myVar\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -3486,7 +3402,7 @@ func TestRunGoReferencesSymbolName(t *testing.T) {
 	result, err := runGoReferences(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 5}, // on 'myVar'
 	})
 	if err != nil {
@@ -3502,9 +3418,7 @@ func TestRunGoReferencesSymbolName(t *testing.T) {
 
 func TestRunGoReferencesEmptyContentAtPosition(t *testing.T) {
 	// Testing symbol name extraction when position is beyond content lines
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n"
 	dir, file := setupGoTestModule(t, content)
@@ -3512,7 +3426,7 @@ func TestRunGoReferencesEmptyContentAtPosition(t *testing.T) {
 	result, err := runGoReferences(ToolInput{
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 5, Column: 5}, // beyond content
 	})
 	if err != nil {
@@ -3617,7 +3531,7 @@ func TestRunGoInlayHintsWithRemoteNonexistentSocket(t *testing.T) {
 	result, err := runGoInlayHintsWithRemote(ToolInput{
 		Content:       "package main\n",
 		FilePath:      "main.go",
-		WorkspaceRoot: "/tmp",
+		ProjectFolder: "/tmp",
 	}, "", "unix;/nonexistent/path/to/socket.sock")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -3646,7 +3560,7 @@ func TestNewTypeScriptAdapterImplementsAdapter(t *testing.T) {
 
 func TestSessionPoolEvictIdleLeavesActiveSessions(t *testing.T) {
 	created := 0
-	pool := NewSessionPool(func(workspaceRoot string) (SessionAdapter, error) {
+	pool := NewSessionPool(func(projectFolder string) (SessionAdapter, error) {
 		created++
 		return &fakeSessionAdapter{healthy: true}, nil
 	}, 50*time.Millisecond)

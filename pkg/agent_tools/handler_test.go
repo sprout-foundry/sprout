@@ -547,13 +547,13 @@ func TestToolDefinitionFields(t *testing.T) {
 func TestParameterDefFields(t *testing.T) {
 	t.Parallel()
 	p := ParameterDef{
-		Name:        "workspace_root",
+		Name:        "project_folder",
 		Type:        "string",
 		Required:    true,
-		Description: "The workspace root directory",
+		Description: "The project folder",
 	}
-	if p.Name != "workspace_root" {
-		t.Errorf("Name = %q, want %q", p.Name, "workspace_root")
+	if p.Name != "project_folder" {
+		t.Errorf("Name = %q, want %q", p.Name, "project_folder")
 	}
 	if p.Type != "string" {
 		t.Errorf("Type = %q, want %q", p.Type, "string")
@@ -561,8 +561,8 @@ func TestParameterDefFields(t *testing.T) {
 	if !p.Required {
 		t.Error("Required should be true")
 	}
-	if p.Description != "The workspace root directory" {
-		t.Errorf("Description = %q, want %q", p.Description, "The workspace root directory")
+	if p.Description != "The project folder" {
+		t.Errorf("Description = %q, want %q", p.Description, "The project folder")
 	}
 }
 
@@ -577,14 +577,14 @@ func TestToolEnvFields(t *testing.T) {
 
 	env := ToolEnv{
 		EventBus:        nil, // hard to construct without events package internals
-		WorkspaceRoot:   "/home/user/project",
+		ProjectFolder:   "/home/user/project",
 		OutputWriter:    sw,
 		ApprovalManager: am,
 		MaxTokensFunc:   func() int { return 4096 },
 	}
 
-	if env.WorkspaceRoot != "/home/user/project" {
-		t.Errorf("WorkspaceRoot = %q, want %q", env.WorkspaceRoot, "/home/user/project")
+	if env.ProjectFolder != "/home/user/project" {
+		t.Errorf("ProjectFolder = %q, want %q", env.ProjectFolder, "/home/user/project")
 	}
 	if env.OutputWriter == nil {
 		t.Fatal("OutputWriter should not be nil")
@@ -781,8 +781,8 @@ func TestAllToolsRegistration(t *testing.T) {
 	if tools == nil {
 		t.Fatal("AllTools() returned nil")
 	}
-	if len(tools) != 57 {
-		t.Fatalf("AllTools() returned %d tools, want 57", len(tools))
+	if len(tools) != 52 {
+		t.Fatalf("AllTools() returned %d tools, want 52", len(tools))
 	}
 
 	expectedNames := map[string]string{
@@ -810,9 +810,8 @@ func TestAllToolsRegistration(t *testing.T) {
 		"git":                     "git",
 		"activate_skill":          "activate_skill",
 		"browse_url":              "browse_url",
+		"check_app":               "check_app",
 		"web_search":              "web_search",
-		"analyze_image_content":   "analyze_image_content",
-		"analyze_ui_screenshot":   "analyze_ui_screenshot", // SP-109 Phase 3 Batch A2
 		"list_automate_workflows": "list_automate_workflows",
 		"list_changes":            "list_changes",
 		"revert_my_changes":       "revert_my_changes",
@@ -831,19 +830,15 @@ func TestAllToolsRegistration(t *testing.T) {
 		"request_clarification": "request_clarification",
 		"respond_clarification": "respond_clarification",
 		"register_preview_port": "register_preview_port",
-		"design_validate":       "design_validate",
-		"design_assets":         "design_assets",
 		"write_plan":            "write_plan",     // structured plan write path
 		"plan_add_scope":        "plan_add_scope", // plan scope write-back
-		"design_render":         "design_render",
-		"design_import_sketch":  "design_import_sketch",
-		"design_critique":       "design_critique",
-		"design_export_tokens":  "design_export_tokens",
-		"design_sync":           "design_sync",
-		"design_brief":          "design_brief",
+		"qa_record":             "qa_record",      // QA pass record + checks
+		"draw_mockup":           "draw_mockup",    // streamed planner mockup
 		"get_callers":           "get_callers",
 		"get_callees":           "get_callees",
 		"find_dead_code":        "find_dead_code",
+		"find_definition":       "find_definition",
+		"find_references":       "find_references",
 		"deploy":                "deploy",
 		"deploy_status":         "deploy_status",
 	}
@@ -963,14 +958,6 @@ func TestAllToolsRegistration(t *testing.T) {
 		case "web_search":
 			if len(def.Required) != 1 || def.Required[0] != "query" {
 				t.Errorf("web_search Required = %v, want [\"query\"]", def.Required)
-			}
-		case "analyze_image_content":
-			if len(def.Required) != 1 || def.Required[0] != "image_path" {
-				t.Errorf("analyze_image_content Required = %v, want [\"image_path\"]", def.Required)
-			}
-		case "analyze_ui_screenshot":
-			if len(def.Required) != 1 || def.Required[0] != "image_path" {
-				t.Errorf("analyze_ui_screenshot Required = %v, want [\"image_path\"]", def.Required)
 			}
 		case "write_plan":
 			if len(def.Required) != 1 || def.Required[0] != "plan" {

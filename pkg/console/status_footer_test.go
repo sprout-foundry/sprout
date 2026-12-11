@@ -157,13 +157,21 @@ func TestFormatCtx(t *testing.T) {
 }
 
 func TestShortPath_ReplacesHomeWithTilde(t *testing.T) {
-	// shortPath uses os.UserHomeDir. We can't reliably mock that here,
-	// but for inputs that don't start with home, identity is expected.
-	if got := shortPath(""); got != "" {
-		t.Errorf("empty input should return empty")
+	cases := []struct{ path, home, want string }{
+		{"", "/home/ada", ""},
+		{"/etc/hosts", "/home/ada", "/etc/hosts"},
+		{"/home/ada", "/home/ada", "~"},
+		{"/home/ada/src", "/home/ada", "~/src"},
+		{"/home/adam/src", "/home/ada", "/home/adam/src"},
+		{"/etc/hosts", "/", "/etc/hosts"},
+		{"/etc/hosts", "", "/etc/hosts"},
+		{`C:\Users\ada\src`, `C:\Users\ada`, `~\src`},
+		{`C:\Users\adam\src`, `C:\Users\ada`, `C:\Users\adam\src`},
 	}
-	if got := shortPath("/etc/hosts"); got != "/etc/hosts" {
-		t.Errorf("non-home path should pass through, got %q", got)
+	for _, c := range cases {
+		if got := shortPathIn(c.path, c.home); got != c.want {
+			t.Errorf("shortPathIn(%q, %q) = %q, want %q", c.path, c.home, got, c.want)
+		}
 	}
 }
 
@@ -992,5 +1000,52 @@ func TestStatusFooter_ComposeLine_PayPerTokenZeroCost_ShowsDollarAmount(t *testi
 	line := f.composeLine(120)
 	if !strings.Contains(line, "$0.0000") {
 		t.Errorf("pay_per_token + zero cost should show '$0.0000', got %q", line)
+	}
+}
+
+// creditsStubSource extends stubSource with the optional creditsSource
+// interface. available=false means the platform is unreachable/unavailable.
+type creditsStubSource struct {
+	stubSource
+	remaining float64
+	available bool
+}
+
+func (s *creditsStubSource) Credits() (float64, bool) { return s.remaining, s.available }
+
+// TestComposeLine_CreditsBadge pins that an available credits source appends
+// the remaining-credits badge, and that an unavailable source appends nothing
+// (badge hidden).
+func TestComposeLine_CreditsBadge(t *testing.T) {
+	f := NewStatusFooter(&nonTTYWriter{}, &creditsStubSource{
+		stubSource: stubSource{model: "managed", used: 12, limit: 100, cost: 0.42, workdir: "/tmp/w"},
+		remaining:  850,
+		available:  true,
+	})
+	line := f.composeLine(120)
+	if !strings.Contains(line, "850 cr") {
+		t.Errorf("composeLine should include the remaining credits badge; got %q", line)
+	}
+
+	f2 := NewStatusFooter(&nonTTYWriter{}, &creditsStubSource{
+		stubSource: stubSource{model: "managed", used: 12, limit: 100, cost: 0.42, workdir: "/tmp/w"},
+		available:  false,
+	})
+	line2 := f2.composeLine(120)
+	if strings.Contains(line2, "cr") {
+		t.Errorf("unavailable credits source should hide the badge; got %q", line2)
+	}
+}
+
+// TestFormatCredits pins the badge's integer/decimal split.
+func TestFormatCredits(t *testing.T) {
+	if got := formatCredits(850); got != "850 cr" {
+		t.Errorf("formatCredits(850) = %q, want %q", got, "850 cr")
+	}
+	if got := formatCredits(2.34); got != "2.3 cr" {
+		t.Errorf("formatCredits(2.34) = %q, want %q", got, "2.3 cr")
+	}
+	if got := formatCredits(-5); got != "0 cr" {
+		t.Errorf("formatCredits(-5) = %q, want clamped %q", got, "0 cr")
 	}
 }

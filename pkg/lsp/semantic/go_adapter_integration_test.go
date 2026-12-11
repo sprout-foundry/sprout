@@ -25,9 +25,7 @@ func setupGoTestModule(t *testing.T, content string) (dir string, file string) {
 }
 
 func TestGoAdapterRunDefinitionWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	dir, file := setupGoTestModule(t, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n")
 
@@ -36,7 +34,7 @@ func TestGoAdapterRunDefinitionWithGopls(t *testing.T) {
 		Method:        "definition",
 		Content:       "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n",
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 6}, // inside Println
 	})
 	if err != nil {
@@ -49,9 +47,7 @@ func TestGoAdapterRunDefinitionWithGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunHoverWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	dir, file := setupGoTestModule(t, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n")
 
@@ -60,7 +56,7 @@ func TestGoAdapterRunHoverWithGopls(t *testing.T) {
 		Method:        "hover",
 		Content:       "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n",
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 6},
 	})
 	if err != nil {
@@ -73,9 +69,7 @@ func TestGoAdapterRunHoverWithGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunReferencesWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	dir, file := setupGoTestModule(t, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n")
 
@@ -84,7 +78,7 @@ func TestGoAdapterRunReferencesWithGopls(t *testing.T) {
 		Method:        "references",
 		Content:       "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n",
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 6},
 	})
 	if err != nil {
@@ -97,9 +91,7 @@ func TestGoAdapterRunReferencesWithGopls(t *testing.T) {
 }
 
 func TestGoAdapterRunRenameWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nfunc greet() string { return \"hi\" }\n\nfunc main() {\n\tprintln(greet())\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -109,7 +101,7 @@ func TestGoAdapterRunRenameWithGopls(t *testing.T) {
 		Method:        "rename",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 3, Column: 6}, // on 'greet'
 	})
 	if err != nil {
@@ -182,9 +174,7 @@ func TestGoAdapterRunCodeActionsNoChanges(t *testing.T) {
 }
 
 func TestGoAdapterRunSignatureHelpWithGopls(t *testing.T) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		t.Skip("gopls not available")
-	}
+	requireGopls(t)
 
 	content := "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\n}\n"
 	dir, file := setupGoTestModule(t, content)
@@ -194,7 +184,7 @@ func TestGoAdapterRunSignatureHelpWithGopls(t *testing.T) {
 		Method:        "signature_help",
 		Content:       content,
 		FilePath:      file,
-		WorkspaceRoot: dir,
+		ProjectFolder: dir,
 		Position:      &Position{Line: 6, Column: 14}, // inside Println(
 	})
 	if err != nil {

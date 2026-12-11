@@ -13,11 +13,11 @@ var commandGroups = []struct {
 	{cobra.Group{ID: "automation", Title: "Automation:"}, []string{"automate", "shell-bg"}},
 	{cobra.Group{ID: "deploy", Title: "Deploy:"}, []string{"deploy"}},
 	{cobra.Group{ID: "benchmark", Title: "Benchmarking:"}, []string{"benchmark"}},
-	{cobra.Group{ID: "config", Title: "Configuration:"}, []string{"config", "keys", "custom", "mcp", "lsp", "skill", "policy", "service", "runner"}},
-	{cobra.Group{ID: "diagnostics", Title: "Diagnostics & Maintenance:"}, []string{"diag", "explain", "health", "audit", "api", "version", "upgrade", "bug", "help", "completion"}},
+	{cobra.Group{ID: "config", Title: "Configuration:"}, []string{"config", "keys", "custom", "mcp", "lsp", "skill", "policy", "service", "runner", "gpu", "login", "logout", "whoami", "trust", "persona"}},
+	{cobra.Group{ID: "diagnostics", Title: "Diagnostics & Maintenance:"}, []string{"diag", "explain", "health", "check", "audit", "api", "capture", "version", "update", "bug", "help", "completion"}},
 }
 
-// plumbingCommands are invoked by tooling (sprout-foundry's workspace
+// plumbingCommands are invoked by tooling (sprout-foundry's project folder
 // runner, the E2E harness), not typed by people. They stay callable under
 // their existing names but are left out of help.
 var plumbingCommands = []string{"txn-pull", "txn-push", "txn-status", "sync", "serve"}

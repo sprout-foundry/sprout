@@ -5,7 +5,7 @@
 export interface SproutSettings {
   reasoning_effort: string;
   output_verbosity: string;
-  /** "off" (default) or "trailer": Assisted-by trailer on commits Sprout creates. */
+  /** "trailer" (default) or "off": Assisted-by trailer on commits Sprout creates. */
   commit_attribution?: string;
   disable_thinking?: boolean;
   risk_profile?: string;
@@ -44,12 +44,16 @@ export interface SproutSettings {
   /** Cap the effective context window (tokens). Limits how large a request's input can be,
    *  reducing cost on models with very large native context windows. 0 or absent = no limit. */
   max_context_tokens?: number | null;
+  /** Absolute live-context size (tokens) at which compaction fires, regardless of how
+   *  large the model's window is. 0 or absent = the built-in default applies. */
+  compaction_ceiling_tokens?: number;
+  compaction_continuation_share?: number;
   /** Computer Use configuration (SP-063) — gates the computer_user persona's desktop-control tools. */
   computer_use?: {
     enabled: boolean;
     max_actions_per_minute: number;
     audit_log_dir: string;
-    workspace_allowlist: string[];
+    project_folder_allowlist: string[];
   };
   /** Wakeup / auto-resume configuration (SP-108). */
   wakeup?: {
@@ -80,6 +84,8 @@ export interface MCPServerConfig {
   url?: string;
   env?: Record<string, string>;
   credentials?: Record<string, string>;
+  /** HTTP headers for `type: "http"` servers; values may be credential placeholders. */
+  headers?: Record<string, string>;
   working_dir?: string;
   timeout?: string;
   auto_start?: boolean;
@@ -170,6 +176,11 @@ export interface SubagentTypeInfo {
   allowed_tools: string[];
   aliases: string[];
   enabled: boolean;
+  /**
+   * Where the definition came from: `core`, `host`, `user` or `project`
+   * (SP-175). Absent on older payloads and read as core.
+   */
+  source?: string;
 }
 
 export interface SubagentTypesResponse {

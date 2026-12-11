@@ -18,11 +18,8 @@ func GetConfigDir() (string, error) {
 	return envutil.GetConfigDir()
 }
 
-// getDefaultConfigDir returns the config directory WITHOUT respecting
-// SPROUT_CONFIG_DIR/SPROUT_CONFIG. Used internally during a layered
-// load to resolve the "true global" providers dir — the scoped dir
-// comes from the env var, and this must always return the home/XDG
-// default so the two are distinguishable.
+// getDefaultConfigDir returns the home/XDG config directory, ignoring
+// SPROUT_CONFIG_DIR and SPROUT_CONFIG.
 func getDefaultConfigDir() (string, error) {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
 		return filepath.Join(xdg, "sprout"), nil
@@ -36,20 +33,21 @@ func getDefaultConfigDir() (string, error) {
 
 // DefaultConfigDir returns the user's global config directory ($XDG_CONFIG_HOME
 // or ~/.config), ignoring SPROUT_CONFIG — which isolated-config mode points
-// at the workspace's own directory.
+// at the project folder's own directory.
 func DefaultConfigDir() (string, error) {
 	return getDefaultConfigDir()
 }
 
-// GlobalConfigDir returns the machine-global config root: SPROUT_CONFIG_DIR,
-// else XDG/HOME default. Unlike DefaultConfigDir, an explicit SPROUT_CONFIG_DIR
-// wins, so callers promoting machine-wide state (credentials, backend mode)
-// respect the user's override while still ignoring the ambient SPROUT_CONFIG
-// that isolated-config mode repoints at <repo>/.sprout. Delegates to
-// envutil.GlobalConfigDir so pkg/credentials can use the same resolution
-// without importing pkg/configuration (import cycle).
+// GlobalConfigDir is where global things such as custom providers and the
+// platform sign-in live: a relocated config home (SPROUT_CONFIG_DIR, as a
+// runner's dev space or a task container sets) or the home/XDG default.
+// SPROUT_CONFIG is never read: isolated-config mode points it at a project
+// folder.
 func GlobalConfigDir() (string, error) {
-	return envutil.GlobalConfigDir()
+	if dir := strings.TrimSpace(os.Getenv("SPROUT_CONFIG_DIR")); dir != "" {
+		return filepath.Clean(dir), nil
+	}
+	return getDefaultConfigDir()
 }
 
 // CredentialsDir returns the credentials subdirectory under the config
@@ -96,32 +94,32 @@ func GetConfigLocalPath() (string, error) {
 	return filepath.Join(configDir, ConfigLocalFileName), nil
 }
 
-// WorkspaceConfigDir returns the .sprout directory for a workspace root, or
-// "" when the workspace root is the user's home directory.
+// ProjectFolderConfigDir returns the .sprout directory for a project folder, or
+// "" when the project folder is the user's home directory.
 //
-// $HOME never gets a workspace layer. It is not a project, and the global
+// $HOME never gets a project folder layer. It is not a project, and the global
 // config already *is* the config for a user working out of their home — a
 // second layer there adds no expressiveness and one large footgun:
-// NewManagerWithLayers makes the workspace dir the SAVE target, so a daemon
-// running with workspace=$HOME (which is exactly what `sprout service install`
-// produces) writes the full merged config to ~/.sprout/workspace.json on the
+// NewManagerWithLayers makes the project folder dir the SAVE target, so a daemon
+// running with project folder=$HOME (which is exactly what `sprout service install`
+// produces) writes the full merged config to ~/.sprout/project.json on the
 // first settings save. On the next start that machine-written file is read
-// back as a deliberate per-workspace opt-in — which is how a global
-// preference turned into a per-home-directory workspace override.
+// back as a deliberate per-project-folder opt-in — which is how a global
+// preference turned into a per-home-directory project folder override.
 //
-// Returning "" here makes every caller degrade to "no workspace layer", which
+// Returning "" here makes every caller degrade to "no project folder layer", which
 // NewManagerWithLayers already handles by saving to the global dir instead.
-func WorkspaceConfigDir(workspaceRoot string) string {
-	if workspaceRoot == "" || isHomeDir(workspaceRoot) {
+func ProjectFolderConfigDir(projectFolder string) string {
+	if projectFolder == "" || isHomeDir(projectFolder) {
 		return ""
 	}
-	return filepath.Join(workspaceRoot, ConfigDirName)
+	return filepath.Join(projectFolder, ConfigDirName)
 }
 
-// workspaceGitignoreContent is the .gitignore shipped into every
-// workspace .sprout/ directory. It covers personal overrides and
-// per-workspace state that should never be committed.
-const workspaceGitignoreContent = workspaceGitignoreHeader + `
+// projectFolderGitignoreContent is the .gitignore shipped into every
+// project folder .sprout/ directory. It covers personal overrides and
+// per-project-folder state that should never be committed.
+const projectFolderGitignoreContent = projectFolderGitignoreHeader + `
 # This file itself: sprout recreates it, so it needn't be committed and
 # doesn't leave an untracked file in every repository sprout opens.
 .gitignore
@@ -130,89 +128,130 @@ const workspaceGitignoreContent = workspaceGitignoreHeader + `
 # Settings sprout writes here for this machine — they carry command history
 # from other projects, approved commands and MCP servers
 config.json
+project.json
 workspace.json
 # Machine state
 credentials/
+providers/
 instances.json
 instances.json.lock
 .config_api_keys_migrated
-# Per-workspace state directories
+# Per-project-folder state directories
 changes/
 revisions/
 runlogs/
 bg-processes/
+# Task worktrees (/task): checked out inside the project folder, so they must
+# never read as untracked files here.
+tasks/
 `
 
-const workspaceGitignoreHeader = "# Auto-generated by sprout — do not edit."
+const projectFolderGitignoreHeader = "# Auto-generated by sprout — do not edit."
 
-// EnsureWorkspaceConfigDir creates the workspace .sprout/ directory if
+// ProjectFolderGitignoreHeader returns the marker line that identifies a
+// sprout-generated project folder .gitignore. Callers that must not disturb the
+// generated file (it is refreshed by exact content match) can use this to
+// tell it apart from a user-written one.
+func ProjectFolderGitignoreHeader() string { return projectFolderGitignoreHeader }
+
+// EnsureProjectFolderConfigDir creates the project folder .sprout/ directory if
 // missing and ships a .gitignore covering personal overrides and state
 // directories. Idempotent — safe to call on every startup.
-func EnsureWorkspaceConfigDir(workspaceRoot string) error {
-	dir := WorkspaceConfigDir(workspaceRoot)
+func EnsureProjectFolderConfigDir(projectFolder string) error {
+	dir := ProjectFolderConfigDir(projectFolder)
 	if dir == "" {
 		return nil
 	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("create workspace config directory: %w", err)
+		return fmt.Errorf("create project folder config directory: %w", err)
 	}
 	gitignorePath := filepath.Join(dir, ".gitignore")
 	// Refresh a .gitignore sprout generated earlier (it's marked do-not-edit)
-	// so existing workspaces pick up newly ignored files; leave a
+	// so existing project folders pick up newly ignored files; leave a
 	// user-written one alone.
 	if existing, err := os.ReadFile(gitignorePath); err == nil {
-		if string(existing) == workspaceGitignoreContent || !strings.HasPrefix(string(existing), workspaceGitignoreHeader) {
+		if string(existing) == projectFolderGitignoreContent || !strings.HasPrefix(string(existing), projectFolderGitignoreHeader) {
 			return nil
 		}
 	}
-	return os.WriteFile(gitignorePath, []byte(workspaceGitignoreContent), 0644)
+	return os.WriteFile(gitignorePath, []byte(projectFolderGitignoreContent), 0644)
 }
 
-// WorkspaceConfigWritePath returns where workspace-level config is written,
-// or "" when there is no workspace layer (empty root, or $HOME — see
-// WorkspaceConfigDir). Always the new filename — legacy files are read but
-// never written back to.
-func WorkspaceConfigWritePath(workspaceRoot string) string {
-	dir := WorkspaceConfigDir(workspaceRoot)
+// ProjectFolderConfigWritePath returns where project-folder-level config is written,
+// or "" when there is no project folder layer (empty root, or $HOME — see
+// ProjectFolderConfigDir): an existing workspace.json keeps being written,
+// otherwise project.json. A legacy config.json is read but never written.
+func ProjectFolderConfigWritePath(projectFolder string) string {
+	dir := ProjectFolderConfigDir(projectFolder)
 	if dir == "" {
 		return ""
 	}
-	return filepath.Join(dir, WorkspaceConfigFileName)
+	return projectFolderConfigWriteFile(dir)
 }
 
-// GetWorkspaceConfigPath returns the workspace-level config file to READ, or
-// "" when there is no workspace layer (empty root, or $HOME).
+func projectFolderConfigWriteFile(dir string) string {
+	current := filepath.Join(dir, ProjectFolderConfigFileName)
+	if earlier := filepath.Join(dir, LegacyProjectFolderConfigFileName); !fileExists(current) && fileExists(earlier) {
+		return earlier
+	}
+	return current
+}
+
+// ProjectFolderLocalFile is the personal override file to read in a project
+// folder config dir: project.local.json, else an existing workspace.local.json.
+func ProjectFolderLocalFile(dir string) string {
+	current := filepath.Join(dir, ProjectFolderLocalFileName)
+	if earlier := filepath.Join(dir, LegacyProjectFolderLocalFileName); !fileExists(current) && fileExists(earlier) {
+		return earlier
+	}
+	return current
+}
+
+// IsProjectFolderConfigFile reports whether name is the project folder config
+// file under its current or earlier name.
+func IsProjectFolderConfigFile(name string) bool {
+	return name == ProjectFolderConfigFileName || name == LegacyProjectFolderConfigFileName
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// GetProjectFolderConfigPath returns the project-folder-level config file to READ, or
+// "" when there is no project folder layer (empty root, or $HOME).
 //
-// Resolution: workspace.json if present, else the legacy config.json, else the
-// workspace.json path (so callers can stat it and find nothing). Existing
-// workspaces keep working untouched; nothing is moved or rewritten.
-func GetWorkspaceConfigPath(workspaceRoot string) string {
-	dir := WorkspaceConfigDir(workspaceRoot)
+// Resolution: project.json, else workspace.json, else the legacy config.json,
+// else the project.json path (so callers can stat it and find nothing). Existing
+// project folders keep working untouched; nothing is moved or rewritten.
+func GetProjectFolderConfigPath(projectFolder string) string {
+	dir := ProjectFolderConfigDir(projectFolder)
 	if dir == "" {
 		return ""
 	}
-	return ResolveWorkspaceConfigFile(dir, false)
+	return ResolveProjectFolderConfigFile(dir, false)
 }
 
-// ResolveWorkspaceConfigFile picks the workspace config file inside dir.
+// ResolveProjectFolderConfigFile picks the project folder config file inside dir.
 //
 // dirIsHome disables the legacy fallback. This is load-bearing: `.sprout` is
 // the per-directory sprout folder AND ~/.sprout is the user-level state
 // directory, so at $HOME the legacy config.json is the user's global config,
-// not a workspace config. Falling back to it there is precisely the aliasing
+// not a project folder config. Falling back to it there is precisely the aliasing
 // this split exists to remove — and every existing install has that file, so
 // without this guard the split would fix nothing for current users.
 //
-// A user who deliberately runs with $HOME as the workspace still gets a real
-// workspace layer; it just has to be an explicit ~/.sprout/workspace.json.
-func ResolveWorkspaceConfigFile(dir string, dirIsHome bool) string {
+// A user who deliberately runs with $HOME as the project folder still gets a real
+// project folder layer; it just has to be an explicit ~/.sprout/project.json.
+func ResolveProjectFolderConfigFile(dir string, dirIsHome bool) string {
 	if dir == "" {
 		return ""
 	}
-	current := filepath.Join(dir, WorkspaceConfigFileName)
-	if _, err := os.Stat(current); err == nil {
+	current := projectFolderConfigWriteFile(dir)
+	if fileExists(current) {
 		return current
 	}
+	current = filepath.Join(dir, ProjectFolderConfigFileName)
 	if dirIsHome {
 		return current
 	}
@@ -242,9 +281,9 @@ func isHomeDir(dir string) bool {
 	return resolvedDir == resolvedHome
 }
 
-// IsWorkspaceConfigPresent checks if a workspace config file exists
-func IsWorkspaceConfigPresent(workspaceRoot string) bool {
-	path := GetWorkspaceConfigPath(workspaceRoot)
+// IsProjectFolderConfigPresent checks if a project folder config file exists
+func IsProjectFolderConfigPresent(projectFolder string) bool {
+	path := GetProjectFolderConfigPath(projectFolder)
 	if path == "" {
 		return false
 	}

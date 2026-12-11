@@ -16,6 +16,7 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/credentials"
 	"github.com/sprout-foundry/sprout/pkg/events"
 	"github.com/sprout-foundry/sprout/pkg/modelregistry"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,6 +39,8 @@ func setupOnboardingTestServer(t *testing.T) (*ReactWebServer, string) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmpDir, ".config"))
 	t.Setenv("SPROUT_CONFIG", tmpDir)
 	t.Setenv("SPROUT_CREDENTIAL_BACKEND", "file")
+	// GlobalConfigDir would otherwise inherit the developer's relocated dir.
+	t.Setenv("SPROUT_CONFIG_DIR", "")
 
 	// Clear all provider API key environment variables so tests don't
 	// inherit credentials from the developer's shell.
@@ -56,20 +59,20 @@ func setupOnboardingTestServer(t *testing.T) (*ReactWebServer, string) {
 	credentials.ResetStorageBackend()
 
 	daemonRoot := t.TempDir()
-	workspaceDir := filepath.Join(daemonRoot, "workspace")
-	require.NoError(t, os.MkdirAll(workspaceDir, 0o755))
+	projectFolderDir := filepath.Join(daemonRoot, "workspace")
+	require.NoError(t, os.MkdirAll(projectFolderDir, 0o755))
 
 	ws, err := NewReactWebServer(nil, events.NewEventBus(), 0, "127.0.0.1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ws.daemonRoot = daemonRoot
-	ws.SetWorkspaceRoot(daemonRoot)
+	_, _ = ws.SetProjectFolder(daemonRoot)
 	ws.terminalManager = NewTerminalManager(daemonRoot)
 	ws.fileConsents = newFileConsentManager()
 
 	clientID := "test-client"
-	_, err = ws.setClientWorkspaceRoot(clientID, workspaceDir)
+	_, err = ws.setClientProjectFolder(clientID, projectFolderDir)
 	require.NoError(t, err)
 
 	return ws, tmpDir
@@ -885,4 +888,46 @@ func TestProbeRecommendedModel_NoProbeData(t *testing.T) {
 	if got != "" {
 		t.Errorf("expected empty when no RecommendedRoles in registry, got %q", got)
 	}
+}
+
+// TestOnboardingStatus_PlatformSignedIn pins the WebUI side of the fix: a CLI
+// signed in to the platform gets the platform offered by the onboarding
+// status — no API key, recommended — and it is the provider the status
+// resolves to, with no setup required.
+func TestOnboardingStatus_PlatformSignedIn(t *testing.T) {
+	ws, _ := setupOnboardingTestServer(t)
+
+	// Sign in through the real sign-in path: the marker, the token, the
+	// platform checker — the same machinery the CLI onboarding uses.
+	_, err := platformauth.Save(&platformauth.Login{
+		PlatformURL: "https://app.example.com",
+		Email:       "me@example.com",
+	}, "spt_tok")
+	require.NoError(t, err)
+
+	req := makeCredRequest(t, http.MethodGet, "/api/onboarding/status", nil)
+	rec := httptest.NewRecorder()
+	ws.handleAPIOnboardingStatus(rec, req)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	var resp map[string]interface{}
+	decodeJSON(t, rec, &resp)
+
+	providers, ok := resp["providers"].([]interface{})
+	require.True(t, ok, "providers list missing: %v", resp)
+	var platform map[string]interface{}
+	for _, p := range providers {
+		entry := p.(map[string]interface{})
+		if entry["id"] == "platform" {
+			platform = entry
+		}
+	}
+	require.NotNil(t, platform, "signed-in CLI must get the platform in providers: %v", resp["providers"])
+	assert.Equal(t, false, platform["requires_api_key"])
+	assert.Equal(t, true, platform["recommended"])
+	assert.Equal(t, true, platform["has_credential"])
+
+	// The platform is offered alongside the local provider; a signed-in CLI
+	// also needs no setup.
+	assert.False(t, resp["setup_required"].(bool), "a signed-in CLI must not require setup")
 }

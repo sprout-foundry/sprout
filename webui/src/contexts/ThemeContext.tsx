@@ -7,7 +7,6 @@ import {
   DEFAULT_THEME_PACK_ID,
   getThemePackForMode,
   THEME_PACKS,
-  THEME_VARIABLE_KEYS,
   type ThemeMode,
   type ThemePack,
 } from '../themes/themePacks';
@@ -79,9 +78,9 @@ function systemMode(): ThemeMode {
  *
  * The host is the source of truth when it provides a theme: its `mode` picks
  * the light/dark pack ('system' follows the OS). The host's token overrides
- * are applied by the workspace root element (see `themes/hostTheme.ts`), not
+ * are applied by the project folder element (see `themes/hostTheme.ts`), not
  * here — they must not reach `documentElement`, or they would restyle the
- * host page outside the mounted workspace. Sprout never infers the theme by
+ * host page outside the mounted project folder. Sprout never infers the theme by
  * observing the DOM — it reads the host value and the OS media query only.
  */
 interface ResolvedHostTheme {
@@ -170,7 +169,7 @@ export function ThemeProvider({ children }: ThemeProviderProps): JSX.Element {
     const mode: ThemeMode = hostTheme.rawMode === 'system' ? system : hostTheme.mode;
     const base = getThemePackForMode(mode);
     // The host's token overrides are NOT merged into the pack variables: they
-    // are scoped to the workspace root (SproutWorkspace), so they must not
+    // are scoped to the project folder (SproutSpaces), so they must not
     // land on documentElement here. The pack keeps its own variables; the
     // overrides are applied on the root element instead.
     if (mode === hostTheme.mode) return base;
@@ -280,23 +279,12 @@ export function ThemeProvider({ children }: ThemeProviderProps): JSX.Element {
     [themePackID, theme],
   );
 
-  // Update CSS variable tokens and document attributes for global theming.
-  // This applies the resolved pack (built-in or host-selected mode) to the
-  // document root. The host's own token overrides are deliberately not applied
-  // here — they are scoped to the workspace root (see themes/hostTheme.ts), so
-  // they cannot restyle the host page outside the mounted workspace. A
-  // host-driven theme never observes the DOM for its value.
-  useEffect(() => {
-    const root = document.documentElement;
-    THEME_VARIABLE_KEYS.forEach((key) => {
-      root.style.removeProperty(key);
-    });
-    Object.entries(themePack.variables).forEach(([key, value]) => {
-      root.style.setProperty(key, value);
-    });
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-theme-pack', themePack.id);
-  }, [theme, themePack]);
+  // The resolved theme is published through the context only. It is applied
+  // to the DOM by the project folder (`SproutSpaces`), never here: this
+  // provider also runs in a host page, where `documentElement` belongs to the
+  // host and writing the pack onto it would restyle the host's own chrome.
+  // The project folder is the scope that should carry the theme, and custom
+  // properties inherit from it to everything inside the project folder.
 
   const value: ThemeContextValue = {
     theme,

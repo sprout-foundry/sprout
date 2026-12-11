@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
+	"github.com/sprout-foundry/sprout/pkg/cliui"
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"golang.org/x/term"
 )
@@ -19,12 +20,12 @@ import (
 // recent-sessions list on startup. Anything older is hidden as noise.
 const recentSessionsWindow = 7 * 24 * time.Hour
 
-// maxRecentSessionsShown caps the list so even chatty workspaces don't
+// maxRecentSessionsShown caps the list so even chatty project folders don't
 // drown the welcome screen.
 const maxRecentSessionsShown = 3
 
 // maybeOfferSessionResume prints up to maxRecentSessionsShown recent
-// sessions for the current workspace (last recentSessionsWindow), then
+// sessions for the current project folder (last recentSessionsWindow), then
 // offers inline numeric selection. If the user picks a valid number, the
 // corresponding session is loaded into chatAgent (state + session ID)
 // and the user proceeds in that session. SP-048-5a.
@@ -103,12 +104,9 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 
 	// Skip the interactive prompt when stdin isn't a TTY (e.g. `sprout < script`).
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		console.GlyphInfo.Fprintf(os.Stderr, "Recent sessions in this workspace:")
+		console.GlyphInfo.Fprintf(os.Stderr, "Recent sessions in this project folder:")
 		for i, s := range recent {
-			label := s.Name
-			if label == "" {
-				label = s.SessionID
-			}
+			label := agent.SessionDisplayLabel(s)
 			badge := ""
 			if s.Interrupted {
 				badge = "  [interrupted — recoverable]"
@@ -116,7 +114,7 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 			fmt.Fprintf(os.Stderr, "  %d) %-9s  %s%s\n",
 				i+1,
 				humanizeAge(time.Since(s.LastUpdated)),
-				truncateLabel(label, 56),
+				truncateLabel(label, 72),
 				badge,
 			)
 		}
@@ -126,22 +124,19 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 
 	items := make([]console.SelectItem, 0, len(recent))
 	for _, s := range recent {
-		label := s.Name
-		if label == "" {
-			label = s.SessionID
-		}
+		label := agent.SessionDisplayLabel(s)
 		detail := humanizeAge(time.Since(s.LastUpdated))
 		if s.Interrupted {
 			detail = "interrupted — recoverable · " + detail
 		}
 		items = append(items, console.SelectItem{
-			Label:  truncateLabel(label, 56),
+			Label:  truncateLabel(label, 72),
 			Detail: detail,
 			Value:  s.SessionID,
 		})
 	}
 	picker := console.NewSelectList(console.SelectListOptions{
-		Title:           "Recent sessions in this workspace",
+		Title:           "Recent sessions in this project folder",
 		Items:           items,
 		PageSize:        maxRecentSessionsShown,
 		DismissOnAnyKey: true,
@@ -188,11 +183,10 @@ func maybeOfferSessionResume(chatAgent *agent.Agent) string {
 	}
 	chatAgent.SetSessionID(state.SessionID)
 
-	label := chosen.Name
-	if label == "" {
-		label = chosen.SessionID
-	}
-	console.GlyphSuccess.Fprintf(os.Stderr, "Resumed: %s", truncateLabel(label, 64))
+	console.GlyphSuccess.Fprintf(os.Stderr, "Resumed: %s", truncateLabel(agent.SessionDisplayLabel(chosen), 64))
+	// The transcript is the context: reprint the tail so the user resumes
+	// into the conversation rather than an empty screen.
+	cliui.RenderSessionTail(chatAgent.GetMessages())
 	return ""
 }
 

@@ -21,9 +21,8 @@ type proxyChatRequest struct {
 	Stream        bool               `json:"stream"` // Accepted for format compatibility; streaming is always used
 	ChatID        string             `json:"chat_id,omitempty"`
 	Steer         bool               `json:"steer,omitempty"`
-	WorkspaceRoot string             `json:"workspace_root,omitempty"`
+	ProjectFolder string             `json:"project_folder,omitempty"`
 	SystemPrompt  string             `json:"system_prompt,omitempty"`
-	Mode          string             `json:"mode,omitempty"`
 }
 
 // proxyChatMessage represents a message in the chat format.
@@ -109,7 +108,7 @@ func (ws *ReactWebServer) handleAPIProxyChatSteer(w http.ResponseWriter, r *http
 	clientAgent, err := ws.getChatAgent(clientID, chatID)
 	if err != nil {
 		if isProviderConfigError(err) {
-			writeJSONErr(w, http.StatusServiceUnavailable, "no_provider", "AI features require a provider. Please configure one in settings.")
+			writeProviderErr(w, err)
 		} else {
 			writeJSONErr(w, http.StatusInternalServerError, "agent_access_failed", fmt.Sprintf("Failed to access chat agent: %v", err))
 		}
@@ -171,9 +170,8 @@ func (ws *ReactWebServer) handleAPIProxyChatQuery(w http.ResponseWriter, r *http
 	ws.runChatQuery(w, r, clientID, chatID, query, chatQueryOptions{
 		Provider:           req.Provider,
 		Model:              req.Model,
-		WorkspaceRoot:      req.WorkspaceRoot,
+		ProjectFolder:      req.ProjectFolder,
 		SystemPrompt:       req.SystemPrompt,
-		Mode:               req.Mode,
 		AllowSlashCommands: false,
 		EchoQueryInAccept:  false,
 		LogTag:             "handleAPIProxyChat",

@@ -15,7 +15,7 @@ import { ESCALATION_TRIGGER_EVENT, type EscalationTriggerEvent } from '../hooks/
 import {
   CloudTxnError,
   createTxn,
-  resolveTxnWorkspace,
+  resolveTxnDevSpace,
   RunnerUnavailableError,
   txnFinish,
   txnPull,
@@ -24,7 +24,7 @@ import {
   type TxnManifest,
   type TxnRunResult,
 } from '../services/cloudTxn';
-import { __resetFullWorkspaceForTests } from '../services/fullWorkspace';
+import { __resetDevSpacesForTests } from '../services/cloudDevSpace';
 import { HostProvider } from '../host/HostProvider';
 import { localHost } from '../host/localHost';
 import { makeTestHost } from '../host/testHost';
@@ -45,7 +45,7 @@ vi.mock('../services/cloudTxn', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('../services/cloudTxn');
   return {
     ...actual,
-    resolveTxnWorkspace: vi.fn(),
+    resolveTxnDevSpace: vi.fn(),
     createTxn: vi.fn(),
     txnPush: vi.fn(),
     txnRun: vi.fn(),
@@ -54,16 +54,23 @@ vi.mock('../services/cloudTxn', async () => {
   };
 });
 
-const { getBrowserGitVfsBridge, gitLog, gitStatus } = vi.hoisted(() => ({
-  getBrowserGitVfsBridge: vi.fn(),
-  gitLog: vi.fn(),
-  gitStatus: vi.fn(),
-}));
+const { getBrowserGitVfsBridge, gitLog, gitStatus, gitHeadOid, gitRemoteTrackingOid, gitChangedFilesBetween } =
+  vi.hoisted(() => ({
+    getBrowserGitVfsBridge: vi.fn(),
+    gitLog: vi.fn(),
+    gitStatus: vi.fn(),
+    gitHeadOid: vi.fn(),
+    gitRemoteTrackingOid: vi.fn(),
+    gitChangedFilesBetween: vi.fn(),
+  }));
 
 vi.mock('../services/browserGit', () => ({
   getBrowserGitVfsBridge,
   gitLog,
   gitStatus,
+  gitHeadOid,
+  gitRemoteTrackingOid,
+  gitChangedFilesBetween,
 }));
 
 const writtenVfs: Array<{ path: string; content: string }> = [];
@@ -91,11 +98,24 @@ async function clickRunTxn(): Promise<void> {
   const button = screen.getByTestId('escalation-toast-txn');
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
+  // The CTA opens the confirmation step; the run only starts from there.
+  const confirm = screen.getByTestId('escalation-toast-txn-confirm-run');
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
 }
 
 /** Fire a trigger inside act() so its state update lands in act. */
 function fireTrigger(overrides: Partial<EscalationTriggerEvent> = {}): void {
   act(() => dispatchTrigger(overrides));
+}
+
+/** Walk Mode A's two steps: open the confirm step, then start the task. */
+function startCloudTask(prompt?: string): void {
+  fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+  if (prompt !== undefined) {
+    fireEvent.change(screen.getByTestId('escalation-cloud-task-prompt'), { target: { value: prompt } });
+  }
+  fireEvent.click(screen.getByTestId('escalation-cloud-task-start'));
 }
 
 const RUN_RESULT: TxnRunResult = {
@@ -126,7 +146,7 @@ function jsonResponse(body: unknown, init?: { status?: number; headers?: Record<
 
 /** Standard happy-path txn mocks (individual tests override with mockResolvedValueOnce). */
 function mockHappyTxn() {
-  vi.mocked(resolveTxnWorkspace).mockResolvedValue({ workspaceId: 'ws-1', created: false });
+  vi.mocked(resolveTxnDevSpace).mockResolvedValue({ devSpaceId: 'ws-1', created: false });
   vi.mocked(createTxn).mockResolvedValue({ txn_id: 'txn-9', status: 'push' });
   vi.mocked(txnPush).mockResolvedValue({ applied: 2, deleted: 0, skipped: [], status: 'ok' });
   vi.mocked(txnRun).mockResolvedValue(RUN_RESULT);
@@ -151,6 +171,11 @@ function mockHappyTxn() {
     untracked: [],
   });
   gitLog.mockResolvedValue([{ hash: 'h', message: 'm', author: 'a', date: 'd' }]);
+  // The dev space's clone (origin) is at the browser's HEAD unless a test says otherwise.
+  gitHeadOid.mockResolvedValue('h');
+  gitRemoteTrackingOid.mockResolvedValue('h');
+  gitChangedFilesBetween.mockResolvedValue({ changed: [], removed: [] });
+  window.localStorage.clear();
 }
 
 /** Flush pending promise chains. */
@@ -168,7 +193,7 @@ const hrefSetter = vi.fn();
 let hrefValue = 'https://app.test.sprout.dev/';
 
 beforeEach(() => {
-  __resetFullWorkspaceForTests();
+  __resetDevSpacesForTests();
   writtenVfs.length = 0;
   deletedVfs.length = 0;
   mockHappyTxn();
@@ -219,6 +244,70 @@ describe('EscalationListener — ETH-2 txn action', () => {
     expect(screen.getByTestId('escalation-toast-txn')).toHaveTextContent('Run in cloud container');
   });
 
+  it('stops at a confirmation step that names the command, the target and what is uploaded', async () => {
+    renderListener();
+    fireTrigger();
+
+    const button = screen.getByTestId('escalation-toast-txn');
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await flush();
+
+    // Nothing has been opened or pushed yet: the run waits for the second click.
+    expect(resolveTxnDevSpace).not.toHaveBeenCalled();
+    expect(createTxn).not.toHaveBeenCalled();
+    expect(txnPush).not.toHaveBeenCalled();
+
+    const panel = screen.getByTestId('escalation-toast-txn-confirm');
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveTextContent('go build ./...');
+    expect(panel).toHaveTextContent('cloud container');
+    // The fake bridge reports one dirty file (main.go).
+    expect(screen.getByTestId('escalation-toast-txn-confirm-changes')).toHaveTextContent('1 changed file');
+    expect(screen.getByTestId('escalation-toast-txn-confirm-changes')).toHaveTextContent('will be sent');
+    expect(screen.queryByTestId('escalation-toast-txn-confirm-empty-push')).toBeNull();
+    expect(screen.getByTestId('escalation-toast-txn-confirm-cost')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('escalation-toast-txn-confirm-run'));
+    await flush();
+    expect(createTxn).toHaveBeenCalledWith('ws-1');
+  });
+
+  it('warns when a cloud run would carry no browser edits', async () => {
+    // Clean tree with a commit ahead: the push phase enumerates nothing.
+    gitStatus.mockResolvedValue({ staged: [], unstaged: [], untracked: [] });
+    renderListener();
+    fireTrigger();
+
+    const button = screen.getByTestId('escalation-toast-txn');
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await flush();
+
+    expect(screen.getByTestId('escalation-toast-txn-confirm-changes')).toHaveTextContent('No browser changes');
+    expect(screen.getByTestId('escalation-toast-txn-confirm-empty-push')).toBeInTheDocument();
+
+    // The warning informs the choice instead of removing it.
+    const confirm = screen.getByTestId('escalation-toast-txn-confirm-run');
+    expect(confirm).toBeEnabled();
+  });
+
+  it('cancels the confirmation without starting anything', async () => {
+    renderListener();
+    fireTrigger();
+
+    const button = screen.getByTestId('escalation-toast-txn');
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await flush();
+    fireEvent.click(screen.getByTestId('escalation-toast-txn-confirm-cancel'));
+
+    expect(screen.queryByTestId('escalation-toast-txn-confirm')).toBeNull();
+    expect(screen.getByTestId('escalation-toast-txn')).toBeInTheDocument();
+    expect(createTxn).not.toHaveBeenCalled();
+    expect(txnPush).not.toHaveBeenCalled();
+  });
+
   it('runs open → push → run → pull → apply → finish and renders the result', async () => {
     renderListener();
     fireTrigger();
@@ -226,7 +315,7 @@ describe('EscalationListener — ETH-2 txn action', () => {
 
     await flush();
 
-    expect(resolveTxnWorkspace).toHaveBeenCalledWith('https://github.com/acme/app', { host: 'fly' });
+    expect(resolveTxnDevSpace).toHaveBeenCalledWith('https://github.com/acme/app', { host: 'fly' });
     expect(createTxn).toHaveBeenCalledWith('ws-1');
     expect(txnPush).toHaveBeenCalledWith(
       'ws-1',
@@ -256,6 +345,7 @@ describe('EscalationListener — ETH-2 txn action', () => {
   it('falls back to pushing every VFS file when git has no commits', async () => {
     gitStatus.mockResolvedValue({ staged: [], unstaged: [], untracked: [] });
     gitLog.mockResolvedValue([]);
+    gitHeadOid.mockResolvedValue(null);
     renderListener();
     fireTrigger();
     await clickRunTxn();
@@ -273,6 +363,36 @@ describe('EscalationListener — ETH-2 txn action', () => {
     await flush();
 
     expect(vi.mocked(txnPush).mock.calls[0][2].files).toEqual([]);
+  });
+
+  it('pushes new files that were never added to git', async () => {
+    gitStatus.mockResolvedValue({
+      staged: [],
+      unstaged: [],
+      untracked: [{ path: 'other.go', status: 'new', staged: false }],
+    });
+    renderListener();
+    fireTrigger();
+    await clickRunTxn();
+    await flush();
+
+    const manifest = vi.mocked(txnPush).mock.calls[0][2];
+    expect(manifest.files.map((f) => f.path)).toEqual(['other.go']);
+  });
+
+  it('pushes what the browser committed since the dev space last received its work', async () => {
+    gitStatus.mockResolvedValue({ staged: [], unstaged: [], untracked: [] });
+    gitRemoteTrackingOid.mockResolvedValue('origin-commit');
+    gitChangedFilesBetween.mockResolvedValue({ changed: ['other.go'], removed: ['gone.go'] });
+    renderListener();
+    fireTrigger();
+    await clickRunTxn();
+    await flush();
+
+    expect(gitChangedFilesBetween).toHaveBeenCalledWith('origin-commit', 'h');
+    const manifest = vi.mocked(txnPush).mock.calls[0][2];
+    expect(manifest.files.map((f) => f.path)).toEqual(['other.go']);
+    expect(manifest.deletes).toEqual(['gone.go']);
   });
 
   it('still finishes when the run phase fails, and names the failing side', async () => {
@@ -324,12 +444,12 @@ describe('EscalationListener — ETH-2 txn action', () => {
     await flush();
 
     expect(await screen.findByTestId('escalation-toast-txn-error')).toHaveTextContent(
-      'Another command is already running in the cloud workspace — try again shortly.',
+      'Another command is already running in the cloud dev space — try again shortly.',
     );
   });
 
   it('maps a 402 to a credits message', async () => {
-    vi.mocked(resolveTxnWorkspace).mockRejectedValue(new CloudTxnError('Overage spending cap reached.', 402));
+    vi.mocked(resolveTxnDevSpace).mockRejectedValue(new CloudTxnError('Overage spending cap reached.', 402));
     renderListener();
     fireTrigger();
     await clickRunTxn();
@@ -348,7 +468,7 @@ describe('EscalationListener — ETH-2 txn action', () => {
     await flush();
 
     expect(await screen.findByTestId('escalation-toast-txn-error')).toHaveTextContent(
-      'Cloud workspace is unavailable right now — try again shortly.',
+      'The cloud dev space is unavailable right now — try again shortly.',
     );
   });
 
@@ -424,7 +544,7 @@ describe('EscalationListener — ETH-2 txn action', () => {
 
   it('stays dismissed after a phase update (dismiss is authoritative mid-run)', async () => {
     const onPhase: { fn?: (phase: string) => void } = {};
-    vi.mocked(resolveTxnWorkspace).mockResolvedValue({ workspaceId: 'ws-1', created: false });
+    vi.mocked(resolveTxnDevSpace).mockResolvedValue({ devSpaceId: 'ws-1', created: false });
     vi.mocked(createTxn).mockResolvedValue({ txn_id: 'txn-1', status: 'push' });
     vi.mocked(txnPush).mockResolvedValue({ applied: 1, deleted: 0, skipped: [] });
     // Capture the phase callback so we can drive it after dismiss.
@@ -479,7 +599,7 @@ describe('EscalationListener — runner host choice', () => {
 
     await clickRunTxn();
     await flush();
-    expect(resolveTxnWorkspace).toHaveBeenCalledWith('https://github.com/acme/app', {
+    expect(resolveTxnDevSpace).toHaveBeenCalledWith('https://github.com/acme/app', {
       host: 'runner',
       runnerId: 'r-mac',
     });
@@ -494,11 +614,11 @@ describe('EscalationListener — runner host choice', () => {
     expect(screen.getByTestId('escalation-toast-txn')).toHaveTextContent('Run in cloud container');
     await clickRunTxn();
     await flush();
-    expect(resolveTxnWorkspace).toHaveBeenCalledWith('https://github.com/acme/app', { host: 'fly' });
+    expect(resolveTxnDevSpace).toHaveBeenCalledWith('https://github.com/acme/app', { host: 'fly' });
   });
 
   it('explains an unavailable runner and offers the cloud instead', async () => {
-    vi.mocked(resolveTxnWorkspace).mockRejectedValueOnce(new RunnerUnavailableError('r-mac'));
+    vi.mocked(resolveTxnDevSpace).mockRejectedValueOnce(new RunnerUnavailableError('r-mac'));
     render(createElement(HostProvider, null, createElement(EscalationListener)));
     fireTrigger();
     await clickRunTxn();
@@ -509,7 +629,7 @@ describe('EscalationListener — runner host choice', () => {
 
     fireEvent.click(screen.getByTestId('escalation-toast-txn-cloud-fallback'));
     await flush();
-    expect(resolveTxnWorkspace).toHaveBeenLastCalledWith('https://github.com/acme/app', { host: 'fly' });
+    expect(resolveTxnDevSpace).toHaveBeenLastCalledWith('https://github.com/acme/app', { host: 'fly' });
     expect(await screen.findByTestId('escalation-toast-txn-result')).toBeInTheDocument();
   });
 });
@@ -524,46 +644,53 @@ describe('EscalationListener — Mode A/B regressions', () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
       init?.method === 'POST'
         ? jsonResponse({ url: 'https://ws-1.fly.dev', session_token: 'tok' }, { status: 201 })
-        : jsonResponse({ workspaces: [] }),
+        : jsonResponse({ projectFolders: [] }),
     );
     vi.stubGlobal('fetch', fetchMock);
     renderListener();
     fireTrigger({ command: undefined });
 
-    fireEvent.click(screen.getByText('Start Full Workspace'));
+    fireEvent.click(screen.getByText('Start a Dev Space'));
 
     await waitFor(() => expect(hrefSetter).toHaveBeenCalledWith('https://ws-1.fly.dev/auth/exchange?token=tok'));
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST') as [string, RequestInit];
-    expect(post[0]).toMatch(/\/workspace\/fly$/);
-    expect(JSON.parse(post[1].body as string)).toEqual({ repo_url: 'https://github.com/acme/app' });
+    expect(post[0]).toMatch(/\/dev-space\/txn$/);
+    expect(JSON.parse(post[1].body as string)).toEqual({ repo_url: 'https://github.com/acme/app', host: 'cloud' });
   });
 
   it('explains a failed workspace start inline instead of leaving the editor', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') throw new TypeError('network down');
-      return jsonResponse({ workspaces: [] });
+      return jsonResponse({ projectFolders: [] });
     });
     vi.stubGlobal('fetch', fetchMock);
     renderListener();
     fireTrigger({ command: undefined });
 
-    fireEvent.click(screen.getByText('Start Full Workspace'));
+    fireEvent.click(screen.getByText('Start a Dev Space'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('escalation-toast-workspace-error').textContent).toContain('network down'),
+      expect(screen.getByTestId('escalation-toast-dev-space-error').textContent).toContain('network down'),
     );
     expect(hrefSetter).not.toHaveBeenCalled();
   });
 
-  it('hides Start Full Workspace when the deployment has no workspace compute', async () => {
+  it('hides Start a Dev Space when the deployment has no dev space compute', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse({ error: 'workspaces are not available on this deployment' }, { status: 503 })),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        // The typed probe: only a definitive available:false hides the CTA.
+        if (url.endsWith('/dev-space/availability')) {
+          return jsonResponse({ available: false });
+        }
+        return jsonResponse({ error: 'workspaces are not available on this deployment' }, { status: 503 });
+      }),
     );
     renderListener();
     fireTrigger({ command: undefined });
     await flush();
-    expect(screen.queryByText('Start Full Workspace')).toBeNull();
+    expect(screen.queryByText('Start a Dev Space')).toBeNull();
   });
 
   it('goes to /?from=editor when the trigger has no repo context', async () => {
@@ -572,7 +699,7 @@ describe('EscalationListener — Mode A/B regressions', () => {
     renderListener();
     fireTrigger({ command: undefined, repoURL: undefined });
 
-    fireEvent.click(screen.getByText('Start Full Workspace'));
+    fireEvent.click(screen.getByText('Start a Dev Space'));
 
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
     expect(hrefSetter).toHaveBeenCalledWith('/?from=editor');
@@ -592,6 +719,13 @@ describe('EscalationListener — Mode A/B regressions', () => {
     // No command → Mode A is the primary inline action.
     fireTrigger({ command: undefined, reason: 'git_push_failed' });
     fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+    // The CTA opens the confirm step; nothing is submitted before "Start task".
+    const prompt = screen.getByTestId('escalation-cloud-task-prompt') as HTMLTextAreaElement;
+    expect(prompt.value).toBe(
+      'Continue building this repository. Pushing from the browser failed; commit and push the current changes.',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('escalation-cloud-task-start'));
     await flush();
 
     const [, init] = fetchMock.mock.calls.find(([input]) => String(input) === '/api/tasks') as [string, RequestInit];
@@ -604,6 +738,42 @@ describe('EscalationListener — Mode A/B regressions', () => {
     expect(status).toHaveTextContent('Cloud task completed');
     // A finished task must not keep spinning.
     expect(status.querySelector('.spinner')).toBeNull();
+  });
+
+  it('posts what the user edited in the confirm step, not the derived prompt', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/tasks') {
+        return jsonResponse({ task_id: 'task-9', status: 'pending' }, { status: 201 });
+      }
+      return jsonResponse({ task_id: 'task-9', status: 'pending' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderListener();
+    fireTrigger({ command: undefined, reason: 'git_push_failed' });
+    startCloudTask('Continue, but run the full test suite first.');
+    await flush();
+
+    const [, init] = fetchMock.mock.calls.find(([input]) => String(input) === '/api/tasks') as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      repo_url: 'https://github.com/acme/app',
+      prompt: 'Continue, but run the full test suite first.',
+    });
+  });
+
+  it('"Back" leaves the confirm step without submitting anything', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderListener();
+    fireTrigger({ command: undefined, reason: 'git_push_failed' });
+    fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+    fireEvent.click(screen.getByTestId('escalation-cloud-task-back'));
+
+    expect(screen.queryByTestId('escalation-cloud-task-prompt')).toBeNull();
+    expect(screen.getByTestId('escalation-toast-cloud-task')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('hides the cloud-task CTA once a txn is in flight for the same toast', async () => {
@@ -633,7 +803,7 @@ describe('EscalationListener — Mode A/B regressions', () => {
     };
     renderListener(host);
     fireTrigger({ command: undefined, reason: 'git_push_failed' });
-    fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+    startCloudTask();
     await flush();
 
     const link = await screen.findByTestId('escalation-toast-cloud-task-link');
@@ -658,7 +828,7 @@ describe('EscalationListener — Mode A/B regressions', () => {
     };
     renderListener(host);
     fireTrigger({ command: undefined, reason: 'git_push_failed' });
-    fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+    startCloudTask();
     await flush();
 
     expect(await screen.findByTestId('escalation-toast-cloud-task-status')).toBeInTheDocument();
@@ -675,7 +845,7 @@ describe('EscalationListener — Mode A/B regressions', () => {
 
     renderListener(localHost);
     fireTrigger({ command: undefined, reason: 'git_push_failed' });
-    fireEvent.click(screen.getByTestId('escalation-toast-cloud-task'));
+    startCloudTask();
     await flush();
 
     expect(await screen.findByTestId('escalation-toast-cloud-task-status')).toBeInTheDocument();

@@ -98,7 +98,7 @@ func TestGetSubagentType_DesignerResolvesByIDAndAliases(t *testing.T) {
 	assert.Equal(t, "designer", canonical.ID)
 	assert.True(t, canonical.Enabled, "designer must ship enabled")
 	assert.True(t, canonical.Delegatable, "designer must be delegatable so orchestrator can spawn it")
-	assert.Contains(t, canonical.AllowedTools, "design_validate")
+	assert.Contains(t, canonical.AllowedTools, "draw_mockup")
 
 	for _, alias := range []string{"ux", "design"} {
 		resolved := cfg.GetSubagentType(alias)
@@ -805,10 +805,10 @@ func TestMergeMissingDefaultSkills(t *testing.T) {
 }
 
 // =============================================================================
-// GetWorkspaceConfigPath
+// GetProjectFolderConfigPath
 // =============================================================================
 
-func TestGetWorkspaceConfigPath(t *testing.T) {
+func TestGetProjectFolderConfigPath(t *testing.T) {
 	tests := []struct {
 		name     string
 		root     string
@@ -817,35 +817,35 @@ func TestGetWorkspaceConfigPath(t *testing.T) {
 		// With no file on disk the resolver reports the current-format path —
 		// the one a write would create.
 		{
-			name:     "joins workspace root with .sprout/workspace.json",
+			name:     "joins the project folder with .sprout/project.json",
 			root:     "/home/user/project",
-			expected: filepath.Join("/home/user/project", ".sprout", "workspace.json"),
+			expected: filepath.Join("/home/user/project", ".sprout", "project.json"),
 		},
 		{
 			name:     "handles nested paths",
 			root:     "/a/b/c/d",
-			expected: filepath.Join("/a/b/c/d", ".sprout", "workspace.json"),
+			expected: filepath.Join("/a/b/c/d", ".sprout", "project.json"),
 		},
 		{
 			name:     "handles relative paths",
 			root:     "myproject",
-			expected: filepath.Join("myproject", ".sprout", "workspace.json"),
+			expected: filepath.Join("myproject", ".sprout", "project.json"),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := GetWorkspaceConfigPath(tt.root)
+			result := GetProjectFolderConfigPath(tt.root)
 			assert.Equal(t, tt.expected, result)
 		})
 	}
 }
 
 // =============================================================================
-// IsWorkspaceConfigPresent
+// IsProjectFolderConfigPresent
 // =============================================================================
 
-func TestIsWorkspaceConfigPresent(t *testing.T) {
+func TestIsProjectFolderConfigPresent(t *testing.T) {
 	t.Run("returns true when config file exists", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		// Create the .sprout/config.json path
@@ -853,17 +853,17 @@ func TestIsWorkspaceConfigPresent(t *testing.T) {
 		require.NoError(t, os.MkdirAll(configDir, 0755))
 		require.NoError(t, os.WriteFile(filepath.Join(configDir, "config.json"), []byte("{}"), 0644))
 
-		assert.True(t, IsWorkspaceConfigPresent(tmpDir))
+		assert.True(t, IsProjectFolderConfigPresent(tmpDir))
 	})
 
 	t.Run("returns false when config file does not exist", func(t *testing.T) {
 		tmpDir := t.TempDir()
-		assert.False(t, IsWorkspaceConfigPresent(tmpDir))
+		assert.False(t, IsProjectFolderConfigPresent(tmpDir))
 	})
 
 	t.Run("returns false when .sprout dir does not exist", func(t *testing.T) {
 		tmpDir := t.TempDir()
-		assert.False(t, IsWorkspaceConfigPresent(tmpDir))
+		assert.False(t, IsProjectFolderConfigPresent(tmpDir))
 	})
 }
 

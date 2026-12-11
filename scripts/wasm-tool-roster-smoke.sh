@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Smoke test: builds the WASM target and asserts the tool roster excludes
-# vision, run_automate, browse_url, codegraph (the SP-112-7/6/8 exclusions)
-# and asserts every design tool is on the roster (SP-140 invariant 7 as
-# amended by SP-158: rendering goes through the host page in WASM).
+# run_automate, browse_url, codegraph (the SP-112-7/8 exclusions; the vision
+# tool was removed in the analyze_ui_screenshot deprecation) and asserts
+# every design tool is on the roster (SP-140 invariant 7 as amended by
+# SP-158: rendering goes through the host page in WASM).
 #
 # Runs as part of CI's make build-all verification (added in .github/workflows/
 # build.yml by SP-112-9; extended by SP-140-2 item 2.10). Also runnable
@@ -10,7 +11,7 @@
 #   bash scripts/wasm-tool-roster-smoke.sh
 #
 # The smoke test verifies that the WASM build correctly excludes platform-specific
-# tools at registration time, as specified in SP-112-6, SP-112-7, SP-112-8,
+# tools at registration time, as specified in SP-112-7, SP-112-8,
 # and SP-140 invariant 7.
 
 set -euo pipefail
@@ -38,14 +39,6 @@ echo "→ Checking WASM tool roster via go list..."
 WASMFILES=$(GOOS=js GOARCH=wasm go list -f '{{range .GoFiles}}{{.}}{{"\n"}}{{end}}' ./pkg/agent_tools/ 2>/dev/null || echo "")
 
 # Verify WASM includes stub files (these are the WASM-specific versions)
-# SP-112-6: Vision tools - should include all_vision_js.go (stub), NOT all_vision.go (native)
-if echo "$WASMFILES" | grep -q "^all_vision_js\.go$"; then
-    echo "✓ WASM includes all_vision_js.go (vision stub - SP-112-6)"
-else
-    echo "FAIL: WASM build missing all_vision_js.go"
-    exit 1
-fi
-
 # SP-112-8: run_automate - should include all_run_automate_js.go (stub), NOT all_run_automate.go (native)
 if echo "$WASMFILES" | grep -q "^all_run_automate_js\.go$"; then
     echo "✓ WASM includes all_run_automate_js.go (run_automate stub - SP-112-8)"
@@ -72,7 +65,7 @@ fi
 
 # 3. Verify that native files are NOT included in WASM build
 # (negative test - these files should be excluded)
-NATIVE_FILES="all_vision.go all_run_automate.go all_browse_url.go all_codegraph.go"
+NATIVE_FILES="all_run_automate.go all_browse_url.go all_codegraph.go"
 
 for file in $NATIVE_FILES; do
     if echo "$WASMFILES" | grep -q "^${file}$"; then
@@ -84,63 +77,34 @@ done
 echo "✓ WASM correctly excludes native platform files"
 
 # 4. Verify we have the expected number of WASM-specific files
-WASM_STUB_COUNT=$(echo "$WASMFILES" | grep -E "^(all_vision_js|all_run_automate_js|all_browse_url_wasm|all_codegraph_wasm)\.go$" | wc -l)
-if [ "$WASM_STUB_COUNT" -ne 4 ]; then
-    echo "FAIL: Expected 4 WASM stub files, found $WASM_STUB_COUNT"
+WASM_STUB_COUNT=$(echo "$WASMFILES" | grep -E "^(all_run_automate_js|all_browse_url_wasm|all_codegraph_wasm)\.go$" | wc -l)
+if [ "$WASM_STUB_COUNT" -ne 3 ]; then
+    echo "FAIL: Expected 3 WASM stub files, found $WASM_STUB_COUNT"
     exit 1
 fi
-echo "✓ Found all 4 expected WASM stub files"
+echo "✓ Found all 3 expected WASM stub files"
 
-# 5. SP-140 invariant 7 as amended by SP-158: every design tool ships to WASM.
+# 5. SP-140: draw_mockup is the design tool, and it ships to every build.
 #
-#    The handlers are shared (no build tag, constructed in all.go's
-#    unconditional list). Rendering reaches the host page through
-#    pkg/webcontent's page renderer; the critique's vision pass has a js
-#    variant that leaves the critique to the primary model.
-echo "→ Checking design-tool WASM roster (SP-158)..."
-
-DESIGN_HANDLERS="design_assets_handler.go design_validate_handler.go design_brief_handler.go design_export_handler.go design_sync_handler.go design_render_handler.go design_critique_handler.go design_import_sketch_handler.go"
-
-# 5a. Every design handler is compiled into the WASM build.
-for shared in $DESIGN_HANDLERS; do
-    if echo "$WASMFILES" | grep -q "^${shared}$"; then
-        echo "✓ WASM includes $shared"
-    else
-        echo "FAIL: WASM build missing $shared — design tools ship to every build (SP-158)"
-        exit 1
-    fi
-done
-
-# 5b. No design handler carries a build tag of its own.
-for shared in $DESIGN_HANDLERS; do
-    if head -1 "pkg/agent_tools/$shared" | grep -q "^//go:build"; then
-        echo "FAIL: $shared has a build constraint; design tools must stay shared"
-        exit 1
-    fi
-done
-echo "✓ design handlers carry no build constraint"
-
-# 5c. Each design handler is constructed in all.go's shared list.
-for handler in designAssetsHandler designValidateHandler designBriefHandler designExportHandler designSyncHandler designRenderHandler designCritiqueHandler designImportSketchHandler; do
-    if ! grep -q "&${handler}{}" pkg/agent_tools/all.go; then
-        echo "FAIL: all.go does not construct ${handler} in the shared list"
-        exit 1
-    fi
-done
-echo "✓ all.go constructs every design handler"
-
-# 5d. The browser-specific pieces are selected: the critique's vision pass
-#     variant, and the page-backed renderer in pkg/webcontent.
-if ! echo "$WASMFILES" | grep -q "^design_critique_vision_js\.go$"; then
-    echo "FAIL: WASM build missing design_critique_vision_js.go"
+#    The handler is shared (no build tag, constructed in all.go's
+#    unconditional list), so the browser build can draw a mockup exactly as
+#    the daemon does.
+echo "→ Checking the mockup tool's WASM roster (SP-140)..."
+if echo "$WASMFILES" | grep -q "^draw_mockup_handler\.go$"; then
+    echo "✓ WASM includes draw_mockup_handler.go"
+else
+    echo "FAIL: WASM build missing draw_mockup_handler.go"
     exit 1
 fi
-WEBCONTENTFILES=$(GOOS=js GOARCH=wasm go list -f '{{range .GoFiles}}{{.}}{{"\n"}}{{end}}' ./pkg/webcontent/ 2>/dev/null || echo "")
-if ! echo "$WEBCONTENTFILES" | grep -q "^browser_page_js\.go$"; then
-    echo "FAIL: WASM build missing pkg/webcontent/browser_page_js.go (page renderer)"
+if head -1 "pkg/agent_tools/draw_mockup_handler.go" | grep -q "^//go:build"; then
+    echo "FAIL: draw_mockup_handler.go has a build constraint; it must stay shared"
     exit 1
 fi
-echo "✓ WASM selects the page renderer and the primary-model critique pass"
+if ! grep -q "&drawMockupHandler{}" pkg/agent_tools/all.go; then
+    echo "FAIL: all.go does not construct drawMockupHandler"
+    exit 1
+fi
+echo "✓ all.go constructs the mockup handler"
 
 # Cleanup: remove any artifacts created during the smoke test. The WASM
 # build may have written to /tmp/sprout.wasm (Linux/macOS) or the local

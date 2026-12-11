@@ -4,6 +4,7 @@ package webui
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync"
@@ -68,6 +69,23 @@ func (r *sessRing) snapshot() []byte {
 // buffer overflows (so the WebSocket goroutine can reconnect and replay the ring).
 type termSub struct {
 	ch chan []byte
+
+	// evicted is set (under the session's subsMu) when broadcast drops this
+	// subscriber because its channel was full. A consumer that finds its
+	// channel closed reads it to tell "I fell behind and was dropped" from
+	// "the session ended": the first is recoverable from the ring buffer,
+	// the second is not.
+	evicted bool
+
+	// mandatory marks a subscriber that must never be evicted for falling
+	// behind. ExecuteCommandAndWait uses it: its consumer is internal and
+	// reads the same stream the command writes, so dropping it would discard
+	// output the caller is waiting on. A large-output command produces far
+	// more chunks than the channel holds, so an evictable subscriber here
+	// would be dropped as a matter of course. broadcast blocks briefly for a
+	// mandatory subscriber instead of dropping it; the WebSocket subscribers
+	// stay evictable, which is what protects the reader from a dead socket.
+	mandatory bool
 }
 
 // ShellInfo describes an available shell on the system.
@@ -143,6 +161,14 @@ type TerminalSession struct {
 	// (interactive terminals, foreground hidden sessions).
 	bgMarker string
 
+	// bgCommand is the command text this background session is running, and
+	// bgChatID the chat that started it. Set both when a command is started
+	// with background=true and when a foreground command is promoted at its
+	// tool deadline, so the duplicate-command guard can see a promoted
+	// session as a running copy. Guarded by mutex.
+	bgCommand string
+	bgChatID  string
+
 	// bgScriptPath is the temp script the background command was
 	// materialized into. The script removes itself via its EXIT trap once
 	// it runs; this path lets CloseSession remove it when the session dies
@@ -193,7 +219,18 @@ func (s *TerminalSession) hasSubscribers() bool {
 
 // subscribe adds a new WebSocket subscriber and returns its termSub.
 func (s *TerminalSession) subscribe() *termSub {
-	sub := &termSub{ch: make(chan []byte, 10000)}
+	return s.subscribeWith(false)
+}
+
+// subscribeMandatory adds a subscriber that must not be evicted for falling
+// behind (see termSub.mandatory). Used by ExecuteCommandAndWait, whose
+// consumer must see every chunk of the command it is waiting on.
+func (s *TerminalSession) subscribeMandatory() *termSub {
+	return s.subscribeWith(true)
+}
+
+func (s *TerminalSession) subscribeWith(mandatory bool) *termSub {
+	sub := &termSub{ch: make(chan []byte, 10000), mandatory: mandatory}
 	s.subsMu.Lock()
 	s.subs = append(s.subs, sub)
 	s.subsMu.Unlock()
@@ -212,26 +249,62 @@ func (s *TerminalSession) unsubscribe(sub *termSub) {
 	}
 }
 
+// mandatorySendTimeout bounds how long broadcast waits for a full mandatory
+// subscriber. A live consumer drains continuously, so the wait is normally
+// instantaneous; the bound exists so a consumer that died without
+// unsubscribing cannot wedge the PTY reader forever (which would stall the
+// session and every other subscriber). On timeout the chunk is dropped rather
+// than the session hanging.
+const mandatorySendTimeout = 5 * time.Second
+
 // broadcast writes p to the ring buffer and forwards it to all active subscribers.
 // If a subscriber's channel is full it is evicted (its channel is closed) so the
-// WebSocket goroutine can reconnect and replay the ring.
+// WebSocket goroutine can reconnect and replay the ring. A mandatory subscriber
+// is waited for instead (see termSub.mandatory).
 func (s *TerminalSession) broadcast(p []byte) {
 	s.ring.write(p)
 
 	s.subsMu.Lock()
-	defer s.subsMu.Unlock()
-
 	live := s.subs[:0]
+	// Mandatory subscribers that were full: sent after the lock is released,
+	// so a slow internal consumer never holds up the reader or the other
+	// subscribers.
+	var blocked []*termSub
 	for _, sub := range s.subs {
 		select {
 		case sub.ch <- p:
 			live = append(live, sub)
 		default:
+			if sub.mandatory {
+				live = append(live, sub)
+				blocked = append(blocked, sub)
+				continue
+			}
 			// Subscriber channel full — evict and close so the goroutine stops.
+			// Mark it first: a consumer that sees its channel closed uses this
+			// to tell "dropped for falling behind" from "session ended".
+			sub.evicted = true
 			close(sub.ch)
 		}
 	}
 	s.subs = live
+	s.subsMu.Unlock()
+
+	// A mandatory subscriber is an internal consumer that must see every
+	// chunk (ExecuteCommandAndWait); dropping output it is waiting on would
+	// stall the command it started. Wait for it rather than evicting, but
+	// bounded: a consumer that died without unsubscribing must not be able to
+	// wedge the reader.
+	for _, sub := range blocked {
+		timer := time.NewTimer(mandatorySendTimeout)
+		select {
+		case sub.ch <- p:
+			timer.Stop()
+		case <-timer.C:
+			webuiLogger.Warn("mandatory PTY subscriber did not drain; dropping chunk",
+				slog.String("session_id", s.ID), slog.Int("bytes", len(p)))
+		}
+	}
 }
 
 // closeAllSubs closes every active subscriber channel (signals PTY exit) and
@@ -249,7 +322,7 @@ func (s *TerminalSession) closeAllSubs() {
 type TerminalManager struct {
 	sessions      map[string]*TerminalSession
 	mutex         sync.RWMutex
-	workspaceRoot string
+	projectFolder string
 	cleanupOnce   sync.Once // ensures StartCleanupWorker only launches one goroutine
 	// onSessionUpdate, when set, is invoked on background-session
 	// lifecycle changes (started / command completed / stopped) so the
@@ -264,6 +337,14 @@ type TerminalManager struct {
 	// the answer readable. Bounded by bgTombstoneMax.
 	bgExitTombstones map[string]int
 	bgTombstoneOrder []string
+
+	// pendingCommands holds background commands this manager has admitted
+	// but not yet registered as sessions, so two identical concurrent
+	// starts admit one (see terminal_background_duplicate.go).
+	pendingCommands []*bgReservation
+	// nextPendingCommandSeq numbers those reservations, so a refusal during
+	// a start in flight names one (pending-1, pending-2, …).
+	nextPendingCommandSeq uint64
 }
 
 // bgTombstoneMax bounds the tombstone set. Watchers read within moments of
@@ -271,10 +352,10 @@ type TerminalManager struct {
 const bgTombstoneMax = 64
 
 // NewTerminalManager creates a new terminal manager.
-func NewTerminalManager(workspaceRoot string) *TerminalManager {
+func NewTerminalManager(projectFolder string) *TerminalManager {
 	return &TerminalManager{
 		sessions:         make(map[string]*TerminalSession),
-		workspaceRoot:    workspaceRoot,
+		projectFolder:    projectFolder,
 		bgExitTombstones: make(map[string]int),
 	}
 }

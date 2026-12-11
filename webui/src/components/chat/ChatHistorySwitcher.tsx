@@ -31,7 +31,7 @@ function ageLabel(iso: string): string {
 /**
  * Chat-header history switcher (SP-139 Phase 3). A permanent header row
  * control that opens a popover for browsing/restoring past conversations
- * in this workspace — the relocated Sessions tab.
+ * in this project folder — the relocated Sessions tab.
  *
  * Performance contract: closed popover renders ONE button; the list and
  * search fetch only on open/typing (debounced). No polling, no store
@@ -61,6 +61,9 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
   const [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  // Inline notice shown in the footer after "Export all" so an empty run
+  // (no saved conversations in this project folder) doesn't look like a no-op.
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const log = useLog();
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -91,6 +94,7 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
     setOpen(false);
     setQuery('');
     setResults(null);
+    setExportNotice(null);
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
   }, []);
 
@@ -166,19 +170,36 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
   const handleExportAll = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
+    setExportNotice(null);
     try {
       const resp = await getSessions(clientFetch, 'current');
       const targets = (resp.sessions ?? []).filter((s) => s.message_count > 0);
+      if (targets.length === 0) {
+        // The old behavior was a silent no-op — it read as "nothing to
+        // export" with no idea why. Say what's empty and where it looks.
+        setExportNotice(
+          (resp.sessions ?? []).length === 0
+            ? 'No saved conversations in this project folder yet.'
+            : 'All saved conversations in this project folder are empty — nothing to export.',
+        );
+        return;
+      }
+      let ok = 0;
       for (const s of targets) {
         const url = `/api/sessions/${encodeURIComponent(s.session_id)}/export?format=markdown&include_tool_calls=false&include_cost=true`;
         try {
           const result = await downloadExport(url);
-          if (!result.ok) continue;
+          if (result.ok) ok += 1;
         } catch {
-          continue;
+          // Count as a failure — reported below.
         }
         await new Promise((r) => setTimeout(r, 300));
       }
+      setExportNotice(
+        ok === targets.length
+          ? `Exported ${ok} conversation${ok === 1 ? '' : 's'} as Markdown.`
+          : `Exported ${ok} of ${targets.length} conversation(s); ${targets.length - ok} failed.`,
+      );
     } finally {
       setExporting(false);
     }
@@ -201,7 +222,10 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
       .map((s) => ({
         id: s.session_id,
         name: s.name,
-        preview: `${s.message_count} messages`,
+        // The topic summary is the preview — what the conversation was
+        // about. Message count moves to secondary metadata; the first-
+        // message fallback keeps rows without a summary readable.
+        preview: s.topic_summary?.trim() || `${s.message_count} messages`,
         age: ageLabel(s.last_updated),
         messages: s.message_count,
       }));
@@ -249,7 +273,9 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
                 <span>{results ? 'Searching…' : 'Loading…'}</span>
               </div>
             ) : rows.length === 0 ? (
-              <div className="chs-empty">{query ? 'No matching conversations' : 'No saved conversations yet'}</div>
+              <div className="chs-empty">
+                {query ? 'No matching conversations' : 'No saved conversations in this project folder yet'}
+              </div>
             ) : (
               rows.map((r) => (
                 <button
@@ -270,7 +296,10 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
                     <span className="chs-row-name">{r.name || r.id}</span>
                     <span className="chs-row-preview">{highlightExcerpt(r.preview, query)}</span>
                   </span>
-                  <span className="chs-row-age">{r.age}</span>
+                  <span className="chs-row-age">
+                    {r.messages != null ? `${r.messages} · ` : ''}
+                    {r.age}
+                  </span>
                 </button>
               ))
             )}
@@ -284,12 +313,17 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
                 className="chs-footer-btn"
                 onClick={() => void handleExportAll()}
                 disabled={exporting}
-                title="Export every saved conversation as markdown"
+                title="Download every saved conversation in this project folder as Markdown"
                 data-testid="chs-export-all"
               >
                 {exporting ? <Loader2 size={12} className="chs-spinner" /> : <Download size={12} />}
                 {exporting ? 'Exporting…' : 'Export all'}
               </button>
+            )}
+            {exportNotice && (
+              <span className="chs-export-notice" role="status" data-testid="chs-export-notice">
+                {exportNotice}
+              </span>
             )}
           </div>
         </div>,

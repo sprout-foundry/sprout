@@ -5,7 +5,6 @@ package webui
 import (
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"strings"
 
 	agentpkg "github.com/sprout-foundry/sprout/pkg/agent"
@@ -33,30 +32,21 @@ func (ws *ReactWebServer) handleAPISettings(w http.ResponseWriter, r *http.Reque
 // Shared utilities
 // ---------------------------------------------------------------------------
 
-// enrichCustomProviders loads custom provider files from the global providers
-// directory into cfg. Config.json never stores custom providers (they are set
-// to nil before saving), so raw-file reads always miss them. This helper
-// bridges the gap by always reading from the true global location.
+// enrichCustomProviders loads the global custom providers into cfg.
+// Config.json never stores custom providers (they are set to nil before
+// saving), so raw-file reads always miss them.
 func enrichCustomProviders(cfg *configuration.Config) {
 	if cfg == nil {
 		return
 	}
+	providers, err := configuration.LoadCustomProviders()
+	if err != nil {
+		slog.Default().Warn("custom provider files partially loaded", slog.Any("err", err))
+	}
 	if cfg.CustomProviders == nil {
 		cfg.CustomProviders = make(map[string]configuration.CustomProviderConfig)
 	}
-	// Always load from the global providers directory.
-	configDir, err := configuration.GetConfigDir()
-	if err != nil {
-		slog.Default().Warn("failed to resolve config directory", slog.Any("err", err))
-		return
-	}
-	providersDir := filepath.Join(configDir, configuration.ProvidersDirName)
-	fileProviders, err := configuration.LoadCustomProvidersFromDir(providersDir)
-	if err != nil {
-		slog.Default().Warn("failed to load custom provider files", slog.Any("err", err))
-		return
-	}
-	for name, provider := range fileProviders {
+	for name, provider := range providers {
 		cfg.CustomProviders[name] = provider
 	}
 }

@@ -335,5 +335,6 @@ func ProviderDisplayNames() map[string]string {
 		"test":         "Test Provider",
 		"editor":       "Editor Mode",
 		"jinaai":       "JinaAI",
+		"platform":     "Platform",
 	}
 }

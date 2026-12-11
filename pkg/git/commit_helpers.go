@@ -20,8 +20,8 @@ type CommitExecutor struct {
 	Dir         string
 	secretCheck SecretCheckHandler // Optional callback for security checking before commit
 	// AttributeMessage, when set, rewrites the final commit message before
-	// the commit is created — used to append the opt-in Assisted-by
-	// trailer. generated is true when the message came from the LLM
+	// the commit is created — used to append the Assisted-by trailer
+	// (on by default). generated is true when the message came from the LLM
 	// rather than from the caller.
 	AttributeMessage func(message string, generated bool) string
 }

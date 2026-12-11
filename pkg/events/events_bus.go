@@ -19,13 +19,16 @@ func isCriticalEvent(eventType string) bool {
 	case EventTypeQueryStarted,
 		EventTypeQueryCompleted,
 		EventTypeError,
-		EventTypeWorkspaceStopping,
+		EventTypeDevSpaceStopping,
 		EventTypeSecurityApprovalRequest,
 		EventTypeSecurityPromptRequest,
 		EventTypeAskUserRequest,
 		EventTypeEditApprovalRequest,
 		EventTypePasswordRequest,
-		EventTypeInputRequired:
+		EventTypeInputRequired,
+		EventTypeMockupStart,
+		EventTypeMockupDone,
+		EventTypeMockupError:
 		return true
 	}
 	return false

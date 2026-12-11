@@ -23,6 +23,13 @@ import (
 // blank that it could mistake for a failure.
 const emptyToolContentPlaceholder = "(no output)"
 
+// assistantImageWithholdNote is appended to an assistant message's wire
+// content when its attached images are withheld from the wire. A strict
+// backend rejects a non-string assistant content, so the pixels cannot be
+// inlined; the note tells the model the image was not sent (rather than
+// never present) so it can re-read the image file if it needs the pixels.
+const assistantImageWithholdNote = "\n\n[image content withheld: the image attached to this turn was not sent to the model; re-read the image file if its pixels are needed]"
+
 // convertMessages converts messages according to provider configuration.
 // It also merges consecutive same-role messages (e.g. two user messages in a row)
 // which can occur when an API call fails and the user retries — no assistant
@@ -41,6 +48,30 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 	// for per-batch delivery after the loop (insertToolResultImageDeliveries).
 	var toolImageBatches []toolImageBatch
 
+	// An assistant message may carry images (e.g. a turn that produced a
+	// screenshot). The pixels cannot ride in the assistant content — strict
+	// backends reject a non-string assistant content (HTTP 422) — so they are
+	// withheld and a note is appended to the content, telling the model the
+	// image was not sent so it can re-read the file if it needs the pixels.
+	// The note is wire-only: a copy is built so the caller's messages (the
+	// persisted state, the source of truth) are not mutated.
+	msgs := messages
+	for i := range messages {
+		if messages[i].Role == "assistant" && len(messages[i].Images) > 0 &&
+			messages[i].Content != "" {
+			msgs = make([]api.Message, len(messages))
+			copy(msgs, messages)
+			for j := range msgs {
+				if msgs[j].Role == "assistant" && len(msgs[j].Images) > 0 &&
+					msgs[j].Content != "" &&
+					!strings.Contains(msgs[j].Content, assistantImageWithholdNote) {
+					msgs[j].Content += assistantImageWithholdNote
+				}
+			}
+			break
+		}
+	}
+
 	flush := func() {
 		if pendingRole == "" {
 			return
@@ -57,7 +88,7 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 		pendingMeta = nil
 	}
 
-	for _, msg := range messages {
+	for _, msg := range msgs {
 		// Tool messages carry tool_call_id and must preserve individual identity.
 		// Assistant messages with tool_calls likewise must not be merged.
 		isMergeable := (msg.Role == "user") ||
@@ -138,7 +169,20 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 				}
 				continue
 			}
-			if len(msg.Images) > 0 {
+			// Only user messages may carry a multimodal content array on the
+			// wire. Strict OpenAI-compat backends (e.g. DeepInfra) require an
+			// assistant message's content to be a plain string and reject a
+			// multimodal array with HTTP 422 "Input should be a valid string"
+			// (param messages.<i>.assistant.content.str) — a deterministic
+			// rejection that wedges a session whose history carries an
+			// image-bearing assistant turn: it is non-retryable, and its body
+			// carries no image keyword, so the image-strip self-heal
+			// (reconcileVisionCapability) never fires either.
+			// Assistant-attached images are therefore withheld from the wire:
+			// content stays a string and the model can re-read the image file
+			// to recover the pixels. Tool-result images are unaffected and
+			// still ride the tool-image delivery path.
+			if len(msg.Images) > 0 && msg.Role == "user" {
 				content = p.buildMultiModalContent(msg.Content, msg.Images)
 			}
 			convertedMsg := map[string]interface{}{
@@ -161,8 +205,11 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 
 		// Start buffering a mergeable message
 		pendingRole = msg.Role
-		if len(msg.Images) > 0 {
-			// Multi-modal content — emit immediately, don't buffer
+		if len(msg.Images) > 0 && msg.Role == "user" {
+			// Multi-modal content — emit immediately, don't buffer.
+			// User-only: an assistant turn's images are withheld from the
+			// wire (strict backends reject a non-string assistant content
+			// with HTTP 422); see the non-mergeable path above.
 			content := p.buildMultiModalContent(msg.Content, msg.Images)
 			converted = append(converted, map[string]interface{}{
 				"role":    msg.Role,
@@ -285,16 +332,45 @@ func (p *GenericProvider) attachReasoningReplay(entry map[string]interface{}, ro
 			}
 		}
 	}
-	if !p.shouldSkipReasoningContentHistory() && reasoningContent != "" && p.config.Conversion.ReasoningContentField != "" {
-		entry[p.config.Conversion.ReasoningContentField] = reasoningContent
+	if field := p.effectiveReasoningContentField(); !p.shouldSkipReasoningContentHistory(field) && reasoningContent != "" && field != "" {
+		entry[field] = reasoningContent
 	}
 }
 
-func (p *GenericProvider) shouldSkipReasoningContentHistory() bool {
+// reasoningContentFieldFor reports the flat reasoning replay field used for
+// the current model: the configured one wins; for a self-hosted/custom
+// endpoint serving an Inkling-family model with no configured field, the
+// family's own replay (reasoning_content — what Inkling's chat template
+// reads) applies, mirroring the family reasoning_effort spec. Providers that
+// deliberately suppress flat-string replay (zai, minimax) are excluded —
+// their opt-out is a deliberate choice, not a missing config.
+func (p *GenericProvider) reasoningContentFieldFor(model string) string {
+	if field := p.config.Conversion.ReasoningContentField; field != "" {
+		return field
+	}
+	name := strings.ToLower(strings.TrimSpace(p.config.Name))
+	if name == "zai" || name == "zai-coding" || name == "minimax" {
+		return ""
+	}
+	if strings.Contains(strings.ToLower(model), "inkling") {
+		return "reasoning_content"
+	}
+	return ""
+}
+
+// effectiveReasoningContentField resolves the replay field for the current
+// model under lock.
+func (p *GenericProvider) effectiveReasoningContentField() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.reasoningContentFieldFor(p.model)
+}
+
+func (p *GenericProvider) shouldSkipReasoningContentHistory(field string) bool {
 	// MiniMax expects reasoning_details to be a structured array, not a plain string.
 	// Replaying historical ReasoningContent verbatim causes type mismatch 400s.
 	if strings.EqualFold(p.config.Name, "minimax") &&
-		strings.EqualFold(p.config.Conversion.ReasoningContentField, "reasoning_details") {
+		strings.EqualFold(field, "reasoning_details") {
 		return true
 	}
 
@@ -302,7 +378,7 @@ func (p *GenericProvider) shouldSkipReasoningContentHistory() bool {
 	// the current request doesn't explicitly enable thinking, causing 400 errors.
 	// Applies to both the general API ("zai") and the GLM Coding Plan ("zai-coding").
 	if (strings.EqualFold(p.config.Name, "zai") || strings.EqualFold(p.config.Name, "zai-coding")) &&
-		p.config.Conversion.ReasoningContentField != "" {
+		field != "" {
 		return true
 	}
 

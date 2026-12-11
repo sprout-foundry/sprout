@@ -36,11 +36,10 @@ import (
 type chatQueryOptions struct {
 	Provider      string
 	Model         string
-	WorkspaceRoot string
+	ProjectFolder string
 	SystemPrompt  string
-	// Mode is the client's workspace mode; it shapes the agent per request,
-	// not the chat (SP-147 §3).
-	Mode               string
+	// Tools limits this query to the named tools; empty is no limit.
+	Tools              []string
 	AllowSlashCommands bool
 	// EchoQueryInAccept controls whether the 202 Accepted response body
 	// includes the submitted query text. /api/query historically echoes
@@ -86,7 +85,7 @@ func (ws *ReactWebServer) stopActiveQuery(w http.ResponseWriter, r *http.Request
 	clientAgent, err := ws.getChatAgent(clientID, chatID)
 	if err != nil {
 		if isProviderConfigError(err) {
-			writeJSONErr(w, http.StatusServiceUnavailable, "no_provider", "AI features require a provider. Please configure one in settings.")
+			writeProviderErr(w, err)
 			return true // response written; caller should not write again
 		}
 		writeJSONErr(w, http.StatusInternalServerError, "agent_access_failed", fmt.Sprintf("Failed to access chat agent: %v", err))
@@ -156,7 +155,7 @@ func (ws *ReactWebServer) rollbackActiveQuery(clientID, chatID string) {
 // runChatQuery is the unified backend for /api/query and /api/proxy/chat
 // (post-Steer dispatch). It encapsulates the full query lifecycle:
 //
-//  1. Workspace-root resolution (worktree-aware, then request default).
+//  1. Project-folder-root resolution (worktree-aware, then request default).
 //  2. Atomic active-query check-and-set under ws.mutex (TOCTOU-safe).
 //  3. Agent resolution OUTSIDE the lock — provider init can block.
 //  4. Per-query overrides (provider / model / workspace_root /
@@ -197,10 +196,10 @@ func (ws *ReactWebServer) runChatQuery(
 	}
 	ws.markUserActivity()
 
-	// Resolve workspace root with worktree awareness - check if chat has a worktree path
-	workspaceRoot := ws.resolveWorkspaceRootForChat(clientID, chatID)
-	if workspaceRoot == "" {
-		workspaceRoot = ws.getWorkspaceRootForRequest(r)
+	// Resolve project folder with worktree awareness - check if chat has a worktree path
+	projectFolder := ws.resolveProjectFolderForChat(clientID, chatID)
+	if projectFolder == "" {
+		projectFolder = ws.getProjectFolderForRequest(r)
 	}
 
 	ws.mutex.Lock()
@@ -215,27 +214,27 @@ func (ws *ReactWebServer) runChatQuery(
 		writeJSONErr(w, http.StatusConflict, "query_in_progress", "A query is already running for this chat")
 		return
 	}
-	// Workspace gate (SP-142 §3): one workspace, one runner. The chats of a
+	// Project folder gate (SP-142 §3): one project folder, one runner. The chats of a
 	// client context share the same file tree, so a query from another chat
 	// must not start concurrently — the client gets a machine-readable busy
 	// payload naming the running chat so it can offer send-anyway queueing.
 	// The wire mirrors the 142.1 mode_mismatch 409 (error/code) plus the
 	// running-chat fields the protocol names.
-	if busy := ctx.busyChatInWorkspace(chatID); busy != nil {
+	if busy := ctx.busyChatInProjectFolder(chatID); busy != nil {
 		busy.mu.RLock()
 		runningChatID := busy.ID
 		runningChatName := busy.Name
 		busy.mu.RUnlock()
 		ws.mutex.Unlock()
-		ws.log().Info("workspace busy, rejecting cross-chat query",
+		ws.log().Info("project folder busy, rejecting cross-chat query",
 			slog.String("chat_id", chatID),
 			slog.String("running_chat_id", runningChatID),
 		)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"error":             fmt.Sprintf("Another chat (%s) is working in this workspace", runningChatName),
-			"code":              "workspace_busy",
+			"error":             fmt.Sprintf("Another chat (%s) is working in this project folder", runningChatName),
+			"code":              "project_folder_busy",
 			"running_chat_id":   runningChatID,
 			"running_chat_name": runningChatName,
 		})
@@ -259,7 +258,7 @@ func (ws *ReactWebServer) runChatQuery(
 		ws.rollbackActiveQuery(clientID, chatID)
 
 		if isProviderConfigError(err) {
-			writeJSONErr(w, http.StatusServiceUnavailable, "no_provider", "AI features require a provider. Please configure one in settings.")
+			writeProviderErr(w, err)
 		} else {
 			writeJSONErr(w, http.StatusInternalServerError, "agent_initialization_failed", fmt.Sprintf("failed to initialize chat agent: %v", err))
 		}
@@ -300,9 +299,9 @@ func (ws *ReactWebServer) runChatQuery(
 		}
 	}
 
-	// Apply per-query workspace root override
-	if opts.WorkspaceRoot != "" {
-		workspaceRoot = opts.WorkspaceRoot
+	// Apply per-query project folder override
+	if opts.ProjectFolder != "" {
+		projectFolder = opts.ProjectFolder
 	}
 
 	// Apply per-query system prompt override (session-scoped, resets after query not needed)
@@ -319,10 +318,6 @@ func (ws *ReactWebServer) runChatQuery(
 			"The terminal is currently processing a query. Try again in a moment.")
 		return
 	}
-
-	// After the busy guard, so a running query's mode is never swapped
-	// under it.
-	clientAgent.SetWorkspaceMode(opts.Mode)
 
 	// Slash-command safety gate (SP-114 Phase 2). Validate BEFORE launching
 	// the goroutine so an unsafe command returns 400 synchronously rather
@@ -341,9 +336,7 @@ func (ws *ReactWebServer) runChatQuery(
 			}
 			if headCmd != "" {
 				if cmd, ok := slashRegistry.GetCommand(headCmd); ok {
-					if sc, ok := cmd.(agent_commands.SteerCapable); ok && sc.SafeDuringSteer() {
-						slashCmdSafe = true
-					}
+					slashCmdSafe = agent_commands.IsSafeDuringSteer(cmd, parts[1:])
 				}
 			}
 			if !slashCmdSafe {
@@ -352,6 +345,19 @@ func (ws *ReactWebServer) runChatQuery(
 					"Command /"+headCmd+" is not safe to run from the WebUI. Use the CLI or the /api/command/execute safe surface.")
 				return
 			}
+		}
+	}
+
+	// The tool limit is set on the agent only once nothing else can refuse
+	// the request: in shared mode the agent is the CLI's too.
+	var queryTools []string
+	if len(opts.Tools) > 0 {
+		queryTools = clientAgent.SetQueryTools(opts.Tools)
+		if len(queryTools) == 0 {
+			ws.rollbackActiveQuery(clientID, chatID)
+			writeJSONErr(w, http.StatusBadRequest, "no_known_tools",
+				"None of the named tools exist in this build")
+			return
 		}
 	}
 
@@ -364,6 +370,9 @@ func (ws *ReactWebServer) runChatQuery(
 	// leaking the activeQueries counter (which gates future requests).
 	go func() {
 		defer func() {
+			if queryTools != nil {
+				clientAgent.SetQueryTools(nil)
+			}
 			if recovered := recover(); recovered != nil {
 				ws.log().Error("panic in query goroutine",
 					slog.String("handler", logTag),
@@ -395,7 +404,7 @@ func (ws *ReactWebServer) runChatQuery(
 			)
 			ws.publishClientEventWithChat(clientID, chatID, events.EventTypeQueryStarted, queryEventData)
 
-			clientAgent.SetWorkspaceRoot(workspaceRoot)
+			clientAgent.SetProjectFolder(projectFolder)
 
 			// Route command output through an invocation-local pipe. This avoids
 			// mutating process-global os.Stdout and allows slash commands from
@@ -464,7 +473,7 @@ func (ws *ReactWebServer) runChatQuery(
 			slog.String("model", clientAgent.GetModel()),
 		)
 		queryStart := time.Now()
-		clientAgent.SetWorkspaceRoot(workspaceRoot)
+		clientAgent.SetProjectFolder(projectFolder)
 		_, err := clientAgent.ProcessQueryWithContinuityAs(agent.QuerySourceWebUI, query)
 		queryDuration := time.Since(queryStart)
 
@@ -515,6 +524,9 @@ func (ws *ReactWebServer) runChatQuery(
 	if opts.EchoQueryInAccept {
 		resp["query"] = query
 	}
+	if queryTools != nil {
+		resp["tools"] = queryTools
+	}
 	writeJSON(w, http.StatusAccepted, resp)
 }
 
@@ -534,7 +546,7 @@ func recordQueryCost(a *agent.Agent, chatID string) {
 			a.GetSessionID(),
 			chatID,
 			a.GetSessionName(),
-			a.GetWorkspaceRoot(),
+			a.GetProjectFolder(),
 			billingType,
 			u.Role,
 			u.PromptTokens,

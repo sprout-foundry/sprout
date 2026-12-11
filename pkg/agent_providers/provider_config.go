@@ -15,6 +15,10 @@ const (
 	BillingPayPerToken  = "pay_per_token" // default — real USD per token
 	BillingSubscription = "subscription"  // flat-rate, quota/rate-limited
 	BillingFree         = "free"          // self-hosted, zero marginal cost
+	// BillingPlatform marks the sprout CLI's platform-managed provider: the
+	// platform serves the model and meters credits, so the client never
+	// estimates a dollar cost or applies a USD budget.
+	BillingPlatform = "platform"
 )
 
 // ProviderConfig defines the configuration for a generic provider
@@ -41,6 +45,8 @@ type ProviderConfig struct {
 	Models  ModelConfig `json:"models"`
 	Retry   RetryConfig `json:"retry"`
 	Cost    CostConfig  `json:"cost"`
+	// SendChatID adds the chat's id to each request body as chat_id.
+	SendChatID bool `json:"send_chat_id,omitempty"`
 }
 
 // AuthConfig defines authentication configuration
@@ -75,6 +81,17 @@ type MessageConversion struct {
 	// OpenRouter's canonical control surface and the only way to steer
 	// reasoning effort on Anthropic models through it.
 	UnifiedReasoningParam bool `json:"unified_reasoning_param,omitempty"`
+	// ReasoningEffortParam is the provider-native request field that carries a
+	// reasoning effort level (e.g. "reasoning_effort", "thinking_budget"). It
+	// is the per-provider (host) knob for steering thinking depth on
+	// reasoning-capable models — the same model family can take a different
+	// knob on different hosts (DeepInfra's `reasoning_effort` vs a vendor
+	// API's `thinking`). When set, applyReasoningEffort emits the effort (or
+	// the family's default depth) into this field for a reasoning-capable
+	// model. When empty, the provider exposes no effort knob and reasoning
+	// depth is whatever the model defaults to (always-thinking families) or
+	// is steered via the unified object (OpenRouter).
+	ReasoningEffortParam string `json:"reasoning_effort_param,omitempty"`
 	// ChatTemplateKwargs are merged into the per-request
 	// chat_template_kwargs object for template-driven local servers
 	// (vLLM, llama.cpp, LM Studio). Only emitted for localhost endpoints —
@@ -133,12 +150,19 @@ type StreamingConfig struct {
 	// which would kill legitimately long streams.
 	IdleChunkTimeoutMs int    `json:"idle_chunk_timeout_ms"`
 	DoneMarker         string `json:"done_marker"`
-	// IncludeUsage adds stream_options: {"include_usage": true} to streaming
-	// requests. Strict-OpenAI backends (vLLM, SGLang, llama.cpp server) omit
-	// the usage block from the SSE stream unless the client asks for it, so
-	// token/cost/cache tracking silently reads zero for those providers.
-	// Off by default; enable for backends that follow the strict spec.
-	IncludeUsage bool `json:"include_usage,omitempty"`
+	// IncludeUsage controls stream_options: {"include_usage": true} on
+	// streaming requests. Strict-OpenAI backends (vLLM, SGLang, llama.cpp
+	// server, OpenAI) omit the usage block from the SSE stream unless the
+	// client asks for it, so token/cost/cache tracking would read zero. On
+	// when unset; false opts a provider out. A server that rejects the field
+	// is retried without it once and not asked again (WantsUsage).
+	IncludeUsage *bool `json:"include_usage,omitempty"`
+}
+
+// WantsUsage reports whether streaming requests ask for the usage block:
+// unless the config turns it off.
+func (s StreamingConfig) WantsUsage() bool {
+	return s.IncludeUsage == nil || *s.IncludeUsage
 }
 
 // PatternOverride defines context limit overrides for model patterns
@@ -170,6 +194,32 @@ type SamplingParams struct {
 	Parameters  map[string]interface{} `json:"parameters,omitempty"`
 }
 
+// ReasoningSpec is the per-model reasoning control surface (rel.1). It tells
+// the provider which host-native knob carries the thinking effort, the
+// recommended default depth for agentic use, and whether the model always
+// thinks (no knob). The same model family can take a different knob on
+// different hosts, so this lives on the per-model (provider × family)
+// entry, not in one global value.
+type ReasoningSpec struct {
+	// Param is the request field that carries the effort level for this
+	// model on this host (e.g. "reasoning_effort", "thinking_budget").
+	// Empty means the model has no effort knob — it either always thinks or
+	// is steered via a unified object.
+	Param string `json:"param,omitempty"`
+	// DefaultEffort is the recommended depth for agentic/tool use when no
+	// effort is configured. "medium" is the fallback when unset (per the
+	// catalog-freshness lane, catalogued families should carry the vendor's
+	// recommended depth here).
+	DefaultEffort string `json:"default_effort,omitempty"`
+	// AlwaysThinking marks models that always produce reasoning (e.g.
+	// DeepSeek-R1, QwQ). They have no effort knob and cannot be turned off.
+	AlwaysThinking bool `json:"always_thinking,omitempty"`
+	// Levels are the effort levels the model accepts, when it accepts only
+	// some: a configured effort outside them gets DefaultEffort instead, since
+	// the model would refuse the request. Empty accepts any level.
+	Levels []string `json:"levels,omitempty"`
+}
+
 // ModelInfo represents information about a model (simplified version for config)
 type ModelInfo struct {
 	ID            string   `json:"id"`
@@ -184,6 +234,10 @@ type ModelInfo struct {
 	// top_p, and free-form extra parameters). When set, these win over the
 	// provider-level defaults for this model. Optional.
 	Sampling *SamplingParams `json:"sampling,omitempty"`
+	// Reasoning holds the per-model reasoning control surface (rel.1): the
+	// host-native effort knob, the recommended default depth for agentic use,
+	// and whether the model always thinks. Optional.
+	Reasoning *ReasoningSpec `json:"reasoning,omitempty"`
 	// Pricing (USD per million tokens) — optional, used by enrich_registry
 	// to estimate probe cost for models sourced from embedded configs.
 	InputCost  float64 `json:"input_cost,omitempty"`
@@ -205,12 +259,29 @@ type ModelConfig struct {
 	CompletionPatternOverrides []PatternOverride `json:"completion_pattern_overrides,omitempty"`
 	// Config-based model definitions (fallback when endpoint fetch fails or lacks details)
 	ModelInfo []ModelInfo `json:"model_info,omitempty"`
+	// DisableDiscovery makes the configuration the only source of model
+	// metadata: no /models listing, no backend probes, no model-registry
+	// lookup. For an endpoint whose host states the model (its id and
+	// context window) and serves nothing else, so a turn goes straight to
+	// the chat request.
+	DisableDiscovery bool `json:"disable_discovery,omitempty"`
 	// Legacy fields for backward compatibility
-	ContextLimit    int      `json:"context_limit,omitempty"`
-	SupportsVision  bool     `json:"supports_vision"`
+	ContextLimit int `json:"context_limit,omitempty"`
+	// SupportsVision is tri-state: nil (absent) means vision is assumed
+	// available, true is an explicit yes, false is an explicit opt-out.
+	// Almost every current model is multimodal, so the default is "yes" and
+	// a provider must say otherwise. Only a provider whose transport cannot
+	// carry image parts at all (a text-only engine) should set false.
+	SupportsVision  *bool    `json:"supports_vision,omitempty"`
 	VisionModel     string   `json:"vision_model"`
 	DefaultModel    string   `json:"default_model"`
 	AvailableModels []string `json:"available_models"`
+}
+
+// SeesImages reports whether this model table permits image input, applying
+// the tri-state default: only an explicit false withholds vision.
+func (m ModelConfig) SeesImages() bool {
+	return m.SupportsVision == nil || *m.SupportsVision
 }
 
 // RetryConfig defines retry behavior

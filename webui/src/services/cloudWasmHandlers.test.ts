@@ -815,7 +815,13 @@ describe('the in-browser agent provider config follows the host backend', () => 
     setActiveHost(headlessHost());
   });
 
-  it('points the provider at the daemon API base for a daemon backend', async () => {
+  it("never points the in-browser agent at the daemon's query route", async () => {
+    // A daemon backend runs its own model calls, and the daemon's
+    // `/api/proxy/chat` is a query route, not an OpenAI-shaped base URL — the
+    // agent appends `/chat/completions` to it, which the daemon does not
+    // serve. The in-browser agent should not run at all for this backend (the
+    // bootstrap installs no adapter for it); if the wasm handler is reached
+    // anyway, it must use the platform path.
     const { setActiveHost } = await import('../host/accessor');
     const { headlessHost } = await import('../host/HostProvider');
     setActiveHost({
@@ -837,7 +843,9 @@ describe('the in-browser agent provider config follows the host backend', () => 
 
     handleWasmLocal(shell, '/api/query', 'POST', '/api/query', queryBody);
     const config = written.find((w) => w.path.endsWith('/providers/platform.json'));
-    expect(JSON.parse(config!.content).endpoint).toBe('https://daemon.test/api/proxy/chat');
+    const endpoint = JSON.parse(config!.content).endpoint;
+    expect(endpoint).toBe(`${window.location.origin}/proxy/chat`);
+    expect(endpoint).not.toContain('/api/proxy/chat');
     setActiveHost(headlessHost());
   });
 
@@ -918,8 +926,36 @@ describe('a relative or unusable host model endpoint', () => {
   });
 });
 
+describe('a run the platform refuses', () => {
+  it("ends the turn in the chat with the platform's own sentence", async () => {
+    const { setActiveHost } = await import('../host/accessor');
+    const { headlessHost } = await import('../host/HostProvider');
+    const { setAgentEventDispatcher } = await import('./cloudWasmHandlers');
+    setActiveHost({
+      ...headlessHost(),
+      transport: { apiBaseURL: '', wsURL: '', authMode: 'none', agent: { kind: 'wasm', modelEndpoint: '/proxy/chat' } },
+    });
+    const events: Array<{ type: string; data: Record<string, unknown> }> = [];
+    setAgentEventDispatcher((event) => events.push(event as { type: string; data: Record<string, unknown> }));
+    const runAgent = vi.fn(async () => {
+      throw new Error(
+        'process query: chat failed: client error (managed): HTTP 501: No model is set up for this request: set a route in Admin → Models & routing.',
+      );
+    });
+    const shell = createMockShell({ runAgent, writeFile: () => '' });
+    handleWasmLocal(shell, '/api/query', 'POST', '/api/query', JSON.stringify({ query: 'hello' }));
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'error')).toBe(true));
+    setAgentEventDispatcher(null);
+    setActiveHost(headlessHost());
+
+    const error = events.find((e) => e.type === 'error');
+    expect(error?.data.terminal).toBe(true);
+    expect(error?.data.message).toBe('No model is set up for this request: set a route in Admin → Models & routing.');
+  });
+});
+
 describe('handleWasmLocal — /api/search/replace', () => {
-  /** A workspace at /workspace whose files live in `files`; writes land there too. */
+  /** A project folder at /workspace whose files live in `files`; writes land there too. */
   function replaceIn(initial: Record<string, string>, request: Record<string, unknown>) {
     const files = { ...initial };
     const writes: string[] = [];

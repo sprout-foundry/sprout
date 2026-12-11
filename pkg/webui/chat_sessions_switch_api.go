@@ -25,8 +25,7 @@ func (ws *ReactWebServer) handleAPIChatSessionsSwitch(w http.ResponseWriter, r *
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxQueryBodyBytes)
 	var req struct {
-		ID   string `json:"id"`
-		Mode string `json:"mode"`
+		ID string `json:"id"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -58,23 +57,6 @@ func (ws *ReactWebServer) handleAPIChatSessionsSwitch(w http.ResponseWriter, r *
 		return
 	}
 
-	// Lane backstop (SP-142 §1): a client that names its lane must land on a
-	// chat in that lane. "" and "code" are the same lane (legacy chats carry
-	// "" and read as code). The mode-aware client never issues a cross-mode
-	// switch; this rejects stale tabs and third-party clients doing it.
-	if mode := strings.TrimSpace(req.Mode); mode != "" {
-		cs.mu.RLock()
-		targetMode := cs.Mode
-		cs.mu.RUnlock()
-		if normalizeChatMode(mode) != normalizeChatMode(targetMode) {
-			chatLane := normalizeChatMode(targetMode)
-			ws.mutex.Unlock()
-			writeJSONErr(w, http.StatusConflict, "mode_mismatch", fmt.Sprintf(
-				"Chat %q belongs to the %s lane; switch within the %s lane", chatID, chatLane, normalizeChatMode(mode)))
-			return
-		}
-	}
-
 	// Update the active chat ID.
 	// No need to block on active queries — each chat has its own agent, so
 	// switching is safe at any time.
@@ -98,7 +80,7 @@ func (ws *ReactWebServer) handleAPIChatSessionsSwitch(w http.ResponseWriter, r *
 	wtPath := cs.WorktreePath
 	cs.mu.Unlock()
 
-	// Switch workspace root to the target chat's worktree if it has one;
+	// Switch project folder to the target chat's worktree if it has one;
 	// leaving a worktree chat returns the root to the project.
 	if wtPath == "" {
 		wtPath = ctx.rootForChatWithoutWorktree(ws.daemonRoot)
@@ -110,7 +92,7 @@ func (ws *ReactWebServer) handleAPIChatSessionsSwitch(w http.ResponseWriter, r *
 	ws.mutex.Unlock()
 
 	if rootChanged {
-		ws.publishWorkspaceChanged(clientID, previousRoot, wtPath, "chat_switch")
+		ws.publishProjectFolderChanged(clientID, previousRoot, wtPath, "chat_switch")
 	}
 
 	ws.log().Info("switched chat session", slog.String("chat_id", chatID), slog.String("client_id", clientID))
@@ -245,6 +227,10 @@ func (ws *ReactWebServer) handleAPIChatSessionClearHistory(w http.ResponseWriter
 			ctx2.CurrentSessionID = rotatedID
 		}
 		ws.mutex.Unlock()
+
+		// The session rotated, so the pre-clear reattach replay buffer is
+		// stale; reset it so a reconnecting client replays nothing.
+		ws.resetChatRunBuffer(clientID, chatID)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{

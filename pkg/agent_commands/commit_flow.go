@@ -26,6 +26,19 @@ type CommitFlow struct {
 	dryRun           bool
 	allowSecrets     bool
 	userInstructions string
+	// trailers are the explicit git trailers (--trailer "Key: Value")
+	// appended to the commit message on top of the commit.trailers defaults.
+	trailers []string
+	// providerOverride and modelOverride are the --provider/--model flags.
+	providerOverride string
+	modelOverride    string
+}
+
+// SetModelOverride sets the --provider/--model flags, which win over the
+// commit role in the config.
+func (cf *CommitFlow) SetModelOverride(provider, model string) {
+	cf.providerOverride = provider
+	cf.modelOverride = model
 }
 
 // NewCommitFlow creates a new commit flow
@@ -50,6 +63,12 @@ func NewCommitFlowWithFlags(chatAgent *agent.Agent, skipPrompt, dryRun, allowSec
 // SetUserInstructions sets the user instructions for commit message generation
 func (cf *CommitFlow) SetUserInstructions(instructions string) {
 	cf.userInstructions = instructions
+}
+
+// SetTrailers sets the explicit git trailers (--trailer "Key: Value")
+// appended to the commit message on top of the commit.trailers defaults.
+func (cf *CommitFlow) SetTrailers(trailers []string) {
+	cf.trailers = trailers
 }
 
 func (cf *CommitFlow) printf(format string, args ...interface{}) {
@@ -93,9 +112,9 @@ func (f *FileItem) Value() interface{} { return f.Filename }
 // 1) If there are staged changes, use them and generate a commit message
 // 2) If there are no staged changes, prompt user to select files, then generate the commit message
 func (cf *CommitFlow) Execute() error {
-	// Set git working directory from agent workspace root
+	// Set git working directory from agent project folder
 	if cf.agent != nil {
-		SetGitDir(cf.agent.GetWorkspaceRoot())
+		SetGitDir(cf.agent.GetProjectFolder())
 	} else {
 		SetGitDir("")
 	}
@@ -239,6 +258,7 @@ func (cf *CommitFlow) selectFilesToCommit() error {
 		dryRun:       cf.dryRun,
 		allowSecrets: cf.allowSecrets,
 		agentError:   cf.agentError,
+		trailers:     cf.trailers,
 	}
 
 	reader := bufio.NewReader(os.Stdin)
@@ -342,6 +362,9 @@ func (cf *CommitFlow) generateCommitMessageAndCommit() error {
 		allowSecrets:     cf.allowSecrets,
 		userInstructions: cf.userInstructions,
 		agentError:       cf.agentError,
+		trailers:         cf.trailers,
+		providerOverride: cf.providerOverride,
+		modelOverride:    cf.modelOverride,
 	}
 	return commitCmd.generateAndCommit(cf.agent, nil)
 }
@@ -361,6 +384,9 @@ func (cf *CommitFlow) executeNonInteractive() error {
 		allowSecrets:     cf.allowSecrets,
 		userInstructions: cf.userInstructions,
 		agentError:       cf.agentError,
+		trailers:         cf.trailers,
+		providerOverride: cf.providerOverride,
+		modelOverride:    cf.modelOverride,
 	}
 	return commitCmd.executeMultiFileCommit(cf.agent)
 }
@@ -378,7 +404,7 @@ func (cf *CommitFlow) CommitStagedWithMessage() error {
 	if cf.agent == nil {
 		return errors.New("CommitStagedWithMessage requires an agent: nil agent would fall back to the process CWD")
 	}
-	SetGitDir(cf.agent.GetWorkspaceRoot())
+	SetGitDir(cf.agent.GetProjectFolder())
 
 	// Check for staged changes first
 	stagedOutput, err := gitCommand("diff", "--staged", "--name-only").CombinedOutput()
@@ -408,11 +434,20 @@ func (cf *CommitFlow) CommitStagedWithMessage() error {
 
 	// Use the shared commit executor with user instructions
 	executor := git.NewCommitExecutor(client, "", cf.userInstructions)
-	executor.AttributeMessage = func(message string, generated bool) string {
+	attribute := func(message string, generated bool) string {
 		if generated && client != nil {
 			return cf.agent.AttributeCommitMessage(message, git.SproutAssistant(client.GetProvider(), client.GetModel()))
 		}
 		return cf.agent.AttributeCommitMessage(message)
+	}
+	// The commit.trailers defaults (config + the repo's AGENTS.md) join the
+	// commit on top of the attribution trailer.
+	if trailers := git.DefaultCommitTrailers(cf.agent.GetConfig(), cf.agent.GetProjectFolder()); len(trailers) > 0 {
+		executor.AttributeMessage = func(message string, generated bool) string {
+			return git.AppendTrailers(attribute(message, generated), trailers...)
+		}
+	} else {
+		executor.AttributeMessage = attribute
 	}
 	commitHash, err := executor.ExecuteCommit()
 	if err != nil {

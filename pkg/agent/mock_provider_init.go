@@ -20,7 +20,7 @@ import (
 // MockLLMProvider is a test-only deterministic stand-in; it is excluded
 // from the WASM build (this file's `!js` tag), where the no-op stub in
 // mock_provider_init_js.go applies.
-func tryMockLLMAgent(model string, configManager *configuration.Manager, workspaceRoot string) (bool, *Agent, error) {
+func tryMockLLMAgent(model string, configManager *configuration.Manager, projectFolder string) (bool, *Agent, error) {
 	if !UseMockLLM {
 		return false, nil, nil
 	}
@@ -38,15 +38,23 @@ func tryMockLLMAgent(model string, configManager *configuration.Manager, workspa
 	}
 	systemPrompt = resolveConfiguredSystemPrompt(configManager.GetConfig(), systemPrompt)
 
+	// Same interrupt-context shape production agents use: a live context and
+	// a real cancel. A no-op cancel would swallow TriggerInterrupt (the
+	// mock-LLM protocol path needs a turn to be interruptible — cancelling a
+	// mock turn must behave exactly like cancelling a real one).
+	// The cancel is stored on the agent and invoked by its interrupt/shutdown
+	// paths, so the gosec G118 lexical check does not see a call site.
+	interruptCtx, interruptCancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is held by the returned agent
+
 	agent, err := initAgentFromResolvedProvider(agentInitParams{
 		client:          client,
 		clientType:      api.TestClientType,
 		systemPrompt:    systemPrompt,
 		configManager:   configManager,
-		workspaceRoot:   workspaceRoot,
+		projectFolder:   projectFolder,
 		debug:           isDebugEnvEnabled(),
-		interruptCtx:    context.Background(),
-		interruptCancel: func() { /* no-op */ },
+		interruptCtx:    interruptCtx,
+		interruptCancel: interruptCancel,
 		isProduction:    true,
 	})
 	return true, agent, err

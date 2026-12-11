@@ -62,13 +62,6 @@ Same reasoning as above; the advisory flows transitively from `vitest`.
 runner's internal vite-node, not the dev server or build pipeline. Our
 production esbuild (`0.25.12` via `vite@6.4.3`) is patched.
 
-### jest / babel-jest / @jest/* (21 moderate, transitive via Storybook)
-
-**Why accepted**: Storybook bundles jest for its test-runner integration.
-The only fix is `npm audit fix --force`, which downgrades Storybook to 7.0.6
-(a breaking major downgrade). These run only during Storybook preview, never
-in production or CI test runs.
-
 ## Research notes: vitest v3 OOM
 
 Reproduction (vitest 3.2.6, webui, `src/components/` suite, 154 files / 5315 tests):

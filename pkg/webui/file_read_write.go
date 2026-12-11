@@ -57,7 +57,7 @@ func (ws *ReactWebServer) handleAPIFile(w http.ResponseWriter, r *http.Request) 
 
 // handleFileRead handles file read operations
 func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request) {
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 	fileConsents := ws.getFileConsentManagerForRequest(r)
 	// Get file path from query parameter
 	path := r.URL.Query().Get("path")
@@ -66,13 +66,17 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	canonicalPath, err := canonicalizePath(path, workspaceRoot, false)
+	canonicalPath, err := canonicalizePath(path, projectFolder, false)
 	if err != nil {
 		if _, notExist := err.(*pathNotExistError); notExist {
-			writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %v", err))
+			// The message names the requested path as the client sent it:
+			// the resolved absolute path must never reach the response.
+			writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %s", strings.TrimSpace(path)))
 			return
 		}
-		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %v", err))
+		// Other canonicalize failures wrap OS errors that embed the resolved
+		// path (e.g. "lstat /abs/..."), so report only the request path.
+		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -83,7 +87,9 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 		// file" — the §4d feedback flow depends on a missing file yielding
 		// the empty document, not a transport error. A missing file is a
 		// normal state for optional sidecars (design/feedback/*).
-		writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %v", err))
+		// The stat error embeds the resolved absolute path, so it is not
+		// echoed; the client-supplied path is.
+		writeJSONErr(w, http.StatusNotFound, "file_not_found", fmt.Sprintf("File not found: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -101,7 +107,7 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if !isWithinWorkspace(canonicalPath, workspaceRoot) && !isAppConfigPath(canonicalPath) {
+	if !isWithinProjectFolder(canonicalPath, projectFolder) && !isAppConfigPath(canonicalPath) {
 		// Unified session allowlist (filesystem perms work): if the
 		// active chat agent has the file's folder on its session
 		// allowlist (because the user previously approved it via the
@@ -144,7 +150,9 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 	// Read file content
 	content, err := os.ReadFile(canonicalPath)
 	if err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_file", fmt.Sprintf("Failed to read file: %v", err))
+		// os.ReadFile embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_read_file", fmt.Sprintf("Failed to read file: %s", strings.TrimSpace(path)))
 		return
 	}
 
@@ -187,7 +195,7 @@ func (ws *ReactWebServer) handleFileRead(w http.ResponseWriter, r *http.Request)
 
 // handleFileWrite handles file write operations
 func (ws *ReactWebServer) handleFileWrite(w http.ResponseWriter, r *http.Request) {
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 	fileConsents := ws.getFileConsentManagerForRequest(r)
 	// Get file path from query parameter
 	path := r.URL.Query().Get("path")
@@ -196,13 +204,15 @@ func (ws *ReactWebServer) handleFileWrite(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	canonicalPath, err := canonicalizePath(path, workspaceRoot, true)
+	canonicalPath, err := canonicalizePath(path, projectFolder, true)
 	if err != nil {
-		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %v", err))
+		// canonicalize errors wrap OS errors that embed the resolved absolute
+		// path; echo only the client-supplied path.
+		writeJSONErr(w, http.StatusBadRequest, "invalid_file_path", fmt.Sprintf("Invalid file path: %s", strings.TrimSpace(path)))
 		return
 	}
 
-	if !isWithinWorkspace(canonicalPath, workspaceRoot) && !isAppConfigPath(canonicalPath) {
+	if !isWithinProjectFolder(canonicalPath, projectFolder) && !isAppConfigPath(canonicalPath) {
 		if a := ws.getActiveAgentForRequest(r); a != nil && a.IsFolderSessionAllowed(canonicalPath) {
 			// Allowlisted — fall through and write the file.
 		} else {
@@ -293,13 +303,17 @@ func (ws *ReactWebServer) handleFileWrite(w http.ResponseWriter, r *http.Request
 	// Create directory if it doesn't exist
 	dir := filepath.Dir(canonicalPath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_directory", fmt.Sprintf("Failed to create directory: %v", err))
+		// os.MkdirAll embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_create_directory", fmt.Sprintf("Failed to create directory: %s", strings.TrimSpace(path)))
 		return
 	}
 
 	// Write file
 	if err := os.WriteFile(canonicalPath, content, 0644); err != nil {
-		writeJSONErr(w, http.StatusInternalServerError, "failed_to_write_file", fmt.Sprintf("Failed to write file: %v", err))
+		// os.WriteFile embeds the resolved absolute path; echo only the
+		// client-supplied path.
+		writeJSONErr(w, http.StatusInternalServerError, "failed_to_write_file", fmt.Sprintf("Failed to write file: %s", strings.TrimSpace(path)))
 		return
 	}
 

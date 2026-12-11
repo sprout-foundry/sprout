@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,21 +15,21 @@ import (
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// analyze_image_content_handler — deny on local path
+// read_file — deny on local path
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeImageContent_Deny_LocalPath_ReturnsTypedError(t *testing.T) {
+func TestReadFile_Image_Deny_LocalPath_ReturnsTypedError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
 	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "/etc/hostname",
+		"path": "/etc/hostname",
 	})
 	require.Error(t, err, "Execute should return an error on deny")
 	require.True(t, result.IsError, "result.IsError should be true on deny")
@@ -37,24 +38,24 @@ func TestAnalyzeImageContent_Deny_LocalPath_ReturnsTypedError(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_image_content_handler — http URL skips gate
+// read_file — http URL skips gate
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeImageContent_HTTPURL_SkipsGate(t *testing.T) {
+func TestReadFile_Image_HTTPURL_SkipsGate(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	// Even with a deny classifier, an http URL should skip the gate
 	// and proceed to AnalyzeImage (which will fail without vision, but
 	// should NOT return the "blocked" error).
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
 	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/image.png",
+		"path": "https://example.com/image.png",
 	})
 	// The deny classifier should NOT have blocked this — it should
 	// have fallen through to AnalyzeImage. The result may fail for
@@ -67,21 +68,21 @@ func TestAnalyzeImageContent_HTTPURL_SkipsGate(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_image_content_handler — https URL skips gate
+// read_file — https URL skips gate
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeImageContent_HTTPSURL_SkipsGate(t *testing.T) {
+func TestReadFile_Image_HTTPSURL_SkipsGate(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
 	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/photo.jpg",
+		"path": "https://example.com/photo.jpg",
 	})
 	if err != nil {
 		require.NotContains(t, err.Error(), "blocked", "https URL must not trigger deny error")
@@ -90,54 +91,7 @@ func TestAnalyzeImageContent_HTTPSURL_SkipsGate(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_ui_screenshot_handler — deny on local path
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_Deny_LocalPath_ReturnsTypedError(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		WorkspaceRoot:        dir,
-		FileAccessClassifier: denyClassifier{},
-	}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "/etc/hostname",
-	})
-	require.Error(t, err, "Execute should return an error on deny")
-	require.True(t, result.IsError, "result.IsError should be true on deny")
-	require.Contains(t, result.Output, "blocked", "output should mention 'blocked'")
-	require.Contains(t, result.Output, "/etc/hostname", "output should include the path")
-}
-
-// ---------------------------------------------------------------------------
-// analyze_ui_screenshot_handler — http URL skips gate
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_HTTPURL_SkipsGate(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		WorkspaceRoot:        dir,
-		FileAccessClassifier: denyClassifier{},
-	}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/page.html",
-	})
-	// Must not trigger the deny error — the URL should skip the gate.
-	if err != nil {
-		require.NotContains(t, err.Error(), "blocked", "http URL must not trigger deny error")
-	}
-	require.NotContains(t, result.Output, "blocked", "http URL must not trigger deny error")
-}
-
-// ---------------------------------------------------------------------------
-// repo_map_handler — deny on explicit outside-workspace directory
+// repo_map_handler — deny on explicit outside-project-folder directory
 // ---------------------------------------------------------------------------
 
 func TestRepoMap_Deny_ExplicitDirectory_ReturnsTypedError(t *testing.T) {
@@ -146,7 +100,7 @@ func TestRepoMap_Deny_ExplicitDirectory_ReturnsTypedError(t *testing.T) {
 	h := &repoMapHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -172,7 +126,7 @@ func TestRepoMap_DefaultDirectory_SkipsGate(t *testing.T) {
 	// and proceed to GenerateRepoMap (which will
 	// scan the temp dir and return something).
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -190,10 +144,10 @@ func TestRepoMap_DefaultDirectory_SkipsGate(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestRepoMap_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+	outside := outsideProjectFolderTarget(t)
 	approved := &fakeFSPrompter{approve: true}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   approved,
 	}
@@ -216,10 +170,10 @@ func TestRepoMap_Prompt_Approved_Proceeds(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestRepoMap_Prompt_Denied_Blocks(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+	outside := outsideProjectFolderTarget(t)
 	denied := &fakeFSPrompter{}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   denied,
 	}
@@ -244,7 +198,7 @@ func TestFindDeadCode_Deny_ExplicitDirectory_ReturnsTypedError(t *testing.T) {
 	h := &findDeadCodeHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -267,7 +221,7 @@ func TestFindDeadCode_NoDirectory_SkipsGate(t *testing.T) {
 	h := &findDeadCodeHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -290,7 +244,7 @@ func TestSearch_Deny_ExplicitDirectory_ReturnsTypedError(t *testing.T) {
 	h := &searchHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -314,7 +268,7 @@ func TestSearch_NoDirectory_SkipsGate(t *testing.T) {
 	h := &searchHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -338,7 +292,7 @@ func TestSearch_DotDirectory_SkipsGate(t *testing.T) {
 	h := &searchHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -363,7 +317,7 @@ func TestSearchFiles_Deny_ExplicitDirectory_ReturnsTypedError(t *testing.T) {
 	h := &searchFilesHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -387,7 +341,7 @@ func TestSearchFiles_NoDirectory_SkipsGate(t *testing.T) {
 	h := &searchFilesHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -411,7 +365,7 @@ func TestSearchFiles_DotDirectory_SkipsGate(t *testing.T) {
 	h := &searchFilesHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: denyClassifier{},
 	}
 
@@ -442,21 +396,21 @@ func TestIsHTTPURL(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_image_content — prompt with approval on local path
+// read_file — prompt with approval on local path
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeImageContent_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+func TestReadFile_Image_Prompt_Approved_Proceeds(t *testing.T) {
+	outside := outsideProjectFolderTarget(t)
 	approved := &fakeFSPrompter{approve: true}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   approved,
 	}
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
+		"path": outside,
 	})
 	// With approval, the gate passes and AnalyzeImage runs.
 	// It may fail without vision capability, but it must NOT be the deny "blocked" error.
@@ -467,72 +421,29 @@ func TestAnalyzeImageContent_Prompt_Approved_Proceeds(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// analyze_ui_screenshot — prompt with approval on local path
+// read_file — prompt denial on local path blocks
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeUIScreenshot_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
-	approved := &fakeFSPrompter{approve: true}
-	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
-		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
-		FileAccessPrompter:   approved,
-	}
-	h := &analyzeUIScreenshotHandler{}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
-	})
-	// With approval, the gate passes and AnalyzeImage runs.
-	require.NotContains(t, result.Output, "blocked", "approved prompt must not return deny error")
-	if err != nil {
-		require.NotContains(t, err.Error(), "blocked", "approved prompt must not return deny error")
-	}
-}
-
-// ---------------------------------------------------------------------------
-// analyze_image_content — prompt denial on local path blocks
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeImageContent_Prompt_Denied_Blocks(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+func TestReadFile_Image_Prompt_Denied_Blocks(t *testing.T) {
+	outside := outsideProjectFolderTarget(t)
 	denied := &fakeFSPrompter{}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   denied,
 	}
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
+		"path": outside,
 	})
+	// read_file's pinned contract: a denied off-project-folder read surfaces the
+	// underlying off-project-folder error, not a synthesized "not approved" one
+	// (see TestReadFileHandlerPromptFlow).
 	require.Error(t, err, "prompt denial must block the operation")
-	require.True(t, result.IsError, "result.IsError should be true on prompt denial")
-	require.Contains(t, result.Output, "not approved", "prompt denial must surface the not-approved error")
-	require.Equal(t, 1, denied.called, "prompter must have been consulted once")
-}
-
-// ---------------------------------------------------------------------------
-// analyze_ui_screenshot — prompt denial on local path blocks
-// ---------------------------------------------------------------------------
-
-func TestAnalyzeUIScreenshot_Prompt_Denied_Blocks(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
-	denied := &fakeFSPrompter{}
-	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
-		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
-		FileAccessPrompter:   denied,
+	if !strings.Contains(err.Error(), "outside working directory") && !strings.Contains(result.Output, "outside working directory") {
+		require.Failf(t, "unexpected denial error", "err=%v output=%.120s", err, result.Output)
 	}
-	h := &analyzeUIScreenshotHandler{}
-
-	result, err := h.Execute(context.Background(), env, map[string]any{
-		"image_path": outside,
-	})
-	require.Error(t, err, "prompt denial must block the operation")
-	require.True(t, result.IsError, "result.IsError should be true on prompt denial")
-	require.Contains(t, result.Output, "not approved", "prompt denial must surface the not-approved error")
 	require.Equal(t, 1, denied.called, "prompter must have been consulted once")
 }
 
@@ -541,10 +452,10 @@ func TestAnalyzeUIScreenshot_Prompt_Denied_Blocks(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestSearch_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+	outside := outsideProjectFolderTarget(t)
 	approved := &fakeFSPrompter{approve: true}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   approved,
 	}
@@ -565,10 +476,10 @@ func TestSearch_Prompt_Approved_Proceeds(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestSearchFiles_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+	outside := outsideProjectFolderTarget(t)
 	approved := &fakeFSPrompter{approve: true}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   approved,
 	}
@@ -589,10 +500,10 @@ func TestSearchFiles_Prompt_Approved_Proceeds(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestFindDeadCode_Prompt_Approved_Proceeds(t *testing.T) {
-	outside := outsideWorkspaceTarget(t)
+	outside := outsideProjectFolderTarget(t)
 	approved := &fakeFSPrompter{approve: true}
 	env := ToolEnv{
-		WorkspaceRoot:        t.TempDir(),
+		ProjectFolder:        t.TempDir(),
 		FileAccessClassifier: &fakeClassifier{verdict: "prompt"},
 		FileAccessPrompter:   approved,
 	}
@@ -613,44 +524,37 @@ func TestFindDeadCode_Prompt_Approved_Proceeds(t *testing.T) {
 
 func TestNewHandlers_PassReadMode(t *testing.T) {
 	t.Parallel()
-	// analyze_image_content
+	// read_file
 	cc := &captureModeClassifier{}
-	env := ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
-	h := &analyzeImageContentHandler{}
-	h.Execute(context.Background(), env, map[string]any{"image_path": "/etc/hosts"})
-	require.Equal(t, "read", cc.gotMode, "analyze_image_content should pass read mode")
-
-	// analyze_ui_screenshot
-	cc = &captureModeClassifier{}
-	env = ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
-	h2 := &analyzeUIScreenshotHandler{}
-	h2.Execute(context.Background(), env, map[string]any{"image_path": "/etc/hosts"})
-	require.Equal(t, "read", cc.gotMode, "analyze_ui_screenshot should pass read mode")
+	env := ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
+	h := &readFileHandler{}
+	_, _ = h.Execute(context.Background(), env, map[string]any{"path": "/etc/hosts"})
+	require.Equal(t, "read", cc.gotMode, "read_file should pass read mode")
 
 	// repo_map
 	cc = &captureModeClassifier{}
-	env = ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
+	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
 	h3 := &repoMapHandler{}
 	h3.Execute(context.Background(), env, map[string]any{"directory": "/etc"})
 	require.Equal(t, "read", cc.gotMode, "repo_map should pass read mode")
 
 	// find_dead_code
 	cc = &captureModeClassifier{}
-	env = ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
+	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
 	h4 := &findDeadCodeHandler{}
 	h4.Execute(context.Background(), env, map[string]any{"directory": "/etc"})
 	require.Equal(t, "read", cc.gotMode, "find_dead_code should pass read mode")
 
 	// search
 	cc = &captureModeClassifier{}
-	env = ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
+	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
 	h5 := &searchHandler{}
 	h5.Execute(context.Background(), env, map[string]any{"query": "x", "directory": "/etc"})
 	require.Equal(t, "read", cc.gotMode, "search should pass read mode")
 
 	// search_files
 	cc = &captureModeClassifier{}
-	env = ToolEnv{WorkspaceRoot: t.TempDir(), FileAccessClassifier: cc}
+	env = ToolEnv{ProjectFolder: t.TempDir(), FileAccessClassifier: cc}
 	h6 := &searchFilesHandler{}
 	h6.Execute(context.Background(), env, map[string]any{"search_pattern": "x", "directory": "/etc"})
 	require.Equal(t, "read", cc.gotMode, "search_files should pass read mode")
@@ -660,41 +564,24 @@ func TestNewHandlers_PassReadMode(t *testing.T) {
 // HTTP URL gate-skip verification: deny classifier + http URL = no gate call
 // ---------------------------------------------------------------------------
 
-func TestAnalyzeImageContent_HTTPURL_NoClassifierCall(t *testing.T) {
+func TestReadFile_Image_HTTPURL_NoClassifierCall(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	// neverCallClassifier returns "deny" but panics if actually called —
 	// if the gate is skipped, it won't be called.
 	ncc := &neverCallClassifier{}
-	h := &analyzeImageContentHandler{}
+	h := &readFileHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
 	// This should NOT call the classifier since it's an http URL.
 	_, _ = h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/image.png",
+		"path": "https://example.com/image.png",
 	})
 	require.False(t, ncc.called, "classifier must NOT be called for http URL")
-}
-
-func TestAnalyzeUIScreenshot_HTTPURL_NoClassifierCall(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	ncc := &neverCallClassifier{}
-	h := &analyzeUIScreenshotHandler{}
-
-	env := ToolEnv{
-		WorkspaceRoot:        dir,
-		FileAccessClassifier: ncc,
-	}
-
-	_, _ = h.Execute(context.Background(), env, map[string]any{
-		"image_path": "https://example.com/page.html",
-	})
-	require.False(t, ncc.called, "classifier must NOT be called for https URL")
 }
 
 // ---------------------------------------------------------------------------
@@ -708,7 +595,7 @@ func TestRepoMap_DefaultDirectory_NoClassifierCall(t *testing.T) {
 	h := &repoMapHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
@@ -723,7 +610,7 @@ func TestSearch_NoDirectory_NoClassifierCall(t *testing.T) {
 	h := &searchHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
@@ -738,7 +625,7 @@ func TestSearch_DotDirectory_NoClassifierCall(t *testing.T) {
 	h := &searchHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
@@ -753,7 +640,7 @@ func TestSearchFiles_NoDirectory_NoClassifierCall(t *testing.T) {
 	h := &searchFilesHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
@@ -768,7 +655,7 @@ func TestSearchFiles_DotDirectory_NoClassifierCall(t *testing.T) {
 	h := &searchFilesHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 
@@ -783,7 +670,7 @@ func TestFindDeadCode_NoDirectory_NoClassifierCall(t *testing.T) {
 	h := &findDeadCodeHandler{}
 
 	env := ToolEnv{
-		WorkspaceRoot:        dir,
+		ProjectFolder:        dir,
 		FileAccessClassifier: ncc,
 	}
 

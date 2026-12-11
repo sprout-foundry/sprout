@@ -39,7 +39,7 @@ import {
  *   - handleWebuiFileDelete            → POST,DELETE /api/delete
  *   - handleWebuiFileRename            → POST /api/rename
  *   - handleWebuiBrowse                → GET  /api/browse
- *   - handleWebuiBrowse (alias)        → GET  /api/workspace/browse
+ *   - handleWebuiBrowse (alias)        → GET  /api/project-folder/browse
  *   - handleWebuiOpenInFileBrowser     → POST /api/open-in-file-browser
  *   - handleWebuiFileCheckModified     → GET,POST /api/file/check-modified
  *   - handleWebuiFileGet               → GET  /api/file
@@ -70,7 +70,7 @@ const wasmLocalEndpointSpecs: WasmLocalEndpointSpec[] = [
   { path: '/api/delete', method: 'DELETE', handler: 'handleWebuiFileDelete' },
   { path: '/api/rename', method: 'POST', handler: 'handleWebuiFileRename' },
   { path: '/api/browse', method: 'GET', handler: 'handleWebuiBrowse' },
-  { path: '/api/workspace/browse', method: 'GET', handler: 'handleWebuiBrowse (alias)' },
+  { path: '/api/project-folder/browse', method: 'GET', handler: 'handleWebuiBrowse (alias)' },
   { path: '/api/open-in-file-browser', method: 'POST', handler: 'handleWebuiOpenInFileBrowser' },
 
   // ── File metadata (WASM manages locally) ─────────────────────────
@@ -196,18 +196,17 @@ describe('WASM-local endpoint cross-validation (Go server ↔ TypeScript registr
 
   describe('WASM-local endpoint count matches expected coverage', () => {
     it('registry has expected number of wasm-local endpoint definitions', () => {
-      // Count from wasm-local.ts (20 as of /api/design/status):
+      // Count from wasm-local.ts:
       // /api/files, /api/create, /api/delete, /api/rename, /api/browse,
       // /api/file-index (bulk quick-open index),
       // /api/file/check-modified, /api/file/consent, /api/terminal/sessions,
       // /api/terminal/shells, /api/terminal/history, /api/search/replace,
-      // /api/file, /api/files/prettier-config, /api/workspace/browse, /api/search,
+      // /api/file, /api/files/prettier-config, /api/project-folder/browse, /api/search,
       // /api/query (the in-browser agent loop endpoint),
       // /api/query/stop (in-browser interrupt), /api/query/steer (in-browser steer),
-      // /api/ask-user/response (deliver ask_user response to WASM agent),
-      // /api/design/status (design health from the WASM scanners).
+      // /api/ask-user/response (deliver ask_user response to WASM agent).
       const wasmEndpoints = getEndpointsByCategory('wasm-local');
-      expect(wasmEndpoints.length).toBe(21);
+      expect(wasmEndpoints.length).toBe(20);
     });
 
     it('wasm-local endpoints cover all 3 categories: file, terminal, search', () => {

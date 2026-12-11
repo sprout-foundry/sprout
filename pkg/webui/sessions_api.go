@@ -30,7 +30,7 @@ func (ws *ReactWebServer) handleAPISessions(w http.ResponseWriter, r *http.Reque
 
 	if scope == "current" {
 		// Get sessions for current working directory
-		workingDir := ws.getWorkspaceRootForRequest(r)
+		workingDir := ws.getProjectFolderForRequest(r)
 		sessionInfos, err := agent.ListSessionsWithTimestampsScoped(workingDir)
 		if err != nil {
 			ws.log().Error("failed to list scoped sessions", slog.Any("err", err))
@@ -65,7 +65,10 @@ func (ws *ReactWebServer) handleAPISessions(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// buildSessionList builds the session list with message count and token info
+// buildSessionList builds the session list with topic summary, message count
+// and token info. The summary is the display preview (it replaces the old
+// message-count string); pkg/agent computes it — this endpoint carries it
+// through, it does not compute its own.
 func (ws *ReactWebServer) buildSessionList(sessionInfos []agent.SessionInfo) []map[string]interface{} {
 	sessions := make([]map[string]interface{}, 0, len(sessionInfos))
 
@@ -80,9 +83,19 @@ func (ws *ReactWebServer) buildSessionList(sessionInfos []agent.SessionInfo) []m
 			totalTokens = state.TotalTokens
 		}
 
+		// Resolve the display summary through pkg/agent. When the state is
+		// already loaded above, resolve from it directly so old sessions
+		// don't pay a second file read; the fallback re-loads via the same
+		// resolver when the load failed.
+		summary := agent.SessionTopicSummaryForDisplay(info)
+		if state != nil {
+			summary = agent.ResolveSessionTopicSummary(state)
+		}
+
 		session := map[string]interface{}{
 			"session_id":        info.SessionID,
 			"name":              info.Name,
+			"topic_summary":     summary,
 			"working_directory": info.WorkingDirectory,
 			"last_updated":      info.LastUpdated.Format(time.RFC3339),
 			"message_count":     messageCount,
@@ -131,15 +144,15 @@ func (ws *ReactWebServer) handleAPIRestoreSession(w http.ResponseWriter, r *http
 	if chatID == "" {
 		chatID = ws.resolveChatID(r, clientID)
 	}
-	workspaceRoot := ws.getWorkspaceRootForRequest(r)
+	projectFolder := ws.getProjectFolderForRequest(r)
 
 	var state *agent.ConversationState
 	recovered := false
-	if baseState, _, journalErr := agent.LoadStateRecoverable(sessionID, workspaceRoot); journalErr == nil {
+	if baseState, _, journalErr := agent.LoadStateRecoverable(sessionID, projectFolder); journalErr == nil {
 		state = baseState
 		recovered = state.RecoveredFromJournal
 	} else {
-		loaded, loadErr := agent.LoadStateWithoutAgentScoped(sessionID, workspaceRoot)
+		loaded, loadErr := agent.LoadStateWithoutAgentScoped(sessionID, projectFolder)
 		if loadErr != nil {
 			ws.log().Error("failed to load session", slog.String("session_id", sessionID), slog.Any("err", loadErr))
 			writeJSONErr(w, http.StatusBadRequest, "failed_to_load_session", fmt.Sprintf("Failed to load session: %v", loadErr))
@@ -173,7 +186,7 @@ func (ws *ReactWebServer) handleAPIRestoreSession(w http.ResponseWriter, r *http
 	ws.setAgentStateForClientChat(clientID, chatID, stateData)
 	if chatAgent, err := ws.getChatAgent(clientID, chatID); err == nil && chatAgent != nil {
 		_ = chatAgent.ImportState(stateData)
-		chatAgent.SetWorkspaceRoot(workspaceRoot)
+		chatAgent.SetProjectFolder(projectFolder)
 		if recovered {
 			chatAgent.NoteRecoveredSession()
 		}

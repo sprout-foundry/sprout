@@ -45,11 +45,19 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 	defer func() {
 		p.emitCallAudit(ctx, messages, currentModel, auditSentBody, auditRespBody, chatResp, err, auditFailover, true)
 	}()
+	// A rejected model means the cached list is likely stale; drop it so the
+	// next listing refreshes.
+	defer func() {
+		if isUnknownModelError(err) {
+			InvalidateSharedModels(p.config.Endpoint)
+		}
+	}()
 
 	requestBody, err := p.buildChatRequest(messages, tools, reasoning, disableThinking, true)
 	if err != nil {
 		return nil, agenterrors.Wrap(err, "failed to build chat request")
 	}
+	requestBody = p.withChatID(ctx, requestBody)
 
 	req, sentBody, err := p.buildHTTPRequestCtx(ctx, requestBody, true)
 	if err != nil {
@@ -64,7 +72,7 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 	client := p.streamingClient
 	p.mu.RUnlock()
 
-	resp, err := client.Do(req)
+	resp, diag, err := p.executeChatRequest(client, req, sentBody, false)
 	if err != nil {
 		// For local providers, attempt to auto-start the server and retry once.
 		if recovered := p.tryLocalServerRecovery(); recovered {
@@ -84,7 +92,7 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 		if err != nil {
 			// Log request on HTTP error — use the actual sent body (post-redaction)
 			logging.LogRequestPayloadOnError(sentBody, p.config.Name, currentModel, true, "http_request_failed", err)
-			return nil, agenterrors.NewNetwork("HTTP request failed", err)
+			return nil, p.networkErrorWithConnDiag("HTTP request failed", err, diag)
 		}
 	}
 
@@ -97,7 +105,12 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 		// provider-specific errors (e.g. ZAI returning empty-body 400s).
 		_ = body // already logged by formatProviderHTTPError below
 
-		retryBody, retryResp, retried, retryErr := p.tryMaxCompletionTokensRetry(sentBody, true, body)
+		// A server that refuses stream_options is asked again without it;
+		// one that refuses max_tokens, with max_completion_tokens.
+		retryBody, retryResp, retried, retryErr := p.tryWithoutStreamOptionsRetry(sentBody, true, resp.StatusCode, body)
+		if !retried {
+			retryBody, retryResp, retried, retryErr = p.tryMaxCompletionTokensRetry(sentBody, true, body)
+		}
 		if retried {
 			auditFailover = true
 			requestBody = retryBody
@@ -121,9 +134,10 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 			auditRespBody = captured.Bytes()
 			if err != nil {
 				logging.LogRequestPayloadOnError(requestBody, p.config.Name, currentModel, true, "streaming_response", err)
-				return nil, agenterrors.NewNetwork("chat request failed", err)
+				return nil, p.networkErrorWithConnDiag("chat request failed", err, diag)
 			}
 			api.RecoverInlineToolCalls(response, tools)
+			p.fillMissingUsage(messages, tools, response)
 			return response, nil
 		}
 
@@ -141,11 +155,16 @@ func (p *GenericProvider) sendChatRequestStreamImpl(ctx context.Context, message
 	if err != nil {
 		// Log request on streaming error — use the actual sent body (post-redaction)
 		logging.LogRequestPayloadOnError(sentBody, p.config.Name, currentModel, true, "streaming_response", err)
-		return nil, agenterrors.NewNetwork("chat request failed (streaming)", err)
+		// Carry the connection facts: a mid-stream reset on a REUSED
+		// connection is a stale-pool artifact, while the same reset on a
+		// freshly dialed one is a real network fault. Without this detail
+		// both look identical in the retry log.
+		return nil, p.networkErrorWithConnDiag("chat request failed (streaming)", err, diag)
 	}
 
 	// Success - don't log the request
 	api.RecoverInlineToolCalls(response, tools)
+	p.fillMissingUsage(messages, tools, response)
 	return response, nil
 }
 
@@ -170,13 +189,19 @@ func (t *teeReadCloser) Close() error               { return t.c.Close() }
 // inStreamError turns an error the server sent mid-stream into the error the
 // agent would have seen had the server answered with a failing status, so a
 // rate limit is retried as one and the provider's message reaches the user.
+// A transient failure (the upstream model failed or stalled partway, shared
+// capacity is busy) is a network error, which the agent retries; anything
+// else (credits, data policy, configuration) fails the call.
 func (p *GenericProvider) inStreamError(e api.StreamError) error {
 	msg := e.Message
 	if msg == "" {
 		msg = "provider reported an error (" + e.Code + ")"
 	}
-	if e.Code == "rate_limited" || e.Code == "429" {
+	switch e.Code {
+	case "rate_limited", "429":
 		return agenterrors.NewRateLimitError(msg, nil, p.config.Name)
+	case "upstream_error", "stream_stalled", "shared_compute_busy":
+		return agenterrors.NewNetwork(msg, nil)
 	}
 	return agenterrors.NewProviderError(msg, nil, p.config.Name, "")
 }
@@ -200,6 +225,8 @@ func (p *GenericProvider) handleStreamingResponse(ctx context.Context, resp *htt
 			if readErr != nil {
 				return nil, agenterrors.NewNetwork("failed to read non-streamed JSON response body", readErr)
 			}
+			// The shared decoder captures vLLM's newer `reasoning` field too
+			// (reasoning_content > reasoning), matching the SSE path.
 			decoded, decodeErr := decodeChatResponseWithCost(bytes.NewReader(body))
 			if decodeErr != nil {
 				return nil, decodeErr

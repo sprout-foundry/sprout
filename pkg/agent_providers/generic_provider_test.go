@@ -179,6 +179,9 @@ func TestProviderModelContextLimits(t *testing.T) {
 	// loadConfig() runs in init(), so SetBaseURL is needed at test time.
 	modelregistry.SetBaseURL("")
 	defer modelregistry.SetBaseURL("https://sprout-foundry.github.io/sprout")
+	// Drop any shared per-endpoint model-list entry another test warmed so
+	// this test sees the static fallback path with no cached endpoint data.
+	ResetSharedModelsCacheForTest()
 
 	factory := NewProviderFactory()
 
@@ -231,7 +234,7 @@ func TestGenericProviderGetModelContextLimitUsesCachedModel(t *testing.T) {
 			Provider:      "test",
 			ContextLength: 128000,
 		},
-	})
+	}, true)
 
 	contextLimit, err := provider.GetModelContextLimit()
 	if err != nil {
@@ -269,7 +272,7 @@ func TestGenericProviderGetModelContextLimitFallsBackWhenCachedEntryHasNoContext
 			Provider:      "test",
 			ContextLength: 0,
 		},
-	})
+	}, true)
 
 	contextLimit, err := provider.GetModelContextLimit()
 	if err != nil {
@@ -293,7 +296,7 @@ func TestConvertToolCallsArgumentsAsJSON(t *testing.T) {
 		Models: ModelConfig{
 			DefaultContextLimit: 4096,
 			DefaultModel:        "test-model",
-			SupportsVision:      false,
+			SupportsVision:      boolPtr(false),
 		},
 	}
 

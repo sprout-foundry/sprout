@@ -57,7 +57,7 @@ func TestAdoptable_TimeoutPromotion(t *testing.T) {
 	require.NoError(t, err)
 
 	// The output should contain the background promotion message
-	assert.Contains(t, output, "exceeded the 2-minute tool deadline")
+	assert.Contains(t, output, "ran past its tool deadline (1 second)")
 	assert.Contains(t, output, "still running in background session")
 
 	// Extract the session ID from the output message
@@ -173,7 +173,7 @@ func TestAdoptable_TimeoutPromotion_OutputAccumulated(t *testing.T) {
 	output, err := runShellCommandAdoptable(ctx, "echo before-sleep && sleep 30", bpm)
 	require.NoError(t, err)
 
-	assert.Contains(t, output, "exceeded the 2-minute tool deadline")
+	assert.Contains(t, output, "ran past its tool deadline (1 second)")
 	assert.Contains(t, output, "before-sleep")
 }
 
@@ -255,13 +255,13 @@ func TestAdoptable_OutputFileCleanedUpOnNormalCompletion(t *testing.T) {
 }
 
 // =============================================================================
-// TestAdoptable_WithWorkspaceRoot — verify workspace root from context is used
+// TestAdoptable_WithProjectFolder — verify project folder from context is used
 // =============================================================================
 
-func TestAdoptable_WithWorkspaceRoot(t *testing.T) {
+func TestAdoptable_WithProjectFolder(t *testing.T) {
 	t.Parallel()
 
-	// This test verifies the workspace root is respected. We can't easily
+	// This test verifies the project folder is respected. We can't easily
 	// create a temp file in a custom dir for testing, but we verify the
 	// path resolution doesn't error.
 	bpm := NewBackgroundProcessManager()
@@ -276,4 +276,34 @@ func TestAdoptable_WithWorkspaceRoot(t *testing.T) {
 	output, err := runShellCommandAdoptable(ctx, "pwd", bpm)
 	require.NoError(t, err)
 	assert.NotEmpty(t, output)
+}
+
+// TestAdoptable_UserCancellation_GrandchildHoldsPipes — a killed command
+// whose backgrounded grandchild inherited the pipes must still return (in
+// seconds). The shell is killed, the scanners never see EOF because the
+// grandchild keeps the child ends open, and the grace timer + ForceClose
+// bounds the drain.
+//
+// Without the fix this deadlocks in scannerDone after Process.Kill.
+func TestAdoptable_UserCancellation_GrandchildHoldsPipes(t *testing.T) {
+	t.Parallel()
+
+	bpm := NewBackgroundProcessManager()
+	defer bpm.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	ctx = WithBackgroundProcessManager(ctx, bpm)
+
+	go func() {
+		time.Sleep(300 * time.Millisecond) // let the grandchild fork
+		cancel()
+	}()
+
+	start := time.Now()
+	_, err := runShellCommandAdoptable(ctx, "echo hi; sleep 30 &", bpm)
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "context canceled")
+	assert.Less(t, elapsed, 5*time.Second, "kill path held the call for %v; expected under 5s", elapsed)
 }

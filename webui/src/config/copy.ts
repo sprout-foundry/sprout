@@ -26,7 +26,6 @@ export type CopyKey =
   | 'nav.files'
   | 'nav.search'
   | 'nav.automations'
-  | 'nav.design'
   | 'nav.settings'
   | 'nav.logs'
   | 'home.title'
@@ -53,6 +52,11 @@ export type CopyKey =
   | 'chat.noProviderHint'
   | 'chat.openRepo'
   | 'chat.openRepoHint'
+  | 'chat.projectRepoOpening'
+  | 'chat.projectRepoFailed'
+  | 'chat.projectRepoNeedsGit'
+  | 'action.connectGit'
+  | 'action.tryAgain'
   | 'workspace.none'
   | 'action.retryConnection'
   | 'action.configureProvider'
@@ -75,7 +79,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'nav.files': 'Files',
   'nav.search': 'Search',
   'nav.automations': 'Automations',
-  'nav.design': 'Design',
   'nav.settings': 'Settings',
   'nav.logs': 'Logs',
   'home.title': 'Home',
@@ -105,6 +108,11 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'chat.openRepo': 'Open a repository to get started',
   'chat.openRepoHint':
     'The agent works on the repository you open. Public GitHub repositories work without connecting an account.',
+  'chat.projectRepoOpening': "Opening the project's repository…",
+  'chat.projectRepoFailed': "This project's repository couldn't be opened",
+  'chat.projectRepoNeedsGit': "Its git host isn't connected for your account, or the connection needs renewing.",
+  'action.connectGit': 'Connect your git host',
+  'action.tryAgain': 'Try again',
   'workspace.none': 'No repository open',
   'action.retryConnection': 'Retry Connection',
   'action.configureProvider': 'Configure Provider',
@@ -160,6 +168,18 @@ export function installCopy(next: CopyOverrides): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(COPY_INSTALLED_EVENT));
   }
+}
+
+/**
+ * The installed override for a key, or undefined when none is installed. This
+ * is the narrow read for callers that need to distinguish "an embedding chose
+ * this wording" from "this is the shipped default" — e.g. the product name,
+ * where an installed `app.name` must win over Sprout's default but the
+ * lowercase default itself must not.
+ */
+export function copyOverride(key: CopyKey): string | undefined {
+  const override = overrides[key];
+  return typeof override === 'string' ? override : undefined;
 }
 
 /** Test-only: drop every override and return to the shipped defaults. */

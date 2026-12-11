@@ -14,7 +14,6 @@
 import {
   test,
   expect,
-  chromium,
   type Browser,
   type Page,
 } from "@playwright/test";
@@ -25,6 +24,7 @@ import {
 } from "./fixtures/sprout";
 import { startViteDevServer, type ViteHandle } from "./fixtures/vite";
 import { newWebuiPage, type WebUIPageHandle } from "./fixtures/page";
+import { launchBrowser } from "./fixtures/browser";
 import TESTIDS from "./testids";
 import fs from "node:fs";
 import os from "node:os";
@@ -37,13 +37,7 @@ let handle: WebUIPageHandle;
 let page: Page;
 
 test.beforeAll(async () => {
-  // System Chrome fallback for dev machines without the Playwright download
-  // (AGENTS.md e2e convention).
-  try {
-    browser = await chromium.launch({ channel: "chrome" });
-  } catch {
-    browser = await chromium.launch();
-  }
+  browser = await launchBrowser();
   sprout = await startSprout();
   vite = await startViteDevServer({ sproutBackendUrl: sprout.baseUrl });
   handle = await newWebuiPage({ browser, url: vite.url });
@@ -61,8 +55,9 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(90_000);
 
 const toggle = () => page.getByTestId(TESTIDS["preview-panel-toggle"]);
-const panel = () => page.getByTestId(TESTIDS["preview-panel"]);
 const pane = () => page.getByTestId(TESTIDS["preview-pane"]);
+// The preview is an editor buffer, so its pane body lives in a split pane.
+const paneBody = () => page.getByTestId(TESTIDS["pane-preview"]);
 
 /** Click the toggle only if the panel is not already open (serial tests share the page). */
 async function openPanel(): Promise<void> {
@@ -76,22 +71,22 @@ test.describe("Preview panel", () => {
   test("the Code-mode HeaderBar exposes the preview toggle, with the panel closed by default", async () => {
     await page.goto(vite.url, { waitUntil: "domcontentloaded" });
 
-    // A fresh workspace has no design/ tree, so Code is the mode; its
-    // HeaderBar carries the preview toggle.
+    // A fresh workspace has no mockup, so the panel shows the dev server's
+    // output; the HeaderBar carries the toggle.
     await expect(page.getByTestId(TESTIDS["chat-shell"])).toBeVisible({
       timeout: 30_000,
     });
     await expect(toggle()).toBeVisible({ timeout: 30_000 });
 
-    // Closed by default: neither the panel nor its pane is rendered.
-    await expect(panel()).toHaveCount(0);
+    // Closed by default: no preview buffer, so no pane body.
+    await expect(paneBody()).toHaveCount(0);
     await expect(pane()).toHaveCount(0);
     await expect(toggle()).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("clicking the toggle opens the preview panel (the pane renders in the Code surface)", async () => {
+  test("clicking the toggle opens the preview in a split pane beside the code", async () => {
     await openPanel();
-    await expect(panel()).toBeVisible();
+    await expect(paneBody()).toBeVisible();
     await expect(toggle()).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -107,11 +102,11 @@ test.describe("Preview panel", () => {
     );
   });
 
-  test("the close affordance collapses the panel", async () => {
+  test("the close affordance closes the preview buffer", async () => {
     await openPanel();
     await page.getByTestId(TESTIDS["preview-pane-close"]).click();
     await expect(pane()).toHaveCount(0);
-    await expect(panel()).toHaveCount(0);
+    await expect(paneBody()).toHaveCount(0);
     await expect(toggle()).toHaveAttribute("aria-pressed", "false");
   });
 });
@@ -151,13 +146,7 @@ test.describe("Preview pane with a fixture starter project (local dev server)", 
   }
 
   test.beforeAll(async () => {
-    // System Chrome fallback for dev machines without the Playwright download
-    // (AGENTS.md e2e convention).
-    try {
-      fixtureBrowser = await chromium.launch({ channel: "chrome" });
-    } catch {
-      fixtureBrowser = await chromium.launch();
-    }
+    fixtureBrowser = await launchBrowser();
 
     // The fixture starter project: a free dev port, a node dev server
     // serving a marker page, and a manifest naming that command + port.

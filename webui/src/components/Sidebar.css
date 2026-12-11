@@ -184,7 +184,7 @@
 }
 
 /* Static workspace label (cloud mode, no workspace switching) */
-.sidebar-static-workspace {
+.sidebar-static-project-folder {
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -199,12 +199,12 @@
   text-overflow: ellipsis;
 }
 
-.sidebar-static-workspace-icon {
+.sidebar-static-project-folder-icon {
   flex-shrink: 0;
   opacity: 0.7;
 }
 
-.sidebar-static-workspace-label {
+.sidebar-static-project-folder-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -684,7 +684,7 @@
   cursor: not-allowed;
 }
 
-.sidebar .workspace-actions {
+.sidebar .spaces-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1336,10 +1336,7 @@
  * No 48px rail lock + hidden resize handle in this band: the lock
  * caught every iPad in portrait (744-834px) and made the sidebar
  * un-resizable exactly where touch users need the fat handles
- * + snap presets most (ResizeHandle.css touch-large band). The JS
- * isTablet band (769-1024, useAppInitialization) still drives the
- * context-panel overlay behavior — the CSS rail lock no longer applies
- * in this band.
+ * + snap presets most (ResizeHandle.css touch-large band).
  */
 @media (min-width: 769px) and (max-width: 1024px) {
   .sidebar .sidebar-icon-rail {

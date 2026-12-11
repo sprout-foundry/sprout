@@ -10,7 +10,6 @@ package agent
 import (
 	"context"
 	"strings"
-	"time"
 
 	core "github.com/sprout-foundry/seed/core"
 
@@ -18,14 +17,15 @@ import (
 	providers "github.com/sprout-foundry/sprout/pkg/agent_providers"
 )
 
-// maxLiveRequestImages caps the inline image parts a single provider
-// request may carry. Each image is at most ~2.7MB base64 (the per-image
-// inline cap in pkg/agent_tools), so three keep the worst-case image mass
-// at ~8MB of body — under a conservative 10MB server body limit — while
-// typical screenshots (200-500KB) let the bound rarely bind. Older images
-// are withheld with a note; a 413 from a tighter limit triggers the
-// shrink-and-retry cascade in the retry loops below.
-const maxLiveRequestImages = 3
+// bodyBudgetImageBytes is the pre-flight image budget, in base64 payload
+// bytes, for a single provider request. It is a BYTES budget, not a count:
+// a fixed part count either shed a vision model's images to make room for
+// long history (the failure this replaces) or let a bulk-screenshot turn
+// blow the provider's body limit. The budget covers the image parts only;
+// the request's text gets the rest of the conservative 10MB server limit,
+// and a 413 from a tighter limit triggers the shrink-and-retry cascade in
+// the retry loops below, which sheds old history text before images.
+const bodyBudgetImageBytes = 8 << 20
 
 // bodyBudgetKeepTail is the number of most-recent non-system messages kept
 // when a 413 persists after every inline image has been shed — the point at
@@ -35,89 +35,93 @@ const maxLiveRequestImages = 3
 // of failing the whole turn.
 const bodyBudgetKeepTail = 16
 
-// doChatWithRetry performs a chat request with exponential backoff retry (max 3).
+// maxInPlaceRetries bounds the in-place retries of one model call: the
+// attempts a path makes without backoff because the request itself was
+// repaired (a shed 413 body, stripped malformed images). A repair either
+// shrinks the request towards fitting or runs out of payload to drop, so a
+// few attempts are enough; the bound keeps an always-413 endpoint from
+// looping forever. Outage retries are bounded by time instead
+// (providerRetryBudget).
+const maxInPlaceRetries = 4
+
+// doChatWithRetry performs a chat request, retrying transient failures for up
+// to providerRetryBudget (see runWithProviderRetry). The loop lives in
+// doChatRetrying; this wrapper supplies the real clock.
 func (sp *sproutProvider) doChatWithRetry(ctx context.Context, req *core.ChatRequest) (*core.ChatResponse, error) {
-	const maxRetries = 3
-	var lastErr error
+	return sp.doChatRetrying(ctx, defaultProviderRetryClock(), req)
+}
 
-	for attempt := 0; attempt <= maxRetries; attempt++ {
-		// On retry attempts, wait for the backoff delay before retrying.
-		if attempt > 0 {
-			delay := exponentialBackoffDelay(attempt)
-			select {
-			case <-time.After(delay):
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
-		}
-
-		resp, err := sp.doChatOnce(ctx, req)
+// doChatRetrying performs a chat request with the time-budget retry policy of
+// runWithProviderRetry: each attempt goes through doChatOnce; a transient
+// failure is retried after an exponential backoff until the budget, the
+// context's deadline or the run's task deadline ends it. A malformed image
+// payload and an HTTP 413 are handled in place (strip, shed) and retried at
+// once, without counting against the backoff.
+func (sp *sproutProvider) doChatRetrying(ctx context.Context, clock providerRetryClock, req *core.ChatRequest) (*core.ChatResponse, error) {
+	var resp *core.ChatResponse
+	attempt := func(attempt int) (error, bool) {
+		r, err := sp.doChatOnce(ctx, req)
 		if err == nil {
+			resp = r
 			sp.clearProviderError()
 			// Fleet budget tracking: debit tokens after each LLM call.
-			if budgetErr := sp.trackFleetBudgetForResponse(resp); budgetErr != nil {
-				return nil, budgetErr
-			}
-			return resp, nil
+			return sp.trackFleetBudgetForResponse(r), false
 		}
 
-		lastErr = err
-
-		// Record the error for observability and emit retry event.
-		sp.recordProviderError(err, attempt)
-		if sp.agent != nil && sp.agent.eventBus != nil {
-			retryable := attempt < maxRetries && isRetryableProviderError(err)
-			if isBodyTooLargeError(err) {
-				// A 413 is always worth another attempt while retries remain:
-				// images can be shed, then the text history can be trimmed.
-				retryable = attempt < maxRetries
+		// A malformed inline image payload is a request-body problem, not a
+		// transport one: the provider rejects the same bytes every time.
+		// Strip the images that do not decode and retry once without them,
+		// instead of burning the retry budget and reporting an
+		// authentication failure. When nothing could be stripped, fail now
+		// with a message naming the real cause.
+		if isImagePayloadError(err) {
+			stripped := stripInvalidImagePayloads(req.Messages)
+			if len(stripped) != len(req.Messages) || messagesImageCount(stripped) != messagesImageCount(req.Messages) {
+				req.Messages = stripped
+				sp.clearPastedImages()
+				return err, true
 			}
-			sp.agent.publishRetryEvent(err, attempt, maxRetries, sp.agent.GetProvider(), retryable)
+			return classifyImagePayloadError(err), false
 		}
 
 		// HTTP 413 (body too large): the payload, not the endpoint, is the
-		// problem. Shed inline images first (most recent kept); once the
-		// images are gone and the request still overflows, the text body
-		// (system prompt + accumulated history) is the cause — drop the
-		// oldest non-system history and retry. Without this second stage a
-		// long session whose text alone exceeds the server limit 413s
-		// forever, since image shedding can never make it fit.
+		// problem. A vision model's 413 in a long session is almost always
+		// the TEXT history overflowing, not a handful of images — so shed
+		// text first: trim the oldest non-system history (a tail that halves
+		// each retry) and leave the current turn's attached images alone,
+		// since those are the user's explicit intent for this turn and
+		// losing them is the failure this cascade must avoid. Only when the
+		// text is already at its floor is the image mass the overflow —
+		// then shed image bytes (most recent kept) and stop re-attaching the
+		// current paste, since the images themselves now exceed the limit.
+		// Without the text stage a long session whose text alone exceeds the
+		// server limit 413s forever; without the image stage a bulk
+		// screenshot turn does the same.
 		if isBodyTooLargeError(err) {
-			if attempt >= maxRetries {
-				return nil, err
-			}
-			if n := api.CountImages(req.Messages); n > 0 {
-				// Shed against the WIRE view: doChatOnce live-trims each
-				// attempt to maxLiveRequestImages, so counting req.Messages
-				// raw would let a large n keep shrinking to a value the
-				// live trim re-inflates the wire back up (wasted retry).
-				wire := n
-				if wire > maxLiveRequestImages {
-					wire = maxLiveRequestImages
+			before := len(req.Messages)
+			keep := max(bodyBudgetKeepTail>>uint(attempt), 1)
+			req.Messages = api.TrimMessagesForBodyBudget(req.Messages, keep)
+			if len(req.Messages) == before {
+				// Text is at the floor: the image mass is the overflow.
+				if n := api.MessagesBodyImageBytes(req.Messages); n > 0 {
+					req.Messages = api.TrimImageBudget(req.Messages, n/2)
+					sp.clearPastedImages()
 				}
-				req.Messages = api.TrimImagesBeyondLatest(req.Messages, wire/2)
-				sp.clearPastedImages()
-			} else {
-				// Images exhausted: shrink the text history. Each retry
-				// keeps a smaller tail so repeated 413s converge.
-				keep := bodyBudgetKeepTail >> uint(attempt)
-				if keep < 1 {
-					keep = 1
-				}
-				req.Messages = api.TrimMessagesForBodyBudget(req.Messages, keep)
 			}
-		} else if !isRetryableProviderError(err) {
-			// Check if this error is retryable. If not, fail immediately.
-			return nil, err
+			if attempt >= maxInPlaceRetries {
+				return err, false
+			}
+			return err, true
 		}
 
-		// If we've exhausted retries, return the last error.
-		if attempt >= maxRetries {
-			return nil, err
-		}
+		sp.recordProviderError(err, attempt)
+		return err, false
 	}
 
-	return nil, lastErr
+	if err := runWithProviderRetry(ctx, clock, attempt, sp.providerRetryHooks()); err != nil {
+		return nil, err
+	}
+	return resp, nil
 }
 
 // doChatOnce performs a single chat request, attaching pasted images if supported.
@@ -148,9 +152,10 @@ func (sp *sproutProvider) doChatNonStream(ctx context.Context, req *core.ChatReq
 	// user's real message, not on the appended hint.
 	messages = sp.observeAndHint(messages)
 	sp.recordContinuationNudges(messages)
-	// Body budget: cap the inline image parts (older images withheld with
-	// a note) so the request stays under a conservative server body limit.
-	messages = api.TrimImagesBeyondLatest(messages, maxLiveRequestImages)
+	// Body budget: keep the inline image parts whose base64 mass fits the
+	// budget (older images withheld with a note) so the request stays
+	// under the provider's body limit.
+	messages = api.TrimImageBudget(messages, bodyBudgetImageBytes)
 
 	sproutReq := seedRequestToSprout(req)
 
@@ -162,7 +167,12 @@ func (sp *sproutProvider) doChatNonStream(ctx context.Context, req *core.ChatReq
 		h.SetMaxTokensHint(sp.getMaxTokensHint())
 	}
 
-	resp, err := sp.currentClient().SendChatRequest(ctx, messages, sproutReq.Tools, sproutReq.Reasoning, false)
+	reasoning, disableThinking := sp.effectiveReasoning()
+	if sproutReq.Reasoning != "" {
+		reasoning = sproutReq.Reasoning
+	}
+
+	resp, err := sp.currentClient().SendChatRequest(ctx, messages, sproutReq.Tools, reasoning, disableThinking)
 	if err != nil {
 		return nil, err
 	}
@@ -178,9 +188,10 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// Special-token truncation guard (see doChatNonStream).
 	messages = sp.observeAndHint(messages)
 	sp.recordContinuationNudges(messages)
-	// Body budget: cap the inline image parts (older images withheld with
-	// a note) so the request stays under a conservative server body limit.
-	messages = api.TrimImagesBeyondLatest(messages, maxLiveRequestImages)
+	// Body budget: keep the inline image parts whose base64 mass fits the
+	// budget (older images withheld with a note) so the request stays
+	// under the provider's body limit.
+	messages = api.TrimImageBudget(messages, bodyBudgetImageBytes)
 
 	sproutReq := seedRequestToSprout(req)
 
@@ -221,8 +232,19 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 		}
 	}
 	guard := NewRepetitionGuard(sp.repetitionGuardConfigFromAgent(), guardSink)
+	// The reasoning-channel guard watches reasoning_content with the same
+	// line-run detection. A confirmed reasoning loop does not cut the
+	// stream — the reply that follows is usable and the loop is already in
+	// the context the model reads next — so it steers instead: scrub the
+	// degenerated reasoning from history and arm the nudge. It only
+	// observes; reasoning chunks are delivered unchanged.
+	reasoningGuard := NewRepetitionGuard(sp.reasoningGuardConfigFromAgent(), nil)
 	callback := func(content string, contentType string) {
 		if contentType == "reasoning" {
+			reasoningGuard.Write(content)
+			if reasoningGuard.Looping() {
+				sp.steerReasoningLoop(reasoningGuard.LoopEvidence())
+			}
 			sp.agent.output.GetReasoningBuffer().WriteString(content)
 			if router := sp.agent.OutputRouter(); router != nil {
 				router.RouteStreamChunk(content, contentType)
@@ -237,10 +259,23 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// The buffer-only path keeps its single-attempt transport (it had no
 	// backoff retries before the guard existed); the repetition guard adds
 	// only the cut-and-retry-once handling on top.
-	attemptFn := func(attemptCtx context.Context, msgs []api.Message, cb api.StreamCallback) (*api.ChatResponse, error) {
-		return sp.currentClient().SendChatRequestStream(attemptCtx, msgs, sproutReq.Tools, sproutReq.Reasoning, false, cb)
+	reasoning, disableThinking := sp.effectiveReasoning()
+	if sproutReq.Reasoning != "" {
+		reasoning = sproutReq.Reasoning
 	}
-	resp, err := sp.streamWithRepetitionGuard(ctx, messages, callback, holdback, guard, attemptFn)
+	attemptFn := func(attemptCtx context.Context, msgs []api.Message, cb api.StreamCallback) (*api.ChatResponse, error) {
+		return sp.currentClient().SendChatRequestStream(attemptCtx, msgs, sproutReq.Tools, reasoning, disableThinking, cb)
+	}
+	// The recovery FINAL attempt runs at a capped reasoning effort (see the
+	// ChatStream counterpart): the degeneration is effort-dose dependent, so
+	// re-seeding at the recommended agentic depth — never above the configured
+	// effort, a no-op where the model has no effort knob — is the pre-model
+	// lever that makes the recovery re-seed more likely to land.
+	recoveryReasoning := cappedRecoveryReasoning(reasoning)
+	recoveryAttemptFn := func(attemptCtx context.Context, msgs []api.Message, cb api.StreamCallback) (*api.ChatResponse, error) {
+		return sp.currentClient().SendChatRequestStream(attemptCtx, msgs, sproutReq.Tools, recoveryReasoning, disableThinking, cb)
+	}
+	resp, err := sp.streamWithRepetitionGuard(ctx, messages, callback, holdback, guard, reasoningGuard, attemptFn, recoveryAttemptFn)
 	if err != nil {
 		return nil, err
 	}
@@ -286,6 +321,13 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// wrong-language stream.
 	if holdback != nil {
 		sp.finalizeStreamHoldback(ctx, holdback, resp)
+	}
+	// A steered turn's response is scrubbed before seed records it (see
+	// scrubResponseReasoning): the mid-stream scrub only sees history that
+	// already existed, so the reply that triggered the steering is cleaned
+	// here, on its way into state.
+	if sp.agent != nil && sp.agent.reasoningLoopNudgeForTurn() != "" {
+		sp.scrubResponseReasoning(resp)
 	}
 
 	return sproutResponseToSeed(resp), nil

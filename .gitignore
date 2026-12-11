@@ -2,6 +2,10 @@
 sprout
 /sprout-*
 sprout-main
+# sprout-agent/ is its own repository (github.com/sprout-foundry/sprout-agent),
+# checked out alongside this one. The /sprout-* rule above already ignores it;
+# this names it so the directory is not mistaken for a missed commit.
+/sprout-agent/
 /llm_server
 # Provider config for the local MLX model (embedded via go:embed; must be tracked)
 !pkg/agent_providers/configs/sprout-local.json
@@ -139,9 +143,7 @@ webui/public/wasm/
 !desktop/resources/icons/png/*.png
 !pkg/webui/static/placeholder
 !pkg/webui/logo-mark.svg
-# Design workspace SVGs are versioned sources (SP-140-1), not debug screenshots.
-!design/**/*.svg
-# Documentation screenshots referenced by PR bodies (see scripts/capture-design-screenshots.mts).
+# Documentation screenshots referenced by PR bodies.
 # Scoped to this directory so the general *.png rule still ignores debug shots elsewhere.
 !docs/pr-assets/
 !docs/pr-assets/*.png
@@ -165,13 +167,13 @@ hello_world.py
 go_modules_best_practices.md
 sprout
 .sprout
-storybook-static
 
 code_review_output.json
 .claude/
 
-# sprout runtime per-workspace config, written when a sprout binary runs
+# sprout runtime project folder config, written when a sprout binary runs
 # from the repo root (last-used provider, per-role model picks).
+project.json
 workspace.json
 
 # Tree-sitter grammar blobs copied from the gotreesitter module cache by
@@ -194,8 +196,6 @@ docs/embed.md
 .scratch
 # Local audit working notes (not for the public repo)
 webui/docs/WEBUI-AUDIT-2026-09-11.md
-
-design/.cache/
 
 # Local model helper binaries built into the repo root by the Makefile
 /llm_download

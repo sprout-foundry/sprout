@@ -19,23 +19,54 @@ import (
 )
 
 func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (*BrowseResult, error) {
+	// The record is keyed by the caller's ctx, not the timeout-wrapped one:
+	// the adapter clears and takes with the caller's ctx, so a key mismatch
+	// would leave the screenshots unreachable.
+	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
 	defer cancel()
+	page, sessionID, cleanup, err := r.navigate(ctx, url, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	result, err := r.collectResult(page, opts)
+	if err != nil {
+		return nil, err
+	}
+	result.SessionID = sessionID
+	recordLastBrowseResult(callerCtx, result)
+	return result, nil
+}
 
+// navigate opens a page (a persistent session's page when requested),
+// applies the options and navigates. The caller runs cleanup when done with
+// the page.
+func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptions) (*rod.Page, string, func(), error) {
 	persistentSession := opts.PersistSession || strings.TrimSpace(opts.SessionID) != "" || opts.CloseSession
 	var (
 		page      *rod.Page
 		sessionID string
 		cleanup   func()
 	)
+	var removeInstrumentation func() error
+	unhook := func() {
+		if removeInstrumentation != nil {
+			_ = removeInstrumentation()
+			removeInstrumentation = nil
+		}
+	}
+
 	if persistentSession {
+		r.reapSessions(time.Now())
 		session, err := r.acquireSession(ctx, opts.SessionID)
 		if err != nil {
-			return nil, fmt.Errorf("acquire browser session: %w", err)
+			return nil, "", nil, fmt.Errorf("acquire browser session: %w", err)
 		}
 		page = session.page
 		sessionID = session.id
 		cleanup = func() {
+			unhook()
 			session.lastUsed = time.Now()
 			session.mu.Unlock()
 			if opts.CloseSession {
@@ -45,55 +76,68 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 	} else {
 		incognito, tempPage, err := r.openIncognitoPage(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("open browser page: %w", err)
+			return nil, "", nil, fmt.Errorf("open browser page: %w", err)
 		}
 		page = tempPage
 		cleanup = func() {
+			unhook()
 			_ = page.Close()
 			_ = incognito.Close()
 		}
 	}
-	defer cleanup()
 
 	if err := applyViewportAndUA(page, opts.ViewportWidth, opts.ViewportHeight, opts.UserAgent); err != nil {
-		return nil, fmt.Errorf("apply viewport settings: %w", err)
+		cleanup()
+		return nil, "", nil, fmt.Errorf("apply viewport settings: %w", err)
 	}
 
-	var removeInstrumentation func() error
 	if opts.IncludeConsole || opts.CaptureNetwork {
 		hook, err := page.EvalOnNewDocument(browserInstrumentationScript)
 		if err != nil {
-			return nil, fmt.Errorf("install browser instrumentation: %w", err)
+			cleanup()
+			return nil, "", nil, fmt.Errorf("install browser instrumentation: %w", err)
 		}
 		removeInstrumentation = hook
-		defer func() {
-			if removeInstrumentation != nil {
-				_ = removeInstrumentation()
-			}
-		}()
 	}
 
 	if err := injectCookiesAndHeaders(page, url, opts); err != nil {
-		return nil, fmt.Errorf("inject cookies/headers: %w", err)
+		cleanup()
+		return nil, "", nil, fmt.Errorf("inject cookies/headers: %w", err)
 	}
 
-	if err := page.Timeout(getNavigationTimeout(url)).Navigate(url); err != nil {
-		return nil, fmt.Errorf("navigate to %s: %w", url, err)
+	if err := navigateWithRetry(page, url); err != nil {
+		cleanup()
+		return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
 	}
 	if err := page.WaitStable(stableDuration); err != nil {
-		return nil, fmt.Errorf("wait stable: %w", err)
+		cleanup()
+		return nil, "", nil, fmt.Errorf("wait stable: %w", err)
 	}
 
 	if err := waitForSelectorIfNeeded(page, opts.WaitForSelector, opts.WaitTimeoutMs); err != nil {
-		return nil, fmt.Errorf("wait for selector: %w", err)
+		cleanup()
+		return nil, "", nil, fmt.Errorf("wait for selector: %w", err)
 	}
 
-	result := &BrowseResult{SessionID: sessionID}
+	return page, sessionID, cleanup, nil
+}
+
+// collectResult runs the steps on the navigated page and assembles the
+// structured result Run returns.
+func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
+	result := &BrowseResult{}
 
 	for i, step := range opts.Steps {
 		if err := executeBrowseStep(page, step, opts.WaitTimeoutMs, result); err != nil {
 			return nil, fmt.Errorf("step[%d] %s: %w", i, step.Action, err)
 		}
+	}
+
+	// Let the render settle before capturing: a click can leave the app
+	// animating or fetching, and capturing mid-transition records a frame
+	// that never matches the steady state the next call will see.
+	if opts.ScreenshotPath != "" && len(opts.Steps) > 0 {
+		waitStableTolerant(page)
 	}
 
 	info, err := page.Info()
@@ -200,8 +244,43 @@ func waitForSelectorIfNeeded(page *rod.Page, selector string, timeoutMs int) err
 	return nil
 }
 
+// browseStepHandler performs one browse step action. It mirrors the
+// browseStepX function signatures in browser_rod_steps.go.
+type browseStepHandler func(page *rod.Page, step BrowseStep, timeout time.Duration, record func(string), result *BrowseResult) error
+
+// browseStepHandlers maps every canonical step verb (webcontent.browseStepActions)
+// to its implementation. It is the dispatch table for executeBrowseStep, and
+// the drift guard in browse_steps_actions_browser_test.go asserts its keys are
+// exactly BrowseStepActions() — a verb must be added in both places.
+var browseStepHandlers = map[string]browseStepHandler{
+	"assert_selector":     browseStepAssertSelector,
+	"assert_text":         browseStepAssertText,
+	"assert_title":        browseStepAssertTitle,
+	"assert_url":          browseStepAssertURL,
+	"back":                browseStepBack,
+	"click":               browseStepClick,
+	"eval":                browseStepEval,
+	"fill":                browseStepFill,
+	"forward":             browseStepForward,
+	"hover":               browseStepHover,
+	"navigate":            browseStepNavigate,
+	"press":               browseStepPress,
+	"reload":              browseStepReload,
+	"screenshot_selector": browseStepScreenshotSelector,
+	"scroll_to":           browseStepScrollTo,
+	"sleep":               browseStepSleep,
+	"type":                browseStepType,
+	"wait_for":            browseStepWaitFor,
+	"wait_for_function":   browseStepWaitForFunction,
+	"wait_for_text":       browseStepWaitForText,
+}
+
 func executeBrowseStep(page *rod.Page, step BrowseStep, timeoutMs int, result *BrowseResult) error {
-	action := strings.ToLower(strings.TrimSpace(step.Action))
+	action, err := NormalizeBrowseStepAction(step.Action, step.Selector)
+	if err != nil {
+		return err
+	}
+
 	timeout := defaultWaitTimeout
 	if timeoutMs > 0 {
 		timeout = time.Duration(timeoutMs) * time.Millisecond
@@ -213,50 +292,11 @@ func executeBrowseStep(page *rod.Page, step BrowseStep, timeoutMs int, result *B
 		}
 	}
 
-	switch action {
-	case "wait_for":
-		return browseStepWaitFor(page, step, timeout, record, result)
-	case "click":
-		return browseStepClick(page, step, timeout, record, result)
-	case "hover":
-		return browseStepHover(page, step, timeout, record, result)
-	case "type":
-		return browseStepType(page, step, timeout, record, result)
-	case "fill":
-		return browseStepFill(page, step, timeout, record, result)
-	case "press":
-		return browseStepPress(page, step, timeout, record, result)
-	case "sleep":
-		return browseStepSleep(page, step, timeout, record, result)
-	case "scroll_to":
-		return browseStepScrollTo(page, step, timeout, record, result)
-	case "navigate":
-		return browseStepNavigate(page, step, timeout, record, result)
-	case "reload":
-		return browseStepReload(page, step, timeout, record, result)
-	case "back":
-		return browseStepBack(page, step, timeout, record, result)
-	case "forward":
-		return browseStepForward(page, step, timeout, record, result)
-	case "assert_selector":
-		return browseStepAssertSelector(page, step, timeout, record, result)
-	case "assert_text":
-		return browseStepAssertText(page, step, timeout, record, result)
-	case "assert_title":
-		return browseStepAssertTitle(page, step, timeout, record, result)
-	case "assert_url":
-		return browseStepAssertURL(page, step, timeout, record, result)
-	case "wait_for_text":
-		return browseStepWaitForText(page, step, timeout, record, result)
-	case "eval":
-		return browseStepEval(page, step, timeout, record, result)
-	case "wait_for_function":
-		return browseStepWaitForFunction(page, step, timeout, record, result)
-	case "screenshot_selector":
-		return browseStepScreenshotSelector(page, step, timeout, record, result)
-	default:
+	handler, ok := browseStepHandlers[action]
+	if !ok {
 		return fmt.Errorf("unknown browse step action: %s", step.Action)
 	}
+	return handler(page, step, timeout, record, result)
 }
 
 func requireElement(page *rod.Page, selector string, timeout time.Duration) (*rod.Element, error) {

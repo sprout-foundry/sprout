@@ -2,15 +2,30 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
+	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 	"github.com/sprout-foundry/sprout/pkg/webcontent"
 )
 
 // browserAdapter adapts the webcontent.BrowseURL function to the WebBrowser interface.
-type browserAdapter struct{}
+type browserAdapter struct {
+	lastResult *webcontent.BrowseResult
+}
+
+// structuredBrowseResult is implemented by a WebBrowser that keeps the
+// structured result of its most recent BrowseURL call, so the handler can
+// attach the screenshot files the run wrote without parsing output text.
+type structuredBrowseResult interface {
+	LastBrowseResult() *webcontent.BrowseResult
+}
+
+// LastBrowseResult returns the structured result of the most recent
+// BrowseURL call, or nil when the action produced none.
+func (a *browserAdapter) LastBrowseResult() *webcontent.BrowseResult {
+	return a.lastResult
+}
 
 // buildBrowseOptions converts a flexible map[string]any options map into
 // webcontent.BrowseOptions. Field extraction mirrors the legacy handler in
@@ -29,11 +44,11 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 		Action: action,
 	}
 
-	// Extract viewport dimensions
-	if v, ok := opts["viewport_width"].(float64); ok {
+	// Extract viewport dimensions (int and float64, matching viewportDim)
+	if v, ok := numericArg(opts, "viewport_width"); ok {
 		browseOpts.ViewportWidth = int(v)
 	}
-	if v, ok := opts["viewport_height"].(float64); ok {
+	if v, ok := numericArg(opts, "viewport_height"); ok {
 		browseOpts.ViewportHeight = int(v)
 	}
 
@@ -58,7 +73,7 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	if v, ok := opts["wait_for_selector"].(string); ok {
 		browseOpts.WaitForSelector = v
 	}
-	if v, ok := opts["wait_timeout_ms"].(float64); ok {
+	if v, ok := numericArg(opts, "wait_timeout_ms"); ok {
 		browseOpts.WaitTimeoutMs = int(v)
 	}
 	if v, ok := opts["capture_dom"].(bool); ok {
@@ -79,7 +94,7 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	if v, ok := opts["capture_cookies"].(bool); ok {
 		browseOpts.CaptureCookies = v
 	}
-	if v, ok := opts["response_max_chars"].(float64); ok {
+	if v, ok := numericArg(opts, "response_max_chars"); ok {
 		browseOpts.ResponseMaxChars = int(v)
 	}
 
@@ -130,6 +145,29 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	return browseOpts, nil
 }
 
+// numericArg reads a numeric argument from the flexible map, accepting the
+// int/int64 forms a direct caller can supply in addition to the float64 the
+// JSON wire produces. A non-numeric value is ignored rather than failing.
+func numericArg(args map[string]any, key string) (float64, bool) {
+	switch v := args[key].(type) {
+	case float64:
+		return v, true
+	case float32:
+		return float64(v), true
+	case int:
+		return float64(v), true
+	case int64:
+		return float64(v), true
+	case int32:
+		return float64(v), true
+	case uint:
+		return float64(v), true
+	case uint64:
+		return float64(v), true
+	}
+	return 0, false
+}
+
 // BrowseURL converts a flexible map[string]any options map into webcontent.BrowseOptions
 // then delegates to webcontent.BrowseURL. Field extraction mirrors the legacy handler
 // in pkg/agent/tool_handlers_browse.go for conformance.
@@ -139,30 +177,28 @@ func (a *browserAdapter) BrowseURL(ctx context.Context, url string, opts map[str
 		return "", err
 	}
 	browseOpts.Ctx = ctx
-	return webcontent.BrowseURL(url, browseOpts)
+	a.lastResult = nil
+	// The record is keyed by ctx, so a concurrent browse_url call in the
+	// same process cannot hand this one another run's screenshots.
+	webcontent.ClearLastBrowseResult(ctx)
+	out, err := webcontent.BrowseURL(url, browseOpts)
+	if result, ok := webcontent.TakeLastBrowseResult(ctx); ok {
+		a.lastResult = result
+	}
+	return out, err
 }
 
-// parseBrowseSteps converts []interface{} to []webcontent.BrowseStep via JSON
-// marshal/unmarshal, mirroring the legacy handler's logic.
+// parseBrowseSteps converts []interface{} to []webcontent.BrowseStep.
+//
+// The step language has exactly one parser (webcontent.ParseBrowseSteps);
+// this is the tools-layer wrapper that maps its plain errors onto the agent
+// error taxonomy (invalid input, not retryable). It mirrors the wrapper in
+// pkg/agent/tool_handlers_browse.go so both entry points reject the same
+// steps with the same classification.
 func parseBrowseSteps(rawSteps []interface{}) ([]webcontent.BrowseStep, error) {
-	steps := make([]webcontent.BrowseStep, 0, len(rawSteps))
-	for idx, rawStep := range rawSteps {
-		stepMap, ok := rawStep.(map[string]interface{})
-		if !ok {
-			return nil, fmt.Errorf("browse_url steps[%d] must be an object", idx)
-		}
-		encoded, err := json.Marshal(stepMap)
-		if err != nil {
-			return nil, fmt.Errorf("browse_url steps[%d] marshal failed: %w", idx, err)
-		}
-		var step webcontent.BrowseStep
-		if err := json.Unmarshal(encoded, &step); err != nil {
-			return nil, fmt.Errorf("browse_url steps[%d] parse failed: %w", idx, err)
-		}
-		if strings.TrimSpace(step.Action) == "" {
-			return nil, fmt.Errorf("browse_url steps[%d] requires action", idx)
-		}
-		steps = append(steps, step)
+	steps, err := webcontent.ParseBrowseSteps(rawSteps)
+	if err != nil {
+		return nil, agenterrors.NewInvalidInputError(err.Error(), err)
 	}
 	return steps, nil
 }

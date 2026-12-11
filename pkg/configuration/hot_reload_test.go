@@ -54,7 +54,7 @@ func TestLoadConfigWithLayersDiscoversSkills(t *testing.T) {
 
 	t.Setenv("SPROUT_CONFIG", tmp)
 
-	cfg, err := LoadConfigWithLayers(configPath, "", "", tmp)
+	cfg, err := LoadConfigWithLayers(configPath, "", "")
 	require.NoError(t, err)
 	require.NotNil(t, cfg)
 

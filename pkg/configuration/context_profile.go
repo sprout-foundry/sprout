@@ -2,7 +2,10 @@
 // ContextProfile is the resolved shape every downstream call site reads.
 package configuration
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // ContextMode is the user-facing context-engine selector. Empty string defaults to "full".
 type ContextMode string
@@ -27,6 +30,12 @@ type ContextProfile struct {
 	CompactionTriggerFraction float64     `json:"compaction_trigger_fraction,omitempty"`
 	RecentTurnsToPreserve     int         `json:"recent_turns_to_preserve,omitempty"`
 	RepoMapDefaultDepth       int         `json:"repo_map_default_depth,omitempty"`
+	// SystemPromptCore, from Config.SystemPromptCore, replaces the embedded
+	// core prompt the profile would load.
+	SystemPromptCore string `json:"-"`
+	// From Config.MemoryPrompt / MemoryPromptMaxBytes (see memory_prompt.go in pkg/agent). Unset normalizes to "index".
+	MemoryPrompt         string `json:"-"`
+	MemoryPromptMaxBytes int    `json:"-"`
 }
 
 // fullContextProfile is the baked full-context preset (all defaults).
@@ -57,18 +66,11 @@ var lowContextProfile = ContextProfile{
 		"run_subagent",
 		"review_changes",
 		"ask_user",
-		// Design loop tools (SP-140): pure Go over workspace files, valid in
-		// every context tier. Without them an auto-LCM model (<132K window,
-		// e.g. most locally hosted models) loses the design workflow while
-		// the lite prompt still instructs it to run design_validate after
-		// each artifact. design_render/design_critique stay out: they need
-		// the browser and vision tiers and register conditionally (nil on
-		// WASM).
-		"design_assets",
-		"design_validate",
-		"design_brief",
-		"design_export_tokens",
-		"design_sync",
+		// Mockups (SP-140): draw_mockup is the design surface, and both
+		// prompts tell the agent to reach for it when someone wants to see a
+		// screen. Without it an auto-LCM model (<132K window, e.g. most
+		// locally hosted models) is told to draw a mockup it cannot see.
+		"draw_mockup",
 		// Both prompts tell the agent to activate skills (design-system,
 		// project-planning). This filter runs first and nothing re-adds
 		// tools after it, so without these the agent is told to use a
@@ -83,18 +85,37 @@ var lowContextProfile = ContextProfile{
 		"mcp_tools",
 		"mcp_refresh",
 	},
-	SystemPromptPath:          "prompts/system_prompt.lite.md",
-	CompactionTriggerFraction: 0.85,
+	SystemPromptPath: "prompts/system_prompt.lite.md",
+	// The 0.85 proposal was overridden by the no-overflow clamp in
+	// computeCompactionTriggerFraction: an LCM trigger above
+	// 1 - EstimationErrorPercent lets the underestimating token estimate sit
+	// below the trigger while the true size is already over the window.
+	// 0.70 is the effective trigger for every profile (the profile no longer
+	// needs an explicit override).
+	CompactionTriggerFraction: 0.70,
 	RecentTurnsToPreserve:     2,
 	RepoMapDefaultDepth:       1,
 }
 
-// subagentContextThreshold is the context window below which LCM auto-activates (132K).
+// subagentContextThreshold is the context window below which LCM auto-activates (132K)
+// for a model that runs on the device.
 const subagentContextThreshold = 132_000
 
 // ResolveContextProfile picks the effective profile from the user's config plus the detected model context window.
 // Precedence: hard floor > explicit ContextMode > auto-detect by window > full default.
-func ResolveContextProfile(cfg *Config, modelContextWindow int) (ContextProfile, error) {
+// Auto-detection applies only to a model running on the device (onDevice): LCM is for small on-device models, and a
+// remote endpoint with a small window still gets the full tools and prompt unless the config asks for LCM.
+func ResolveContextProfile(cfg *Config, modelContextWindow int, onDevice bool) (ContextProfile, error) {
+	p, err := resolveContextPreset(cfg, modelContextWindow, onDevice)
+	if cfg != nil {
+		p.SystemPromptCore = strings.TrimSpace(cfg.SystemPromptCore)
+		p.MemoryPrompt = strings.TrimSpace(cfg.MemoryPrompt)
+		p.MemoryPromptMaxBytes = cfg.MemoryPromptMaxBytes
+	}
+	return p, err
+}
+
+func resolveContextPreset(cfg *Config, modelContextWindow int, onDevice bool) (ContextProfile, error) {
 	// Hard floor: below ContextFloor the agent is unusable.
 	if modelContextWindow > 0 && modelContextWindow < ContextFloor {
 		return fullContextProfile, fmt.Errorf(
@@ -112,7 +133,7 @@ func ResolveContextProfile(cfg *Config, modelContextWindow int) (ContextProfile,
 		return lowContextProfile, nil
 	case cfg != nil && cfg.ContextMode == ContextModeFull:
 		return fullContextProfile, nil
-	case modelContextWindow > 0 && modelContextWindow < subagentContextThreshold:
+	case onDevice && modelContextWindow > 0 && modelContextWindow < subagentContextThreshold:
 		return lowContextProfile, nil
 	default:
 		return fullContextProfile, nil

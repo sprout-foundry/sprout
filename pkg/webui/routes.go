@@ -59,8 +59,9 @@ func (ws *ReactWebServer) registerCoreRoutes(mux *http.ServeMux) {
 			// status`) tell which build a RUNNING daemon was started from
 			// versus what's now on disk — the core signal for the
 			// upgrade-restart flow.
-			"version": buildinfo.Version,
-			"commit":  buildinfo.Commit,
+			"version":  buildinfo.Version,
+			"commit":   buildinfo.Commit,
+			"features": daemonFeatures,
 		}
 		// Report whether an agent backend is available. In daemon mode
 		// (ws.agent == nil) agents are created per-client, so "available"
@@ -106,5 +107,5 @@ func (ws *ReactWebServer) registerTerminalRoutes(mux *http.ServeMux, ctx context
 	ws.lspManager = lspproxy.NewManager(ctx)
 	// /api/lsp/ws is a WebSocket bridge, not a JSON operation, so it stays a
 	// plain handler.
-	mux.HandleFunc("/api/lsp/ws", lspproxy.BridgeHandler(ws.lspManager, ws.upgrader, ws.workspaceRoot))
+	mux.HandleFunc("/api/lsp/ws", lspproxy.BridgeHandler(ws.lspManager, ws.upgrader, ws.projectFolder))
 }

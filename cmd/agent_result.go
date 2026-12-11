@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,17 +16,29 @@ import (
 )
 
 // AgentResult is the structured output produced when --output-format=json is used.
-// It captures everything a SaaS wrapper (e.g. Sprout Foundry) needs from a
-// non-interactive sprout run.
+// It captures everything a SaaS wrapper needs from a non-interactive sprout run.
 type AgentResult struct {
-	Status         string             `json:"status"`                     // "success" or "error"
+	Status         string             `json:"status"`                     // "success", "error", "needs_input", or "handed_off"
 	Error          string             `json:"error,omitempty"`            // error message if status=="error"
 	Query          string             `json:"query"`                      // the original prompt
 	Response       string             `json:"response,omitempty"`         // final assistant response text (success runs with an in-process agent)
 	FilesModified  []string           `json:"files_modified,omitempty"`   // files changed during execution
 	GitDiff        string             `json:"git_diff,omitempty"`         // unified diff of all changes
+	DiffOmitted    []string           `json:"diff_omitted,omitempty"`     // files left out of GitDiff to keep it under maxDiffBytes
 	PullRequestURL string             `json:"pull_request_url,omitempty"` // URL of PR created during execution
+	Question       *AgentQuestion     `json:"question,omitempty"`         // the question that ended a "needs_input" run
+	Handoff        string             `json:"handoff,omitempty"`          // a "handed_off" run's note for the next run
+	Steers         []agent.InboxSteer `json:"steers,omitempty"`           // each --steer-inbox message's outcome: landed, dropped or unread
 	Metrics        AgentResultMetrics `json:"metrics"`
+}
+
+// AgentQuestion is the question a run ended on (ask_user_ends_run): the host
+// asks the person and continues the work with their answer.
+type AgentQuestion struct {
+	Question string   `json:"question"`
+	Header   string   `json:"header,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Default  string   `json:"default,omitempty"`
 }
 
 // AgentResultMetrics holds execution metrics for structured output.
@@ -65,7 +79,7 @@ func init() {
 }
 
 // emitJSONResult writes the AgentResult as indented JSON to stdout.
-// It collects git diff and modified files from the workspace.
+// It collects git diff and modified files from the project folder.
 //
 // Thread safety note: Metrics are read from the agent after it has finished
 // executing (sequential access). The non-interactive --output-json mode guarantees
@@ -92,9 +106,17 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		result.Metrics.SecurityCautionsIssued = a.GetSecurityCautionsIssued()
 		result.Metrics.SecurityRetriesAfterCaution = a.GetSecurityRetriesAfterCaution()
 		result.Metrics.SecurityLoopsDetected = a.GetSecurityLoopsDetected()
+		result.Steers = a.SteerInboxReport()
 	}
 
-	if runErr != nil {
+	if q := a.PendingQuestion(); q != nil {
+		// The run stopped to ask: not a failure, and its work so far is kept.
+		result.Status = "needs_input"
+		result.Question = &AgentQuestion{Question: q.Question, Header: q.Header, Default: q.Default}
+		for _, o := range q.Options {
+			result.Question.Options = append(result.Question.Options, o.Label)
+		}
+	} else if runErr != nil {
 		result.Status = "error"
 		result.Error = runErr.Error()
 	} else {
@@ -105,32 +127,30 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		if a != nil {
 			result.Response = lastAssistantResponse(a)
 		}
+		// A run told it was near its deadline that left a handoff note
+		// stopped part way: the host continues it in a new run.
+		if note := handoffNote("."); note != "" {
+			result.Status = "handed_off"
+			result.Handoff = note
+		}
 	}
 
 	// Collect git diff (best-effort)
+	// The pieces are joined byte for byte: trimming a piece would drop a
+	// hunk's trailing blank context line (" "), leaving the hunk shorter
+	// than its header says and the patch unappliable.
 	var diffOutput string
 	noHEAD := false
 	if diff, err := exec.Command("git", "diff", "HEAD").Output(); err == nil {
-		trimmed := strings.TrimSpace(string(diff))
-		if trimmed != "" {
-			diffOutput = trimmed
-		}
+		diffOutput = appendDiffPiece(diffOutput, string(diff))
 	} else {
 		// No HEAD ref - try combining unstaged and staged diffs
 		noHEAD = true
-		var parts []string
 		if unstaged, err := exec.Command("git", "diff").Output(); err == nil {
-			if trimmed := strings.TrimSpace(string(unstaged)); trimmed != "" {
-				parts = append(parts, trimmed)
-			}
+			diffOutput = appendDiffPiece(diffOutput, string(unstaged))
 		}
 		if staged, err := exec.Command("git", "diff", "--cached").Output(); err == nil {
-			if trimmed := strings.TrimSpace(string(staged)); trimmed != "" {
-				parts = append(parts, trimmed)
-			}
-		}
-		if len(parts) > 0 {
-			diffOutput = strings.Join(parts, "\n")
+			diffOutput = appendDiffPiece(diffOutput, string(staged))
 		}
 	}
 
@@ -140,7 +160,6 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 	// We capture the untracked file list here to reuse later for FilesModified population.
 	var untrackedFiles []string
 	if untracked, err := exec.Command("git", "ls-files", "--others", "--exclude-standard").Output(); err == nil {
-		var untrackedParts []string
 		for _, f := range strings.Split(strings.TrimSpace(string(untracked)), "\n") {
 			if f = strings.TrimSpace(f); f != "" {
 				untrackedFiles = append(untrackedFiles, f)
@@ -153,23 +172,15 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 						continue
 					}
 				}
-				if trimmed := strings.TrimSpace(string(d)); trimmed != "" {
-					untrackedParts = append(untrackedParts, trimmed)
-				}
+				diffOutput = appendDiffPiece(diffOutput, string(d))
 			}
-		}
-		if len(untrackedParts) > 0 {
-			if diffOutput != "" {
-				diffOutput += "\n"
-			}
-			diffOutput += strings.Join(untrackedParts, "\n")
 		}
 	}
 
-	// Truncate diff output if it exceeds maxDiffBytes
-	if len(diffOutput) > maxDiffBytes {
-		diffOutput = diffOutput[:maxDiffBytes] + "\n\n... [diff truncated at 1MB]"
-	}
+	// Keep the diff under maxDiffBytes by leaving out whole files, never
+	// part of one: a cut file cannot be applied, and everything after the
+	// cut used to be lost. The files left out are named in the result.
+	diffOutput, result.DiffOmitted = capDiff(diffOutput, maxDiffBytes)
 
 	if diffOutput != "" {
 		result.GitDiff = diffOutput
@@ -259,4 +270,135 @@ func lastAssistantResponse(a *agent.Agent) string {
 		}
 	}
 	return ""
+}
+
+// appendDiffPiece appends one git diff's output to a combined diff, unchanged
+// apart from ending it with a newline. An empty (or whitespace-only) piece adds
+// nothing. The piece is never trimmed: a hunk's last line can be a blank
+// context line (a single space), which a trim would remove.
+func appendDiffPiece(combined, piece string) string {
+	if strings.TrimSpace(piece) == "" {
+		return combined
+	}
+	if !strings.HasSuffix(piece, "\n") {
+		piece += "\n"
+	}
+	return combined + piece
+}
+
+// capDiff keeps diff within max bytes by leaving out whole file sections.
+// When the diff fits it is returned as it is. Otherwise the smallest files
+// are kept first (a source change is small; a rebuilt bundle, vendored code
+// or a large deletion is what pushes a diff over), in their original order,
+// and the paths of the files left out are returned. A section is never cut.
+//
+// At least one file section is always kept, even when it alone is over max:
+// a diff with no file in it reads as "nothing changed", which is worse than
+// one oversized file the caller can see and handle.
+func capDiff(diff string, max int) (string, []string) {
+	if len(diff) <= max {
+		return diff, nil
+	}
+	sections := splitDiffSections(diff)
+	order := make([]int, len(sections))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return len(sections[order[a]]) < len(sections[order[b]]) })
+	keep := make([]bool, len(sections))
+	total := 0
+	for _, i := range order {
+		if total+len(sections[i]) <= max {
+			keep[i] = true
+			total += len(sections[i])
+		}
+	}
+	if total == 0 {
+		keep[order[0]] = true
+	}
+	var b strings.Builder
+	var omitted []string
+	for i, sec := range sections {
+		if keep[i] {
+			b.WriteString(sec)
+		} else {
+			omitted = append(omitted, diffSectionPath(sec))
+		}
+	}
+	return b.String(), omitted
+}
+
+// splitDiffSections splits a unified diff into one section per file, each
+// starting at its "diff --git " line. Text before the first header is kept as
+// its own section so it is never silently dropped or merged into a file it
+// does not belong to.
+func splitDiffSections(diff string) []string {
+	var sections []string
+	start := 0
+	if !strings.HasPrefix(diff, "diff --git ") {
+		next := strings.Index(diff, "\ndiff --git ")
+		if next < 0 {
+			return []string{diff}
+		}
+		sections = append(sections, diff[:next+1])
+		start = next + 1
+	}
+	for start < len(diff) {
+		next := strings.Index(diff[start+len("diff --git "):], "\ndiff --git ")
+		if next < 0 {
+			break
+		}
+		cut := start + len("diff --git ") + next + 1
+		sections = append(sections, diff[start:cut])
+		start = cut
+	}
+	return append(sections, diff[start:])
+}
+
+// diffSectionPath is the path a file section changes.
+//
+// The "diff --git" header is ambiguous for a path holding a space: git emits
+// "diff --git a/x b/f.txt b/x b/f.txt" with no quoting, so neither side can
+// be told from the text alone. The "+++"/"---" lines carry the path
+// unambiguously (quoted only when it holds a space, a quote or a non-ASCII
+// byte), so they are the source: "+++ b/<path>" names the file, and for a
+// deletion ("+++ /dev/null") "--- a/<path>" does.
+func diffSectionPath(section string) string {
+	var fromMinus, fromPlus string
+	for _, line := range strings.Split(section, "\n") {
+		if strings.HasPrefix(line, "@@") {
+			// The hunk body has started; the header lines are behind us.
+			break
+		}
+		if strings.HasPrefix(line, "+++ ") {
+			fromPlus = headerLinePath(line[len("+++ "):])
+		} else if strings.HasPrefix(line, "--- ") {
+			fromMinus = headerLinePath(line[len("--- "):])
+		}
+	}
+	if fromPlus != "" {
+		return fromPlus
+	}
+	return fromMinus
+}
+
+// headerLinePath is the path on a "---"/"+++" line: unquoted when git quoted
+// it, without the a/ or b/ prefix, and without the tab git appends when the
+// path holds a space. /dev/null (a creation or a deletion) is not a path.
+func headerLinePath(s string) string {
+	if i := strings.IndexByte(s, '\t'); i >= 0 {
+		s = s[:i]
+	}
+	if strings.HasPrefix(s, `"`) {
+		if p, err := strconv.Unquote(s); err == nil {
+			s = p
+		} else {
+			s = strings.Trim(s, `"`)
+		}
+	}
+	if s == "/dev/null" || s == "" {
+		return ""
+	}
+	s = strings.TrimPrefix(s, "a/")
+	return strings.TrimPrefix(s, "b/")
 }

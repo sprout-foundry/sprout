@@ -32,7 +32,7 @@ export default function AdvancedSettingsTab({
 }: AdvancedSettingsTabProps) {
   const currentCommitProvider = String(getNestedValue(settings, 'commit_provider') || '');
   const currentCommitModel = String(getNestedValue(settings, 'commit_model') || '');
-  const currentCommitAttribution = String(getNestedValue(settings, 'commit_attribution') || 'off');
+  const currentCommitAttribution = String(getNestedValue(settings, 'commit_attribution') || 'trailer');
   const currentReviewProvider = String(getNestedValue(settings, 'review_provider') || '');
   const currentReviewModel = String(getNestedValue(settings, 'review_model') || '');
 
@@ -75,6 +75,22 @@ export default function AdvancedSettingsTab({
               1000,
               'Cap the effective context window for all models (e.g. 32000). Limits how many tokens can be claimed per request, reducing costs on large-context models. Leave blank or set to 0 for no limit.',
             )}
+            {renderNumberInput(
+              'compaction_ceiling_tokens',
+              'Compaction ceiling (tokens)',
+              0,
+              undefined,
+              1000,
+              'Absolute live-context size at which the conversation is compacted, no matter how large the model window is. Leave blank or set to 0 for the built-in default (300K). This bounds how much live history the agent carries; it does not shrink the window, so the model keeps its full output budget.',
+            )}
+            {renderNumberInput(
+              'compaction_continuation_share',
+              'Compaction keeps (share)',
+              0,
+              0.6,
+              0.05,
+              'How much of the conversation a compaction keeps, as a share of the size that triggered it (0.05 to 0.6). Higher keeps more recent work word for word and allows a longer summary, so the agent re-reads less; compactions come a little sooner. Leave blank or set to 0 for the built-in small target.',
+            )}
           </div>
           <div className="settings-section-spaced">
             <h4>Resource Storage</h4>
@@ -82,7 +98,7 @@ export default function AdvancedSettingsTab({
               'resource_directory',
               'Resource directory',
               '.sprout/resources',
-              'Where captured web pages and vision artifacts are stored, relative to the workspace. Leave blank for the default. Override at runtime with --resource-directory.',
+              'Where captured web pages and vision artifacts are stored, relative to the project folder. Leave blank for the default. Override at runtime with --resource-directory.',
             )}
           </div>
         </div>
@@ -144,7 +160,7 @@ export default function AdvancedSettingsTab({
             </select>
             <div className="config-help">
               Adds &quot;Assisted-by: sprout/&lt;version&gt; (&lt;provider&gt;/&lt;model&gt;)&quot; to commits Sprout
-              creates. Never a Co-Authored-By line.
+              creates (on by default). Never a Co-Authored-By line.
             </div>
           </div>
 

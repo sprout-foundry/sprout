@@ -74,3 +74,14 @@ func TestResolveBillingTypeExplicitConfigWinsOverLocalClient(t *testing.T) {
 		t.Errorf("resolveBillingType(explicit subscription config, ollama-local client) = %q, want %q", got, BillingSubscription)
 	}
 }
+
+// The platform provider is built in-memory (pkg/factory) and never
+// registered with the factory, so its config lookup misses. It must still
+// resolve to BillingPlatform — otherwise a zero-cost platform session shows
+// a misleading "$0.0000" in the footer instead of "credits".
+func TestResolveBillingTypePlatformClient(t *testing.T) {
+	a := newBillingTestAgent(t, "platform", api.PlatformClientType)
+	if got := a.resolveBillingType(); got != BillingPlatform {
+		t.Errorf("resolveBillingType(platform client) = %q, want %q", got, BillingPlatform)
+	}
+}

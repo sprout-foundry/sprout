@@ -14,19 +14,20 @@ import (
 
 var configPruneDryRun bool
 
-var configPruneWorkspaceCmd = &cobra.Command{
-	Use:   "prune-workspace [workspace...]",
-	Short: "Remove settings copied from the global config into workspace config",
-	Long: `Earlier versions saved the whole merged configuration into a workspace's
-.sprout/workspace.json whenever a setting changed there, so later changes to
-the global config stopped applying in that workspace.
+var configPruneProjectFolderCmd = &cobra.Command{
+	Use:     "prune-project-folder [project folder...]",
+	Aliases: []string{"prune-workspace"},
+	Short:   "Remove settings copied from the global config into project folder config",
+	Long: `Earlier versions saved the whole merged configuration into a project
+folder's .sprout/workspace.json whenever a setting changed there, so later
+changes to the global config stopped applying in that project folder.
 
-prune-workspace removes every workspace setting whose value the global
-config already gives. A setting you deliberately set to the same value as
-the global one is removed as well; it keeps its value until the global
-setting changes. The original file is kept as workspace.json.bak.
+prune-project-folder removes every project folder setting whose value the
+global config already gives. A setting you deliberately set to the same value
+as the global one is removed as well; it keeps its value until the global
+setting changes. The original file is kept beside it with a .bak extension.
 
-With no arguments, prunes the workspace in the current directory.`,
+With no arguments, prunes the project folder in the current directory.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		roots := args
 		if len(roots) == 0 {
@@ -45,17 +46,17 @@ With no arguments, prunes the workspace in the current directory.`,
 			if err != nil {
 				return fmt.Errorf("resolve %q: %w", root, err)
 			}
-			dir := configuration.WorkspaceConfigDir(abs)
+			dir := configuration.ProjectFolderConfigDir(abs)
 			if dir == "" {
-				cmd.Printf("%s: skipped (the home directory has no workspace layer)\n", abs)
+				cmd.Printf("%s: skipped (the home directory has no project folder layer)\n", abs)
 				continue
 			}
-			file := filepath.Join(dir, configuration.WorkspaceConfigFileName)
+			file := configuration.ProjectFolderConfigWritePath(abs)
 			if _, err := os.Stat(file); os.IsNotExist(err) {
-				cmd.Printf("%s: no workspace config\n", abs)
+				cmd.Printf("%s: no project folder config\n", abs)
 				continue
 			}
-			res, err := configuration.PruneWorkspaceConfig(globalDir, file, configPruneDryRun)
+			res, err := configuration.PruneProjectFolderConfig(globalDir, file, configPruneDryRun)
 			if err != nil {
 				return err
 			}
@@ -90,6 +91,6 @@ func keptSummary(kept []string) string {
 }
 
 func init() {
-	configPruneWorkspaceCmd.Flags().BoolVar(&configPruneDryRun, "dry-run", false, "list what would be removed without changing anything")
-	configCmd.AddCommand(configPruneWorkspaceCmd)
+	configPruneProjectFolderCmd.Flags().BoolVar(&configPruneDryRun, "dry-run", false, "list what would be removed without changing anything")
+	configCmd.AddCommand(configPruneProjectFolderCmd)
 }

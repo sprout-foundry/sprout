@@ -42,37 +42,6 @@ func TestGetFileExtension(t *testing.T) {
 }
 
 // ============================================================================
-// IsHTMLInput tests
-// ============================================================================
-
-func TestIsHTMLInput_LocalFile(t *testing.T) {
-	tests := []struct {
-		name     string
-		path     string
-		expected bool
-	}{
-		{"html extension", "/path/to/file.html", true},
-		{"htm extension", "/path/to/file.htm", true},
-		{"uppercase HTML", "/path/to/file.HTML", true},
-		{"uppercase HTM", "/path/to/file.HTM", true},
-		{"mixed case Html", "/path/to/file.Html", true},
-		{"no extension", "file", false},
-		{"jpg extension", "image.jpg", false},
-		{"png extension", "screenshot.png", false},
-		{"go file", "main.go", false},
-		{"dotfile", ".bashrc", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := IsHTMLInput(tt.path)
-			if got != tt.expected {
-				t.Errorf("IsHTMLInput(%q) = %v, want %v", tt.path, got, tt.expected)
-			}
-		})
-	}
-}
-
-// ============================================================================
 // detectImageMimeType tests
 // ============================================================================
 
@@ -173,7 +142,7 @@ func TestResolveVisionOutputDirectory(t *testing.T) {
 // ============================================================================
 
 func TestResolveVisionOutputDirectoryWithRoot(t *testing.T) {
-	t.Run("with workspace root", func(t *testing.T) {
+	t.Run("with project folder", func(t *testing.T) {
 		t.Setenv("SPROUT_RESOURCE_DIRECTORY", "")
 
 		dir := t.TempDir()
@@ -185,7 +154,7 @@ func TestResolveVisionOutputDirectoryWithRoot(t *testing.T) {
 		}
 	})
 
-	t.Run("with custom env and workspace root", func(t *testing.T) {
+	t.Run("with custom env and project folder", func(t *testing.T) {
 		t.Setenv("SPROUT_RESOURCE_DIRECTORY", "")
 		t.Setenv("SPROUT_RESOURCE_DIRECTORY", "my_outputs")
 
@@ -198,7 +167,7 @@ func TestResolveVisionOutputDirectoryWithRoot(t *testing.T) {
 		}
 	})
 
-	t.Run("empty workspace root falls back to cwd", func(t *testing.T) {
+	t.Run("empty project folder falls back to cwd", func(t *testing.T) {
 		t.Setenv("SPROUT_RESOURCE_DIRECTORY", "")
 
 		got := resolveVisionOutputDirectoryWithRoot("")

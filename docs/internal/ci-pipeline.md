@@ -1,12 +1,15 @@
 # CI Pipeline Details
 
-CI (`.github/workflows/build.yml`) matrix-tests on ubuntu/macOS/Windows, then runs a WASM smoke test and builds 6 binaries.
+CI (`.github/workflows/build.yml`) tests on ubuntu (macOS and Windows run nightly and on demand), then runs a WASM smoke test and builds 6 binaries.
+
+A push or pull request that only changes documentation skips the test, lint, WASM and binary jobs. The `changes` job runs the base commit's `scripts/ci-code-changed.sh`, which answers `code=false` only when every changed file is Markdown under `docs/`, `roadmap/` or the top level, other than `docs/api/`, `docs/__tests__/`, `README.md`, `docs/CONSUMPTION_GUIDE.md` and `docs/CLOUD_BACKEND_CONTRACT.md` (files a check reads). A skipped job reports as passing, so the required `Run Tests (ubuntu-latest)` check clears; if `changes` fails, the jobs run. A release skips its own test run only when the tagged commit's Build and Test run actually ran that job and passed.
 
 ## Gates to run before pushing
 
 ```bash
 make vet && make fmt-check && make lint && make build-all   # fast (~30s)
 make lint-go-new                                            # new-code Go lint gate (golangci-lint)
+make check-file-size                                        # 500-line-per-file budget (no new violations, grandfathered files may only shrink)
 SKIP_NETWORK_TESTS=1 make test-coverage                      # slow (~15min)
 make prepare-grammars && bash scripts/wasm-tool-roster-smoke.sh   # WASM
 ```

@@ -12,25 +12,57 @@ on:
   schedule:
     - cron: '0 7 * * *'
 
-# pull-requests: read lets golangci-lint-action diff new-issue detection
-# against the PR base via the GitHub API.
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
-  # Primary gate: linux + macOS run the full pipeline (lint, build, vitest,
-  # unit tests with coverage, smoke). Windows is deliberately NOT in this
-  # matrix — its instrumented coverage run took 41 minutes vs 13 on Linux
-  # and gated every release behind the slowest OS. Windows runs the same
-  # suite in the parallel `test-windows` job below, off the critical path.
+  # A push or pull request that only changes documentation (the docs site,
+  # the roadmap, top-level Markdown) skips the build and test jobs. A job
+  # skipped by its `if` reports as passing, so the required checks are met.
+  # They skip only on an explicit code=false: if this job fails, they run.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+    - name: Compare with the base
+      id: diff
+      shell: bash
+      # The base commit's classifier decides, so a change cannot skip its own
+      # checks by editing it; a base without one runs everything.
+      run: |
+        if git show "$BASE:scripts/ci-code-changed.sh" > "$RUNNER_TEMP/ci-code-changed.sh" 2>/dev/null; then
+          bash "$RUNNER_TEMP/ci-code-changed.sh" "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        else
+          echo "code=true" | tee -a "$GITHUB_OUTPUT"
+        fi
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  # Primary gate: ubuntu runs the full pipeline (lint, build, vitest, unit
+  # tests with coverage, smoke) on every push and PR. The OS-specific lanes
+  # run OUT of the critical path below:
+  #   - Windows (`test-windows`): its instrumented coverage run took 41 min
+  #     vs 13 on Linux.
+  #   - macOS (`test-macos`): its suite is the slowest of the three (~21 min
+  #     vs ~12 on ubuntu), and it was the critical path for every push and
+  #     release. Nightly + manual only.
+  # Both lanes run the same suite, so a failure still surfaces — nightly, or
+  # on demand — without holding every push and release behind the slowest OS.
   test:
-    name: Run Tests
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    # Named as the required check; not a matrix, so a skipped run reports
+    # under this name too.
+    name: Run Tests (ubuntu-latest)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
@@ -64,8 +96,8 @@ jobs:
     - name: Install dependencies
       run: go mod download
 
-    - name: Install Chromium (headless browser for design_render / analyze_ui_screenshot)
-      # The render-tier tests (pkg/agent/design_e2e_test.go) rasterize real SVG
+    - name: Install Chromium (headless browser for the render path)
+      # The render-tier tests (e.g. pkg/agent/design_e2e_test.go) rasterize real SVG
       # and HTML through webcontent's headless browser. Without a browser the
       # rod launcher self-provisions one: a slow, network-dependent download
       # inside a test run. Installing it here keeps that deterministic, and
@@ -84,6 +116,19 @@ jobs:
         sudo apt-get install -y google-chrome-stable
         test -x /usr/bin/google-chrome-stable || { echo "chrome not at /usr/bin/google-chrome-stable"; exit 1; }
         /usr/bin/google-chrome-stable --version
+
+    - name: Install gopls (Go language server for the semantic adapter tests)
+      # pkg/lsp/semantic's adapter tests drive a real gopls process. Without it
+      # on PATH they skip, and nothing else in the pipeline installs it — so
+      # they skipped on every runner, CI included, and the adapter's
+      # gopls-dependent behaviour (definition, hover, rename, inlay hints) was
+      # never exercised. SPROUT_REQUIRE_GOPLS below makes the skip a failure,
+      # so "the gopls path ran" is asserted rather than assumed.
+      run: |
+        go install golang.org/x/tools/gopls@latest
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        test -x "$(go env GOPATH)/bin/gopls" || { echo "gopls not installed"; exit 1; }
+        "$(go env GOPATH)/bin/gopls" version
 
     - name: Install MLX C library (macOS)
       # Runtime-only: the darwin/arm64 unit tests that load real models need
@@ -145,6 +190,9 @@ jobs:
         # it. Unset elsewhere so a runner without a browser skips (visibility
         # is provided by the requirement on the platform we control).
         SPROUT_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
+        # gopls is installed in the step above on every OS, so require it
+        # everywhere: the semantic adapter tests then fail instead of skipping.
+        SPROUT_REQUIRE_GOPLS: "1"
       run: make test-coverage
 
     - name: Display coverage summary
@@ -216,10 +264,11 @@ jobs:
     - name: Run smoke tests
       run: make test-smoke
 
-  # Lint and web UI tests run beside the Go test matrix instead of inside
-  # it, so the matrix only carries what is OS-specific (build + Go tests).
+  # Lint and web UI tests run beside the Go tests instead of inside them.
   lint:
     name: Lint and Web UI Tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -275,18 +324,17 @@ jobs:
         shellcheck docker/workspace/entrypoint.sh docker/workspace/git-credential-sprout
 
     - name: Lint Go (new code only)
-      # New-code gate: the repo predates golangci-lint, so a full-repo gate
-      # would block every PR on the historical backlog (431 findings as of
-      # 2026-09-19, see `make lint-go`). only-new-issues diffs against the
-      # PR base or the push range. Needs a full fetch for accurate diffs
-      # and pull-requests: read for the GitHub-API diff path.
-      uses: golangci/golangci-lint-action@v9
-      with:
-        # v2.13.2: prebuilt binaries must be built with a Go version >= the
-        # repo's toolchain (go.mod: 1.26.6). v2.5.0 shipped go1.25 builds and
-        # exits with "language version lower than targeted" on every run.
-        version: v2.13.2
-        only-new-issues: true
+      # The repo predates golangci-lint, so only new code is gated: PRs from
+      # their base, other events since the latest release tag. The diff is
+      # local because golangci-lint-action's API diff stops at 300 files and
+      # then lints the whole tree.
+      run: |
+        rev='${{ github.event.pull_request.base.sha }}'
+        [ -n "$rev" ] || rev=$(git describe --tags --match='v*' --abbrev=0)
+        make lint-go-new NEW_FROM_REV="$rev"
+
+    - name: File size budget (500 lines/file)
+      run: bash scripts/check-file-size.sh
 
     - name: Set up Node.js
       uses: actions/setup-node@v5
@@ -308,12 +356,100 @@ jobs:
       run: bash scripts/check-no-duplicate-components.sh
 
     - name: Run webui unit tests (vitest)
-      continue-on-error: true
+      # Gates: a failing vitest test fails the build. This step used to be
+      # continue-on-error, so 8,585 tests ran for ~5 minutes and could not
+      # fail anything — one of them was failing on every push while the run
+      # reported green. A test that cannot fail is worse than no test.
       run: npx vitest run --reporter=verbose
       working-directory: webui
       env:
         CI: "true"
         VITEST_MAX_FORKS: "2"
+
+  # macOS test lane — same suite as `test`, running OUT OF the release
+  # critical path. Its suite is the slowest of the three platforms (~21 min
+  # vs ~12 on ubuntu) and it gated every push and release. Nightly and
+  # manual only, alongside the Windows lane.
+  test-macos:
+    name: Run Tests (macos-latest)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+      with:
+        # Full history so golangci-lint's only-new-issues diff is accurate.
+        fetch-depth: 0
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: 1.26
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install Python dependencies
+      run: |
+        python3 -m pip install --upgrade pip
+        if [ -f "requirements.txt" ]; then
+          pip install -r requirements.txt
+        else
+          pip install requests pytest
+        fi
+
+    - name: Install dependencies
+      run: go mod download
+
+    - name: Install gopls (Go language server for the semantic adapter tests)
+      # See the note in the `test` job: SPROUT_REQUIRE_GOPLS makes the skip a
+      # failure, so the gopls path is asserted rather than assumed.
+      run: |
+        go install golang.org/x/tools/gopls@latest
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        test -x "$(go env GOPATH)/bin/gopls" || { echo "gopls not installed"; exit 1; }
+        "$(go env GOPATH)/bin/gopls" version
+
+    - name: Install MLX C library (macOS)
+      # See the note in the `test` job: runtime-only, for the darwin/arm64
+      # unit tests that load real models.
+      if: runner.arch == 'ARM64'
+      run: brew install mlx-c
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22'
+
+    - name: Install Node.js dependencies (root workspaces)
+      run: npm ci
+
+    - name: Build shared workspace packages
+      run: |
+        npm run build -w @sprout/events
+        npm run build -w @sprout/ui
+
+    - name: Run full build pipeline (make build-all)
+      run: make build-all
+
+    - name: Run unit tests with coverage
+      env:
+        CI: "true"
+        TEST_P: "2"
+        TEST_PARALLEL: "2"
+        TEST_RACE: ""
+        # gopls is installed above; require it so the semantic adapter tests
+        # fail instead of skipping.
+        SPROUT_REQUIRE_GOPLS: "1"
+      run: make test-coverage
+
+    - name: Run smoke tests
+      run: make test-smoke
 
   # Windows test lane — same suite as `test`, running OUT OF the release
   # critical path. Its instrumented coverage run took 41 min on
@@ -368,11 +504,17 @@ jobs:
       run: make fmt-check
 
     - name: Lint Go (new code only)
-      # Same new-code gate as the `test` job — see the note there.
-      uses: golangci/golangci-lint-action@v9
-      with:
-        version: v2.13.2
-        only-new-issues: true
+      # The repo predates golangci-lint, so only new code is gated: PRs from
+      # their base, other events since the latest release tag. The diff is
+      # local because golangci-lint-action's API diff stops at 300 files and
+      # then lints the whole tree.
+      run: |
+        rev='${{ github.event.pull_request.base.sha }}'
+        [ -n "$rev" ] || rev=$(git describe --tags --match='v*' --abbrev=0)
+        make lint-go-new NEW_FROM_REV="$rev"
+
+    - name: File size budget (500 lines/file)
+      run: bash scripts/check-file-size.sh
 
     - name: Set up Node.js
       uses: actions/setup-node@v5

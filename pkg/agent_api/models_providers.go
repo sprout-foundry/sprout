@@ -37,6 +37,24 @@ func (w localModelsListWrapper) ListModels(ctx context.Context) ([]ModelInfo, er
 	return w.fn(ctx)
 }
 
+// PlatformModelsProvider, when non-nil, supplies the live model listing for
+// PlatformClientType. pkg/platformauth owns the real implementation (the
+// in-memory platform provider) but already imports this package for shared
+// types, so it can't be imported back here without a cycle — its init()
+// sets this var instead, a standard one-directional registration hook.
+// Left nil (falling through to the generic config-file wrapper, which has
+// no real model list for "platform") only on platforms where
+// pkg/platformauth never gets linked in at all.
+var PlatformModelsProvider func(ctx context.Context) ([]ModelInfo, error)
+
+type platformModelsListWrapper struct {
+	fn func(ctx context.Context) ([]ModelInfo, error)
+}
+
+func (w platformModelsListWrapper) ListModels(ctx context.Context) ([]ModelInfo, error) {
+	return w.fn(ctx)
+}
+
 // createProviderForType creates a provider instance for the given client type
 func createProviderForType(clientType ClientType) (interface {
 	ListModels(context.Context) ([]ModelInfo, error)
@@ -45,6 +63,11 @@ func createProviderForType(clientType ClientType) (interface {
 	case SproutLocalClientType:
 		if LocalModelsProvider != nil {
 			return localModelsListWrapper{fn: LocalModelsProvider}, nil
+		}
+		return &genericConfigListModelsWrapper{providerName: string(clientType)}, nil
+	case PlatformClientType:
+		if PlatformModelsProvider != nil {
+			return platformModelsListWrapper{fn: PlatformModelsProvider}, nil
 		}
 		return &genericConfigListModelsWrapper{providerName: string(clientType)}, nil
 	case OllamaClientType, OllamaLocalClientType:

@@ -1,6 +1,6 @@
 // Event factory functions for the agent query / tool / approval /
 // user-interaction events: the Query / Progress / Completed / Error /
-// File / Workspace / Stream / Metrics / Validation factories, the tool
+// File / Project folder / Stream / Metrics / Validation factories, the tool
 // start / end + args-truncation helpers, the approval / password /
 // security-prompt events, and the todo / provider / agent-message /
 // subagent / ask-user / input-required events. The diagnostics / compact /
@@ -105,17 +105,17 @@ func FileContentChangedEvent(filePath string, modTime int64, size int64) map[str
 	}
 }
 
-// WorkspacePatchEvent creates a workspace_patch event payload for real-time
-// WorkspacePatchEvent creates a workspace_patch event payload for real-time
+// ProjectFolderPatchEvent creates a project_folder_patch event payload for real-time
+// ProjectFolderPatchEvent creates a project_folder_patch event payload for real-time
 // file change notification from the agent to the browser.
 //
 // The payload intentionally carries NO file content. The only in-tree consumer
-// (the WebUI's handleWorkspacePatch) logs path/action/seq, and shipping whole
+// (the WebUI's handleProjectFolderPatch) logs path/action/seq, and shipping whole
 // files on every write/edit flooded every connected tab's main thread with
 // multi-hundred-KB JSON.parse work. Consumers needing content must fetch the
 // file via /api/files. size is computed from content before it is dropped so
 // the UI can still show change magnitude.
-func WorkspacePatchEvent(filePath, content, action string, seqNum int64, conflictInfo ...PatchConflictInfo) map[string]interface{} {
+func ProjectFolderPatchEvent(filePath, content, action string, seqNum int64, conflictInfo ...PatchConflictInfo) map[string]interface{} {
 	payload := map[string]interface{}{
 		"file_path": filePath,
 		"size":      len(content),
@@ -281,16 +281,22 @@ func EditApprovalRequestEvent(requestID, path, unifiedDiff string, hunks []map[s
 	}
 }
 
-// PasswordRequestEvent (SP-089-3) creates a password_request event payload.
-// requestID uniquely identifies the request so the WebUI can POST a
-// response to /api/password/{requestID}/respond. command is the shell
-// command that triggered the prompt. prompt is the raw prompt text
-// detected on the child's stdout/stderr (e.g., "[sudo] password for user:").
-func PasswordRequestEvent(requestID, command, prompt string) map[string]interface{} {
+// PasswordRequestEvent (SP-089-3) creates the payload for an interactive
+// prompt that a running shell command is blocked on. requestID uniquely
+// identifies the request so the WebUI can POST a response to
+// /api/password/{requestID}/respond. command is the shell command that
+// triggered the prompt; prompt is the raw text detected on the child's
+// stdout/stderr (e.g., "[sudo] password for user:").
+//
+// secret distinguishes a masked answer (password, passphrase) from an
+// ordinary one (a confirmation or a value): the UI masks the input and
+// redacts the answer only when secret is true.
+func PasswordRequestEvent(requestID, command, prompt string, secret bool) map[string]interface{} {
 	return map[string]interface{}{
 		"request_id": requestID,
 		"command":    command,
 		"prompt":     prompt,
+		"secret":     secret,
 		"timestamp":  time.Now().UTC().Format(time.RFC3339),
 	}
 }
@@ -361,12 +367,12 @@ func SubagentClarificationRespondedEvent(subagentID, requestID, response string)
 	}
 }
 
-// WorkspaceChangedEvent creates a workspace changed event
-func WorkspaceChangedEvent(daemonRoot, workspaceRoot, previousWorkspaceRoot string) map[string]interface{} {
+// ProjectFolderChangedEvent creates a project folder changed event
+func ProjectFolderChangedEvent(daemonRoot, projectFolder, previousProjectFolder string) map[string]interface{} {
 	return map[string]interface{}{
 		"daemon_root":             daemonRoot,
-		"workspace_root":          workspaceRoot,
-		"previous_workspace_root": previousWorkspaceRoot,
+		"project_folder":          projectFolder,
+		"previous_project_folder": previousProjectFolder,
 	}
 }
 
@@ -478,4 +484,20 @@ func LanguageGuardReplacementEvent(chatID, replacement, original, reason string)
 		payload["chat_id"] = chatID
 	}
 	return payload
+}
+
+// AgentTurnStalledEvent creates an agent_turn_stalled event payload. The
+// payload mirrors the agent's StallSummary so a runner UI can render a
+// "turn stalled" notice: which tool, its normalised arguments, a short
+// excerpt of the repeated output, and the repeat count. `reason` is the
+// stall classification (identical-call threshold or idle-call threshold).
+func AgentTurnStalledEvent(tool, args, output string, repeats int, reason string) map[string]interface{} {
+	return map[string]interface{}{
+		"tool":      tool,
+		"args":      args,
+		"output":    output,
+		"repeats":   repeats,
+		"reason":    reason,
+		"timestamp": time.Now().UTC().Format(time.RFC3339),
+	}
 }

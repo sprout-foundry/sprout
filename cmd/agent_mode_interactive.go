@@ -7,12 +7,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/cliui"
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/events"
+	"github.com/sprout-foundry/sprout/pkg/platformauth"
 )
 
 // runInteractiveMode handles interactive REPL mode
@@ -25,7 +29,7 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 	// Route Go's log to .sprout/workspace.log instead so internal noise
 	// stops fighting the spinner; user-facing output still goes through
 	// fmt.Print which is properly synchronized by the indicator.
-	if restoreLog, err := redirectGoLogToWorkspace(); err == nil {
+	if restoreLog, err := redirectGoLogToProjectFolder(); err == nil {
 		defer restoreLog()
 	}
 
@@ -54,8 +58,22 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 	// (interactive + queue) only register once. Registered before
 	// Start so the first scroll region already reserves the hint row.
 	console.RegisterKeymapForFooter(footer, chatAgent.GetConfigManager())
+	if mgr := chatAgent.GetConfigManager(); mgr != nil {
+		console.SetMouseClickToPositionSource(func() bool {
+			cfg := mgr.GetConfig()
+			return cfg != nil && cfg.MouseClickToPosition
+		})
+	}
 	footer.Start()
 	defer footer.Stop()
+
+	// Refresh the platform credit badge in the background. The fetch is
+	// network I/O and must never run on the footer's render path (which
+	// holds the console output lock), so it lives in its own goroutine and
+	// Credits() reads only the cached answer. `done` stops it at teardown.
+	creditsDone := make(chan struct{})
+	footerSource.startCreditsRefresh(creditsDone)
+	defer close(creditsDone)
 
 	// Compact startup chrome: a single greeting line with the active
 	// provider/model so the first impression is "who am I talking to"
@@ -69,11 +87,11 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 		chatAgent.GetModel())
 
 	// SP-130: warn when the interactive session is running from the home
-	// directory. The agent's workspace root is home, so every path under ~
-	// is PathTierWorkspace (no approval prompts). This is the CLI analog of
-	// the webui home-workspace gate — a warning, not a hard block, since
+	// directory. The agent's project folder is home, so every path under ~
+	// is PathTierProjectFolder (no approval prompts). This is the CLI analog of
+	// the webui home-project-folder gate — a warning, not a hard block, since
 	// the user explicitly started sprout from ~.
-	if cwd := chatAgent.GetWorkspaceRoot(); cwd != "" {
+	if cwd := chatAgent.GetProjectFolder(); cwd != "" {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			if abs, err := filepath.Abs(cwd); err == nil {
 				if evaled, err := filepath.EvalSymlinks(abs); err == nil {
@@ -101,8 +119,17 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 	// keystroke isn't swallowed.
 	dismissKey := maybeOfferSessionResume(chatAgent)
 
+	// SP-171g: a session resumed through --session-id / --last-session was
+	// loaded before the footer existed, so its tail has to be rendered here,
+	// at the same seam the picker uses. The picker path renders its own tail
+	// inline; this covers the flag path. Rendering only when the footer is up
+	// keeps the output inside the scroll region.
+	if agentLastSession || strings.TrimSpace(agentSessionID) != "" {
+		cliui.RenderSessionTail(chatAgent.GetMessages())
+	}
+
 	// SP-048-5b: one-shot hint about Tab autocomplete + Ctrl-D, persisted
-	// per workspace in ~/.sprout/state.json so it never repeats.
+	// per project folder in ~/.sprout/state.json so it never repeats.
 	maybeShowFirstRunHint()
 
 	// Passive "new release available" check: background fetch on a 24h
@@ -169,6 +196,11 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 	groundTruth := console.CaptureGroundTruth()
 	inputReader.SetGroundTruth(groundTruth)
 	steerCoord.SetGroundTruth(groundTruth)
+	// Process-wide registration so console.ResyncTerminal (called at the
+	// REPL's return-to-prompt seam) can restore cooked termios from the
+	// same pristine snapshot after a `!` child or a timed-out security
+	// prompt leaves the terminal's modes desynced.
+	console.RegisterGlobalGroundTruth(groundTruth)
 
 	// SP-048-1c + 3: Subscribe to tool start/end events so the activity
 	// indicator can render a per-tool timeline AND the footer can refresh
@@ -213,6 +245,13 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 // footer renderer.
 type agentFooterSource struct {
 	agent *agent.Agent
+	// creditsMu guards creditsCached/creditsOK. The cache is refreshed by a
+	// background goroutine (startCreditsRefresh) so the footer's render path
+	// — which runs under the console's output lock — never does network I/O:
+	// Credits() is a pure read of the last answer.
+	creditsMu     sync.Mutex
+	creditsCached float64
+	creditsOK     bool
 }
 
 func (s *agentFooterSource) Model() string {
@@ -247,6 +286,69 @@ func (s *agentFooterSource) BillingType() string {
 	return s.agent.ResolveBillingType()
 }
 
+// Credits returns the last-known platform credit position. It is a pure read
+// of the cache — the network fetch happens in startCreditsRefresh's goroutine,
+// never on the footer's render path (which holds the console's output lock).
+func (s *agentFooterSource) Credits() (float64, bool) {
+	if s == nil || s.agent == nil {
+		return 0, false
+	}
+	if s.agent.GetProviderType() != api.PlatformClientType {
+		return 0, false
+	}
+	s.creditsMu.Lock()
+	defer s.creditsMu.Unlock()
+	return s.creditsCached, s.creditsOK
+}
+
+// startCreditsRefresh kicks off a background loop that re-reads the platform's
+// credit position every 15 s while the session runs on the platform provider.
+// The footer's Credits() only ever reads the cached result, so a slow or
+// unreachable platform cannot stall terminal rendering. The loop exits when
+// the agent shuts down (the done channel is closed by the caller).
+func (s *agentFooterSource) startCreditsRefresh(done <-chan struct{}) {
+	if s == nil || s.agent == nil {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			s.refreshCredits()
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+// refreshCredits performs one bounded fetch of the platform's credit position
+// and stores the result. Called only from the background goroutine.
+func (s *agentFooterSource) refreshCredits() {
+	login, token, ok := platformauth.Load()
+	if !ok {
+		s.creditsMu.Lock()
+		s.creditsOK = false
+		s.creditsCached = 0
+		s.creditsMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	credits, err := platformauth.NewClient(login.PlatformURL, token).Credits(ctx)
+	s.creditsMu.Lock()
+	defer s.creditsMu.Unlock()
+	if err != nil || credits == nil {
+		s.creditsOK = false
+		s.creditsCached = 0
+		return
+	}
+	s.creditsCached = credits.TotalRemaining
+	s.creditsOK = true
+}
+
 // TodoProgress returns (completed, total) from the agent's todo list.
 // Satisfies the optional todoProgressSource interface so the footer can
 // render a "3/7 done" badge during multi-step turns. CLI-UX-4.
@@ -274,6 +376,13 @@ func (s *agentFooterSource) WorkingDir() string {
 // in flight. SP-051-2d.
 func (s *agentFooterSource) ActiveSubagents() int {
 	return agent.GetActiveSubagents()
+}
+
+// ActiveTasks satisfies the optional activeTasksSource interface in
+// pkg/console so the footer shows running /task agents, whose output stays
+// out of the transcript. SP-174d.
+func (s *agentFooterSource) ActiveTasks() int {
+	return agent.RunningTaskCount()
 }
 
 // QueuedMessages satisfies the optional queuedMessagesSource interface

@@ -81,6 +81,13 @@ type StatusFooter struct {
 	// hintOverride, when set, replaces the hint row's wording (an open
 	// picker shows its own keys there).
 	hintOverride string
+	// workingLabel, when set, replaces the hint row's keymap wording for
+	// the whole duration of a turn ("⚙ working — steer or Ctrl+C to
+	// stop"). It is the turn's stable in-progress indication: unlike the
+	// spinner it does not change or stop while tools run. hintOverride
+	// still wins (a transient picker keeps its own keys visible);
+	// cleared by SetWorkingLabel("").
+	workingLabel string
 
 	// SP-078 Phase 1: steerWrappedActive selects the width-aware
 	// WrapSteerLayout render path in drawLocked (instead of the legacy
@@ -94,6 +101,11 @@ type StatusFooter struct {
 	steerCursorRow     int
 	steerCursorCol     int
 	steerWrappedActive bool
+	// steerViewTop is the first layout row the box showed last frame; the
+	// window onto a long input follows the caret from there.
+	steerViewTop int
+	// lastSteerWindow is the window last drawn, for mapping clicks.
+	lastSteerWindow steerWindow
 
 	winchStop chan struct{}
 	winchDone chan struct{}
@@ -123,13 +135,6 @@ type StatusFooter struct {
 	// segment is done.
 	pendingResize bool
 
-	// pendingSteerRegion is set when the steer panel's row count changes
-	// while prose is streaming. The DECSTBM re-apply is deferred to
-	// segment end (same rationale as pendingResize); the new row is
-	// still rendered immediately by drawLocked. Applied by
-	// SetProseStreaming(false) via the catch-up refresh.
-	pendingSteerRegion bool
-
 	// resizeInFlight prevents multiple deferred-resize goroutines from
 	// stacking when SetProseStreaming(false) fires rapidly across
 	// consecutive segments. The first goroutine to CAS from false→true
@@ -155,10 +160,21 @@ type ContentSource interface {
 // billingTypeSource is an optional addition to ContentSource for sources
 // that can report the current provider's billing type. When the concrete
 // source implements it AND the charged cost is zero, the footer renders
-// "included" (subscription) or "free" instead of the misleading
-// "$0.0000". SP-113.
+// "included" (subscription), "free" (self-hosted) or "credits" (platform)
+// instead of the misleading "$0.0000". SP-113.
 type billingTypeSource interface {
 	BillingType() string
+}
+
+// creditsSource is an optional addition to ContentSource for sources that
+// can report the platform's remaining credit position. When the source
+// implements it and the platform answers, the footer appends a credits
+// badge alongside the other badges.
+type creditsSource interface {
+	// Credits returns (total remaining credits, true) when the platform
+	// answered, or (0, false) when it is unavailable (not signed in,
+	// unreachable, or not asked — e.g. orphaned tests).
+	Credits() (remaining float64, available bool)
 }
 
 // activeSubagentsSource is an optional addition to ContentSource for sources
@@ -326,19 +342,9 @@ func (f *StatusFooter) SetProseStreaming(active bool) {
 	// The goroutine is safe because Resize acquires its own locks
 	// (f.mu, LockOutput) from a clean stack.
 	shouldResize := false
-	shouldSteerRegion := false
-	if !active {
-		if f.pendingResize {
-			f.pendingResize = false
-			shouldResize = true
-		}
-		if f.pendingSteerRegion {
-			f.pendingSteerRegion = false
-			// A steer row-count change pends only when the resize path
-			// is NOT already firing — Resize re-applies the scroll
-			// region anyway, which supersedes the steer-region apply.
-			shouldSteerRegion = !shouldResize
-		}
+	if !active && f.pendingResize {
+		f.pendingResize = false
+		shouldResize = true
 	}
 	f.mu.Unlock()
 
@@ -353,87 +359,5 @@ func (f *StatusFooter) SetProseStreaming(active bool) {
 				f.Resize()
 			}()
 		}
-	} else if shouldSteerRegion {
-		// Deferred steer-panel row-count change: re-apply the scroll
-		// region and redraw under outputMu, from a clean stack (this
-		// method runs inside LockOutput). Async for the same
-		// non-reentrancy reason as the resize above.
-		go func() {
-			LockOutput()
-			defer UnlockOutput()
-			f.applyScrollRegionLocked()
-			f.drawLocked()
-		}()
 	}
 }
-
-// SetTurnActive switches the hint row between its mid-turn and idle
-// wording.
-func (f *StatusFooter) SetTurnActive(active bool) {
-	if f == nil {
-		return
-	}
-	mode := ComposerIdle
-	if active {
-		mode = ComposerSteer
-	}
-	if f.setComposerMode(mode) {
-		f.Refresh()
-	}
-}
-
-// SetComposerMode records what the input box does on Enter. The caller's
-// next box update redraws it.
-func (f *StatusFooter) SetComposerMode(mode ComposerMode) {
-	if f == nil {
-		return
-	}
-	f.setComposerMode(mode)
-}
-
-func (f *StatusFooter) setComposerMode(mode ComposerMode) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	changed := f.composerMode != mode
-	f.composerMode = mode
-	return changed
-}
-
-// SetShowKeymapHint enables/disables the keyboard shortcut hint row
-// above the rule. When true, drawLocked reserves an extra row.
-// SP-115.
-func (f *StatusFooter) SetShowKeymapHint(show bool) {
-	if f == nil {
-		return
-	}
-	f.mu.Lock()
-	changed := f.showKeymapHint != show
-	f.showKeymapHint = show
-	live := f.active && f.isTTY && !f.proseStreaming
-	f.mu.Unlock()
-	if !changed || !live {
-		return
-	}
-	// The row count changed under a live footer: re-apply the margins now
-	// rather than letting the next draw paint the hint over a transcript row.
-	LockOutput()
-	defer UnlockOutput()
-	f.shiftScrollRegionLocked()
-	f.applyScrollRegionLocked()
-	f.drawLocked()
-}
-
-// Resize handles a terminal-size change (SIGWINCH). The OLD footer rows
-// (tracked via lastRows) are cleared first so a grow doesn't leave the
-// previous footer stranded mid-screen, then the scroll region is
-// re-applied for the new height and the footer is redrawn at the new
-// bottom.
-//
-// The entire body is wrapped in LockOutput so the scroll-region reset,
-// row clearing, and re-application can't interleave with a concurrent
-// SteerInputReader.renderLine → footer.draw or a PrintExternal call.
-// Without the lock, two SIGWINCH handlers (footer + steer reader) race:
-// the steer reader's draw renders footer rows that Resize just cleared,
-// and the scroll-region manipulation in Resize displaces content the
-// steer reader's draw just positioned — producing the stacked-duplicates
-// symptom on every resize during an active turn.

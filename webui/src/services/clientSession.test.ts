@@ -1,5 +1,11 @@
 // @ts-nocheck
-import { getWebUIClientId, persistTabWorkspacePath, getTabWorkspacePath } from './clientSession';
+import {
+  getWebUIClientId,
+  normalizeClientId,
+  resolveWebUIClientId,
+  persistTabProjectFolderPath,
+  getTabProjectFolderPath,
+} from './clientSession';
 
 // Mock window with isolated storage per "tab"
 function createMockWindow(sessionStore: Record<string, string>, localStore: Record<string, string>) {
@@ -118,28 +124,28 @@ describe('clientSession tab isolation', () => {
     expect(session['sprout.webuiClientId']).toBe(id);
   });
 
-  it('persistTabWorkspacePath and getTabWorkspacePath use localStorage', () => {
+  it('persistTabProjectFolderPath and getTabProjectFolderPath use localStorage', () => {
     const session: Record<string, string> = {};
     const local: Record<string, string> = {};
     const win = createMockWindow(session, local);
     Object.defineProperty(global, 'window', { value: win, writable: true });
 
-    expect(getTabWorkspacePath()).toBe('');
+    expect(getTabProjectFolderPath()).toBe('');
 
-    persistTabWorkspacePath('/home/user/project-a');
-    expect(win.localStorage.setItem).toHaveBeenCalledWith('sprout.workspaceTabPath', '/home/user/project-a');
+    persistTabProjectFolderPath('/home/user/project-a');
+    expect(win.localStorage.setItem).toHaveBeenCalledWith('sprout.projectFolderTabPath', '/home/user/project-a');
 
-    const retrieved = getTabWorkspacePath();
+    const retrieved = getTabProjectFolderPath();
     expect(retrieved).toBe('/home/user/project-a');
   });
 
-  it('persistTabWorkspacePath ignores empty paths', () => {
+  it('persistTabProjectFolderPath ignores empty paths', () => {
     const session: Record<string, string> = {};
     const local: Record<string, string> = {};
     const win = createMockWindow(session, local);
     Object.defineProperty(global, 'window', { value: win, writable: true });
 
-    persistTabWorkspacePath('');
+    persistTabProjectFolderPath('');
     expect(win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
@@ -204,16 +210,16 @@ describe('clientSession tab isolation', () => {
     const winA = createMockWindow(sessionA, sharedLocal);
     Object.defineProperty(global, 'window', { value: winA, writable: true });
     getWebUIClientId(); // assigns window.name / claim
-    persistTabWorkspacePath('/home/user/project-a');
-    expect(getTabWorkspacePath()).toBe('/home/user/project-a');
+    persistTabProjectFolderPath('/home/user/project-a');
+    expect(getTabProjectFolderPath()).toBe('/home/user/project-a');
 
     // Window B — same origin (shared localStorage), different browsing
-    // context. It must not read A's workspace path.
+    // context. It must not read A's project folder path.
     const sessionB: Record<string, string> = {};
     const winB = createMockWindow(sessionB, sharedLocal);
     Object.defineProperty(global, 'window', { value: winB, writable: true });
     getWebUIClientId();
-    expect(getTabWorkspacePath()).toBe('');
+    expect(getTabProjectFolderPath()).toBe('');
   });
 });
 
@@ -315,5 +321,38 @@ describe('resolveClientIdentity — cloned popup oracle', () => {
     const { resolveClientIdentity } = await import('./clientSession');
     await resolveClientIdentity();
     expect(session['sprout.webuiClientId']).toBe('inherited-id');
+  });
+});
+
+describe('normalizeClientId', () => {
+  it('keeps the first value of a merged header, without cookie quotes', () => {
+    expect(normalizeClientId('be9e72ad, be9e72ad')).toBe('be9e72ad');
+    expect(normalizeClientId('"be9e72ad, be9e72ad"')).toBe('be9e72ad');
+    expect(normalizeClientId('webui-1')).toBe('webui-1');
+    expect(normalizeClientId('" "')).toBeNull();
+    expect(normalizeClientId(null)).toBeNull();
+  });
+
+  it('repairs a malformed id already stored in the tab', () => {
+    const session: Record<string, string> = { 'sprout.webuiClientId': '"be9e72ad, be9e72ad"' };
+    const win = createMockWindow(session, {});
+    vi.stubGlobal('window', win);
+    try {
+      expect(getWebUIClientId()).toBe('be9e72ad');
+      expect(session['sprout.webuiClientId']).toBe('be9e72ad');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('repairs a malformed id on the async resolve path too', async () => {
+    const session: Record<string, string> = { 'sprout.webuiClientId': '"be9e72ad, be9e72ad"' };
+    vi.stubGlobal('window', createMockWindow(session, {}));
+    try {
+      expect(await resolveWebUIClientId()).toBe('be9e72ad');
+      expect(session['sprout.webuiClientId']).toBe('be9e72ad');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

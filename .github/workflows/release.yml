@@ -25,22 +25,32 @@ jobs:
 
     # The tagged commit normally already passed "Build and Test" when it was
     # pushed to main (the same suite, plus macOS). Re-running it here only
-    # delayed every release; run it only when no successful push run exists
-    # for this exact commit (e.g. a tag on a commit that never went through
-    # main).
+    # delayed every release; run it only when no push run of this exact commit
+    # actually ran its tests and passed them (e.g. a tag on a commit that
+    # never went through main). A documentation-only commit passes Build and
+    # Test with its test job skipped, which is not a run of the suite.
     - name: Check for a passing Build and Test run on this commit
       id: ci
       env:
         GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        SHA: ${{ github.sha }}
       run: |
-        ok=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${{ github.sha }}&event=push&status=success" -q '.total_count' || echo 0)
-        if [ "${ok:-0}" -gt 0 ]; then
-          echo "Build and Test already passed for ${{ github.sha }}; skipping the re-run."
-          echo "verified=true" >> "$GITHUB_OUTPUT"
+        verified=false
+        runs=$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$SHA&event=push&status=success" -q '.workflow_runs[].id' || true)
+        for run in $runs; do
+          tests=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" -q '.jobs[] | select(.name == "Run Tests (ubuntu-latest)") | .conclusion' || true)
+          if [ "$tests" = "success" ]; then
+            verified=true
+            break
+          fi
+        done
+        if [ "$verified" = true ]; then
+          echo "Build and Test ran and passed the suite for $SHA; skipping the re-run."
         else
-          echo "No passing Build and Test run for ${{ github.sha }}; running the suite."
-          echo "verified=false" >> "$GITHUB_OUTPUT"
+          echo "No Build and Test run that ran the suite for $SHA; running it."
         fi
+        echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
     - name: Set up Go
       if: steps.ci.outputs.verified != 'true'
@@ -119,12 +129,9 @@ jobs:
       if: steps.ci.outputs.verified != 'true'
       run: make test-smoke
 
-  # Desktop installers are built by the dedicated `desktop-release.yml`
-  # workflow (six-platform matrix with signing + prebuilt backends), which
-  # also fires on `v*` tags. A second desktop pipeline here would only
-  # duplicate that work.
-  #
-  # NOTE: desktop-release.yml is currently disabled (SP-080).
+  # Desktop installers were built by the desktop-release.yml workflow,
+  # which was removed when the desktop shell was staged (SP-080).
+  # Desktop installers are not part of this release.
 
   # Builds Linux, Windows, and Intel-macOS binaries on a hosted ubuntu runner,
   # plus the embedded-UI commit to the release tag (all platform builds share
@@ -513,6 +520,12 @@ jobs:
       # before chmod+x'ing it. Format matches `sha256sum -c` (and `shasum -a 256 -c`)
       # so anyone can re-verify by hand:
       #   curl -sL .../SHA256SUMS | sha256sum -c --ignore-missing
+      #
+      # The cloud webui bundle is listed too: platforms vendor it into their
+      # own images (sprout-foundry's platform downloads it and verifies it
+      # against this file), and an unlisted asset cannot be verified at all.
+      # A consumer that greps for its own entry must get a hit — a missing
+      # line means the check silently passes on empty input.
       run: |
         sha256sum \
           sprout-linux-amd64.tar.gz \
@@ -521,6 +534,7 @@ jobs:
           sprout-darwin-amd64.tar.gz \
           sprout-darwin-arm64.tar.gz \
           sprout-mlx-runtime-darwin-arm64.tar.gz \
+          sprout-webui-cloud.tar.gz \
           > SHA256SUMS
         cat SHA256SUMS
 
@@ -594,3 +608,67 @@ jobs:
           For installation instructions, please refer to the README.md documentation.
         draft: false
         prerelease: false
+
+  version:
+    name: Release version
+    needs: release
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.v.outputs.number }}
+    steps:
+    - id: v
+      run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  publish-spaces:
+    name: Publish @sprout-foundry/spaces
+    needs: version
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish-spaces.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+    secrets: inherit
+
+  publish-design:
+    name: Publish @sprout-foundry/design
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-design.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+    secrets: inherit
+
+  tag-mockup:
+    # Go names a submodule's versions by tags prefixed with its directory, so
+    # the mockup module gets mockup/vX.Y.Z on the release's commit.
+    name: Tag the mockup module
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+    - name: Tag and push
+      # A re-run of the Release workflow (e.g. after a publish failure) must
+      # not fail on a tag that already exists; skip a tag that already points
+      # at the release commit, and refuse to move one that points elsewhere.
+      run: |
+        git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+        git fetch origin "refs/tags/mockup/${GITHUB_REF_NAME}:refs/tags/mockup/${GITHUB_REF_NAME}" 2>/dev/null || true
+        TARGET="${GITHUB_REF_NAME}^{commit}"
+        if git rev-parse -q --verify "refs/tags/mockup/${GITHUB_REF_NAME}" >/dev/null; then
+          EXISTING="$(git rev-parse "refs/tags/mockup/${GITHUB_REF_NAME}^{commit}")"
+          if [ "$EXISTING" = "$TARGET" ]; then
+            echo "mockup/${GITHUB_REF_NAME} already points at $TARGET; skipping"
+            exit 0
+          fi
+          echo "::error::mockup/${GITHUB_REF_NAME} already points at $EXISTING, expected $TARGET"
+          exit 1
+        fi
+        git tag "mockup/${GITHUB_REF_NAME}" "$TARGET"
+        git push origin "mockup/${GITHUB_REF_NAME}"

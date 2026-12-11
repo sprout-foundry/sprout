@@ -124,6 +124,7 @@ export { showThemedAlert, showThemedConfirm, showThemedPrompt } from './componen
 export { generateUUID } from './utils/uuid';
 export { detectLineEnding, type LineEnding, type LineEndingDetectionResult } from './utils/lineEndingDetect';
 export { copyToClipboard } from './utils/clipboard';
+export { terminalClipboardAddon, writeOnlyClipboard } from './utils/terminalClipboard';
 export { fuzzyScore, fuzzyFilter, highlightMatches, type FuzzyResult } from './utils/fuzzyMatch';
 export { debugLog } from './utils/log';
 export { groupSubagentRuns } from './utils/subagentGrouping';

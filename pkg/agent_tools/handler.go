@@ -18,12 +18,20 @@ package tools
 
 import (
 	"context"
-	"io"
 	"time"
 
-	"github.com/sprout-foundry/sprout/pkg/configuration"
-	"github.com/sprout-foundry/sprout/pkg/events"
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 )
+
+// envProviderType reads the agent's provider from the tool environment,
+// returning "" when unknown. Untagged so both the native and WASM builds see
+// it.
+func envProviderType(env ToolEnv) api.ClientType {
+	if env.ProviderType == nil {
+		return ""
+	}
+	return env.ProviderType()
+}
 
 // BackgroundNotifier is the interface tools use to queue a background
 // completion notification. The agent (pkg/agent) implements this so
@@ -33,6 +41,17 @@ type BackgroundNotifier interface {
 	// NotifyCompletionLabeled adds a short user-facing task name rendered
 	// in the WebUI wakeup bubble ("Looking into 'make build'…").
 	NotifyCompletionLabeled(sessionID, kind, content, label string)
+}
+
+// CompletionGate is an optional BackgroundNotifier extension for hosts
+// that can invalidate in-flight background work (a session rotation such
+// as /clear ends the conversation the command was started in). Watchers
+// capture BackgroundGeneration when they start and skip the notification
+// when the generation moved — the completion belongs to a conversation
+// that no longer exists, and announcing it would post follow-ups about
+// old work into the new one.
+type CompletionGate interface {
+	BackgroundGeneration() uint64
 }
 
 // ToolHandler defines the interface for a tool that can be invoked by the agent.
@@ -67,6 +86,14 @@ type ToolDefinition struct {
 	// to the model. Use it for superseded tools: existing callers keep
 	// working without the schema costing context on every turn.
 	Hidden bool `json:"-"`
+
+	// Schema, when set, is the tool's complete JSON schema for its arguments
+	// (an object schema) and is advertised to the model as is, instead of the
+	// schema built from Parameters. Tools whose schema is defined elsewhere
+	// (a host page registering a tool from its own JSON schema) use it so
+	// nested properties survive; Parameters still carries the top-level
+	// names and types for argument coercion.
+	Schema map[string]any `json:"-"`
 }
 
 // ParameterDef defines a single tool parameter's schema.
@@ -75,6 +102,11 @@ type ParameterDef struct {
 	Type        string `json:"type"`
 	Required    bool   `json:"required"`
 	Description string `json:"description"`
+
+	// Enum restricts a string parameter to this closed set of values. It is
+	// serialized into the outgoing function-calling schema as the `enum` key
+	// so the model sees the vocabulary rather than guessing at it.
+	Enum []string `json:"enum,omitempty"`
 
 	// Items is the JSON schema for this parameter's elements; only used
 	// when Type is "array". It is serialized into the outgoing
@@ -86,107 +118,6 @@ type ParameterDef struct {
 	// other providers tolerated the omission. Enforced by
 	// TestToolSchemas_ArrayParametersHaveItems.
 	Items map[string]any `json:"items,omitempty"`
-}
-
-// ToolEnv provides the execution context for a tool without coupling to *Agent.
-type ToolEnv struct {
-	// EventBus for publishing events (tool_start, tool_end, etc.)
-	EventBus *events.EventBus
-	// WorkspaceRoot is the working directory root for path resolution
-	WorkspaceRoot string
-	// OutputWriter for writing tool output (stdout, logs, etc.)
-	OutputWriter io.Writer
-	// ApprovalManager for security approvals; nil if approvals are not supported
-	ApprovalManager ApprovalManager
-	// FileAccessClassifier provides Gate 1's path-tier verdict before
-	// a file operation runs. Nil means no classifier is available.
-	FileAccessClassifier FileAccessClassifier
-	// FileAccessPrompter restores the interactive off-workspace approval
-	// flow for "prompt" verdicts. When set, handlers consult it before
-	// failing with the raw off-workspace error; when nil (no agent
-	// context, or a surface that cannot prompt), handlers keep the
-	// SP-127 M4 behavior of returning the raw filesystem error.
-	FileAccessPrompter FileAccessPrompter // MaxTokensFunc returns the current token budget limit
-	MaxTokensFunc      func() int
-	// ConfigManager provides configuration access for tools that need it (e.g., API keys for web fetching)
-	ConfigManager *configuration.Manager
-	// AskUser routes ask_user prompts through the active interactive channel
-	// (WebUI dialog when a browser is connected, terminal stdin otherwise).
-	// Nil means the tool must fall back to the CLI prompt directly.
-	AskUser AskUserService
-	// TodoManager is the conversation-scoped todo list. When nil, tools
-	// should fall back to the package-default scope via ManagerForChat("").
-	TodoManager *TodoManager
-	// IsInteractiveCLI reports whether the agent is running with a controlling
-	// TTY (no WebUI client). Tools use this to decide whether to render
-	// rich CLI output (boxes, colors) for the user.
-	IsInteractiveCLI bool
-	// PrimaryAcceptsImages reports whether the agent's primary model takes
-	// inline image parts (SP-140). When true, vision tools attach raw
-	// pixels in their tool result instead of routing the image through a
-	// second vision model. Nil/absent means unknown — tools fall back to
-	// their legacy (analyze/OCR) behavior.
-	PrimaryAcceptsImages func() bool
-	// VisionProcessor, when set, lets vision-dependent tools analyze
-	// images and UI screenshots without holding an *Agent reference.
-	// Nil means the tool must report "vision unavailable".
-	VisionProcessor *VisionProcessor
-	// WebBrowser runs headless browser navigation (Playwright/rod wrapper).
-	// Nil means the tool must report "browser unavailable".
-	WebBrowser WebBrowser
-	// SkillLoader resolves skill IDs to their on-disk instructions.
-	// Nil means skill loading is not available.
-	SkillLoader SkillLoader
-	// SearchEngine performs Google Custom Search API queries.
-	// Nil means web search is not available.
-	SearchEngine SearchEngine
-	// SubagentDepth is the nesting depth of subagents (0 = primary agent, 1 = first-level
-	// subagent, 2 = second-level, etc.). Used by memory gate and other subagent-specific
-	// tool behaviors. Default 0 means not in subagent context.
-	SubagentDepth int
-	// Gate1AutoApproved reports whether Gate 1 already auto-approved this
-	// tool call (--unsafe mode or elevated risk profile). When true,
-	// handlers skip their interactive approval prompt to avoid double-prompting.
-	// Hard blocks are NEVER bypassed regardless of this flag.
-	Gate1AutoApproved bool
-	// UnsafeShellMode reports whether the session opted into --unsafe-shell,
-	// which bypasses CAUTION-tier shell_command prompts. Deliberately
-	// separate from Gate1AutoApproved: --unsafe-shell is scoped to
-	// shell_command and must not lift prompts for any other tool. The shell
-	// handler consults it so its own gate honors the flag (the approval
-	// broker already does, but a headless command never reaches it).
-	UnsafeShellMode bool
-	// RawArgsJSON is the raw JSON string of the tool arguments as sent by the
-	// LLM. When set, handlers can parse this to recover the original key
-	// insertion order of nested maps (e.g., the "data" field in
-	// write_structured_file) before Go's map iteration randomizes it.
-	RawArgsJSON string
-	// RepoMapDefaultDepth overrides the repo_map tool's default depth when
-	// the caller doesn't specify one. Zero means use the tool's built-in
-	// default (3 = full symbols). Low-Context Mode sets this to 1.
-	RepoMapDefaultDepth int
-	Notifier            BackgroundNotifier
-	// LifetimeCtx is a process-scoped context that outlives any single
-	// turn. Background goroutines must use this instead of the per-turn
-	// ctx so they survive turn boundaries. Cancelled when the agent shuts down.
-	LifetimeCtx context.Context
-	// ChatID scopes shell sessions (hidden foreground PTY and background
-	// PTYs) to the conversation that created them. Empty means the caller
-	// has no chat identity (CLI mode, tests) and the shell layer falls
-	// back to its legacy "default" bucket.
-	ChatID string
-	// ToolFuncs carries the agent-dependent tool dispatch closures for the
-	// specific agent this env belongs to. When nil, ResolveToolFuncs falls
-	// back to the package-level vars (the legacy single-agent path).
-	ToolFuncs *ToolFuncSet
-	// Agent is the *pkg/agent.Agent instance. Only set for tools that
-	// explicitly need agent access (e.g., run_subagent). Nil for all others.
-	Agent interface{} `json:"-"`
-	// ReadCallGuard tracks identical read_file calls within the current
-	// turn so a repeated call can be answered with a short note instead of
-	// the same content again. Nil means no guard is available (standalone
-	// tools, tests) and every call returns content.
-	ReadCallGuard ReadCallGuard `json:"-"`
 }
 
 // ReadCallGuard counts identical read_file invocations within a single
@@ -230,11 +161,19 @@ type ToolFuncSet struct {
 	// the commit handler then refuses to commit rather than guessing.
 	GenerateCommitMessage func(diff []byte, notes string) (string, error)
 	// AttributeCommitMessage rewrites a commit message just before the
-	// commit tools create the commit, appending the opt-in Assisted-by
-	// trailer when commit_attribution is "trailer". generated is true when
+	// commit tools create the commit, appending the Assisted-by trailer
+	// (on by default). generated is true when
 	// GenerateCommitMessage wrote the message. Nil in standalone runs (no
 	// agent, no model to attribute): the message is committed unchanged.
 	AttributeCommitMessage func(message string, generated bool) string
+	// AttributeCommitMessageFromTranscript is AttributeCommitMessage for a
+	// tool call that carries a transcriptProvider/transcriptModel pair (the
+	// commit tool's transcript_provider/transcript_model parameters). The
+	// pair names the model recorded in the transcript of the session that did
+	// the work; the hook falls back to the agent's own model when the pair is
+	// empty or unknown. Nil in standalone runs, and when nil the handlers
+	// fall back to AttributeCommitMessage.
+	AttributeCommitMessageFromTranscript func(transcriptProvider, transcriptModel, message string, generated bool) string
 	// TrackFileWrite records a full-file write (write_file, and the
 	// write-through path of write_structured_file) with the agent's
 	// ChangeTracker. originalContent is the file's pre-write state
@@ -250,7 +189,7 @@ type ToolFuncSet struct {
 	// agent's ChangeTracker. Nil when no tracker is available.
 	TrackFileEdit func(filePath string, originalContent string, newContent string) error
 	// TrackShellCommand records filesystem mutations caused by a shell
-	// command (workspace diff — captures writes AND deletes made outside
+	// command (project folder diff — captures writes AND deletes made outside
 	// the file tools). The closure owns read-only classification, cwd
 	// resolution, and destructive detection. Nil when no tracker.
 	TrackShellCommand func(command string) error
@@ -275,6 +214,26 @@ type ToolFuncSet struct {
 	// tool fails closed and refuses. Set by pkg/agent (wireAgentToolFuncs);
 	// nil in standalone runs (verification disabled), where the gate is open.
 	DeployVerification func() (passed bool, haveResult bool)
+	// StreamModelText makes one plain-text model call (no tools) through
+	// the agent's own client, so it is routed and metered like every other
+	// call the agent makes, and books its usage under role. Each piece of
+	// the reply's visible text is passed to onChunk (nil to skip) as it
+	// streams; the whole text is returned. Set by pkg/agent
+	// (wireAgentToolFuncs); nil in standalone runs, where a tool that needs
+	// its own model call reports that none is available.
+	StreamModelText func(ctx context.Context, role, system, user string, onChunk func(string)) (string, error)
+	// PublishEvent publishes a UI event decorated with the agent's event
+	// metadata (chat id and the like), so a host can route it to the right
+	// conversation. Nil in standalone runs: the tool falls back to the raw
+	// event bus, or publishes nothing.
+	PublishEvent func(eventType string, data map[string]any)
+	// ObserveScopeMilestones records the progress_milestone transitions a
+	// todo_write just made: prev is the snapshot before the write, next the
+	// snapshot just written. The agent owns the tracker and publishes
+	// progress_milestone events for plan scope items that started or
+	// finished. Nil in standalone runs (no tracker) — the write itself is
+	// unaffected.
+	ObserveScopeMilestones func(prev, next []TodoItem)
 }
 
 // ResolveToolFuncs returns the tool func set to dispatch through. It prefers
@@ -332,13 +291,13 @@ type ApprovalManager interface {
 // running a file operation. It lives in the tool layer so handlers
 // can classify a path without importing pkg/agent. Nil means no
 // classifier is available (e.g., unit tests).
-// FileAccessPrompter surfaces the interactive off-workspace approval
+// FileAccessPrompter surfaces the interactive off-project-folder approval
 // dialog (WebUI or CLI) for file operations that classified as "prompt".
 // pkg/agent implements it on *Agent by delegating to the shared
 // handleFileSecurityError flow; pkg/agent_tools consumes it without an
 // import cycle.
 type FileAccessPrompter interface {
-	// PromptFileAccess asks the user to approve out-of-workspace access.
+	// PromptFileAccess asks the user to approve out-of-project-folder access.
 	// toolName is the calling tool; filePath is the user-supplied path;
 	// resolvedPath is the canonical target ("" when unresolvable); mode
 	// is "read" or "write". Returns a context carrying the security
@@ -376,12 +335,6 @@ type SkillInfo struct {
 	Path        string `json:"path"`
 	Content     string `json:"content"`
 	Source      string `json:"source"` // "builtin", "user", or "project"
-}
-
-// SkillLoader resolves skill IDs to their on-disk instructions.
-type SkillLoader interface {
-	// LoadSkill resolves a skill ID and returns its metadata and content.
-	LoadSkill(skillID string) (*SkillInfo, error)
 }
 
 // SearchEngine performs web search queries via Google Custom Search API.

@@ -74,6 +74,24 @@ func TestLocalMaxOutputTokens_RunawayCap(t *testing.T) {
 	}
 }
 
+type fakeThinkingBudget struct{ exhausted bool }
+
+func (f fakeThinkingBudget) ThinkingBudgetExhausted() bool { return f.exhausted }
+
+// A run the engine cut at its thinking budget reads as truncation even
+// though no visible token was ever produced.
+func TestBudgetFinishReason(t *testing.T) {
+	if got := budgetFinishReason(fakeThinkingBudget{exhausted: true}, 0, 16384, nil); got != "length" {
+		t.Errorf("thinking budget exhausted, no output: got %q, want length", got)
+	}
+	if got := budgetFinishReason(fakeThinkingBudget{}, 0, 16384, nil); got != "stop" {
+		t.Errorf("no budget stop, no output: got %q, want stop", got)
+	}
+	if got := budgetFinishReason(fakeThinkingBudget{}, 16384, 16384, nil); got != "length" {
+		t.Errorf("output cap: got %q, want length", got)
+	}
+}
+
 // finish_reason must distinguish truncation from a natural stop.
 func TestLocalFinishReason(t *testing.T) {
 	cases := []struct {

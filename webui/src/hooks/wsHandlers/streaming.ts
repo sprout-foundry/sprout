@@ -8,6 +8,7 @@ import type {
 import type { Message } from '@sprout/ui';
 import type { AppStoreSetState } from '../../contexts/AppStore';
 import { notifyIfHidden } from '../../services/desktopNotify';
+import { resolveCopy } from '../../copy/resolve';
 import { toQueryProgress } from '../../types/app';
 import { ensureCompletedAssistantMessage } from '../../utils/chatCompletion';
 import { debugLog } from '../../utils/log';
@@ -74,7 +75,19 @@ export const handleQueryStarted = (ctx: EventHandlerContext): void => {
         (lastMsg.content === startedDisplay || lastMsg.content === startedQuery);
       return alreadyPresent
         ? body
-        : [...body, { id: generateMessageId(), type: 'user', content: startedDisplay, timestamp: new Date() }];
+        : [
+            ...body,
+            {
+              id: generateMessageId(),
+              type: 'user',
+              content: startedDisplay,
+              timestamp: new Date(),
+              // Auto-resume (wakeup) turns: flag the marker so it renders
+              // distinctly from real user input (it reads like the user typed
+              // it, but the user did not). Transient — not persisted.
+              ...(isWakeupTurn ? { autoResume: true } : {}),
+            },
+          ];
     };
 
     return {
@@ -83,12 +96,10 @@ export const handleQueryStarted = (ctx: EventHandlerContext): void => {
       queryCount: prev.queryCount + 1,
       messages: isClearCommand ? prev.messages : abovePendingSteers(prev.messages, withQuestion),
       // Preserve historical tool executions across turns. Wiping the array
-      // here (the original behavior) broke two visible features: (a)
-      // MessageSegments badges on past turns lost their status lookup and
-      // regressed to the running-pill render — the "tool badges flash on
-      // and off" symptom — and (b) clicking a past-turn tool badge fired
-      // contextPanelRef.highlightTool(toolId), which then couldn't find the
-      // tool in state and silently no-op'd. handleToolStart tags every new
+      // here (the original behavior) broke MessageSegments badges on past
+      // turns: they lost their status lookup and regressed to the
+      // running-pill render — the "tool badges flash on and off" symptom.
+      // handleToolStart tags every new
       // tool with the current queryCount so per-turn views (timeline bar,
       // current-turn activity group) still filter cleanly; old entries
       // stay reachable for lookup and the sidebar's "Earlier" group.
@@ -356,12 +367,12 @@ export const handleQueryCompleted = (ctx: EventHandlerContext): void => {
       currentTodos: wasClearCommand ? [] : prev.currentTodos,
       isProcessing: activeRequestsRef.current > 0,
       lastError: null,
-      // SP-142 §3: if this was the run holding the workspace, release the
+      // SP-142 §3: if this was the run holding the project folder, release the
       // chat held back behind it (its queued messages drain next).
-      workspaceBusy:
-        prev.workspaceBusy && (!data.chat_id || prev.workspaceBusy.runningChatId === String(data.chat_id))
+      projectFolderBusy:
+        prev.projectFolderBusy && (!data.chat_id || prev.projectFolderBusy.runningChatId === String(data.chat_id))
           ? null
-          : prev.workspaceBusy,
+          : prev.projectFolderBusy,
       queryProgress: null,
       toolExecutions: wasClearCommand
         ? []
@@ -376,7 +387,7 @@ export const handleQueryCompleted = (ctx: EventHandlerContext): void => {
   });
   debugLog('[OK] Query completed');
   // SP-070-4: desktop notification when tab is backgrounded
-  notifyIfHidden('Sprout', 'Task complete');
+  notifyIfHidden(resolveCopy('agent.name'), 'Task complete');
 };
 
 // Handle steer_delivered: the oldest pending steer reached the model, so the

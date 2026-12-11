@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +15,7 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-// Logger represents a workspace logger.
+// Logger represents a project folder logger.
 type Logger struct {
 	logger                 *log.Logger
 	userInteractionEnabled bool // Flag to control user interaction
@@ -35,8 +35,14 @@ var (
 // This value can be overridden on subsequent calls to GetLogger.
 func GetLogger(skipPrompts bool) *Logger {
 	once.Do(func() {
+		// The log lives in the project folder's .sprout; keep it (and the other
+		// runtime files there) out of the repository's commits.
+		if wd, err := os.Getwd(); err == nil {
+			EnsureRuntimeStateExcluded(wd)
+		}
+		AdoptProjectLog()
 		logFile := &lumberjack.Logger{
-			Filename:   ".sprout/workspace.log",
+			Filename:   ProjectLogPath,
 			MaxSize:    15, // megabytes
 			MaxBackups: 3,
 			MaxAge:     28,   // days
@@ -73,8 +79,8 @@ func (w *Logger) LogAnalysisResult(filePath, success, summary, err string) {
 	w.logger.Printf("Analysis Result - File: %s, Success: %s, Summary: %s, Error: %s", filePath, success, summary, err)
 }
 
-// LogWorkspaceOperation logs workspace operations. These messages go only to the log file.
-func (w *Logger) LogWorkspaceOperation(operation, details string) {
+// LogProjectFolderOperation logs project folder operations. These messages go only to the log file.
+func (w *Logger) LogProjectFolderOperation(operation, details string) {
 	w.logger.Printf("Operation: %s, Details: %s", operation, details)
 }
 
@@ -163,14 +169,14 @@ func (w *Logger) AskForConfirmation(prompt string, default_response bool, requir
 	// overwritten by spinner frames on stderr.
 	clihooks.SuspendIndicator()
 	// SP-057 follow-up: pause the SP-055 SteerInputReader so it releases
-	// stdin back to cooked mode. Without this, the bufio.Reader below
+	// stdin back to cooked mode. Without this, the LineReader below
 	// hits EOF immediately (the steer reader is holding raw-mode stdin),
 	// trips the consecutive-error guard, and auto-rejects the prompt
 	// with "stdin unavailable - rejecting for safety". No-op when no
 	// turn is in flight.
 	clihooks.PauseSteer()
 	defer clihooks.ResumeSteer()
-	reader := bufio.NewReader(os.Stdin)
+	reader := NewLineReader(int(os.Stdin.Fd()), os.Stdin)
 	consecutiveErrors := 0
 	const maxConsecutiveErrors = 3
 
@@ -181,7 +187,7 @@ func (w *Logger) AskForConfirmation(prompt string, default_response bool, requir
 
 	for {
 		w.LogUserInteraction(fmt.Sprintf("%s %s: ", prompt, hint))
-		response, err := ReadLineWithTimeout(reader, ApprovalPromptTimeout)
+		response, err := reader.ReadLine(context.Background(), ApprovalPromptTimeout)
 
 		// An idle (open but silent) stdin means the user walked away or the
 		// harness isn't forwarding keystrokes. Deny rather than block the

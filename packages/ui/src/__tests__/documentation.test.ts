@@ -96,8 +96,6 @@ describe('Documentation files', () => {
       expect(readmeContent).toContain('npm run build');
       expect(readmeContent).toContain('npm run test');
       expect(readmeContent).toContain('npm run type-check');
-      expect(readmeContent).toContain('npm run storybook');
-      expect(readmeContent).toContain('npm run build-storybook');
     });
 
     it('references the parent Sprout project', () => {
@@ -350,10 +348,6 @@ describe('Documentation files', () => {
       expect(changelogContent).toContain('ESM');
       expect(changelogContent).toContain('CJS');
       expect(changelogContent).toContain('TypeScript declaration');
-    });
-
-    it('mentions Storybook integration', () => {
-      expect(changelogContent).toContain('Storybook');
     });
 
     it('mentions Vitest test infrastructure', () => {

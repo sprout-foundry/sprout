@@ -1,7 +1,7 @@
 /**
  * useWebSocketEventHandler.session_test.ts — Tests for the session_terminated
  * event handler and the log-only handlers (delegate_clarification_*,
- * workspace_patch).
+ * project_folder_patch).
  *
  * Verifies that:
  * - session_terminated resets activeRequestsRef, sets lastError, and stops
@@ -468,10 +468,10 @@ describe('delegate_clarification_responded', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: workspace_patch (log-only)
+// Tests: project_folder_patch (log-only)
 // ---------------------------------------------------------------------------
 
-describe('workspace_patch', () => {
+describe('project_folder_patch', () => {
   function setup() {
     const stateHolder = { current: createDefaultState() };
     const setStateMock = vi.fn((updater: unknown) => {
@@ -505,7 +505,7 @@ describe('workspace_patch', () => {
     act(() => {
       hookHandleEvent!({
         id: 'evt-ws-patch',
-        type: 'workspace_patch',
+        type: 'project_folder_patch',
         data: { path: 'foo.txt', content: 'secret-data', action: 'write', seq: 1 },
       });
     });
@@ -572,6 +572,34 @@ describe('password_request', () => {
       requestId: 'pw-123',
       command: 'sudo apt install',
       prompt: '[sudo] password for dev:',
+      // Absent in the payload means a legacy backend that only sent
+      // passwords, so the dialog masks.
+      secret: true,
+    });
+  });
+
+  it('marks a non-secret prompt so the dialog renders a plain field', () => {
+    const { stateHolder } = setup();
+
+    act(() => {
+      hookHandleEvent!({
+        id: 'evt-pw-2',
+        type: 'password_request',
+        data: {
+          request_id: 'pw-456',
+          command: 'rm -i build.log',
+          prompt: 'Overwrite existing file? [y/N]',
+          secret: false,
+          timestamp: '2026-09-11T18:00:01Z',
+        },
+      });
+    });
+
+    expect(stateHolder.current.passwordRequest).toEqual({
+      requestId: 'pw-456',
+      command: 'rm -i build.log',
+      prompt: 'Overwrite existing file? [y/N]',
+      secret: false,
     });
   });
 

@@ -188,7 +188,9 @@ func (b *probeBrowser) evalValue(script string) (value gson.JSON, err error) {
 			err = fmt.Errorf("evaluate script: %v", r)
 		}
 	}()
-	res, evalErr := b.page.Eval(webcontent.EvalStatement(script))
+	page, cancel := b.bounded()
+	defer cancel()
+	res, evalErr := page.Eval(webcontent.EvalStatement(script))
 	if evalErr != nil {
 		return gson.JSON{}, fmt.Errorf("evaluate script: %w", evalErr)
 	}
@@ -206,12 +208,23 @@ func (b *probeBrowser) evalString(script string, args any) (string, error) {
 
 // pressEnter presses Enter on the focused element.
 func (b *probeBrowser) pressEnter() error {
-	return b.page.Keyboard.Press(input.Enter)
+	page, cancel := b.bounded()
+	defer cancel()
+	return page.Keyboard.Press(input.Enter)
+}
+
+// bounded is the page with a deadline: a page stuck behind a dialog or a
+// hung renderer would otherwise hold the check forever.
+func (b *probeBrowser) bounded() (*rod.Page, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	return b.page.Context(ctx), cancel
 }
 
 // setViewport implements pageOps.
 func (b *probeBrowser) setViewport(size viewport) error {
-	err := b.page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: size.width, Height: size.height})
+	page, cancel := b.bounded()
+	defer cancel()
+	err := page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: size.width, Height: size.height})
 	if err != nil {
 		return fmt.Errorf("set viewport: %w", err)
 	}
@@ -371,6 +384,12 @@ func (r *recorder) statusOf(target string, mark int) int {
 		if r.responses[i].url == target {
 			return r.responses[i].status
 		}
+	}
+	// A redirect (to the route's trailing-slash page, say) records no
+	// response for target itself; the first document after mark is where it
+	// landed.
+	if mark < len(r.responses) {
+		return r.responses[mark].status
 	}
 	return -1
 }

@@ -5,6 +5,7 @@ package appcheck
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os/exec"
 	"sync"
 	"syscall"
@@ -42,6 +43,7 @@ func startHostProcess(command string, args []string, dir string, env []string, l
 	go func() {
 		defer close(p.exited)
 		_ = cmd.Wait()
+		out.close()
 	}()
 	return p, nil
 }
@@ -120,12 +122,24 @@ func (b *syncBuffer) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// next blocks until output is available and returns it with any read error.
+// close marks the end of the output once the process's writers are done.
+func (b *syncBuffer) close() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.done = true
+	b.cond.Broadcast()
+}
+
+// next blocks until output is available, returning io.EOF once the output
+// has ended and everything has been read.
 func (b *syncBuffer) next() (string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for b.buf.Len() == 0 && !b.done {
 		b.cond.Wait()
+	}
+	if b.buf.Len() == 0 {
+		return "", io.EOF
 	}
 	chunk := b.buf.String()
 	b.buf.Reset()

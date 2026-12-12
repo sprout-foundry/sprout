@@ -13,7 +13,8 @@ import (
 // pointed at: either wrangler dev serving dist/worker.js with the hosted
 // configuration, or the built-in static server for a build without a worker.
 type hostedApp struct {
-	// BaseURL is the origin the browser visits ("http://127.0.0.1:<port>").
+	// BaseURL is the origin the browser visits ("http://localhost:<port>"):
+	// passkeys refuse an IP address as the site's domain.
 	BaseURL string
 	// HasServer reports whether the worker is being served.
 	HasServer bool

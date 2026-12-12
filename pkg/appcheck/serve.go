@@ -43,7 +43,7 @@ func serveApp(ctx context.Context, opts serveOptions) (*hostedApp, func(), error
 		cleanup()
 		return nil, nil, err
 	}
-	app := &hostedApp{BaseURL: fmt.Sprintf("http://127.0.0.1:%d", port), HasServer: hasWorker}
+	app := &hostedApp{BaseURL: fmt.Sprintf("http://localhost:%d", port), HasServer: hasWorker}
 
 	if hasWorker && opts.Wrangler != "" {
 		stop, err := startWrangler(ctx, opts, hosted, toml, port, app)
@@ -77,11 +77,18 @@ func startWrangler(ctx context.Context, opts serveOptions, hosted, toml string, 
 	if err := os.WriteFile(filepath.Join(hosted, "wrangler.toml"), []byte(hostedToml(toml)), 0o644); err != nil {
 		return nil, fmt.Errorf("stage wrangler.toml: %w", err)
 	}
-	state := filepath.Join(hosted, "state")
+	// The database lives outside the staged folder: wrangler watches the
+	// worker's folder and reloads on every write to it, dropping requests.
+	state, err := os.MkdirTemp("", "app-check-state-")
+	if err != nil {
+		return nil, fmt.Errorf("create database directory: %w", err)
+	}
+	removeState := func() { _ = os.RemoveAll(state) }
 	migrations := filepath.Join(hosted, "migrations")
 	distMigrations := filepath.Join(opts.Dist, "_migrations")
 	if info, err := os.Stat(distMigrations); err == nil && info.IsDir() {
 		if err := os.CopyFS(migrations, os.DirFS(distMigrations)); err != nil { //nolint:gosec // G305: the project's own build output
+			removeState()
 			return nil, fmt.Errorf("stage migrations: %w", err)
 		}
 	}
@@ -90,6 +97,7 @@ func startWrangler(ctx context.Context, opts serveOptions, hosted, toml string, 
 	for _, m := range tomlDatabaseRe.FindAllStringSubmatch(toml, -1) {
 		name := m[1]
 		if err := os.MkdirAll(migrations, 0o755); err != nil {
+			removeState()
 			return nil, fmt.Errorf("stage migrations: %w", err)
 		}
 		migrate := exec.CommandContext(ctx, opts.Wrangler, //nolint:gosec // G204: the project's own wrangler
@@ -106,11 +114,13 @@ func startWrangler(ctx context.Context, opts serveOptions, hosted, toml string, 
 		"dev", "--local", "--port", strconv.Itoa(port), "--ip", "127.0.0.1", "--persist-to", state,
 	}, hosted, wranglerEnv(), app.log)
 	if err != nil {
+		removeState()
 		return nil, fmt.Errorf("start wrangler: %w", err)
 	}
 	stop := func() {
 		proc.stop(stopTimeout)
 		proc.wait()
+		removeState()
 	}
 	if err := waitFor(app.BaseURL+"/", serverStartTimeout); err != nil {
 		output := app.Log()

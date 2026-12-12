@@ -53,13 +53,15 @@ func TestProbeScreenshotsInABrowser(t *testing.T) {
 		}
 		return cfg.Width, cfg.Height
 	}
+	// A full-page capture can lose a classic scrollbar's width on Linux.
+	fits := func(got, want int) bool { return got <= want && got >= want-20 }
 	if len(run.pages) == 0 {
 		t.Fatal("no pages")
 	}
-	if w, h := width(run.pages[0].Screenshot); w != desktopViewport.width || h < 3000 {
+	if w, h := width(run.pages[0].Screenshot); !fits(w, desktopViewport.width) || h < 3000 {
 		t.Errorf("home is %dx%d, want the whole page at %d wide", w, h, desktopViewport.width)
 	}
-	if w, _ := width(run.pages[0].Phone); w != phoneViewport.width {
+	if w, _ := width(run.pages[0].Phone); !fits(w, phoneViewport.width) {
 		t.Errorf("home on a phone is %d wide, want %d", w, phoneViewport.width)
 	}
 	sent := ""
@@ -77,7 +79,7 @@ func TestProbeScreenshotsInABrowser(t *testing.T) {
 	if run.design == nil || filepath.Base(run.design.Desktop) != "design.png" {
 		t.Fatalf("design = %+v", run.design)
 	}
-	if w, h := width(run.design.Phone); w != phoneViewport.width || h < 2000 {
+	if w, h := width(run.design.Phone); !fits(w, phoneViewport.width) || h < 2000 {
 		t.Errorf("design on a phone is %dx%d", w, h)
 	}
 }

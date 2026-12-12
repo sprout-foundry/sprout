@@ -189,7 +189,7 @@ func missingLibsViaLdd(bin string) []string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ldd", bin).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "ldd", bin).CombinedOutput() // #nosec G204 -- "ldd" is LookPath-verified; bin is the sprout binary path
 	if err != nil && len(out) == 0 {
 		return nil
 	}
@@ -280,7 +280,7 @@ func aptPackageAvailable(pkg string) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "apt-cache", "show", pkg).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "apt-cache", "show", pkg).CombinedOutput() // #nosec G204 -- "apt-cache" is LookPath-verified; pkg comes from the static allowlist above
 	if err != nil {
 		return false
 	}

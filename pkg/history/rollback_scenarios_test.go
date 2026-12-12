@@ -371,9 +371,13 @@ func TestRollbackNonexistentFile(t *testing.T) {
 
 	filename := "newfile.js"
 	// File didn't exist originally — pass fileCreated=true
-	RecordChangeWithState(revisionID, filename, "", "new content", "create new file", "", "", "", "test-model", true)
+	if err := RecordChangeWithState(revisionID, filename, "", "new content", "create new file", "", "", "", "test-model", true); err != nil {
+		t.Fatalf("RecordChangeWithState: %v", err)
+	}
 	// Create the file (simulating tool action)
-	os.WriteFile(filename, []byte("new content"), 0600)
+	if err := os.WriteFile(filename, []byte("new content"), 0600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
 
 	// Rollback - should delete the file since original was empty
 	err := RevertChangeByRevisionID(revisionID)
@@ -407,11 +411,16 @@ func TestRollbackPreexistingEmptyFile(t *testing.T) {
 
 	filename := ".gitkeep"
 	// File already existed and was empty — fileCreated=false
-	RecordChangeWithState(revisionID, filename, "", "content", "edit empty file", "", "", "", "test-model", false)
-	os.WriteFile(filename, []byte(""), 0600)
-
+	if err := RecordChangeWithState(revisionID, filename, "", "content", "edit empty file", "", "", "", "test-model", false); err != nil {
+		t.Fatalf("RecordChangeWithState: %v", err)
+	}
+	if err := os.WriteFile(filename, []byte(""), 0600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
 	// Apply the new content (simulating tool action)
-	os.WriteFile(filename, []byte("content"), 0600)
+	if err := os.WriteFile(filename, []byte("content"), 0600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
 
 	err := RevertChangeByRevisionID(revisionID)
 	if err != nil {

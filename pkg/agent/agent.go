@@ -121,6 +121,10 @@ type Agent struct {
 	personaReplacedPrompt bool
 	maxIterations         int
 
+	// Tool use by tool and shell command (tool_usage.go).
+	toolUsageOnce sync.Once
+	toolUsage     *toolUsageRecorder
+
 	// Conversation timing
 	conversationStartTime time.Time
 	turnTimestamp         time.Time
@@ -317,16 +321,8 @@ type Agent struct {
 	changeTracker         *ChangeTracker
 	preparedTools         sync.RWMutex
 	lastToolNames         []string
-	// turnVerification is this agent's per-turn verification state:
-	// the last run's result, the per-check repair attempts
-	// it consumed, and the configured repair limit N — the single access
-	// the final-reply contract and the verification event
-	// read. The turn-end hook stores a fresh state on every verification
-	// run (pass, fail, or stop-rule); prepareQueryRun resets it at each
-	// turn start so a previous turn's result never attaches to a later
-	// reply. A nil result means the hook never ran for this turn
-	// (verification disabled, no code change, subagent, or a runner setup
-	// error).
+	// turnVerification is the per-turn verification state, reset at each
+	// turn start; a nil result means the hook did not run this turn.
 	turnVerificationMu sync.Mutex
 	turnVerification   turnVerification
 	// turnVerificationSetupErr records that this agent's turn-end

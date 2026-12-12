@@ -56,6 +56,10 @@ type AgentResultMetrics struct {
 	SecurityCautionsIssued      int64 `json:"security_cautions_issued"`       // Times a SECURITY_CAUTION_REQUIRED was produced
 	SecurityRetriesAfterCaution int64 `json:"security_retries_after_caution"` // Times the LLM retried the same blocked op after a caution
 	SecurityLoopsDetected       int64 `json:"security_loops_detected"`        // Times loop-detection fired (3+ identical blocks)
+	// Tools is the run's tool use by tool, longest first; ShellCommands the
+	// costliest shell commands, grouped by what they run.
+	Tools         []agent.ToolUsage `json:"tools,omitempty"`
+	ShellCommands []agent.ToolUsage `json:"shell_commands,omitempty"`
 }
 
 // outputFormatJSON is the flag value for JSON output mode.
@@ -106,6 +110,7 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		result.Metrics.SecurityCautionsIssued = a.GetSecurityCautionsIssued()
 		result.Metrics.SecurityRetriesAfterCaution = a.GetSecurityRetriesAfterCaution()
 		result.Metrics.SecurityLoopsDetected = a.GetSecurityLoopsDetected()
+		result.Metrics.Tools, result.Metrics.ShellCommands = a.ToolUsage()
 		result.Steers = a.SteerInboxReport()
 	}
 

@@ -158,19 +158,14 @@ func (a *Agent) TrackMetricsFromResponse(promptTokens, completionTokens, totalTo
 	}
 }
 
-// RollupSubagentUsage folds a completed subagent/reviewer's usage into this
-// agent's totals, attributed to the role that drove the subagent's model
-// choice with the subagent's actual
-// prompt/completion token split. It records a cost entry under the
-// subagent's role (feeding both the per-role bucket and the overall cost
-// totals) and advances the overall prompt/completion/total token counters —
-// exactly as a first-party LLM call would — so the per-role totals keep
-// summing to the overall totals. The subagent's own metrics manager is left
-// untouched; this is the parent-side attribution.
+// RollupSubagentUsage adds a finished subagent's usage to this agent's:
+// its tool use, and its tokens and cost under the subagent's own role, so
+// the per-role totals keep summing to the overall totals.
 func (a *Agent) RollupSubagentUsage(r *subagents.SubagentResult) {
 	if a == nil || a.state == nil || r == nil {
 		return
 	}
+	a.toolUsageRecorder().merge(r.Tools, r.ShellCommands)
 	if r.TokensUsed == 0 && r.Cost <= 0 && r.PromptTokens == 0 && r.CompletionTokens == 0 {
 		return
 	}

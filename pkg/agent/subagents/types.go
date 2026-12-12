@@ -194,6 +194,16 @@ type SharedState struct {
 	ProjectFolder string
 }
 
+// ToolUsage is how one tool, or one shell command, was used in a run: how
+// often, how long it took and how much its results added to the
+// conversation.
+type ToolUsage struct {
+	Name        string `json:"name"`
+	Calls       int    `json:"calls"`
+	DurationMs  int64  `json:"duration_ms"`
+	ResultBytes int64  `json:"result_bytes"`
+}
+
 // SubagentResult is the structured output from a subagent
 type SubagentResult struct {
 	ID         string
@@ -212,6 +222,10 @@ type SubagentResult struct {
 	PromptTokens     int
 	CompletionTokens int
 	ToolCalls        int
+	// Tools and ShellCommands are the subagent's tool usage, which the
+	// parent adds to its own.
+	Tools         []ToolUsage
+	ShellCommands []ToolUsage
 	// Iterations is the assistant-turn count consumed by this subagent
 	// run. Surfaced to the primary via SubagentRunMetrics.Iterations so
 	// the model has visibility into how many LLM rounds a delegated task

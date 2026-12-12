@@ -135,8 +135,10 @@ type MessageConversion struct {
 // StreamingConfig defines streaming behavior
 type StreamingConfig struct {
 	Format string `json:"format"` // "sse", "json_lines", "raw"
-	// ChunkTimeoutMs overrides the streaming HTTP client timeout and the
-	// inter-chunk idle deadline (legacy single knob; default 900s/120s).
+	// ChunkTimeoutMs bounds a whole non-streaming request (default 300s)
+	// and is the inter-chunk idle deadline when IdleChunkTimeoutMs is unset.
+	// A stream has no whole-request limit: one that keeps sending is never
+	// cut, however long the answer.
 	ChunkTimeoutMs int `json:"chunk_timeout_ms"`
 	// FirstChunkTimeoutMs overrides the deadline for the FIRST chunk of a
 	// stream (default 10m). Slow or locally-hosted models routinely spend
@@ -145,9 +147,7 @@ type StreamingConfig struct {
 	// attempt is killed and retried in an invisible loop.
 	FirstChunkTimeoutMs int `json:"first_chunk_timeout_ms"`
 	// IdleChunkTimeoutMs overrides only the inter-chunk idle deadline after
-	// the first chunk (default 120s). Takes precedence over ChunkTimeoutMs;
-	// unlike ChunkTimeoutMs it does NOT shorten the HTTP client timeout,
-	// which would kill legitimately long streams.
+	// the first chunk (default 120s). Takes precedence over ChunkTimeoutMs.
 	IdleChunkTimeoutMs int    `json:"idle_chunk_timeout_ms"`
 	DoneMarker         string `json:"done_marker"`
 	// IncludeUsage controls stream_options: {"include_usage": true} on

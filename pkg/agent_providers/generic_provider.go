@@ -81,7 +81,6 @@ func NewGenericProvider(config *ProviderConfig) (*GenericProvider, error) {
 	}
 
 	timeout := config.GetTimeout()
-	streamingTimeout := config.GetStreamingTimeout()
 
 	p := &GenericProvider{
 		config: config,
@@ -96,8 +95,7 @@ func NewGenericProvider(config *ProviderConfig) (*GenericProvider, error) {
 			Transport: newProviderTransport(),
 		},
 		streamingClient: &http.Client{
-			Timeout:   streamingTimeout,
-			Transport: newProviderTransport(),
+			Transport: newStreamingProviderTransport(config.GetFirstChunkTimeout()),
 		},
 		debug: false,
 		model: config.Defaults.Model,
@@ -382,9 +380,10 @@ type connDiagnostics struct {
 var freshRetryClientFactory = func(parent *http.Client) *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
-			Proxy:               http.ProxyFromEnvironment,
-			DisableKeepAlives:   true,
-			TLSHandshakeTimeout: 10 * time.Second,
+			Proxy:                 http.ProxyFromEnvironment,
+			DisableKeepAlives:     true,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: responseHeaderTimeout(parent),
 		},
 		Timeout: parent.Timeout,
 	}

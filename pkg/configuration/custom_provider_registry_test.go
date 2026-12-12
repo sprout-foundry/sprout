@@ -813,9 +813,8 @@ func TestDeleteCustomProvider_GlobalScopedSplitBrain(t *testing.T) {
 	assert.NotContains(t, providers, "ai-worker")
 }
 
-// A custom provider can bound a stalled stream without shortening its whole
-// request: the first-chunk and idle deadlines carry through, the request
-// timeout stays chunk_timeout_ms.
+// A custom provider's stream deadlines carry through, and chunk_timeout_ms
+// stays the non-streaming request timeout.
 func TestToProviderConfig_StreamDeadlines(t *testing.T) {
 	cfg := CustomProviderConfig{
 		Name:                "llm-bridge",
@@ -828,5 +827,5 @@ func TestToProviderConfig_StreamDeadlines(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2*time.Minute, pc.GetFirstChunkTimeout())
 	assert.Equal(t, time.Minute, pc.GetIdleChunkTimeout())
-	assert.Equal(t, 15*time.Minute, pc.GetStreamingTimeout())
+	assert.Equal(t, 15*time.Minute, pc.GetTimeout())
 }

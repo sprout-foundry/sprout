@@ -81,8 +81,6 @@ func TestStreamingIdleTimeoutAfterFirstChunk(t *testing.T) {
 		}
 		<-r.Context().Done()
 	})
-	// IdleChunkTimeoutMs (not ChunkTimeoutMs) so the HTTP client keeps its
-	// 15m default and the idle select is what fires.
 	p, _ := newStreamingTestProvider(t, handler, 5000, 0)
 	p.config.Streaming.IdleChunkTimeoutMs = 300
 
@@ -99,7 +97,7 @@ func TestStreamingIdleTimeoutAfterFirstChunk(t *testing.T) {
 }
 
 // TestFirstChunkTimeoutDefaults verifies config resolution: default 10m,
-// override honored, and override capped at the streaming HTTP timeout.
+// override honored, and not shortened by chunk_timeout_ms.
 func TestFirstChunkTimeoutDefaults(t *testing.T) {
 	c := &ProviderConfig{}
 	if got := c.GetFirstChunkTimeout(); got != 10*time.Minute {
@@ -114,10 +112,9 @@ func TestFirstChunkTimeoutDefaults(t *testing.T) {
 		t.Errorf("override first-chunk timeout = %v, want 30s", got)
 	}
 
-	// Override beyond the streaming HTTP timeout is capped by it.
 	c.Streaming.ChunkTimeoutMs = 20000
-	if got := c.GetFirstChunkTimeout(); got != 20*time.Second {
-		t.Errorf("capped first-chunk timeout = %v, want 20s (streaming cap)", got)
+	if got := c.GetFirstChunkTimeout(); got != 30*time.Second {
+		t.Errorf("first-chunk timeout with chunk_timeout_ms = %v, want 30s", got)
 	}
 	// ChunkTimeoutMs also overrides the idle deadline (legacy behavior)…
 	if got := c.GetIdleChunkTimeout(); got != 20*time.Second {

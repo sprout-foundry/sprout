@@ -31,7 +31,7 @@ pkg/agent_commands/commands.go 523
 pkg/agent_commands/commit_command.go 567
 pkg/agent_commands/keys.go 513
 pkg/agent_commands/providers.go 527
-pkg/agent_providers/generic_provider.go 599
+pkg/agent_providers/generic_provider.go 598
 pkg/agent_providers/generic_provider_messages.go 513
 pkg/agent_providers/provider_config.go 514
 pkg/agent_tools/background_process_pty.go 504

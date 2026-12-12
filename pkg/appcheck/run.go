@@ -100,7 +100,8 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if budget <= 0 {
 		budget = DefaultBudget
 	}
-	run, probeErr := probe(ctx, probeConfig{Browser: opts.browser(), BaseURL: app.BaseURL, ShotsDir: shotsDir, Budget: budget})
+	design, _ := os.ReadFile(filepath.Join(root, "design", "mockup.html"))
+	run, probeErr := probe(ctx, probeConfig{Browser: opts.browser(), BaseURL: app.BaseURL, ShotsDir: shotsDir, Budget: budget, Design: string(design)})
 	if probeErr != nil {
 		if BrowserUnavailable(probeErr) {
 			return finish(NotRun("browser not available (" + firstLine(probeErr) + ")."))
@@ -118,6 +119,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		ConsoleErrors:  run.consoleErrors,
 		ProbeKept:      run.probeKept,
 		BudgetReached:  run.budgetReached,
+		Design:         run.design,
 	}
 	if report.Forms == nil {
 		report.Forms = []FormOutcome{}
@@ -129,15 +131,26 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		report.ConsoleErrors = []string{}
 	}
 	addSettingFindings(report, root, dist, app.Log())
-	// Page screenshots are stored relative to the report, so the report can
-	// move with its folder.
-	for i := range report.Pages {
-		if report.Pages[i].Screenshot != "" {
-			rel, err := filepath.Rel(filepath.Dir(reportPath), report.Pages[i].Screenshot)
-			if err == nil {
-				report.Pages[i].Screenshot = rel
-			}
+	// Screenshots are stored relative to the report, so the report can move
+	// with its folder.
+	rel := func(path *string) {
+		if *path == "" {
+			return
 		}
+		if r, err := filepath.Rel(filepath.Dir(reportPath), *path); err == nil {
+			*path = r
+		}
+	}
+	for i := range report.Pages {
+		rel(&report.Pages[i].Screenshot)
+		rel(&report.Pages[i].Phone)
+	}
+	for i := range report.Forms {
+		rel(&report.Forms[i].Screenshot)
+	}
+	if report.Design != nil {
+		rel(&report.Design.Desktop)
+		rel(&report.Design.Phone)
 	}
 	return finish(report)
 }

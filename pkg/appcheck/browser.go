@@ -27,6 +27,16 @@ import (
 // counts as settled.
 const stableWait = 500 * time.Millisecond
 
+// viewport is a browser window size.
+type viewport struct{ width, height int }
+
+// The sizes pages are used and photographed at: the platform check's
+// desktop, and a phone.
+var (
+	desktopViewport = viewport{1280, 900}
+	phoneViewport   = viewport{390, 844}
+)
+
 // probeBrowser is the browser during one probe.
 type probeBrowser struct {
 	session RodSession
@@ -37,7 +47,7 @@ type probeBrowser struct {
 }
 
 // openProbeBrowser opens an incognito page and starts recording its events.
-// The viewport is the platform check's (1280x900).
+// The viewport is the desktop one.
 func openProbeBrowser(ctx context.Context, browser RodBrowser, baseURL string) (*probeBrowser, error) {
 	session, err := browser.OpenSession(ctx)
 	if err != nil {
@@ -46,7 +56,7 @@ func openProbeBrowser(ctx context.Context, browser RodBrowser, baseURL string) (
 	page := session.Page()
 	origin := strings.TrimSuffix(baseURL, "/")
 	b := &probeBrowser{session: session, page: page, base: origin, origin: origin, rec: newRecorder(origin)}
-	if err := page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: 1280, Height: 900}); err != nil {
+	if err := b.setViewport(desktopViewport); err != nil {
 		session.Close()
 		return nil, fmt.Errorf("set viewport: %w", err)
 	}
@@ -199,9 +209,37 @@ func (b *probeBrowser) pressEnter() error {
 	return b.page.Keyboard.Press(input.Enter)
 }
 
-// screenshot writes a full-page screenshot to path.
-func (b *probeBrowser) screenshot(path string) error {
-	data, err := b.page.Context(context.Background()).Screenshot(true, &proto.PageCaptureScreenshot{
+// setViewport implements pageOps.
+func (b *probeBrowser) setViewport(size viewport) error {
+	err := b.page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: size.width, Height: size.height})
+	if err != nil {
+		return fmt.Errorf("set viewport: %w", err)
+	}
+	return nil
+}
+
+// showDocument implements pageOps.
+func (b *probeBrowser) showDocument(html string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	defer cancel()
+	p := b.page.Context(ctx)
+	if err := p.Navigate("about:blank"); err != nil {
+		return fmt.Errorf("open a blank page: %w", err)
+	}
+	if err := p.SetDocumentContent(html); err != nil {
+		return fmt.Errorf("show the document: %w", err)
+	}
+	_ = p.WaitLoad()
+	_ = p.WaitStable(stableWait)
+	return nil
+}
+
+// screenshot writes a screenshot to path: the whole page when full is set,
+// else the viewport.
+func (b *probeBrowser) screenshot(path string, full bool) error {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	defer cancel()
+	data, err := b.page.Context(ctx).Screenshot(full, &proto.PageCaptureScreenshot{
 		Format: proto.PageCaptureScreenshotFormatPng,
 	})
 	if err != nil {

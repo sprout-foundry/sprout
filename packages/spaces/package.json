@@ -1,6 +1,6 @@
 {
   "name": "@sprout-foundry/spaces",
-  "version": "0.42.0",
+  "version": "0.42.1",
   "description": "Composition API for Sprout — its spaces and views, for hosts that embed them",
   "license": "Apache-2.0",
   "repository": {

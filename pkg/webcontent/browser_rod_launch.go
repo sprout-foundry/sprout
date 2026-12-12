@@ -269,7 +269,7 @@ func (r *rodRenderer) launch(ctx context.Context) (*rod.Browser, error) {
 	// (a tiny screenshot) hangs, relaunch with --disable-gpu. This way machines
 	// with a real GPU keep acceleration, while environments like WSL2 or
 	// Docker containers without GPU support fall back gracefully.
-	disableGPU := gpuProbeFailed()
+	disableGPU := gpuProbeFailed() || isTermux() // Termux (Android): no GPU
 	for range 2 {
 		browser, needsFallback, err := r.launchAndProbe(ctx, disableGPU)
 		if err != nil {

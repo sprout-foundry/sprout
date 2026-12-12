@@ -7,9 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -152,16 +150,11 @@ func runGoReferences(input ToolInput) (ToolResult, error) {
 	if pos == nil {
 		pos = &Position{Line: 1, Column: 1}
 	}
-	posArg := fmt.Sprintf("%s:%d:%d", input.FilePath, pos.Line, pos.Column)
+	refs, err := goplsReferences(goplsPath, input, *pos)
+	if err != nil {
+		log.Printf("[semantic] gopls references: %v", err)
+	}
 
-	cmd := exec.Command(goplsPath, "references", "-d", posArg)
-	cmd.Dir = input.ProjectFolder
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	_ = cmd.Run()
-
-	re := regexp.MustCompile(`^(.+?):(\d+):(\d+)-(\d+)$`)
 	var locations []ToolReferenceLocation
 	symbolName := ""
 
@@ -180,19 +173,8 @@ func runGoReferences(input ToolInput) (ToolResult, error) {
 		symbolName = string(cols[wordStart:wordEnd])
 	}
 
-	for _, raw := range strings.Split(stdout.String(), "\n") {
-		s := strings.TrimSpace(raw)
-		if s == "" {
-			continue
-		}
-		m := re.FindStringSubmatch(s)
-		if m == nil {
-			continue
-		}
-		refFile := m[1]
-		lineNum, _ := strconv.Atoi(m[2])
-		colNum, _ := strconv.Atoi(m[3])
-		endCol, _ := strconv.Atoi(m[4])
+	for _, ref := range refs {
+		refFile, lineNum, colNum, endCol := ref.file, ref.line, ref.start, ref.endCol
 
 		// Read the line text from the reference file
 		var lineText string

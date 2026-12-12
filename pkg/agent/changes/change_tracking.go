@@ -23,7 +23,6 @@ const RedactedContentMarker = history.RedactedContentMarker
 // buffer is over budget, while always retaining the earliest entry per path
 // (session_start recovery reads it) and the most recent entries.
 var (
-	// maxTrackedChanges caps the number of entries held in the buffer.
 	maxTrackedChanges = 5000
 	// maxTrackedBytes caps the total before+after content bytes held.
 	maxTrackedBytes = int64(64 * 1024 * 1024) // 64 MiB

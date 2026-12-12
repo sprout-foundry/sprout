@@ -8,10 +8,7 @@
  */
 
 export type AutomateEventType =
-  | 'automate.session_started'
-  | 'automate.session_ended'
-  | 'automate.output_chunk'
-  | 'automate.budget_update';
+  'automate.session_started' | 'automate.session_ended' | 'automate.output_chunk' | 'automate.budget_update';
 
 export interface AutomateEventPayload {
   session_id?: string;

@@ -27,7 +27,7 @@ func TestLiveModelSelectionDownload(t *testing.T) {
 	// RAM gate refuses to load them), so skip rather than fail on the
 	// hardware instead of the download path.
 	if st, err := localmodel.ResolveModelID("gemma4-e2b"); err == nil && st.DownloadBytes > 0 &&
-		st.DownloadBytes*2 > int64(localmodel.TotalSystemRAM()) {
+		st.DownloadBytes*2 > localmodel.TotalSystemRAM() {
 		t.Skipf("machine too small for gemma4-e2b (%.1f GB weights vs %.1f GB RAM)",
 			float64(st.DownloadBytes)/(1024*1024*1024), float64(localmodel.TotalSystemRAM())/(1024*1024*1024))
 	}

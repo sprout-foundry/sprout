@@ -44,7 +44,7 @@ import type { SpacesShellProps } from './shell';
 /** Stable identifier for a mode. Persisted, so treat these as a wire format. */
 // The open union mirrors `ViewType` (types/app.ts): known ids complete, and a
 // future mode can register without a type change.
-export type SpaceId = 'code' | (string & {}); // eslint-disable-line @typescript-eslint/ban-types
+export type SpaceId = 'code' | (string & {});
 
 export interface SpaceContext {
   /**

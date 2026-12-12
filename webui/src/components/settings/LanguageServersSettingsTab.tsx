@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SproutSettings } from '../../services/api';
 import { showThemedConfirm } from '../ThemedDialog';
 import ListFilter from './ListFilter';
+import { copy } from '../../config/copy';
 
 interface LanguageServerOverride {
   id: string;
@@ -119,13 +120,15 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
 
   return (
     <div className="section">
-      <h4>Language Servers</h4>
+      <h4>{copy('language.servers')}</h4>
       <div className="config-help settings-help-spaced">
         Override the binary, arguments, or language IDs that sprout uses for a given LSP server. Overrides apply on top
         of the built-in registry. Leave blank to use the default.
       </div>
 
-      {servers.length === 0 && !formActive && <div className="settings-empty">No language server overrides</div>}
+      {servers.length === 0 && !formActive && (
+        <div className="settings-empty">{copy('no.language.server.overrides')}</div>
+      )}
 
       {servers.length >= FILTER_THRESHOLD && (
         <ListFilter
@@ -152,7 +155,10 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
                     {s.binary} {(s.args ?? []).join(' ')}
                   </div>
                   {s.language_ids && s.language_ids.length > 0 && (
-                    <div className="ls-row-langs">Languages: {s.language_ids.join(', ')}</div>
+                    <div className="ls-row-langs">
+                      {copy('languages')}
+                      {s.language_ids.join(', ')}
+                    </div>
                   )}
                 </div>
                 <button type="button" className="settings-action-btn" onClick={() => startEdit(idx)}>
@@ -162,7 +168,7 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
                   type="button"
                   className="settings-icon-btn danger"
                   aria-label={`Remove override ${s.id}`}
-                  title="Remove override"
+                  title={copy('remove.override')}
                   onClick={() => void remove(idx)}
                 >
                   <Trash2 size={14} />
@@ -176,18 +182,18 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
       {formActive ? (
         <div className="ls-form-card">
           <div className="config-item">
-            <label htmlFor="ls-id">Server ID</label>
+            <label htmlFor="ls-id">{copy('server.id')}</label>
             <input
               id="ls-id"
               type="text"
               className="styled-input"
-              placeholder="go, typescript, python…"
+              placeholder={copy('go.typescript.python')}
               value={draft.id}
               onChange={(e) => setDraft({ ...draft, id: e.target.value })}
             />
           </div>
           <div className="config-item">
-            <label htmlFor="ls-binary">Binary path</label>
+            <label htmlFor="ls-binary">{copy('binary.path')}</label>
             <input
               id="ls-binary"
               type="text"
@@ -220,12 +226,12 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
             />
           </div>
           <div className="config-item">
-            <label htmlFor="ls-hint">Install hint</label>
+            <label htmlFor="ls-hint">{copy('install.hint')}</label>
             <input
               id="ls-hint"
               type="text"
               className="styled-input"
-              placeholder="brew install gopls"
+              placeholder={copy('brew.install.gopls')}
               value={draft.install_hint}
               onChange={(e) => setDraft({ ...draft, install_hint: e.target.value })}
             />
@@ -246,7 +252,8 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
         </div>
       ) : (
         <button type="button" className="settings-action-btn" onClick={startAdd}>
-          <Plus size={14} /> Add override
+          <Plus size={14} />
+          {copy('add.override')}
         </button>
       )}
     </div>

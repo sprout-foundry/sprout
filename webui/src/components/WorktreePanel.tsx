@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useWorktrees } from '../hooks/useWorktrees';
 import { showThemedConfirm } from './ThemedDialog';
 import './WorktreePanel.css';
+import { copy } from '../config/copy';
 
 interface WorktreePanelProps {
   onClose?: () => void;
@@ -61,10 +62,10 @@ function CreateWorktreeDialog({ isOpen, onClose, onCreate }: CreateWorktreeDialo
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Create Git Worktree"
+        aria-label={copy('create.git.worktree')}
       >
         <div className="worktree-modal-header">
-          <h2>Create Git Worktree</h2>
+          <h2>{copy('create.git.worktree')}</h2>
           <button className="worktree-modal-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
@@ -79,7 +80,7 @@ function CreateWorktreeDialog({ isOpen, onClose, onCreate }: CreateWorktreeDialo
           )}
 
           <div className="worktree-form-group">
-            <label htmlFor="wt-path">Worktree Path</label>
+            <label htmlFor="wt-path">{copy('worktree.path')}</label>
             <input
               id="wt-path"
               type="text"
@@ -92,7 +93,7 @@ function CreateWorktreeDialog({ isOpen, onClose, onCreate }: CreateWorktreeDialo
           </div>
 
           <div className="worktree-form-group">
-            <label htmlFor="wt-branch">Branch Name</label>
+            <label htmlFor="wt-branch">{copy('branch.name')}</label>
             <input
               id="wt-branch"
               type="text"
@@ -164,7 +165,7 @@ export default function WorktreePanel({ onClose: _onClose }: WorktreePanelProps)
     return (
       <div className="worktree-panel embedded" data-testid="worktree-panel">
         <div className="worktree-panel-content worktree-loading">
-          <p>Loading worktrees...</p>
+          <p>{copy('loading.worktrees.2')}</p>
         </div>
       </div>
     );
@@ -181,7 +182,7 @@ export default function WorktreePanel({ onClose: _onClose }: WorktreePanelProps)
           <Plus size={16} />
           New Worktree
         </button>
-        <button className="worktree-btn-icon" onClick={refresh} aria-label="Refresh worktrees">
+        <button className="worktree-btn-icon" onClick={refresh} aria-label={copy('refresh.worktrees')}>
           <RefreshCw size={16} />
         </button>
       </div>
@@ -196,8 +197,8 @@ export default function WorktreePanel({ onClose: _onClose }: WorktreePanelProps)
       <div className="worktree-panel-content">
         {worktrees.length === 0 ? (
           <div className="worktree-empty">
-            <p>No git worktrees found.</p>
-            <p className="worktree-empty-hint">Create a worktree to run isolated chats for scoped feature work.</p>
+            <p>{copy('no.git.worktrees.found')}</p>
+            <p className="worktree-empty-hint">{copy('create.a.worktree.to.run.isolated.chats.for')}</p>
             <button className="worktree-btn-primary" onClick={() => setIsCreateDialogOpen(true)}>
               <Plus size={16} />
               Create Worktree
@@ -227,7 +228,7 @@ export default function WorktreePanel({ onClose: _onClose }: WorktreePanelProps)
                       <button
                         className="worktree-switch-btn"
                         onClick={() => handleCheckout(wt.path)}
-                        aria-label="Switch to worktree"
+                        aria-label={copy('switch.to.worktree')}
                         data-testid="worktree-switch"
                       >
                         Switch
@@ -235,7 +236,7 @@ export default function WorktreePanel({ onClose: _onClose }: WorktreePanelProps)
                       <button
                         className="worktree-remove-btn"
                         onClick={() => handleRemove(wt.path)}
-                        aria-label="Remove worktree"
+                        aria-label={copy('remove.worktree')}
                         data-testid="worktree-delete"
                       >
                         <X size={14} />

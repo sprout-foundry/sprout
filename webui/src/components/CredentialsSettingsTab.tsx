@@ -5,6 +5,7 @@ import { useNotifications } from '../contexts/NotificationContext';
 import { ApiService } from '../services/api';
 import { debugLog } from '../utils/log';
 import './SettingsPanel.css';
+import { copy } from '../config/copy';
 
 interface CredentialProvider {
   provider: string;
@@ -60,7 +61,7 @@ function CredentialsSettingsTab(): JSX.Element {
       setStorageBackend(data.storage_backend || 'unknown');
     } catch (err) {
       debugLog('[CredentialsSettingsTab] failed to fetch credentials:', err);
-      addNotification('error', 'Credentials', 'Failed to load credentials', 5000);
+      addNotification('error', copy('credentials'), copy('failed.to.load.credentials'), 5000);
     } finally {
       setLoading(false);
     }
@@ -88,20 +89,20 @@ function CredentialsSettingsTab(): JSX.Element {
 
   const handleEditSave = async () => {
     if (!editingProvider || !editValue.trim()) {
-      addNotification('info', 'Credentials', 'Please enter an API key', 3000);
+      addNotification('info', copy('credentials'), copy('please.enter.an.api.key'), 3000);
       return;
     }
 
     setSaving(true);
     try {
       await api.setProviderCredential(editingProvider, editValue.trim());
-      addNotification('success', 'Credentials', 'API key saved', 3000);
+      addNotification('success', copy('credentials'), copy('api.key.saved'), 3000);
       setTestResults({});
       handleEditCancel();
       await fetchCredentials();
     } catch (err) {
       debugLog('[CredentialsSettingsTab] failed to save credential:', err);
-      addNotification('error', 'Credentials', 'Failed to save API key', 5000);
+      addNotification('error', copy('credentials'), copy('failed.to.save.api.key'), 5000);
     } finally {
       setSaving(false);
     }
@@ -109,7 +110,7 @@ function CredentialsSettingsTab(): JSX.Element {
 
   const handleDelete = (provider: CredentialProvider) => {
     if (!provider.has_stored_credential) {
-      addNotification('info', 'Credentials', 'No stored credential to delete', 3000);
+      addNotification('info', copy('credentials'), copy('no.stored.credential.to.delete'), 3000);
       return;
     }
 
@@ -134,7 +135,7 @@ function CredentialsSettingsTab(): JSX.Element {
         })
         .catch((err) => {
           debugLog('[CredentialsSettingsTab] failed to delete credential:', err);
-          addNotification('error', 'Credentials', 'Failed to delete credential', 5000);
+          addNotification('error', copy('credentials'), copy('failed.to.delete.credential'), 5000);
         });
     } else {
       // First click — enter confirmation state
@@ -194,7 +195,7 @@ function CredentialsSettingsTab(): JSX.Element {
       setAddPoolValue('');
     } catch (err) {
       debugLog('[CredentialsSettingsTab] failed to fetch pool keys:', err);
-      addNotification('error', 'Credentials', 'Failed to load key pool', 5000);
+      addNotification('error', copy('credentials'), copy('failed.to.load.key.pool'), 5000);
     } finally {
       setPoolActionLoading(false);
     }
@@ -202,14 +203,14 @@ function CredentialsSettingsTab(): JSX.Element {
 
   const handleAddToPool = async (provider: CredentialProvider) => {
     if (!addPoolValue.trim()) {
-      addNotification('info', 'Credentials', 'Please enter a key value', 3000);
+      addNotification('info', copy('credentials'), copy('please.enter.a.key.value'), 3000);
       return;
     }
 
     setPoolActionLoading(true);
     try {
       await api.addKeyToPool(provider.provider, addPoolValue.trim());
-      addNotification('success', 'Credentials', 'Key added to pool', 3000);
+      addNotification('success', copy('credentials'), copy('key.added.to.pool'), 3000);
       setAddPoolValue('');
       await fetchCredentials();
       // Refresh pool keys if expanded
@@ -222,7 +223,7 @@ function CredentialsSettingsTab(): JSX.Element {
       }
     } catch (err) {
       debugLog('[CredentialsSettingsTab] failed to add key to pool:', err);
-      addNotification('error', 'Credentials', 'Failed to add key to pool', 5000);
+      addNotification('error', copy('credentials'), copy('failed.to.add.key.to.pool'), 5000);
     } finally {
       setPoolActionLoading(false);
     }
@@ -232,7 +233,7 @@ function CredentialsSettingsTab(): JSX.Element {
     setPoolActionLoading(true);
     try {
       await api.removeKeyFromPool(provider.provider, index);
-      addNotification('success', 'Credentials', 'Key removed from pool', 3000);
+      addNotification('success', copy('credentials'), copy('key.removed.from.pool'), 3000);
       // Refresh pool keys and provider list
       const [poolData] = await Promise.all([api.getKeyPool(provider.provider).catch(() => null), fetchCredentials()]);
       if (poolData) {
@@ -248,7 +249,7 @@ function CredentialsSettingsTab(): JSX.Element {
       }
     } catch (err) {
       debugLog('[CredentialsSettingsTab] failed to remove key from pool:', err);
-      addNotification('error', 'Credentials', 'Failed to remove key from pool', 5000);
+      addNotification('error', copy('credentials'), copy('failed.to.remove.key.from.pool'), 5000);
     } finally {
       setPoolActionLoading(false);
     }
@@ -340,7 +341,7 @@ function CredentialsSettingsTab(): JSX.Element {
     const isConfigured = provider.has_stored_credential || provider.has_env_credential;
     return (
       <span
-        title={isConfigured ? 'Credential is configured' : 'Credential is not configured'}
+        title={isConfigured ? copy('credential.is.configured') : copy('credential.is.not.configured')}
         style={{
           display: 'inline-block',
           width: '8px',
@@ -356,7 +357,7 @@ function CredentialsSettingsTab(): JSX.Element {
 
   if (loading) {
     return (
-      <div className="section" role="status" aria-label="Loading credentials">
+      <div className="section" role="status" aria-label={copy('loading.credentials')}>
         <div className="settings-skeleton">
           <Skeleton width="140px" height="20px" radius="4px" />
           <div className="settings-skeleton-grid">
@@ -368,7 +369,7 @@ function CredentialsSettingsTab(): JSX.Element {
             ))}
           </div>
         </div>
-        <span className="sr-only">Loading credentials...</span>
+        <span className="sr-only">{copy('loading.credentials.3')}</span>
       </div>
     );
   }
@@ -391,7 +392,9 @@ function CredentialsSettingsTab(): JSX.Element {
 
       {/* Provider list */}
       <div className="crud-list">
-        {providers.length === 0 && <div className="settings-empty">No providers with credentials configured</div>}
+        {providers.length === 0 && (
+          <div className="settings-empty">{copy('no.providers.with.credentials.configured')}</div>
+        )}
 
         {providers.map((provider) => {
           const isEditing = editingProvider === provider.provider;
@@ -474,7 +477,7 @@ function CredentialsSettingsTab(): JSX.Element {
                       <button
                         type="button"
                         className="crud-btn"
-                        title={isPoolExpanded ? 'Collapse pool' : 'Expand pool'}
+                        title={isPoolExpanded ? copy('collapse.pool') : copy('expand.pool')}
                         onClick={() => handlePoolToggle(provider)}
                         disabled={poolActionLoading}
                       >
@@ -485,7 +488,7 @@ function CredentialsSettingsTab(): JSX.Element {
                         <button
                           type="button"
                           className="crud-btn"
-                          title={isEnvOnly ? 'Add stored key' : 'Edit API key'}
+                          title={isEnvOnly ? copy('add.stored.key') : copy('edit.api.key')}
                           onClick={() => handleEditStart(provider)}
                         >
                           {isEnvOnly ? <Plus size={12} /> : <Pencil size={12} />}
@@ -498,8 +501,8 @@ function CredentialsSettingsTab(): JSX.Element {
                         className="crud-btn danger"
                         title={
                           pendingDeleteProvider === provider.provider
-                            ? 'Click again to confirm deletion'
-                            : 'Delete stored credential'
+                            ? copy('click.again.to.confirm.deletion')
+                            : copy('delete.stored.credential')
                         }
                         onClick={() => handleDelete(provider)}
                         style={
@@ -520,8 +523,8 @@ function CredentialsSettingsTab(): JSX.Element {
                           : !provider.requires_api_key
                             ? 'Test if local provider service is reachable'
                             : provider.has_stored_credential || provider.has_env_credential
-                              ? 'Test connection'
-                              : 'No credential configured - save a key first'
+                              ? copy('test.connection')
+                              : copy('no.credential.configured.save.a.key.first')
                       }
                       onClick={() => handleTestConnection(provider)}
                       disabled={
@@ -582,7 +585,7 @@ function CredentialsSettingsTab(): JSX.Element {
                             <button
                               type="button"
                               className="crud-btn danger"
-                              title="Remove key"
+                              title={copy('remove.key')}
                               onClick={() => handleRemoveFromPool(provider, idx)}
                               disabled={poolActionLoading}
                             >
@@ -596,13 +599,13 @@ function CredentialsSettingsTab(): JSX.Element {
 
                   {/* Add key form */}
                   <div className="form-row">
-                    <label>Add New Key</label>
+                    <label>{copy('add.new.key')}</label>
                     <input
                       type="password"
                       className="styled-input"
                       value={addPoolValue}
                       onChange={(e) => setAddPoolValue(e.target.value)}
-                      placeholder="Enter new API key"
+                      placeholder={copy('enter.new.api.key')}
                       disabled={poolActionLoading}
                     />
                   </div>
@@ -613,7 +616,7 @@ function CredentialsSettingsTab(): JSX.Element {
                       onClick={() => handleAddToPool(provider)}
                       disabled={poolActionLoading || !addPoolValue.trim()}
                     >
-                      {poolActionLoading ? 'Adding…' : 'Add to Pool'}
+                      {poolActionLoading ? copy('adding') : copy('add.to.pool')}
                     </button>
                   </div>
                 </div>
@@ -626,13 +629,16 @@ function CredentialsSettingsTab(): JSX.Element {
         {editingProvider && (
           <div className="crud-inline-form">
             <div className="form-row">
-              <label>API Key for {providers.find((p) => p.provider === editingProvider)?.display_name}</label>
+              <label>
+                {copy('api.key.for')}
+                {providers.find((p) => p.provider === editingProvider)?.display_name}
+              </label>
               <input
                 type="password"
                 className="styled-input"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
-                placeholder="Enter API key"
+                placeholder={copy('enter.api.key')}
                 autoFocus
               />
             </div>
@@ -643,7 +649,7 @@ function CredentialsSettingsTab(): JSX.Element {
                 onClick={handleEditSave}
                 disabled={saving || !editValue.trim()}
               >
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? copy('saving') : copy('save')}
               </button>
               <button type="button" className="form-btn cancel" onClick={handleEditCancel}>
                 Cancel

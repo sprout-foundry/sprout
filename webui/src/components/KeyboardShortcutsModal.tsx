@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { useHotkeys } from '../contexts/HotkeyContext';
+import { copy } from '../config/copy';
 import './KeyboardShortcutsModal.css';
 
 interface KeyboardShortcutsModalProps {
@@ -9,47 +10,47 @@ interface KeyboardShortcutsModalProps {
 
 interface ShortcutRow {
   commandId: string;
-  label: string;
+  labelKey: import('../config/copy').CopyKey;
 }
 
 interface ShortcutGroup {
-  title: string;
+  titleKey: import('../config/copy').CopyKey;
   shortcuts: ShortcutRow[];
 }
 
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    title: 'File',
+    titleKey: 'file',
     shortcuts: [
-      { commandId: 'save_file', label: 'Save current file' },
-      { commandId: 'save_all_files', label: 'Save all files' },
-      { commandId: 'close_editor', label: 'Close editor' },
+      { commandId: 'save_file', labelKey: 'save.current.file' },
+      { commandId: 'save_all_files', labelKey: 'save.all.files' },
+      { commandId: 'close_editor', labelKey: 'close.editor' },
     ],
   },
   {
-    title: 'Navigation',
+    titleKey: 'navigation',
     shortcuts: [
-      { commandId: 'focus_tab_1', label: 'Focus tab 1' },
-      { commandId: 'focus_tab_2', label: 'Focus tab 2' },
-      { commandId: 'focus_tab_3', label: 'Focus tab 3' },
-      { commandId: 'focus_tab_4', label: 'Focus tab 4' },
-      { commandId: 'focus_tab_5', label: 'Focus tab 5' },
-      { commandId: 'focus_tab_6', label: 'Focus tab 6' },
-      { commandId: 'focus_tab_7', label: 'Focus tab 7' },
-      { commandId: 'focus_tab_8', label: 'Focus tab 8' },
-      { commandId: 'focus_tab_9', label: 'Focus tab 9' },
-      { commandId: 'focus_next_tab', label: 'Next tab' },
-      { commandId: 'focus_prev_tab', label: 'Previous tab' },
-      { commandId: 'switch_to_editor', label: 'Switch to editor' },
-      { commandId: 'switch_to_chat', label: 'Switch to chat' },
-      { commandId: 'switch_to_git', label: 'Switch to git' },
+      { commandId: 'focus_tab_1', labelKey: 'focus.tab.1' },
+      { commandId: 'focus_tab_2', labelKey: 'focus.tab.2' },
+      { commandId: 'focus_tab_3', labelKey: 'focus.tab.3' },
+      { commandId: 'focus_tab_4', labelKey: 'focus.tab.4' },
+      { commandId: 'focus_tab_5', labelKey: 'focus.tab.5' },
+      { commandId: 'focus_tab_6', labelKey: 'focus.tab.6' },
+      { commandId: 'focus_tab_7', labelKey: 'focus.tab.7' },
+      { commandId: 'focus_tab_8', labelKey: 'focus.tab.8' },
+      { commandId: 'focus_tab_9', labelKey: 'focus.tab.9' },
+      { commandId: 'focus_next_tab', labelKey: 'next.tab' },
+      { commandId: 'focus_prev_tab', labelKey: 'previous.tab' },
+      { commandId: 'switch_to_editor', labelKey: 'switch.to.editor' },
+      { commandId: 'switch_to_chat', labelKey: 'switch.to.chat' },
+      { commandId: 'switch_to_git', labelKey: 'switch.to.git.2' },
     ],
   },
   {
-    title: 'Editor',
+    titleKey: 'editor',
     shortcuts: [
-      { commandId: 'split_editor_horizontal', label: 'Split editor horizontally' },
-      { commandId: 'format_document', label: 'Format document' },
+      { commandId: 'split_editor_horizontal', labelKey: 'split.editor.horizontally' },
+      { commandId: 'format_document', labelKey: 'format.document' },
     ],
   },
 ];
@@ -74,10 +75,12 @@ function KeyboardShortcutsModal({ onClose }: KeyboardShortcutsModalProps): JSX.E
   const groups = useMemo(
     () =>
       SHORTCUT_GROUPS.map((group) => ({
-        ...group,
+        title: copy(group.titleKey),
+        titleKey: group.titleKey,
         shortcuts: group.shortcuts
           .map((row) => ({
-            ...row,
+            commandId: row.commandId,
+            label: copy(row.labelKey),
             key: hotkeyForCommand(row.commandId),
           }))
           .filter((row) => row.key !== null),
@@ -97,20 +100,31 @@ function KeyboardShortcutsModal({ onClose }: KeyboardShortcutsModalProps): JSX.E
   };
 
   return (
-    <div className="kb-modal-overlay" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts" onClick={onClose}>
+    <div
+      className="kb-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy('keyboard.shortcuts')}
+      onClick={onClose}
+    >
       <div className="kb-modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="kb-modal-header">
-          <h2 className="kb-modal-title">Keyboard Shortcuts</h2>
-          <button type="button" className="kb-modal-close" onClick={onClose} aria-label="Close keyboard shortcuts">
+          <h2 className="kb-modal-title">{copy('keyboard.shortcuts')}</h2>
+          <button
+            type="button"
+            className="kb-modal-close"
+            onClick={onClose}
+            aria-label={copy('close.keyboard.shortcuts')}
+          >
             <X size={16} />
           </button>
         </div>
         <div className="kb-modal-body">
           {groups.length === 0 ? (
-            <div className="kb-modal-empty">No shortcuts configured yet.</div>
+            <div className="kb-modal-empty">{copy('no.shortcuts.configured.yet')}</div>
           ) : (
             groups.map((group) => (
-              <section key={group.title} className="kb-group">
+              <section key={group.titleKey} className="kb-group">
                 <h3 className="kb-group-title">{group.title}</h3>
                 <ul className="kb-list">
                   {group.shortcuts.map((row) => (

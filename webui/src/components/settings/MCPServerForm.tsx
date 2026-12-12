@@ -1,5 +1,6 @@
 import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { copy } from '../../config/copy';
 
 interface MCPServerFormProps {
   editingServer: { mode: 'add' | 'edit'; originalName?: string } | null;
@@ -84,8 +85,8 @@ export default function MCPServerForm({
             onChange={(e) => setServerType(e.target.value === 'http' ? 'http' : 'stdio')}
             data-testid="mcp-server-type-select"
           >
-            <option value="stdio">stdio — local command</option>
-            <option value="http">http — remote URL</option>
+            <option value="stdio">{copy('stdio.local.command')}</option>
+            <option value="http">{copy('http.remote.url')}</option>
           </select>
         </div>
         {serverType === 'http' ? (
@@ -123,7 +124,7 @@ export default function MCPServerForm({
                         <span className="mcp-env-row" style={{ flex: 1 }}>
                           <span className="mcp-env-stored-badge">
                             <Lock size={11} aria-hidden="true" />
-                            <span>Stored in credential manager</span>
+                            <span>{copy('stored.in.credential.manager')}</span>
                           </span>
                           <input
                             type="password"
@@ -135,7 +136,7 @@ export default function MCPServerForm({
                               updated[idx] = { ...updated[idx], value: e.target.value };
                               setServerHeaders(updated);
                             }}
-                            placeholder="Type to replace"
+                            placeholder={copy('type.to.replace')}
                             aria-label={`Replace stored value for ${h.key}`}
                           />
                         </span>
@@ -149,13 +150,13 @@ export default function MCPServerForm({
                             updated[idx] = { ...updated[idx], value: e.target.value };
                             setServerHeaders(updated);
                           }}
-                          placeholder="Bearer ..."
+                          placeholder={copy('bearer')}
                         />
                       )}
                       <button
                         type="button"
                         className="crud-btn danger"
-                        title="Remove header"
+                        title={copy('remove.header')}
                         onClick={() => setServerHeaders(serverHeaders.filter((_, i) => i !== idx))}
                       >
                         <Trash2 size={12} />
@@ -183,7 +184,7 @@ export default function MCPServerForm({
                 <button
                   type="button"
                   className="crud-btn"
-                  title="Add header"
+                  title={copy('add.header')}
                   onClick={() => {
                     if (newHeaderKey.trim() && newHeaderValue.trim()) {
                       setServerHeaders([...serverHeaders, { key: newHeaderKey.trim(), value: newHeaderValue.trim() }]);
@@ -217,13 +218,13 @@ export default function MCPServerForm({
                 className="styled-input"
                 value={serverArgs}
                 onChange={(e) => setServerArgs(e.target.value)}
-                placeholder="--flag value"
+                placeholder={copy('flag.value')}
               />
             </div>
           </>
         )}
         <div className="form-row mcp-env-form-row">
-          <label>Environment Variables</label>
+          <label>{copy('environment.variables')}</label>
           {serverEnvVars.length > 0 && (
             <div className="mcp-env-list">
               {serverEnvVars.map((ev, idx) => (
@@ -243,7 +244,7 @@ export default function MCPServerForm({
                   {ev.value === '{{stored}}' ? (
                     <span className="mcp-env-stored-badge">
                       <Lock size={11} aria-hidden="true" />
-                      <span>Stored in credential manager</span>
+                      <span>{copy('stored.in.credential.manager')}</span>
                     </span>
                   ) : (
                     <input
@@ -284,7 +285,7 @@ export default function MCPServerForm({
               className="styled-input mcp-env-value"
               value={newEnvValue}
               onChange={(e) => setNewEnvValue(e.target.value)}
-              placeholder="secret value"
+              placeholder={copy('secret.value')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && newEnvKey.trim() && newEnvValue.trim()) {
                   setServerEnvVars([...serverEnvVars, { key: newEnvKey.trim(), value: newEnvValue.trim() }]);
@@ -296,7 +297,7 @@ export default function MCPServerForm({
             <button
               type="button"
               className="crud-btn"
-              title="Add env var"
+              title={copy('add.env.var')}
               onClick={() => {
                 if (newEnvKey.trim() && newEnvValue.trim()) {
                   setServerEnvVars([...serverEnvVars, { key: newEnvKey.trim(), value: newEnvValue.trim() }]);
@@ -328,7 +329,8 @@ export default function MCPServerForm({
 
   return (
     <button type="button" className="crud-add-btn" onClick={handleShowAddForm}>
-      <Plus size={14} /> Add server
+      <Plus size={14} />
+      {copy('add.server')}
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { debugLog } from '../utils/log';
 import { parseReviewGuidance, reviewGuidanceToMarkdown } from '../utils/reviewFormatting';
 import InlinePillRow, { type InlinePillItem } from './InlinePillRow';
 import { showThemedConfirm } from './ThemedDialog';
+import { copy } from '../config/copy';
 
 interface DeepReviewResult {
   message: string;
@@ -303,8 +304,8 @@ function ReviewSpacesTab({
               <div className="welcome-icon">
                 <ShieldCheck size={32} />
               </div>
-              <div className="welcome-text">No review generated yet.</div>
-              <div className="welcome-hint">Stage files, then run review from the git sidebar.</div>
+              <div className="welcome-text">{copy('no.review.generated.yet')}</div>
+              <div className="welcome-hint">{copy('stage.files.then.run.review.from.the.git.sid')}</div>
             </div>
           ) : null}
 
@@ -314,7 +315,7 @@ function ReviewSpacesTab({
                 <div className="processing-spinner">
                   <Loader2 size={14} />
                 </div>
-                <div className="processing-text">Running review…</div>
+                <div className="processing-text">{copy('running.review')}</div>
               </div>
             </div>
           ) : null}
@@ -386,7 +387,7 @@ function ReviewSpacesTab({
                               </label>
                               <h4>{section.title}</h4>
                               <span>
-                                {sectionCount > 0 && !noneChecked
+                                {sectionCount > 0
                                   ? `${sectionCount} of ${section.entries.length} items`
                                   : `${section.entries.length} item${section.entries.length === 1 ? '' : 's'}`}
                               </span>
@@ -422,7 +423,7 @@ function ReviewSpacesTab({
                                       ) : null}
                                       {entry.suggestion ? (
                                         <div className="review-guidance-row">
-                                          <span className="review-guidance-label">Next Step</span>
+                                          <span className="review-guidance-label">{copy('next.step')}</span>
                                           <div className="review-guidance-copy">
                                             <MessageContent content={entry.suggestion} />
                                           </div>
@@ -482,7 +483,7 @@ function ReviewSpacesTab({
                     className="reasoning-block review-disclosure"
                     title={
                       <>
-                        <span>Fix workflow logs</span>
+                        <span>{copy('fix.workflow.logs')}</span>
                         <span>{reviewFixLogs.length} entries</span>
                       </>
                     }
@@ -512,7 +513,7 @@ function ReviewSpacesTab({
                   <Collapsible
                     className="reasoning-block review-disclosure"
                     defaultOpen
-                    title={<span>Fix result</span>}
+                    title={<span>{copy('fix.result')}</span>}
                   >
                     <MessageSegments content={reviewFixResult} />
                   </Collapsible>
@@ -542,11 +543,11 @@ function ReviewSpacesTab({
           {fixPromptExpanded && (
             <>
               <div className="review-fix-prompt-hint-row">
-                <span>Instructions here will guide the fix alongside the selected review items.</span>
+                <span>{copy('instructions.here.will.guide.the.fix.alongsi')}</span>
               </div>
               <textarea
                 className="review-fix-prompt-textarea"
-                placeholder="E.g. Focus only on the error handling issues, skip the naming suggestions..."
+                placeholder={copy('e.g.focus.only.on.the.error.handling.issues')}
                 value={fixPrompt}
                 onChange={(e) => setFixPrompt(e.target.value)}
                 disabled={isReviewFixing}

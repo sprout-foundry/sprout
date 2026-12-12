@@ -2,6 +2,7 @@ import { SkeletonText, type TodoItem } from '@sprout/ui';
 import { Zap, AlertTriangle, ListTodo, Clock } from 'lucide-react';
 import type { QueryProgress } from '../../types/app';
 import type { ToolExecution } from './types';
+import { copy } from '../../config/copy';
 
 interface ChatFooterProps {
   queryProgress: QueryProgress | null;
@@ -66,7 +67,7 @@ export function ChatFooter({
         key="processing"
         className="processing-indicator"
         role="status"
-        aria-label="Processing request"
+        aria-label={copy('processing.request')}
         data-testid="chat-processing"
       >
         <div className="processing-content">
@@ -111,7 +112,7 @@ export function ChatFooter({
             type="button"
             className="project-folder-busy-dismiss"
             data-testid="project-folder-busy-dismiss"
-            aria-label="Dismiss busy notice"
+            aria-label={copy('dismiss.busy.notice')}
             onClick={onDismissBusy}
           >
             ×

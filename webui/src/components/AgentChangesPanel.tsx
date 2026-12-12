@@ -52,6 +52,7 @@ import type { ProjectTimelineEntry, ProjectTimelineOrder } from './changes/timel
 import DiffView from './DiffView';
 import { showThemedConfirm } from './ThemedDialog';
 import './AgentChangesPanel.css';
+import { copy } from '../config/copy';
 
 export interface AgentChangesPanelProps {
   /**
@@ -506,8 +507,8 @@ function AgentChangesSession({
                         type="button"
                         className="changes-action-btn"
                         onClick={() => openDiff(f.path)}
-                        title="View diff"
-                        aria-label="View diff"
+                        title={copy('view.diff')}
+                        aria-label={copy('view.diff')}
                       >
                         <Eye size={14} />
                       </button>
@@ -516,8 +517,10 @@ function AgentChangesSession({
                         className="changes-action-btn"
                         onClick={() => revertOne(f.path)}
                         disabled={meta && !meta.recoverable}
-                        title={meta && !meta.recoverable ? 'Original content not captured' : 'Revert this file'}
-                        aria-label="Revert this file"
+                        title={
+                          meta && !meta.recoverable ? copy('original.content.not.captured') : copy('revert.this.file')
+                        }
+                        aria-label={copy('revert.this.file')}
                       >
                         <Undo2 size={14} />
                       </button>
@@ -526,8 +529,8 @@ function AgentChangesSession({
                           type="button"
                           className="changes-action-btn"
                           onClick={() => onAskAgent(f.path)}
-                          title="Ask the agent about this change"
-                          aria-label="Ask the agent about this change"
+                          title={copy('ask.the.agent.about.this.change')}
+                          aria-label={copy('ask.the.agent.about.this.change')}
                         >
                           <MessageSquare size={14} />
                         </button>
@@ -552,7 +555,7 @@ function AgentChangesSession({
       {builder && (
         <div className="changes-builder-header">
           <FileText size={14} aria-hidden="true" />
-          <span>What changed</span>
+          <span>{copy('what.changed')}</span>
         </div>
       )}
       <div className="changes-tabs">
@@ -587,8 +590,8 @@ function AgentChangesSession({
           type="button"
           className="changes-action-btn"
           onClick={() => void loadSession()}
-          title={builder ? 'Refresh what changed' : 'Refresh'}
-          aria-label={builder ? 'Refresh what changed' : 'Refresh'}
+          title={builder ? copy('refresh.what.changed') : copy('refresh')}
+          aria-label={builder ? copy('refresh.what.changed') : copy('refresh')}
         >
           <RotateCcw size={14} />
         </button>
@@ -614,8 +617,9 @@ function AgentChangesSession({
                 ) : (
                   <>
                     When the agent edits, creates, or deletes files, each entry will have a{' '}
-                    <Eye size={12} aria-hidden="true" /> view-diff and <Undo2 size={12} aria-hidden="true" /> revert
-                    button.
+                    <Eye size={12} aria-hidden="true" />
+                    {copy('view.diff.and')}
+                    <Undo2 size={12} aria-hidden="true" /> revert button.
                   </>
                 )}
               </p>
@@ -636,9 +640,10 @@ function AgentChangesSession({
                     type="button"
                     className="changes-revert-all-btn"
                     onClick={() => void revertAll()}
-                    title="Revert all changes the agent made this session"
+                    title={copy('revert.all.changes.the.agent.made.this.sessi')}
                   >
-                    <Undo2 size={14} /> Revert all
+                    <Undo2 size={14} />
+                    {copy('revert.all')}
                   </button>
                 )}
               </div>
@@ -650,16 +655,16 @@ function AgentChangesSession({
                     className="changes-filter-input"
                     value={filterQuery}
                     onChange={(e) => setFilterQuery(e.target.value)}
-                    placeholder="Filter by path…"
-                    aria-label="Filter changed files by path"
+                    placeholder={copy('filter.by.path')}
+                    aria-label={copy('filter.changed.files.by.path')}
                   />
                   {filterQuery && (
                     <button
                       type="button"
                       className="changes-action-btn"
                       onClick={() => setFilterQuery('')}
-                      title="Clear filter"
-                      aria-label="Clear filter"
+                      title={copy('clear.filter')}
+                      aria-label={copy('clear.filter')}
                     >
                       ×
                     </button>
@@ -681,19 +686,19 @@ function AgentChangesSession({
       {!builder && tab === 'timeline' && (
         <div className="changes-timeline">
           <div className="changes-timeline-controls">
-            <label htmlFor="timeline-since">Since:</label>
+            <label htmlFor="timeline-since">{copy('since')}</label>
             <select id="timeline-since" value={timelineSince} onChange={(e) => setTimelineSince(e.target.value)}>
-              <option value="1d">Last 1 day</option>
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-              <option value="">All time</option>
+              <option value="1d">{copy('last.1.day')}</option>
+              <option value="7d">{copy('last.7.days')}</option>
+              <option value="30d">{copy('last.30.days')}</option>
+              <option value="">{copy('all.time')}</option>
             </select>
           </div>
           {timelineLoading && <div className="changes-loading">Loading…</div>}
           {!timelineLoading && timelineItems.length === 0 && (
             <div className="changes-empty">
               <Inbox size={32} />
-              <p>No tracked changes in this time window.</p>
+              <p>{copy('no.tracked.changes.in.this.time.window')}</p>
             </div>
           )}
           {timelineItems.length > 0 && (
@@ -717,8 +722,8 @@ function AgentChangesSession({
                       type="button"
                       className="changes-action-btn"
                       onClick={() => openDiff(item.path)}
-                      title="View diff"
-                      aria-label="View diff"
+                      title={copy('view.diff')}
+                      aria-label={copy('view.diff')}
                     >
                       <Eye size={14} />
                     </button>
@@ -729,10 +734,10 @@ function AgentChangesSession({
                       disabled={item.recoverable === false}
                       title={
                         item.recoverable === false
-                          ? 'Original content was pruned or not captured — cannot revert'
-                          : 'Revert this file'
+                          ? copy('original.content.was.pruned.or.not.captured')
+                          : copy('revert.this.file')
                       }
-                      aria-label="Revert this file"
+                      aria-label={copy('revert.this.file')}
                     >
                       <Undo2 size={14} />
                     </button>
@@ -774,8 +779,8 @@ function AgentChangesSession({
                 className="changes-action-btn"
                 onClick={() => void handleCopyDiff()}
                 disabled={diffLoading}
-                title="Copy diff"
-                aria-label="Copy diff"
+                title={copy('copy.diff')}
+                aria-label={copy('copy.diff')}
               >
                 {diffCopied ? <Check size={14} /> : <Copy size={14} />}
               </button>

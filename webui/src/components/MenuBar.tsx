@@ -19,6 +19,7 @@ import { getActiveHost } from '../host';
 import { useHost } from '../host/useHost';
 import { hasCommandHandler, hasEventHandler, isAppShell, useCommandHandlerVersion } from '../services/commandHandlers';
 import { collectBugReportEnvironment } from '../services/reportBug';
+import { copy, formatCopy } from '../config/copy';
 
 /* ------------------------------------------------------------------ */
 /*  Menu definitions (identical to the original component)             */
@@ -50,15 +51,15 @@ function buildMenus(editor: EditorMenuState): MenuDefinition[] {
 
   // ── File menu ─────────────────────────────────────────────────
   const fileItems: MenuBarItem[] = [
-    { label: 'New File', commandId: 'new_file' },
-    { label: 'Open File…', commandId: 'quick_open' },
-    { label: 'Save', commandId: 'save_file', disabled: noTextEditor },
-    { label: 'Save All', commandId: 'save_all_files', disabled: !editor.hasUnsavedBuffers },
+    { label: copy('new.file'), commandId: 'new_file' },
+    { label: copy('open.file.2'), commandId: 'quick_open' },
+    { label: copy('save'), commandId: 'save_file', disabled: noTextEditor },
+    { label: copy('save.all'), commandId: 'save_all_files', disabled: !editor.hasUnsavedBuffers },
     { divider: true },
-    { label: 'Close Editor', commandId: 'close_editor', disabled: !editor.hasActiveBuffer },
-    { label: 'Close All Editors', commandId: 'close_all_editors', disabled: editor.openBufferCount === 0 },
+    { label: copy('close.editor.2'), commandId: 'close_editor', disabled: !editor.hasActiveBuffer },
+    { label: copy('close.all.editors'), commandId: 'close_all_editors', disabled: editor.openBufferCount === 0 },
     {
-      label: 'Close Other Editors',
+      label: copy('close.other.editors'),
       commandId: 'close_other_editors',
       disabled: !editor.hasActiveBuffer || editor.openBufferCount < 2,
     },
@@ -66,51 +67,51 @@ function buildMenus(editor: EditorMenuState): MenuDefinition[] {
 
   // ── Edit menu ─────────────────────────────────────────────────
   const editItems: MenuBarItem[] = [
-    { label: 'Undo', commandId: 'undo', disabled: noTextEditor },
-    { label: 'Redo', commandId: 'redo', disabled: noTextEditor },
+    { label: copy('undo'), commandId: 'undo', disabled: noTextEditor },
+    { label: copy('redo'), commandId: 'redo', disabled: noTextEditor },
     { divider: true },
-    { label: 'Cut', commandId: 'editor_cut', disabled: noTextEditor },
-    { label: 'Copy', commandId: 'editor_copy', disabled: noTextEditor },
-    { label: 'Paste', commandId: 'editor_paste', disabled: noTextEditor },
+    { label: copy('cut'), commandId: 'editor_cut', disabled: noTextEditor },
+    { label: copy('copy'), commandId: 'editor_copy', disabled: noTextEditor },
+    { label: copy('paste'), commandId: 'editor_paste', disabled: noTextEditor },
     { divider: true },
-    { label: 'Find', commandId: 'editor_find', disabled: noTextEditor },
-    { label: 'Find and Replace', commandId: 'editor_replace', disabled: noTextEditor },
-    { label: 'Select All', commandId: 'editor_select_all', disabled: noTextEditor },
+    { label: copy('find'), commandId: 'editor_find', disabled: noTextEditor },
+    { label: copy('find.and.replace'), commandId: 'editor_replace', disabled: noTextEditor },
+    { label: copy('select.all'), commandId: 'editor_select_all', disabled: noTextEditor },
     { divider: true },
-    { label: 'Command Palette…', commandId: 'command_palette' },
-    { label: 'Toggle File Explorer', commandId: 'toggle_explorer' },
-    { label: 'Toggle Sidebar', commandId: 'toggle_sidebar' },
-    { label: 'Toggle Terminal', commandId: 'toggle_terminal' },
+    { label: copy('command.palette'), commandId: 'command_palette' },
+    { label: copy('toggle.file.explorer'), commandId: 'toggle_explorer' },
+    { label: copy('toggle.sidebar'), commandId: 'toggle_sidebar' },
+    { label: copy('toggle.terminal'), commandId: 'toggle_terminal' },
   ];
 
   // ── View menu ─────────────────────────────────────────────────
   // Local editor preferences: no signed-in user needed.
   const viewItems: MenuBarItem[] = [
-    { label: 'Toggle Word Wrap', commandId: 'editor_toggle_word_wrap', isToggle: true },
-    { label: 'Toggle Minimap', commandId: 'toggle_minimap', isToggle: true },
-    { label: 'Toggle Linked Scrolling', commandId: 'toggle_linked_scroll', isToggle: true },
+    { label: copy('toggle.word.wrap'), commandId: 'editor_toggle_word_wrap', isToggle: true },
+    { label: copy('toggle.minimap'), commandId: 'toggle_minimap', isToggle: true },
+    { label: copy('toggle.linked.scrolling'), commandId: 'toggle_linked_scroll', isToggle: true },
   ];
 
   // ── Terminal menu ─────────────────────────────────────────────
   const terminalItems: MenuBarItem[] = [
-    { label: 'Split Terminal Vertically', commandId: 'split_terminal_vertical' },
-    { label: 'Split Terminal Horizontally', commandId: 'split_terminal_horizontal' },
+    { label: copy('split.terminal.vertically.2'), commandId: 'split_terminal_vertical' },
+    { label: copy('split.terminal.horizontally.2'), commandId: 'split_terminal_horizontal' },
   ];
 
   // ── Help menu ─────────────────────────────────────────────────
   const helpItems: MenuBarItem[] = [
-    { label: 'Keyboard Shortcuts', commandId: 'keyboard_shortcuts' },
+    { label: copy('keyboard.shortcuts'), commandId: 'keyboard_shortcuts' },
     { divider: true },
-    { label: 'Report Issue', commandId: 'report_issue' },
+    { label: copy('report.issue'), commandId: 'report_issue' },
     { divider: true },
-    { label: 'About sprout', commandId: 'about' },
+    { label: copy('about.sprout'), commandId: 'about' },
   ];
 
   const menus: MenuDefinition[] = [
-    { title: 'File', mnemonic: 'F', items: fileItems },
-    { title: 'Edit', mnemonic: 'E', items: editItems },
-    { title: 'View', mnemonic: 'V', items: viewItems },
-    { title: 'Help', mnemonic: 'H', items: helpItems },
+    { title: copy('file'), mnemonic: 'F', items: fileItems },
+    { title: copy('edit'), mnemonic: 'E', items: editItems },
+    { title: copy('view'), mnemonic: 'V', items: viewItems },
+    { title: copy('help'), mnemonic: 'H', items: helpItems },
   ];
 
   // Append Terminal menu only when supported. buildMenus is a plain function
@@ -120,7 +121,7 @@ function buildMenus(editor: EditorMenuState): MenuDefinition[] {
   const supportsLocalTerminal =
     getActiveHost()?.capabilities.localTerminal ?? capability('supportsLocalTerminal', true, false);
   if (supportsLocalTerminal) {
-    menus.splice(3, 0, { title: 'Terminal', mnemonic: 'T', items: terminalItems });
+    menus.splice(3, 0, { title: copy('terminal'), mnemonic: 'T', items: terminalItems });
   }
 
   return menus;
@@ -238,7 +239,7 @@ const MenuBarWrapper = (): JSX.Element | null => {
           break;
         case 'about': {
           const version = getBootstrapConfig().buildVersion || 'dev';
-          alert(`sprout WebUI\nVersion ${version}\n\nA modern, keyboard-accessible code editor.`);
+          alert(formatCopy('about.alert', { version }));
           break;
         }
         case 'report_issue':

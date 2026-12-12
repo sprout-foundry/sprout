@@ -5,6 +5,7 @@ import { ensureProjectFolder, getProjectFolder } from '../../services/projectFol
 import { debugLog, type useLog } from '../../utils/log';
 import type { FileResult } from './CommandPalette';
 import { MAX_INDEXED_FILES, MAX_INDEXED_DIRECTORIES, SKIP_DIRECTORIES, MAX_DIRECTORY_DEPTH } from './constants';
+import { copy } from '../../config/copy';
 
 interface UseFileIndexResult {
   allFiles: FileResult[];

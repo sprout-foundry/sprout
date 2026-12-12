@@ -10,6 +10,7 @@ import SearchContextMenu, {
 import SearchResults from './search/SearchResults';
 import type { SearchViewProps, SearchContextMenuState } from './search/types';
 import { useSearchState } from './search/useSearchState';
+import { copy } from '../config/copy';
 
 /**
  * Search panel — text search with find/replace.
@@ -89,13 +90,18 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
             ref={searchInputRef}
             type="text"
             className="search-text-input"
-            placeholder="Search..."
+            placeholder={copy('search.2')}
             value={searchQuery}
             onChange={handleSearchChange}
             onKeyDown={handleSearchKeyDown}
           />
           {searchQuery && (
-            <button className="search-clear-btn" onClick={handleClear} title="Clear search" aria-label="Clear search">
+            <button
+              className="search-clear-btn"
+              onClick={handleClear}
+              title={copy('clear.search')}
+              aria-label={copy('clear.search')}
+            >
               <X size={14} />
             </button>
           )}
@@ -107,7 +113,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
         <button
           className={`search-option-btn ${caseSensitive ? 'active' : ''}`}
           onClick={toggleCaseSensitive}
-          title="Case sensitive"
+          title={copy('case.sensitive')}
           aria-pressed={caseSensitive}
         >
           <span className="option-icon">Aa</span>
@@ -115,7 +121,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
         <button
           className={`search-option-btn ${wholeWord ? 'active' : ''}`}
           onClick={toggleWholeWord}
-          title="Whole word"
+          title={copy('whole.word')}
           aria-pressed={wholeWord}
         >
           <span className="option-icon">W</span>
@@ -123,7 +129,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
         <button
           className={`search-option-btn ${useRegex ? 'active' : ''}`}
           onClick={toggleRegex}
-          title="Use regex"
+          title={copy('use.regex')}
           aria-pressed={useRegex}
         >
           <span className="option-icon">.*</span>
@@ -133,13 +139,13 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
       {/* Exclude patterns indicator */}
       {excludePatterns && (
         <div className="search-exclude-indicator">
-          <span className="search-exclude-label">Excluding:</span>
+          <span className="search-exclude-label">{copy('excluding')}</span>
           <span className="search-exclude-patterns">{excludePatterns}</span>
           <button
             className="search-exclude-clear"
             onClick={() => setExcludePatterns('')}
-            title="Clear excludes"
-            aria-label="Clear excludes"
+            title={copy('clear.excludes')}
+            aria-label={copy('clear.excludes')}
           >
             <X size={12} />
           </button>
@@ -154,8 +160,8 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
             <input
               type="text"
               className="search-text-input"
-              placeholder="Replace..."
-              aria-label="Replace with"
+              placeholder={copy('replace')}
+              aria-label={copy('replace.with')}
               value={replaceQuery}
               onChange={(e) => setReplaceQuery(e.target.value)}
             />
@@ -186,7 +192,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
             }
           >
             {isSearching ? <Loader2 size={14} className="spinning" /> : <Replace size={14} aria-hidden="true" />}
-            <span>{replaceArmed ? 'Confirm' : 'Replace all'}</span>
+            <span>{replaceArmed ? copy('confirm') : copy('replace.all')}</span>
           </button>
         </div>
       )}
@@ -198,7 +204,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
       <button
         className="search-expand-toggle"
         onClick={() => setShowReplace(!showReplace)}
-        title={showReplace ? 'Hide replace' : 'Show replace'}
+        title={showReplace ? copy('hide.replace') : copy('show.replace')}
       >
         {showReplace ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button>
@@ -216,7 +222,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
         {isSearching && (
           <div className="search-loading">
             <Loader2 size={16} className="spinning" />
-            <span>Searching...</span>
+            <span>{copy('searching')}</span>
           </div>
         )}
 
@@ -230,7 +236,7 @@ function SearchView({ onFileClick, autoFocus = true }: SearchViewProps): JSX.Ele
         {filteredResults && filteredResults.length === 0 && !isSearching && !error && (
           <div className="search-no-results">
             <Search size={24} />
-            <span>No results found</span>
+            <span>{copy('no.results.found')}</span>
           </div>
         )}
 

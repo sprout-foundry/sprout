@@ -11,6 +11,7 @@ import { useActiveRepoURL } from '../services/activeRepo';
 import NotificationHistoryPanel from './NotificationHistoryPanel';
 import { ReportBugButton } from './ReportBugButton';
 import './StatusBar.css';
+import { copy } from '../config/copy';
 
 interface StatusBarBufferInfo {
   kind: string;
@@ -182,7 +183,7 @@ function StatusBar({
           return (
             <div
               className="statusbar-item statusbar-item-auto-tier"
-              title="Auto: the platform chooses the model"
+              title={copy('auto.the.platform.chooses.the.model')}
               data-testid="status-bar-auto-tier"
             >
               <Zap size={12} />

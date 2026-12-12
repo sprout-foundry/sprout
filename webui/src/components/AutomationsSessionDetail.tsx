@@ -4,6 +4,7 @@ import { subscribeAutomate } from '../services/automateEvents';
 import { clientFetch } from '../services/clientSession';
 import { debugLog } from '../utils/log';
 import './AutomationsSessionDetail.css';
+import { copy } from '../config/copy';
 
 /* ── Type Interfaces ───────────────────────────────────────── */
 
@@ -188,7 +189,7 @@ function AutomationsSessionDetail({ sessionId, onClose }: AutomationsSessionDeta
       className="automations-session-detail"
       role="dialog"
       aria-modal="true"
-      aria-label="Session details"
+      aria-label={copy('session.details')}
       tabIndex={-1}
     >
       {/* Close Button */}
@@ -208,7 +209,11 @@ function AutomationsSessionDetail({ sessionId, onClose }: AutomationsSessionDeta
           <span className={`automations-status-badge ${session?.status || 'running'}`}>
             <span className="automations-status-dot" />
             <span>
-              {session?.status === 'exited' ? 'Exited' : session?.status === 'stopped' ? 'Stopped' : 'Running'}
+              {session?.status === 'exited'
+                ? 'Exited'
+                : session?.status === 'stopped'
+                  ? copy('stopped')
+                  : copy('running')}
             </span>
           </span>
           {session && <span className="automations-detail-elapsed">{elapsed}</span>}
@@ -224,7 +229,7 @@ function AutomationsSessionDetail({ sessionId, onClose }: AutomationsSessionDeta
             <span className="automations-budget-text">${(session.budget_usd || 0).toFixed(2)} cap</span>
           </div>
         ) : (
-          <div className="automations-no-budget">No limit</div>
+          <div className="automations-no-budget">{copy('no.limit')}</div>
         )}
       </div>
 
@@ -232,7 +237,7 @@ function AutomationsSessionDetail({ sessionId, onClose }: AutomationsSessionDeta
       <div className="automations-detail-section automations-detail-section-output">
         <div className="automations-detail-section-title">Output</div>
         {loading && !session ? (
-          <div className="automations-output-empty">Loading...</div>
+          <div className="automations-output-empty">{copy('loading')}</div>
         ) : error && !session ? (
           <div className="automations-output-empty">{error}</div>
         ) : session?.output_file_path ? (
@@ -242,13 +247,13 @@ function AutomationsSessionDetail({ sessionId, onClose }: AutomationsSessionDeta
             </pre>
           </div>
         ) : (
-          <div className="automations-output-empty">No output captured</div>
+          <div className="automations-output-empty">{copy('no.output.captured')}</div>
         )}
       </div>
 
       {/* Step Timeline Section */}
       <div className="automations-detail-section">
-        <div className="automations-detail-section-title">Step Progress</div>
+        <div className="automations-detail-section-title">{copy('step.progress')}</div>
         {/* SP-065-4c: step events are not yet exposed by the automate backend.
             The session response only includes workflow-level status; per-step
             state (when each step ran, cost, output) requires backend changes

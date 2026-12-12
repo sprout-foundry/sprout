@@ -17,112 +17,13 @@
  * lives in) is still observed by mount/use-time readers. Don't snapshot a key
  * into a module-scope constant — that freezes it.
  */
+import { DEFAULT_COPY, type CopyKey } from './copyDefaults';
 
-/** Every copy key. Complete union, so a typo is a compile error. */
-export type CopyKey =
-  | 'app.name'
-  | 'modeSwitcher.label'
-  | 'nav.git'
-  | 'nav.files'
-  | 'nav.search'
-  | 'nav.automations'
-  | 'nav.settings'
-  | 'nav.logs'
-  | 'home.title'
-  | 'home.work'
-  | 'home.account'
-  | 'home.backToProject'
-  | 'home.dashboard'
-  | 'home.tasks'
-  | 'home.workspaces'
-  | 'home.billing'
-  | 'home.team'
-  | 'home.runners'
-  | 'home.settings'
-  | 'home.admin'
-  | 'welcome.title'
-  | 'welcome.subtitle'
-  | 'welcome.pickerTitle'
-  | 'welcome.pickerSubtitle'
-  | 'chat.welcome'
-  | 'chat.welcomeHint'
-  | 'chat.offlineTitle'
-  | 'chat.offlineDescription'
-  | 'chat.noProvider'
-  | 'chat.noProviderHint'
-  | 'chat.openRepo'
-  | 'chat.openRepoHint'
-  | 'chat.projectRepoOpening'
-  | 'chat.projectRepoFailed'
-  | 'chat.projectRepoNeedsGit'
-  | 'action.connectGit'
-  | 'action.tryAgain'
-  | 'workspace.none'
-  | 'action.retryConnection'
-  | 'action.configureProvider'
-  | 'action.open'
-  | 'action.newProject'
-  | 'action.chooseRepo';
+export type { CopyKey } from './copyDefaults';
+export { COPY_KEYS, DEFAULT_COPY } from './copyDefaults';
 
 /** Replacements an embedding may install. Partial: install only what you reword. */
 export type CopyOverrides = Partial<Record<CopyKey, string>>;
-
-/**
- * The default English text. This is the contract the UI ships with: every key's
- * value here is asserted in copy.test.ts so a future edit cannot silently
- * change the default UI.
- */
-export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
-  'app.name': 'sprout',
-  'modeSwitcher.label': 'Switch mode',
-  'nav.git': 'Git',
-  'nav.files': 'Files',
-  'nav.search': 'Search',
-  'nav.automations': 'Automations',
-  'nav.settings': 'Settings',
-  'nav.logs': 'Logs',
-  'home.title': 'Home',
-  'home.work': 'Work',
-  'home.account': 'Account',
-  'home.backToProject': 'Back to {project}',
-  'home.dashboard': 'Dashboard',
-  'home.tasks': 'Tasks',
-  'home.workspaces': 'Workspaces',
-  'home.billing': 'Usage & billing',
-  'home.team': 'Team',
-  'home.runners': 'Runners',
-  'home.settings': 'Settings',
-  'home.admin': 'Admin',
-  'welcome.title': 'Welcome to sprout',
-  'welcome.subtitle': 'Your AI-powered code editor',
-  'welcome.pickerTitle': 'Welcome to Sprout!',
-  'welcome.pickerSubtitle': 'Ask the AI to create files, or use the Files tab to get started.',
-  'chat.welcome': "Welcome to sprout! I'm ready to help you with code analysis, editing, and more.",
-  'chat.welcomeHint': 'Try asking: "Show me the project structure" or "Find the main function"',
-  'chat.offlineTitle': 'No Server Connection',
-  'chat.offlineDescription':
-    'Chat requires a connection to your Sprout server. Your editor and terminal remain available while offline.',
-  'chat.noProvider': 'No AI provider configured',
-  'chat.noProviderHint':
-    'AI features require a provider to be set up. The editor, terminal, file tree, and git panels are fully functional without one.',
-  'chat.openRepo': 'Open a repository to get started',
-  'chat.openRepoHint':
-    'The agent works on the repository you open. Public GitHub repositories work without connecting an account.',
-  'chat.projectRepoOpening': "Opening the project's repository…",
-  'chat.projectRepoFailed': "This project's repository couldn't be opened",
-  'chat.projectRepoNeedsGit': "Its git host isn't connected for your account, or the connection needs renewing.",
-  'action.connectGit': 'Connect your git host',
-  'action.tryAgain': 'Try again',
-  'workspace.none': 'No repository open',
-  'action.retryConnection': 'Retry Connection',
-  'action.configureProvider': 'Configure Provider',
-  'action.open': 'Open',
-  'action.newProject': 'Start a new project',
-  'action.chooseRepo': 'Choose from your repositories',
-});
-
-/** All keys, in declaration order. */
-export const COPY_KEYS: readonly CopyKey[] = Object.freeze(Object.keys(DEFAULT_COPY) as CopyKey[]);
 
 /** Fired after installCopy() merges a new override set. */
 export const COPY_INSTALLED_EVENT = 'sprout:copy-installed';

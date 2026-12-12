@@ -5,6 +5,7 @@ import type { FileSection, GitFile, GitStatusData } from '../../types/git-types'
 import { FILE_SECTIONS, selectionKey } from '../../types/git-types';
 import { splitPath } from '../../utils/format';
 import { getStatusInfo } from '../../utils/git';
+import { copy, formatCopy } from '../../config/copy';
 
 export interface GitFileSectionsProps {
   gitStatus: GitStatusData;
@@ -72,8 +73,8 @@ function GitFileSections({
   return (
     <div className="git-sidebar-file-sections">
       <div className="git-sidebar-section-header">
-        <h4>Working Tree Files</h4>
-        <span className="git-sidebar-section-subtitle">Files to stage for commit</span>
+        <h4>{copy('working.tree.files')}</h4>
+        <span className="git-sidebar-section-subtitle">{copy('files.to.stage.for.commit')}</span>
       </div>
       {totalFiles > 0 ? (
         <div className="git-sidebar-filter">
@@ -84,15 +85,15 @@ function GitFileSections({
             value={fileFilter}
             onChange={(e) => onSetFileFilter(e.target.value)}
             placeholder={`Filter ${totalFiles} file${totalFiles === 1 ? '' : 's'}…`}
-            aria-label="Filter changed files"
+            aria-label={copy('filter.changed.files')}
           />
           {fileFilter && (
             <button
               type="button"
               className="git-sidebar-filter-clear"
               onClick={() => onSetFileFilter('')}
-              title="Clear filter"
-              aria-label="Clear filter"
+              title={copy('clear.filter')}
+              aria-label={copy('clear.filter')}
             >
               <X size={12} />
             </button>
@@ -103,8 +104,8 @@ function GitFileSections({
         <div className="git-sidebar-clean-state">
           <CheckCircle2 size={18} />
           <div>
-            <div className="git-sidebar-clean-state-title">Working tree clean</div>
-            <div className="git-sidebar-clean-state-hint">Nothing to commit. Edit a file to get started.</div>
+            <div className="git-sidebar-clean-state-title">{copy('working.tree.clean')}</div>
+            <div className="git-sidebar-clean-state-hint">{copy('nothing.to.commit.edit.a.file.to.get.started')}</div>
           </div>
         </div>
       ) : normalizedFilter && matchedFileCount === 0 ? (
@@ -261,7 +262,7 @@ function GitFileSections({
                             e.stopPropagation();
                             onStageFile(file.path);
                           }}
-                          title="Stage file"
+                          title={copy('stage.file')}
                           disabled={isActing}
                         >
                           <PlusSquare size={14} />
@@ -293,12 +294,12 @@ function GitFileSections({
             </div>
             {files.length > visibleCounts[section.id] && visibleCounts[section.id] < MAX_FILES_PER_SECTION && (
               <button className="git-sidebar-load-more" onClick={() => onLoadMore(section.id)}>
-                Show more ({files.length - visibleCounts[section.id]} more files)
+                {formatCopy('show.more.files', { count: files.length - visibleCounts[section.id] })}
               </button>
             )}
             {files.length > MAX_FILES_PER_SECTION && (
               <div className="git-sidebar-file-limit-note">
-                Showing up to {MAX_FILES_PER_SECTION} files. Use git status or command line to see all files.
+                {formatCopy('showing.up.to.files', { count: MAX_FILES_PER_SECTION })}
               </div>
             )}
           </div>

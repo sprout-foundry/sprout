@@ -4,6 +4,7 @@ import type { SproutSettings } from '../../services/api';
 import { clientFetch } from '../../services/clientSession';
 import { getNestedValue } from './settingsHelpers';
 import type { FieldRenderers } from './useSettingsFieldRenderers';
+import { copy } from '../../config/copy';
 
 interface ComputerUseSettingsTabProps {
   settings: SproutSettings | null;
@@ -122,7 +123,7 @@ export default function ComputerUseSettingsTab({
 
   return (
     <div className="section">
-      <h4>Computer Use</h4>
+      <h4>{copy('computer.use')}</h4>
 
       {/* ── Warning banner ─────────────────────────────────── */}
       <div
@@ -152,7 +153,8 @@ export default function ComputerUseSettingsTab({
             color: 'var(--text-primary, inherit)',
           }}
         >
-          <strong style={{ color: 'var(--accent-warning)' }}>Experimental.</strong> Computer Use gives the AI direct
+          <strong style={{ color: 'var(--accent-warning)' }}>{copy('experimental')}</strong>
+          {copy('computer.use.gives.the.ai.direct')}
           control of your mouse, keyboard, and screen. Use with caution.
         </span>
       </div>
@@ -177,7 +179,7 @@ export default function ComputerUseSettingsTab({
 
       {/* ── Audit log location (read-only) ─────────────────── */}
       <div className="config-item">
-        <label>Audit log directory</label>
+        <label>{copy('audit.log.directory')}</label>
         <div
           style={{
             display: 'flex',
@@ -225,7 +227,7 @@ export default function ComputerUseSettingsTab({
 
       {/* ── Project folder allowlist ────────────────────────────── */}
       <div className="config-item">
-        <label htmlFor="setting-computer-use-allowlist">Project folder allowlist</label>
+        <label htmlFor="setting-computer-use-allowlist">{copy('project.folder.allowlist')}</label>
         <textarea
           id="setting-computer-use-allowlist"
           className="styled-input styled-textarea"
@@ -276,7 +278,8 @@ export default function ComputerUseSettingsTab({
             'Testing...'
           ) : testPhase === 'ok' ? (
             <>
-              <Check size={14} /> Backend ready
+              <Check size={14} />
+              {copy('backend.ready')}
             </>
           ) : testPhase === 'disabled' ? (
             <>

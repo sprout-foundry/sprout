@@ -4,6 +4,7 @@ import './DocumentOutlinePanel.css';
 import { fuzzyFilter, highlightMatches } from '../utils/fuzzyMatch';
 import { extractSymbols, findSymbolScopeEnd, KIND_ICONS, CONTAINER_KINDS, type SymbolInfo } from '../utils/symbolUtils';
 import { ChevronRight, ChevronDown, Search, ListTree, UnfoldVertical, FoldVertical, FileCode } from 'lucide-react';
+import { copy } from '../config/copy';
 
 /** Debounce delay for content-driven re-extraction (ms). The outline doesn't
  *  need to update on every keystroke — this coalesces rapid edits into a
@@ -350,7 +351,7 @@ function DocumentOutlinePanel({
       className={`outline-panel ${isCollapsed ? 'collapsed' : ''}`}
       style={panelStyle}
       role="region"
-      aria-label="Document outline"
+      aria-label={copy('document.outline')}
     >
       {/* Header */}
       <div className="outline-panel-header">
@@ -376,10 +377,10 @@ function DocumentOutlinePanel({
             <input
               type="text"
               className="outline-search-input"
-              placeholder="Filter symbols..."
+              placeholder={copy('filter.symbols.2')}
               value={searchQuery}
               onChange={handleSearchChange}
-              aria-label="Filter symbols"
+              aria-label={copy('filter.symbols')}
             />
           </div>
         </div>
@@ -397,7 +398,7 @@ function DocumentOutlinePanel({
                     type="button"
                     className="outline-panel-toggle"
                     onClick={handleExpandAll}
-                    title="Expand All"
+                    title={copy('expand.all')}
                     style={{ width: 'auto', padding: '0 6px' }}
                   >
                     <UnfoldVertical size={14} />
@@ -406,7 +407,7 @@ function DocumentOutlinePanel({
                     type="button"
                     className="outline-panel-toggle"
                     onClick={handleCollapseAll}
-                    title="Collapse All"
+                    title={copy('collapse.all')}
                     style={{ width: 'auto', padding: '0 6px' }}
                   >
                     <FoldVertical size={14} />

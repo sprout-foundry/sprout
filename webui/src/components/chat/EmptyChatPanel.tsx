@@ -45,7 +45,7 @@ export const EmptyChatPanel = forwardRef<HTMLDivElement, EmptyChatPanelProps>(fu
             className="chat-offline-retry-btn"
             onClick={onRetryConnection}
             type="button"
-            aria-label="Retry connection"
+            aria-label={copy('retry.connection')}
             data-testid="chat-offline-retry"
           >
             {copy('action.retryConnection')}
@@ -69,7 +69,7 @@ export const EmptyChatPanel = forwardRef<HTMLDivElement, EmptyChatPanelProps>(fu
               type="button"
               className="provider-setup-btn"
               onClick={onRequestProviderSetup}
-              aria-label="Open provider setup"
+              aria-label={copy('open.provider.setup')}
               data-testid="chat-provider-setup"
             >
               <Settings size={14} />

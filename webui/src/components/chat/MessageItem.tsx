@@ -6,6 +6,7 @@ import { ToolDetailInline } from './ToolDetailInline';
 import './MessageItem.css';
 import type { ContextSubagentRun } from '../contextPanel/types';
 import type { Message, ToolExecution } from './types';
+import { copy } from '../../config/copy';
 
 interface MessageItemProps {
   message: Message;
@@ -194,8 +195,8 @@ export const MessageItem = memo(function MessageItem({
           )}
           {!isSubagentRun && message.reasoning && message.reasoning.trim() && (
             // SP-076: verbose mode expands reasoning inline instead of
-            // hiding it behind a <details> toggle. AUDIT-GAP-1: migrated
-            // to the shared <Collapsible> primitive. The legacy
+            // hiding it behind a <details>{copy('toggle.audit.gap.1.migrated')}
+            // to the shared <Collapsible>{copy('primitive.the.legacy')}
             // `reasoning-block` class is preserved on the rendered
             // <details> so existing tests (MessageItem.test.tsx,
             // ChatPanel.test.tsx) keep matching the same DOM node. The
@@ -238,10 +239,10 @@ export const MessageItem = memo(function MessageItem({
           {!!message.languageGuardOriginal && message.languageGuardOriginal.trim().length > 0 && (
             // The language guard replaced this reply (a wrong-language answer
             // regenerated or swapped for the localized notice) and kept the
-            // mismatched text for "view original". Native <details> via the
+            // mismatched text for "view original". Native <details>{copy('via.the')}
             // shared Collapsible: keyboard and ARIA semantics come free.
             <Collapsible
-              title="Original reply"
+              title={copy('original.reply')}
               icon={<History size={13} />}
               ariaLabel="Original reply"
               className="language-guard-original"

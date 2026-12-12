@@ -1,6 +1,7 @@
 import { AlertTriangle, Download, RefreshCw, X, Loader } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNotifications } from '../contexts/NotificationContext';
+import { copy } from '../config/copy';
 
 interface UpdateInfo {
   version: string;
@@ -51,7 +52,7 @@ function UpdateNotification(): JSX.Element | null {
 
   const checkForUpdates = async () => {
     if (!window.sproutDesktop?.checkForUpdates) {
-      addNotification('info', 'Update Check', 'Auto-update is not available in this environment.');
+      addNotification('info', copy('update.check'), copy('auto.update.is.not.available.in.this.environ'));
       return;
     }
 
@@ -73,7 +74,7 @@ function UpdateNotification(): JSX.Element | null {
         addNotification('warning', 'Update Check', result.error || 'Failed to check for updates');
       }
     } catch (error) {
-      addNotification('error', 'Update Check', 'An error occurred while checking for updates');
+      addNotification('error', copy('update.check'), copy('an.error.occurred.while.checking.for.updates'));
       console.error('Check for updates error:', error);
     } finally {
       setChecking(false);
@@ -169,7 +170,7 @@ function UpdateNotification(): JSX.Element | null {
 
   const installNow = async () => {
     if (!window.sproutDesktop?.installUpdate) {
-      addNotification('error', 'Update Failed', 'Update installation is not available');
+      addNotification('error', copy('update.failed'), copy('update.installation.is.not.available'));
       return;
     }
 
@@ -177,19 +178,19 @@ function UpdateNotification(): JSX.Element | null {
       const result = await window.sproutDesktop.installUpdate();
       if (result.ok) {
         // The app will quit and reinstall
-        addNotification('success', 'Installing Update', 'Sprout will restart to apply the update.');
+        addNotification('success', copy('installing.update'), copy('sprout.will.restart.to.apply.the.update'));
       } else {
         addNotification('error', 'Update Failed', result.error || 'Failed to install update');
       }
     } catch (error) {
-      addNotification('error', 'Update Failed', 'An error occurred while installing the update');
+      addNotification('error', copy('update.failed'), copy('an.error.occurred.while.installing.the.updat'));
       console.error('Install update error:', error);
     }
   };
 
   const deferInstall = async () => {
     if (!window.sproutDesktop?.deferUpdate) {
-      addNotification('info', 'Update Deferred', 'Update will be installed on next quit.');
+      addNotification('info', copy('update.deferred'), copy('update.will.be.installed.on.next.quit'));
       setPendingInstall(true);
       return;
     }
@@ -198,12 +199,12 @@ function UpdateNotification(): JSX.Element | null {
       const result = await window.sproutDesktop.deferUpdate();
       if (result.ok) {
         setPendingInstall(true);
-        addNotification('info', 'Update Deferred', 'Update will be installed when you quit Sprout.');
+        addNotification('info', copy('update.deferred'), copy('update.will.be.installed.when.you.quit.sprou'));
       } else {
-        addNotification('error', 'Update Failed', 'Failed to defer update');
+        addNotification('error', copy('update.failed'), copy('failed.to.defer.update'));
       }
     } catch (error) {
-      addNotification('error', 'Update Failed', 'An error occurred while deferring the update');
+      addNotification('error', copy('update.failed'), copy('an.error.occurred.while.deferring.the.update'));
       console.error('Defer update error:', error);
     }
   };
@@ -218,7 +219,7 @@ function UpdateNotification(): JSX.Element | null {
       const result = await window.sproutDesktop.cancelPendingInstall();
       if (result.ok) {
         setPendingInstall(false);
-        addNotification('info', 'Update Cancelled', 'Update installation has been cancelled.');
+        addNotification('info', copy('update.cancelled'), copy('update.installation.has.been.cancelled'));
       }
     } catch (error) {
       console.error('Cancel pending install error:', error);
@@ -236,11 +237,11 @@ function UpdateNotification(): JSX.Element | null {
       <div className="update-pending-banner" role="alert" aria-live="polite">
         <div className="update-pending-content">
           <Download size={16} className="update-pending-icon" />
-          <span className="update-pending-text">An update is queued and will be installed when you quit Sprout.</span>
+          <span className="update-pending-text">{copy('an.update.is.queued.and.will.be.installed.wh')}</span>
           <button
             className="update-pending-dismiss"
             onClick={cancelPendingInstall}
-            aria-label="Cancel update installation"
+            aria-label={copy('cancel.update.installation')}
             type="button"
           >
             <X size={14} />
@@ -258,7 +259,7 @@ function UpdateNotification(): JSX.Element | null {
           <div className="update-available-info">
             <AlertTriangle size={16} className="update-available-icon" />
             <div className="update-available-text">
-              <strong>Update available:</strong> Version {updateAvailable.version}
+              <strong>{copy('update.available')}</strong> Version {updateAvailable.version}
             </div>
           </div>
           <div className="update-available-actions">
@@ -266,7 +267,7 @@ function UpdateNotification(): JSX.Element | null {
               className="update-button secondary"
               onClick={checkForUpdates}
               disabled={checking}
-              aria-label="Check for updates"
+              aria-label={copy('check.for.updates')}
               type="button"
             >
               <RefreshCw size={14} className={checking ? 'spin' : ''} />
@@ -275,7 +276,7 @@ function UpdateNotification(): JSX.Element | null {
             <button
               className="update-button primary"
               onClick={installNow}
-              aria-label="Install update now"
+              aria-label={copy('install.update.now')}
               type="button"
             >
               Install Now
@@ -283,7 +284,7 @@ function UpdateNotification(): JSX.Element | null {
             <button
               className="update-button"
               onClick={deferInstall}
-              aria-label="Defer update installation"
+              aria-label={copy('defer.update.installation')}
               type="button"
             >
               Later
@@ -300,7 +301,7 @@ function UpdateNotification(): JSX.Element | null {
       <div className="update-checking-banner" role="status" aria-live="polite">
         <div className="update-checking-content">
           <RefreshCw size={14} className="spin" />
-          <span>Checking for updates...</span>
+          <span>{copy('checking.for.updates')}</span>
         </div>
       </div>
     );
@@ -312,7 +313,10 @@ function UpdateNotification(): JSX.Element | null {
       <div className="update-downloading-banner" role="status" aria-live="polite">
         <div className="update-downloading-content">
           <Loader size={16} className="update-downloading-icon" />
-          <span className="update-downloading-text">Downloading update: {Math.round(downloadProgress)}%</span>
+          <span className="update-downloading-text">
+            {copy('downloading.update')}
+            {Math.round(downloadProgress)}%
+          </span>
         </div>
       </div>
     );

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SproutSettings } from '../../services/api';
 import CommandPolicyEditor from './CommandPolicyEditor';
 import type { FieldRenderers } from './useSettingsFieldRenderers';
+import { copy } from '../../config/copy';
 
 interface SecuritySettingsTabProps {
   settings: SproutSettings | null;
@@ -21,7 +22,7 @@ export default function SecuritySettingsTab({
     <div className="section">
       <h4>Security</h4>
       <div className="settings-section-spaced">
-        <h4>Shell Command Detection</h4>
+        <h4>{copy('shell.command.detection')}</h4>
         {renderToggle(
           'enable_zsh_command_detection',
           'Enable zsh-aware command detection',
@@ -161,7 +162,7 @@ function SecurityPolicyEditor({ settings, updateSetting }: SecurityPolicyEditorP
         aria-expanded={expanded}
       >
         {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span>Project folder security policy</span>
+        <span>{copy('project.folder.security.policy')}</span>
       </button>
       {!expanded ? (
         <div className="config-help settings-help-spaced-top">
@@ -171,18 +172,19 @@ function SecurityPolicyEditor({ settings, updateSetting }: SecurityPolicyEditorP
         <div className="settings-help-spaced-top">
           <div className="config-help settings-help-spaced">
             Project-folder security rules. Persisted to config; the project folder&apos;s file
-            <code> .sprout/security-policy.json </code>still takes precedence when present.
+            <code> .sprout/security-policy.json </code>
+            {copy('still.takes.precedence.when.present')}
           </div>
 
           <div className="config-item">
-            <label htmlFor="sp-default-action">Default action</label>
+            <label htmlFor="sp-default-action">{copy('default.action')}</label>
             <select
               id="sp-default-action"
               className="styled-select"
               value={policy.default_action ?? ''}
               onChange={(e) => update({ default_action: e.target.value })}
             >
-              <option value="">— inherit —</option>
+              <option value="">{copy('inherit')}</option>
               <option value="allow">allow</option>
               <option value="deny">deny</option>
               <option value="prompt">prompt</option>
@@ -190,14 +192,14 @@ function SecurityPolicyEditor({ settings, updateSetting }: SecurityPolicyEditorP
           </div>
 
           <div className="config-item">
-            <label htmlFor="sp-max-risk">Max risk level</label>
+            <label htmlFor="sp-max-risk">{copy('max.risk.level')}</label>
             <select
               id="sp-max-risk"
               className="styled-select"
               value={policy.max_risk_level ?? ''}
               onChange={(e) => update({ max_risk_level: e.target.value })}
             >
-              <option value="">— inherit —</option>
+              <option value="">{copy('inherit')}</option>
               <option value="safe">safe</option>
               <option value="caution">caution</option>
               <option value="dangerous">dangerous</option>
@@ -218,13 +220,13 @@ function SecurityPolicyEditor({ settings, updateSetting }: SecurityPolicyEditorP
           />
           <StringListEditor
             label="Denied commands"
-            placeholder="rm -rf, sudo rm"
+            placeholder={copy('rm.rf.sudo.rm')}
             values={policy.denied_commands ?? []}
             onChange={(next) => update({ denied_commands: next })}
           />
 
           <div className="config-item settings-section-spaced">
-            <label>Pattern rules</label>
+            <label>{copy('pattern.rules')}</label>
             <div className="config-help">Each rule pairs a glob/regex pattern with an action. First match wins.</div>
 
             {rules.length > 0 && (
@@ -238,7 +240,7 @@ function SecurityPolicyEditor({ settings, updateSetting }: SecurityPolicyEditorP
                       type="button"
                       className="settings-icon-btn danger"
                       aria-label={`Remove rule ${r.pattern}`}
-                      title="Remove rule"
+                      title={copy('remove.rule')}
                       onClick={() => removeRule(idx)}
                     >
                       <Trash2 size={12} />

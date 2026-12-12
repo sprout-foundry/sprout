@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { SproutSettings } from '../../services/api';
 import { getNestedValue } from './settingsHelpers';
+import { copy } from '../../config/copy';
 
 interface CommandPolicyEditorProps {
   settings: SproutSettings | null;
@@ -72,7 +73,7 @@ function PolicyList({
         </button>
       </div>
       {filtered.length === 0 ? (
-        <div className="settings-empty">No rules yet.</div>
+        <div className="settings-empty">{copy('no.rules.yet')}</div>
       ) : (
         <ul className="settings-list">
           {filtered.map((r) => (
@@ -106,10 +107,11 @@ export default function CommandPolicyEditor({ settings, updateSetting }: Command
 
   return (
     <div className="settings-section-spaced">
-      <h4>Command Policies</h4>
+      <h4>{copy('command.policies')}</h4>
       <div className="config-help settings-help-spaced">
-        Rules are checked first-match-wins. Patterns are glob (e.g. <code>git push*</code>). Critical operations like{' '}
-        <code>rm -rf /</code> are never overridable.
+        Rules are checked first-match-wins. Patterns are glob (e.g. <code>{copy('git.push')}</code>). Critical
+        operations like <code>rm -rf /</code>
+        {copy('are.never.overridable')}
       </div>
       <div className="policy-grid">
         {SECTIONS.map((section) => (

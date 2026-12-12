@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { clientFetch } from '../services/clientSession';
 import { debugLog } from '../utils/log';
 import './FileBrowser.css';
+import { copy, formatCopy } from '../config/copy';
 
 export interface FileNode {
   id: string;
@@ -177,8 +178,13 @@ function FileBrowser({
       <div className="filebrowser-container" onClick={(e) => e.stopPropagation()}>
         <div className="filebrowser-header">
           <h3>
-            <FolderOpen size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} /> File Browser
-            {selectedIds.size > 0 && <span className="filebrowser-selection-count">{selectedIds.size} selected</span>}
+            <FolderOpen size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+            {copy('file.browser')}
+            {selectedIds.size > 0 && (
+              <span className="filebrowser-selection-count">
+                {formatCopy('selected.count', { count: selectedIds.size })}
+              </span>
+            )}
           </h3>
           <button className="filebrowser-close" onClick={onCancel}>
             <X size={16} />
@@ -207,7 +213,7 @@ function FileBrowser({
 
         <div className="filebrowser-content">
           {loading ? (
-            <div className="filebrowser-loading" role="status" aria-label="Loading files">
+            <div className="filebrowser-loading" role="status" aria-label={copy('loading.files')}>
               <div className="filebrowser-skeleton">
                 {Array.from({ length: 8 }, (_, i) => (
                   <div key={i} className="filebrowser-skeleton-item">
@@ -218,7 +224,7 @@ function FileBrowser({
                   </div>
                 ))}
               </div>
-              <span className="sr-only">Loading files...</span>
+              <span className="sr-only">{copy('loading.files.2')}</span>
             </div>
           ) : error ? (
             <div className="filebrowser-error">{error}</div>
@@ -251,7 +257,7 @@ function FileBrowser({
                   </div>
                 </div>
               ))}
-              {filteredFiles.length === 0 && <div className="filebrowser-empty">This directory is empty</div>}
+              {filteredFiles.length === 0 && <div className="filebrowser-empty">{copy('this.directory.is.empty')}</div>}
             </div>
           )}
         </div>

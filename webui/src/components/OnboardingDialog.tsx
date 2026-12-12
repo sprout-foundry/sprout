@@ -4,6 +4,7 @@ import type { WindowsOnboardingGuidance } from '../hooks/useOnboarding';
 import { ApiService, type OnboardingProviderOption } from '../services/api';
 import { useProjectFolderGateOpen } from '../services/projectFolderGate';
 import type { OnboardingState } from '../types/app';
+import { copy } from '../config/copy';
 
 export interface OnboardingDialogProps {
   onboarding: OnboardingState;
@@ -295,8 +296,8 @@ function OnboardingDialog({
               {providerOption.id === 'sprout-local' && (
                 <span
                   className="onboarding-offline-badge"
-                  title="Runs fully on-device — no API key, no network required"
-                  aria-label="Offline mode"
+                  title={copy('runs.fully.on.device.no.api.key.no.network.r')}
+                  aria-label={copy('offline.mode')}
                 >
                   Offline
                 </span>
@@ -304,8 +305,8 @@ function OnboardingDialog({
               {providerOption.has_credential && (
                 <span
                   className="onboarding-configured-badge"
-                  title="Credentials already configured"
-                  aria-label="Credentials already configured"
+                  title={copy('credentials.already.configured')}
+                  aria-label={copy('credentials.already.configured')}
                 >
                   <Check size={12} /> Configured
                 </span>
@@ -327,7 +328,7 @@ function OnboardingDialog({
             </button>
 
             {onboarding.showAllProviders && (
-              <div className="onboarding-provider-hint">All providers shown above. Tap one to select it.</div>
+              <div className="onboarding-provider-hint">{copy('all.providers.shown.above.tap.one.to.select')}</div>
             )}
           </>
         )}
@@ -342,7 +343,7 @@ function OnboardingDialog({
               <div className="onboarding-provider-caveats">
                 {localLLMModelPresent === false && (
                   <div className="onboarding-download-section">
-                    <div className="onboarding-caveat-item">⚠ No model downloaded yet.</div>
+                    <div className="onboarding-caveat-item">{copy('no.model.downloaded.yet')}</div>
                     <button
                       type="button"
                       className="onboarding-download-btn"
@@ -366,13 +367,13 @@ function OnboardingDialog({
                   </div>
                 )}
                 {localLLMModelPresent === true && !localLLMHint && (
-                  <div className="onboarding-caveat-item">✓ Model downloaded and ready</div>
+                  <div className="onboarding-caveat-item">{copy('model.downloaded.and.ready')}</div>
                 )}
                 {localLLMHint && <div className="onboarding-caveat-item">{localLLMHint}</div>}
                 <div className="onboarding-caveat-item">⚠ Slower than cloud (10–20 tok/s vs 50–100+)</div>
                 <div className="onboarding-caveat-item">⚠ Limited context (32K)</div>
-                <div className="onboarding-caveat-item">⚠ Best for simple tasks, edits, and offline work</div>
-                <div className="onboarding-caveat-item">✓ No API key, no network, zero cost</div>
+                <div className="onboarding-caveat-item">{copy('best.for.simple.tasks.edits.and.offline.work')}</div>
+                <div className="onboarding-caveat-item">{copy('no.api.key.no.network.zero.cost')}</div>
               </div>
             )}
             <div className="onboarding-provider-links">
@@ -428,7 +429,7 @@ function OnboardingDialog({
             }}
             onFocus={() => setModelListOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder="Enter model name"
+            placeholder={copy('enter.model.name')}
             disabled={onboarding.submitting || onboarding.checking}
             autoComplete="off"
             data-testid="onboarding-model-input"
@@ -455,7 +456,7 @@ function OnboardingDialog({
                 );
               })}
               {displayModels.length === 0 && (
-                <li className="onboarding-model-list-item no-results">No matching models</li>
+                <li className="onboarding-model-list-item no-results">{copy('no.matching.models')}</li>
               )}
             </ul>
           )}
@@ -463,7 +464,7 @@ function OnboardingDialog({
 
         {selectedProvider?.requires_api_key && !selectedProvider?.has_credential && (
           <>
-            <div className="onboarding-step-title">3. Add your API key</div>
+            <div className="onboarding-step-title">{copy('3.add.your.api.key')}</div>
             <label htmlFor="onboarding-api-key">{selectedProvider.api_key_label || 'API Key'}</label>
             <input
               id="onboarding-api-key"
@@ -473,7 +474,7 @@ function OnboardingDialog({
               onChange={(e) =>
                 updateOnboarding((prev) => ({ ...prev, apiKey: e.target.value, error: null, keyError: false }))
               }
-              placeholder="Paste API key"
+              placeholder={copy('paste.api.key')}
               disabled={onboarding.submitting || onboarding.checking}
               data-testid="onboarding-api-key"
             />
@@ -482,14 +483,15 @@ function OnboardingDialog({
         )}
 
         {selectedProvider?.requires_api_key && selectedProvider?.has_credential && (
-          <div className="onboarding-note">Credential already configured for this provider.</div>
+          <div className="onboarding-note">{copy('credential.already.configured.for.this.provi')}</div>
         )}
 
         {onboarding.error && <div className="onboarding-error">{onboarding.error}</div>}
 
         {onboarding.validationSuccess && (
           <div className="onboarding-success">
-            <Check size={14} /> API key validated —{' '}
+            <Check size={14} />
+            {copy('api.key.validated')}{' '}
             {onboarding.validationModelCount > 0
               ? `${onboarding.validationModelCount} models available`
               : 'connection successful'}

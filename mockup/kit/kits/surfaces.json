@@ -1,6 +1,6 @@
 [
- {"id": "grain", "about": "A fine film grain over the colour: warm, printed, tactile."},
- {"id": "paper", "about": "Soft paper fibres: handmade, letterpress, a bakery's bag."},
+ {"id": "grain", "about": "A fine film grain over the color: warm, printed, tactile."},
+ {"id": "paper", "about": "Soft paper fibers: handmade, letterpress, a bakery's bag."},
  {"id": "dots", "about": "A small dot grid: tidy, modern, a notebook page."},
  {"id": "grid", "about": "Graph-paper lines: planning, building, studios and tools."},
  {"id": "pinstripe", "about": "Thin vertical stripes: tailoring, barbers, classic shops."},
@@ -8,5 +8,5 @@
  {"id": "contour", "about": "Map contour lines: outdoors, walks, gardens, travel."},
  {"id": "halftone", "about": "Large print dots: retro, comics, posters and zines."},
  {"id": "checker", "about": "A soft checkerboard: diners, picnics, playful and retro."},
- {"id": "mesh", "about": "A soft blend of the palette's colours: glowing, modern, launches."}
+ {"id": "mesh", "about": "A soft blend of the palette's colors: glowing, modern, launches."}
 ]

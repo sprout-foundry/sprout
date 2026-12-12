@@ -3,11 +3,16 @@
 package cmd
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/sprout-foundry/sprout/pkg/testutil"
 )
 
 func section(path, body string) string {
@@ -236,4 +241,62 @@ func TestCapDiff_RealGitPathShapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("apply", "--check", patch)
+}
+
+// Binary files changed or added by a run come through with their bytes, so
+// the result diff rebuilds them.
+func TestEmitJSONResult_DiffCarriesBinaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	logo := make([]byte, 4096)
+	for i := range logo {
+		logo[i] = byte(i * 7)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "logo.png"), logo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "logo.png")
+	runGit(t, dir, "commit", "-qm", "init")
+
+	edited := append(append([]byte(nil), logo...), 0, 1, 2, 3)
+	photo := []byte{0xff, 0xd8, 0xff, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00}
+	if err := os.WriteFile(filepath.Join(dir, "logo.png"), edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "public"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "public", "photo.jpg"), photo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dir)
+	output := testutil.CaptureStdout(t, func() {
+		emitJSONResult("binary files", time.Now(), nil, nil)
+	})
+	var result AgentResult
+	if err := json.Unmarshal([]byte(output), &result); err != nil {
+		t.Fatalf("failed to parse JSON: %v\noutput: %s", err, output)
+	}
+	if strings.Count(result.GitDiff, "GIT binary patch") != 2 {
+		t.Fatalf("want two binary patches in the result diff:\n%s", result.GitDiff)
+	}
+
+	runGit(t, dir, "stash", "push", "--include-untracked", "-q")
+	patch := filepath.Join(t.TempDir(), "task.patch")
+	if err := os.WriteFile(patch, []byte(result.GitDiff), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "apply", patch)
+	for path, want := range map[string][]byte{"logo.png": edited, "public/photo.jpg": photo} {
+		got, err := os.ReadFile(filepath.Join(dir, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s: %d bytes after applying the diff, want the %d written", path, len(got), len(want))
+		}
+	}
 }

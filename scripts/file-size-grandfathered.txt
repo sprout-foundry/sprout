@@ -17,7 +17,6 @@ pkg/agent/changes/change_tracking_mutations.go 517
 pkg/agent/changes/change_tracking_snapshot.go 546
 pkg/agent/changes/transcript_manifest.go 626
 pkg/agent/mcp.go 704
-pkg/agent/metrics.go 504
 pkg/agent/notifications.go 595
 pkg/agent/persona.go 563
 pkg/agent/seed_query.go 602

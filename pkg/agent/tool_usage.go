@@ -2,20 +2,15 @@ package agent
 
 import (
 	"encoding/json"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/sprout-foundry/sprout/pkg/agent/subagents"
 )
 
-// ToolUsage is how one tool, or one shell command, was used in a run: how
-// often, how long it took and how much its results added to the
-// conversation.
-type ToolUsage struct {
-	Name        string `json:"name"`
-	Calls       int    `json:"calls"`
-	DurationMs  int64  `json:"duration_ms"`
-	ResultBytes int64  `json:"result_bytes"`
-}
+type ToolUsage = subagents.ToolUsage
 
 // maxShellCommandUsage bounds the shell commands a run reports: the costly
 // ones, not every one-off.
@@ -93,6 +88,21 @@ func (r *toolUsageRecorder) end(payload map[string]interface{}) {
 	}
 }
 
+// merge adds another run's usage, a subagent's, to this one.
+func (r *toolUsageRecorder) merge(tools, commands []ToolUsage) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, u := range tools {
+		addUsage(r.tools, u)
+	}
+	for _, u := range commands {
+		addUsage(r.commands, u)
+	}
+}
+
 // usage returns the tools and the costliest shell commands, longest first.
 func (r *toolUsageRecorder) usage() (tools, commands []ToolUsage) {
 	if r == nil {
@@ -109,14 +119,18 @@ func (r *toolUsageRecorder) usage() (tools, commands []ToolUsage) {
 }
 
 func add(m map[string]*ToolUsage, key string, ms, bytes int64) {
-	u := m[key]
+	addUsage(m, ToolUsage{Name: key, Calls: 1, DurationMs: ms, ResultBytes: bytes})
+}
+
+func addUsage(m map[string]*ToolUsage, more ToolUsage) {
+	u := m[more.Name]
 	if u == nil {
-		u = &ToolUsage{Name: key}
-		m[key] = u
+		u = &ToolUsage{Name: more.Name}
+		m[more.Name] = u
 	}
-	u.Calls++
-	u.DurationMs += ms
-	u.ResultBytes += bytes
+	u.Calls += more.Calls
+	u.DurationMs += more.DurationMs
+	u.ResultBytes += more.ResultBytes
 }
 
 func sortedUsage(m map[string]*ToolUsage) []ToolUsage {
@@ -145,16 +159,37 @@ func int64Of(v interface{}) int64 {
 	return 0
 }
 
+// shellRedirect matches a redirection ("2>&1", ">/dev/null", "< in.txt"),
+// which says nothing about what a command runs.
+var shellRedirect = regexp.MustCompile(`[0-9]*(>>?|<)(&[0-9-]+|\s*[^\s&;|]+)?`)
+
+// commandWrappers run the command that follows them; "timeout" also takes
+// a duration first.
+var commandWrappers = map[string]bool{"time": true, "env": true, "sudo": true, "nohup": true, "exec": true, "command": true, "nice": true, "timeout": true}
+
 // shellCommandKey names what a shell command runs, for grouping: the first
 // part of its first line that is not a cd, as up to three words with
-// environment assignments and flags left out ("CI=1 npm test -- --run" is
-// "npm test").
+// redirections, environment assignments, wrappers and flags left out
+// ("CI=1 time npm test -- --run 2>&1" is "npm test").
 func shellCommandKey(command string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(command), "\n")
+	line = shellRedirect.ReplaceAllString(line, " ")
 	for _, part := range strings.FieldsFunc(line, func(r rune) bool { return r == '&' || r == ';' || r == '|' }) {
 		var words []string
+		afterTimeout := false
 		for _, w := range strings.Fields(part) {
-			if strings.HasPrefix(w, "-") || (strings.Contains(w, "=") && len(words) == 0) {
+			leading := len(words) == 0
+			wasTimeout := afterTimeout
+			afterTimeout = false
+			switch {
+			case strings.HasPrefix(w, "-"):
+				continue
+			case leading && strings.Contains(w, "="):
+				continue
+			case leading && wasTimeout && strings.TrimRight(w, "0123456789.smhd") == "":
+				continue
+			case leading && commandWrappers[w]:
+				afterTimeout = w == "timeout"
 				continue
 			}
 			if len(w) > 60 {

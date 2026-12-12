@@ -17,8 +17,15 @@ func TestShellCommandKey(t *testing.T) {
 		"cd /work/app && npm run build 2>&1 | tail": "npm run build",
 		"go test ./pkg/... -count=1":                "go test ./pkg/...",
 		"node .sprout/checks/app-check.mjs\necho":   "node .sprout/checks/app-check.mjs",
-		"cd /work/app": "",
-		"":             "",
+		"npm test 2>&1":                             "npm test",
+		"npm test >/dev/null 2>&1 || true":          "npm test",
+		"time npm test":                             "npm test",
+		"env CI=1 npm test":                         "npm test",
+		"sudo -E npm test":                          "npm test",
+		"timeout 300 npm test":                      "npm test",
+		"go test ./... > /tmp/out.txt 2>&1":         "go test ./...",
+		"cd /work/app":                              "",
+		"":                                          "",
 	} {
 		assert.Equal(t, want, shellCommandKey(command), command)
 	}
@@ -60,4 +67,20 @@ func TestToolUsageKeepsTheCostliestCommands(t *testing.T) {
 	_, commands := r.usage()
 	require.Len(t, commands, maxShellCommandUsage)
 	assert.Equal(t, int64(maxShellCommandUsage+4), commands[0].DurationMs)
+}
+
+func TestSubagentToolUsageAddsToTheParents(t *testing.T) {
+	a := newTestAgent(t)
+	a.toolUsageRecorder().merge([]ToolUsage{{Name: "read_file", Calls: 1, DurationMs: 5, ResultBytes: 100}}, nil)
+	a.RollupSubagentUsage(&SubagentResult{
+		Tools:         []ToolUsage{{Name: "read_file", Calls: 2, DurationMs: 10, ResultBytes: 300}, {Name: "shell_command", Calls: 1, DurationMs: 900}},
+		ShellCommands: []ToolUsage{{Name: "npm test", Calls: 1, DurationMs: 900}},
+	})
+
+	tools, commands := a.ToolUsage()
+	require.Equal(t, []ToolUsage{
+		{Name: "shell_command", Calls: 1, DurationMs: 900},
+		{Name: "read_file", Calls: 3, DurationMs: 15, ResultBytes: 400},
+	}, tools)
+	require.Equal(t, []ToolUsage{{Name: "npm test", Calls: 1, DurationMs: 900}}, commands)
 }

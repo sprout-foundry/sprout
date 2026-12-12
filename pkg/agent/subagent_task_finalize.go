@@ -60,6 +60,7 @@ func (r *SubagentRunner) finalizeSubagentResult(
 		result.PromptTokens = subAgent.state.GetPromptTokens()
 		result.CompletionTokens = subAgent.state.GetCompletionTokens()
 		result.ToolCalls = toolCalls
+		result.Tools, result.ShellCommands = subAgent.ToolUsage()
 		result.Iterations = iterations
 		result.Cancelled = cancelled
 		result.BudgetExceeded = rc.budgetExceeded.Load()

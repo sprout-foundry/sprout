@@ -383,8 +383,7 @@ function errorJsonResponse(error: string, status: number): Response {
  */
 export function readProjectFolderResponse(result: unknown): Response {
   const r = result as
-    | { ok: true; path: string; content?: string; contentBase64?: string }
-    | { ok: false; error: string };
+    { ok: true; path: string; content?: string; contentBase64?: string } | { ok: false; error: string };
   if (r && (r as { ok?: boolean }).ok === false) {
     const err = (r as { ok: false; error: string }).error;
     return errorJsonResponse(err, projectFolderErrorStatus(err));

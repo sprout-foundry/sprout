@@ -53,7 +53,7 @@ type ChangeMetadata struct {
 	OriginalPrompt   string    `json:"original_prompt,omitempty"` // Added: Original user prompt
 	LLMMessage       string    `json:"llm_message,omitempty"`     // Added: Full message sent to LLM
 	AgentModel       string    `json:"agent_model,omitempty"`     // Added: Editing model used
-	FileCreated      bool      `json:"file_created,omitempty"`     // True when the change created the file (original did not exist)
+	FileCreated      bool      `json:"file_created,omitempty"`    // True when the change created the file (original did not exist)
 }
 
 // ChangeLog represents a logged change, including context from the base revision.

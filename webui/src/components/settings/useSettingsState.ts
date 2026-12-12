@@ -42,8 +42,7 @@ interface UseSettingsStateReturn {
   subagentTypes: Record<string, SubagentTypeInfo>;
   setSubagentTypes: (
     v:
-      | Record<string, SubagentTypeInfo>
-      | ((prev: Record<string, SubagentTypeInfo>) => Record<string, SubagentTypeInfo>),
+      Record<string, SubagentTypeInfo> | ((prev: Record<string, SubagentTypeInfo>) => Record<string, SubagentTypeInfo>),
   ) => void;
   currentProviderInfo: { provider: string; model: string; hasCredential: boolean } | null;
   setCurrentProviderInfo: (v: { provider: string; model: string; hasCredential: boolean } | null) => void;

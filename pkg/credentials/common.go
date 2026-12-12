@@ -43,6 +43,24 @@ func ConfigDir() (string, error) {
 	return credDir, nil
 }
 
+// GlobalConfigDir returns the machine-global config ROOT (not the
+// credentials subdir): SPROUT_CONFIG_DIR → XDG_CONFIG_HOME/sprout →
+// $HOME/.config/sprout. This is where the central credential store and
+// machine-wide state (backend.mode, keyring_providers.json) live. Callers
+// that need the store itself pass this root to LoadFromDir/SaveToDir —
+// those append /credentials/api_keys.json themselves.
+func GlobalConfigDir() (string, error) {
+	return envutil.GlobalConfigDir()
+}
+
+// AmbientConfigRoot returns the config root the ambient env resolves to
+// (SPROUT_CONFIG_DIR → SPROUT_CONFIG → XDG → HOME). In isolated-config mode
+// this is the workspace's .sprout dir; comparing it against GlobalConfigDir
+// tells callers whether the process is repo-scoped.
+func AmbientConfigRoot() (string, error) {
+	return envutil.ConfigDir()
+}
+
 // GetConfigDir returns the configuration directory path, creating it if it doesn't exist.
 //
 // Deprecated: use ConfigDir(). Retained for callers that haven't been migrated.

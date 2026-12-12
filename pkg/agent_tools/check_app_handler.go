@@ -36,7 +36,9 @@ func (h *checkAppHandler) Definition() ToolDefinition {
 			"pages that do not load or are blank, forms that refuse sensible values or send nothing, failed requests, " +
 			"console errors, and entries gone after a fresh load. Builds first unless no_build is set and dist/ exists, " +
 			"serves dist/ the way the platform hosts it, and writes .sprout/app-check.json. " +
-			"Use it after changing a web app's pages or forms; act on the problems it returns.",
+			"Returns screenshots of the home page at desktop and phone width, of forms just after they were sent, and of " +
+			"design/mockup.html when the project has one. " +
+			"Use it after changing a web app's pages or forms; act on the problems it returns and on what the screenshots show.",
 		Parameters: []ParameterDef{
 			{Name: "no_build", Type: "boolean", Description: "Use the existing dist/ instead of building first"},
 			{Name: "budget_seconds", Type: "integer", Description: "Seconds to spend using the app (default 120)"},
@@ -80,9 +82,10 @@ func (h *checkAppHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 		msg := fmt.Sprintf("check_app: %v", err)
 		return ToolResult{Output: msg, IsError: true}, agenterrors.Wrapf(err, "check_app")
 	}
-	out := report.Summary()
-	out += fmt.Sprintf("Details: %s\n", filepath.Join(root, ".sprout", "app-check.json"))
-	return ToolResult{Output: out}, nil
+	reportDir := filepath.Join(root, ".sprout")
+	result := ToolResult{Output: report.Summary() + fmt.Sprintf("Details: %s\n", filepath.Join(reportDir, "app-check.json"))}
+	attachCheckAppShots(report, reportDir, env.PrimaryAcceptsImages == nil || env.PrimaryAcceptsImages(), &result)
+	return result, nil
 }
 
 // sharedRodBrowser is the browser the check drives. It is the same Rod stack

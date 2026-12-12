@@ -552,7 +552,7 @@ function assertPublicSurface(source, entry) {
   // The only bare import a host can resolve is a peer dependency (react).
   // A surviving `@sprout/ui`, `@codemirror/*` or any other non-peer import
   // would make the types unresolvable for a host that does not install it.
-  for (const match of source.matchAll(/from\s*["']([^"'.][^"']*)["']/g)) {
+  for (const match of source.matchAll(/(?:^|[;}])\s*(?:import|export)\b[^;]*?\bfrom\s*["']([^"']+)["']/g)) {
     const specifier = match[1];
     if (!/^react(-dom)?(\/|$)/.test(specifier)) {
       fail(

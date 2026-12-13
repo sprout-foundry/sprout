@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchRuntimeConfig } from '../bootstrapAdapter';
 import type { RuntimeConfig } from '../types/runtimeConfig';
 import './UpdateAvailableBanner.css';
@@ -15,6 +15,10 @@ const DISMISSAL_KEY = 'sprout:update-banner-dismissed';
  */
 const UpdateAvailableBanner: React.FC = () => {
   const [update, setUpdate] = useState<NonNullable<RuntimeConfig['update']>>();
+  // Ref mirror of `update` so the document listener (bound once) can read
+  // the current value without re-binding on every render.
+  const updateRef = useRef(update);
+  updateRef.current = update;
 
   useEffect(() => {
     let cancelled = false;
@@ -34,16 +38,17 @@ const UpdateAvailableBanner: React.FC = () => {
   }, []);
 
   const handleDismiss = useCallback(() => {
-    if (update) {
-      localStorage.setItem(`${DISMISSAL_KEY}:${update.latest}`, Date.now().toString());
+    const current = updateRef.current;
+    if (current) {
+      localStorage.setItem(`${DISMISSAL_KEY}:${current.latest}`, Date.now().toString());
     }
     setUpdate(undefined);
-  }, [update]);
+  }, []);
 
   useEffect(() => {
-    if (!update) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (!updateRef.current) return;
       // Let whatever surface holds focus (editor, popover, palette) win the
       // Escape — the banner only reacts when nothing focused swallows it.
       if (
@@ -56,7 +61,7 @@ const UpdateAvailableBanner: React.FC = () => {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [update, handleDismiss]);
+  }, [handleDismiss]);
 
   if (!update) return null;
 

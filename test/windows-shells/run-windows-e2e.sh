@@ -54,15 +54,11 @@ for s in "${shells[@]}"; do
         powershell.exe -NoProfile -NonInteractive -File "$ps_file" &
       ;;
     cmd)
-      # MSYS mangles a Windows-style .cmd path as a spawn argument: it ends up
-      # as a re-quoted token for cmd.exe ('"D:\...\file.cmd"'), which is then
-      # "not recognized". Hand the path through the environment instead — env
-      # vars pass to native Windows processes verbatim — and let cmd.exe expand
-      # it inside the spawned command. Same mechanism the PowerShell lane uses
-      # for its paths.
-      cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
-      HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 HARNESS_CMD_FILE="$cmd_file" \
-        cmd.exe /c "call \"%HARNESS_CMD_FILE%\"" &
+      # MSYS re-quotes a Windows-style path in the spawn argument, so the
+      # inner script must be invoked by a bare filename, from cwd=$root (cmd.exe
+      # inherits the caller's cwd). No Windows-form path in the command line.
+      (cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
+        cmd.exe /c "harness-inner-cmd.cmd") &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

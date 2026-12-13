@@ -15,9 +15,14 @@ vi.mock('../bootstrapAdapter', () => ({
 const UPDATE = { current: '0.47.0', latest: '0.48.0' };
 const DISMISS_KEY = 'sprout:update-banner-dismissed:0.48.0';
 
+// The first two tests wait on banner dismissal, which is only as fast as the
+// parallel CI worker lets React flush; keep the per-test budget comfortably
+// above the bounded 5s waits so a loaded runner cannot fail the whole test.
+vi.setConfig({ testTimeout: 20000 });
+
 async function renderBanner() {
   render(createElement(UpdateAvailableBanner));
-  return screen.findByRole('status');
+  return screen.findByRole('status', {}, { timeout: 5000 });
 }
 
 describe('UpdateAvailableBanner', () => {

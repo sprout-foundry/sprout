@@ -100,8 +100,4 @@ moot.
 npm install @sprout-foundry/design
 ```
 
-This package is published to GitHub Packages. Configure your `.npmrc`:
-
-```
-@sprout-foundry:registry=https://npm.pkg.github.com
-```
+This package is published to npmjs.

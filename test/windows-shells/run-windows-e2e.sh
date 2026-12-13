@@ -56,10 +56,9 @@ for s in "${shells[@]}"; do
     cmd)
       # MSYS rewrites the literal /c switch into C:/ before spawning — suppress
       # path conversion for this spawn only (the .cmd file itself still uses
-      # Windows-native paths throughout). No "call": MSYS does not escape the
-      # nested quotes, so cmd.exe received a literal backslash-quote and never
-      # found the .cmd file. Passing the path directly lets MSYS quote it
-      # correctly when it contains spaces.
+      # Windows-native paths throughout). The .cmd path is passed as a bare
+      # argument (no nested call "..." quoting) because cmd.exe does not
+      # resolve quoted paths inside /c "..." on Git Bash.
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
       HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
         cmd.exe /c "$cmd_file" &

@@ -56,11 +56,11 @@ for s in "${shells[@]}"; do
     cmd)
       # MSYS rewrites the literal /c switch into C:/ before spawning — suppress
       # path conversion for this spawn only (the .cmd file itself still uses
-      # Windows-native paths throughout).
+      # Windows-native paths throughout). The .cmd path is passed as a bare
+      # argument via "call" (separate argv tokens, not one pre-quoted string):
+      # MSYS re-quotes a single token for cmd.exe, which then looks for a
+      # command literally named '"file"' and fails.
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
-      # Separate argv tokens, not one pre-quoted string: passing "call \"file\""
-      # as a single token makes MSYS re-quote the whole thing for cmd.exe,
-      # which then looks for a command literally named '\"file\"' and fails.
       HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
         cmd.exe /c call "$cmd_file" &
       ;;

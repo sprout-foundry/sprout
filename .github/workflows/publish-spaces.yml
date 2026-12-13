@@ -119,8 +119,7 @@ jobs:
 
       - name: Attach the package to the release
         # Hosts that choose the runtime version at run time (the Sprout
-        # Foundry platform) fetch it from the public release instead of the
-        # registry, which needs a token even for a public package.
+        # Foundry platform) fetch it from the public release.
         working-directory: packages/spaces
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

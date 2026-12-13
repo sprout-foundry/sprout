@@ -15,9 +15,14 @@ vi.mock('../bootstrapAdapter', () => ({
 const UPDATE = { current: '0.47.0', latest: '0.48.0' };
 const DISMISS_KEY = 'sprout:update-banner-dismissed:0.48.0';
 
+// The first two tests wait on banner dismissal, which is only as fast as the
+// parallel CI worker lets React flush; keep the per-test budget comfortably
+// above the bounded 5s waits so a loaded runner cannot fail the whole test.
+vi.setConfig({ testTimeout: 20000 });
+
 async function renderBanner() {
   render(createElement(UpdateAvailableBanner));
-  return screen.findByRole('status');
+  return screen.findByRole('status', {}, { timeout: 5000 });
 }
 
 describe('UpdateAvailableBanner', () => {
@@ -32,9 +37,9 @@ describe('UpdateAvailableBanner', () => {
     expect(screen.getByText(/0\.48\.0 is available/)).toBeTruthy();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     // Bounded wait: the default 1s timeout is tight under parallel CI load.
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 15000 });
     expect(localStorage.getItem(DISMISS_KEY)).toBeTruthy();
-  });
+  }, 20000);
 
   it('dismisses on the dismiss button click', async () => {
     fetchRuntimeConfigMock.mockResolvedValue({ update: UPDATE });

@@ -1,17 +1,21 @@
 package tools
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 )
 
 func TestClassifyToolCallWithProjectFolder(t *testing.T) {
 	ws := "/home/dev/ws"
-	home := os.Getenv("HOME")
-	if home == "" {
-		home = "/root"
-	}
+	// Pin $HOME to a real, non-tmp, non-workspace path so the
+	// classifier's top-level-dir existence probe treats the home path as a
+	// file target rather than a route pattern. The runner's own $HOME may be
+	// / (e.g. in minimal containers), which collapses /notes.txt into a path
+	// with a nonexistent top-level component and hides the outside-home
+	// case from the classifier.
+	home := "/etc"
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 
 	safe := func(cmd string) bool {
 		t.Helper()

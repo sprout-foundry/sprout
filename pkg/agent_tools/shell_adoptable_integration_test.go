@@ -187,13 +187,16 @@ func TestIntegration_OutputAccumulationAfterPromotion(t *testing.T) {
 	bpm := NewBackgroundProcessManager()
 	defer bpm.Close()
 
-	// Promote a command that echoes lines with 1-second delays.
+	// Promote a command that echoes lines on a short delay.
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(1*time.Second))
 	defer cancel()
 
 	ctx = WithBackgroundProcessManager(ctx, bpm)
 
-	cmd := "for i in 1 2 3 4 5; do echo \"line $i\"; sleep 1; done"
+	// Long-running loop so growth is guaranteed to be observable: the
+	// command must outlast the first poll, or the count can already be
+	// final and no growth can be seen.
+	cmd := "for i in $(seq 1 40); do echo \"line $i\"; sleep 0.2; done"
 	output, err := runShellCommand(ctx, cmd, false)
 	require.NoError(t, err)
 
@@ -201,30 +204,30 @@ func TestIntegration_OutputAccumulationAfterPromotion(t *testing.T) {
 	require.NotEmpty(t, sessionID)
 	assert.True(t, bpm.IsActive(sessionID))
 
-	// Wait a few seconds for the background process to produce more output.
-	time.Sleep(3 * time.Second)
+	// Wait until at least one line is visible, then wait until the count
+	// grows — a fixed 3s/6s window races the 5-iteration loop and fails
+	// whenever the loop finishes before both polls.
+	var lineCount1 int
+	require.Eventually(t, func() bool {
+		out, status, err := bpm.CheckOutput(sessionID)
+		if err != nil {
+			return false
+		}
+		if status != "running" && status != "exited" {
+			return false
+		}
+		lineCount1 = strings.Count(out, "line ")
+		return lineCount1 > 0
+	}, 5*time.Second, 100*time.Millisecond, "background output never reached at least one line")
 
-	// Read output via BPM's CheckOutput.
-	out1, status1, err := bpm.CheckOutput(sessionID)
-	require.NoError(t, err)
-	assert.Equal(t, "running", status1)
-
-	lineCount1 := strings.Count(out1, "line ")
-	assert.Greater(t, lineCount1, 0, "should have captured at least some output lines")
-
-	// Wait a bit more for additional lines.
-	time.Sleep(3 * time.Second)
-
-	out2, status2, err := bpm.CheckOutput(sessionID)
-	require.NoError(t, err)
-	// The 5-iteration loop (~5s total) may have finished by our 7s check;
-	// either status is fine — what matters is that output grew.
-	assert.Contains(t, []string{"running", "exited"}, status2,
-		"process should have run to completion or still be running: got %s", status2)
-
-	lineCount2 := strings.Count(out2, "line ")
-	assert.Greater(t, lineCount2, lineCount1,
-		"output should grow over time: had %d lines, now has %d", lineCount1, lineCount2)
+	require.Eventually(t, func() bool {
+		out, _, err := bpm.CheckOutput(sessionID)
+		if err != nil {
+			return false
+		}
+		return strings.Count(out, "line ") > lineCount1
+	}, 10*time.Second, 100*time.Millisecond,
+		"output should grow over time: had %d lines", lineCount1)
 
 	// Clean up.
 	require.NoError(t, bpm.Stop(sessionID, 100*time.Millisecond))

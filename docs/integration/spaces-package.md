@@ -10,42 +10,12 @@ Sprout's interface uses its `./agent` entry instead (see
 
 ## Install
 
-The package is published to GitHub Packages under the `@sprout-foundry`
-scope. GitHub Packages requires a token for every install, including public
-packages.
-
-`.npmrc` in the host project:
-
-```ini
-@sprout-foundry:registry=https://npm.pkg.github.com
-```
-
-Token, locally (a GitHub token with `read:packages`):
+The package is published to npmjs under the `@sprout-foundry` scope; it
+installs with no token or registry setting:
 
 ```bash
-npm config set //npm.pkg.github.com/:_authToken "$(gh auth token)"
+npm install @sprout-foundry/spaces
 ```
-
-Token in GitHub Actions (the package must grant the host repository read
-access under its package settings, "Manage Actions access"):
-
-```yaml
-permissions:
-  packages: read
-steps:
-  - uses: actions/setup-node@v4
-    with:
-      node-version: "22"
-      registry-url: "https://npm.pkg.github.com"
-      scope: "@sprout-foundry"
-  - run: npm ci
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-In a Docker build, pass the token as a BuildKit secret
-(`--secret id=npm_token,...`), never as a build argument, so it does not
-remain in an image layer.
 
 Pin an exact version. Local, CI, end-to-end and production builds should
 all read the same pinned version.

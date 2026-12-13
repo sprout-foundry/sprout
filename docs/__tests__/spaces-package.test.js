@@ -392,10 +392,12 @@ describe("stylesheet scoping pass", () => {
 // ── Package manifest ───────────────────────────────────────────────────
 
 describe("@sprout-foundry/spaces package.json", () => {
-  test("is published to GitHub Packages like @sprout-foundry/design", () => {
+  test("is published publicly like @sprout-foundry/design", () => {
     const design = readJson("packages/design/package.json");
     assert.equal(pkg.name, "@sprout-foundry/spaces");
-    assert.equal(pkg.publishConfig.registry, design.publishConfig.registry);
+    assert.equal(pkg.publishConfig.access, "public");
+    assert.equal(pkg.publishConfig.registry, undefined);
+    assert.deepEqual(pkg.publishConfig, design.publishConfig);
     assert.equal(pkg.license, design.license);
     assert.equal(pkg.repository.type, design.repository.type);
     assert.equal(pkg.repository.url, design.repository.url);

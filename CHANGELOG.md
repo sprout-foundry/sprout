@@ -4,6 +4,8 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- **breaking** ci(packages): `@sprout-foundry/design` and `@sprout-foundry/spaces` are published to npmjs instead of GitHub Packages, so they install with no token and no `.npmrc`. A host that pointed the `@sprout-foundry` scope at `https://npm.pkg.github.com` removes that line; versions from 0.47.0 on are on npmjs. Releases publish through npm's trusted publishing from `release.yml`.
+
 - feat(commit): AI-assistance attribution is on by default: commits sprout creates — `sprout commit` and `/commit`, the agent's commit tool, the git tool's commit operation and web UI commits — end with an `Assisted-by: sprout/<version> (<provider>/<model>)` trailer (plus the model that wrote the message when one did), without needing `commit_attribution: "trailer"` to be set. Set `commit_attribution: "off"` (Settings → Advanced → Commit & Review, or `sprout config set commit_attribution off`) to opt out.
 
 - fix(local): inkling-2-mini's prefill rate in the model list is ~300 tok/s, not the ~370 it claimed, and the listing now says why the model is slow to start on a long prompt: every token makes 48 layer visits. No behaviour change; the figure was measured on an M1 Max (sinter v0.10.2).

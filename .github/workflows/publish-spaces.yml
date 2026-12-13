@@ -1,7 +1,10 @@
 name: Publish @sprout-foundry/spaces
 
 # Run by release.yml for each vX.Y.Z tag, after the GitHub release exists:
-# the package is published at X.Y.Z, the same version as the binary.
+# the package is published to npmjs at X.Y.Z, the same version as the binary.
+# npm's trusted publishing authenticates it: the package's trusted publisher
+# is release.yml (npm checks the calling workflow), so a manual run of this
+# workflow cannot publish.
 on:
   workflow_call:
     inputs:
@@ -22,7 +25,7 @@ jobs:
     permissions:
       # contents: write attaches the package to the tag's GitHub release.
       contents: write
-      packages: write
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://npm.pkg.github.com"
-          scope: "@sprout-foundry"
+          registry-url: "https://registry.npmjs.org"
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1
 
       - name: Install dependencies
         run: npm ci
@@ -109,11 +114,9 @@ jobs:
           sha256sum "$tgz" > spaces-SHA256SUMS
           echo "tgz=$tgz" >> "$GITHUB_OUTPUT"
 
-      - name: Publish to GitHub Packages
+      - name: Publish to npmjs
         working-directory: packages/spaces
         run: npm publish "${{ steps.pack.outputs.tgz }}"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Attach the package to the release
         # Hosts that choose the runtime version at run time (the Sprout

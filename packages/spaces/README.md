@@ -119,11 +119,7 @@ declarations, WASM) and this README.
 npm install @sprout-foundry/spaces
 ```
 
-This package is published to GitHub Packages. Configure your `.npmrc`:
-
-```
-@sprout-foundry:registry=https://npm.pkg.github.com
-```
+This package is published to npmjs.
 
 The version tracks the Sprout release — the package and the `sprout` binary
 that serves its backend share one version number, so a host cannot load a

@@ -9,7 +9,7 @@
     "directory": "packages/design"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "files": [
     "tokens.css",

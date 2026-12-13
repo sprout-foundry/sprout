@@ -221,7 +221,9 @@ func (p *GenericProvider) handleStreamingResponse(ctx context.Context, resp *htt
 	{
 		ct := strings.ToLower(resp.Header.Get("Content-Type"))
 		if strings.Contains(ct, "application/json") {
+			stalled := time.AfterFunc(p.config.GetFirstChunkTimeout(), func() { _ = resp.Body.Close() })
 			body, readErr := io.ReadAll(resp.Body)
+			stalled.Stop()
 			if readErr != nil {
 				return nil, agenterrors.NewNetwork("failed to read non-streamed JSON response body", readErr)
 			}
@@ -263,10 +265,10 @@ func (p *GenericProvider) handleStreamingResponse(ctx context.Context, resp *htt
 
 	// readLine reads one line with context + idle-deadline awareness.
 	// The underlying bufio.Reader.ReadString blocks until a newline arrives,
-	// which on a network stall (proxy idle hole, NAT timeout) can hang until
-	// the 900s HTTP timeout. We bound each chunk read with an idle deadline
-	// and honor ctx cancellation by closing the response body, which unblocks
-	// the reader goroutine.
+	// which on a network stall (proxy idle hole, NAT timeout) can hang
+	// forever: a stream has no whole-request timeout. We bound each chunk
+	// read with an idle deadline and honor ctx cancellation by closing the
+	// response body, which unblocks the reader goroutine.
 	type readResult struct {
 		line string
 		err  error

@@ -365,7 +365,8 @@ describe('handleWasmFileList — /api/files returns single-level listings', () =
     const body = JSON.parse(await res.text());
     const files = body.files as Array<{ name: string; is_dir: boolean; path: string }>;
     const mflb = files.find((f) => f.name === 'mfl-b');
-    (expect(mflb).toBeDefined(), 'manifest fallback must surface files written to a different root');
+    // manifest fallback must surface files written to a different root
+    expect(mflb).toBeDefined();
     expect(mflb?.is_dir).toBe(true);
     expect(mflb?.path).toBe('/mfl-b');
   });

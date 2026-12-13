@@ -146,6 +146,20 @@ describe('gitFs adapter', () => {
     await expect(gfs.readFile('missing.txt')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('stats the work-tree root as a directory even when the seam has no entry', async () => {
+    // isomorphic-git 1.38.8+ walks the tree from its root and stats '.'/'wt/.'.
+    // The seam has no root entry, so the adapter must synthesize a directory
+    // stat instead of surfacing ENOENT.
+    const gfs = createGitFs(fsWithSeed());
+    await gfs.mkdir('wt');
+    for (const root of ['', '.', 'wt/.']) {
+      expect((await gfs.stat(root)).isDirectory()).toBe(true);
+    }
+    expect((await gfs.lstat!('wt/.')).isDirectory()).toBe(true);
+    // A '<dir>/.' probe resolves to <dir>: missing dirs still ENOENT.
+    await expect(gfs.stat('missing/.')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('readFile returns string with encoding, bytes without', async () => {
     const gfs = createGitFs(fsWithSeed({ 'a.txt': 'héllo' }));
     expect(await gfs.readFile('a.txt', 'utf8')).toBe('héllo');

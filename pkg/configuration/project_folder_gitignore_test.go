@@ -66,7 +66,7 @@ func TestProjectFolderConfigDirLeavesTheRepositoryClean(t *testing.T) {
 	if err := EnsureProjectFolderConfigDir(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"config.json", "project.json", "workspace.json"} {
+	for _, f := range []string{"config.json", "project.json", "workspace.json", "instances.json.tmp.337"} {
 		if err := os.WriteFile(filepath.Join(root, ConfigDirName, f), []byte("{}"), 0o644); err != nil {
 			t.Fatal(err)
 		}

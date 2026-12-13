@@ -4,7 +4,34 @@ An open-source AI coding agent for your terminal and browser. Point it at a proj
 
 ## Install
 
-**macOS / Linux:**
+**Prefer the published Docker image if you do not want to install Sprout on your machine.**
+It runs as a hardened local daemon bound to `127.0.0.1` and includes the same `sprout` CLI.
+
+```bash
+docker run --rm -it --name sprout-workspace \
+  --network host \
+  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --cpus 2 --memory 4g \
+  --tmpfs /tmp:size=128m \
+  --tmpfs /run:size=16m \
+  --tmpfs /workspace:size=512m,uid=1000,gid=1000,mode=1777 \
+  --tmpfs /home/sprout:size=128m,uid=1000,gid=1000,mode=700 \
+  --entrypoint /usr/bin/tini \
+  ghcr.io/sprout-foundry/sprout-workspace:latest \
+  -- /usr/local/bin/sprout agent --daemon --web-port 56000 --bind 127.0.0.1
+```
+
+Open <http://127.0.0.1:56000/> after it starts and configure a provider in settings.
+
+This setup provides meaningful containment compared with running directly on the host: a read-only root filesystem, dropped privileges and capabilities, CPU/memory limits, and a loopback-only listener. It is not complete or VM-grade isolation. It is not a safe way to run untrusted commands and should not be treated as a perfect sandbox.
+
+The command above runs the daemon in the foreground. In a second terminal, use `docker exec` for CLI commands:
+
+```bash
+docker exec -it sprout-workspace /usr/local/bin/sprout --version
+```
+
+If you want the CLI on your PATH, use the default system install instead:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sprout-foundry/sprout/main/scripts/install.sh | sh

@@ -135,6 +135,7 @@ credentials/
 providers/
 instances.json
 instances.json.lock
+instances.json.tmp.*
 .config_api_keys_migrated
 # Per-project-folder state directories
 changes/

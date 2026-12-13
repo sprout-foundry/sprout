@@ -58,7 +58,9 @@ values or send nothing, failed requests, console errors, and entries gone after
 a fresh load.
 
 Writes .sprout/app-check.json and screenshots in .sprout/app-check/ (or in the
---output folder) and prints the findings. Exits 1 when it found problems, 0 when
+--output folder) and prints the findings. The screenshots are each page at
+desktop and phone width, each form just after it was sent, and the agreed
+design (design/mockup.html) when the project has one. Exits 1 when it found problems, 0 when
 it found none or could not run (no browser): the check never stands in the way
 of work.
 

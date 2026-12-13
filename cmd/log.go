@@ -13,6 +13,7 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/history"
 	"github.com/sprout-foundry/sprout/pkg/secretdetect"
 	"github.com/sprout-foundry/sprout/pkg/utils"
+	"golang.org/x/term"
 )
 
 var rawLog bool // Flag to indicate if raw verbose log should be displayed
@@ -27,6 +28,17 @@ To prune stored revisions, use 'sprout history clear'.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if rawLog {
 			displayVerboseLog()
+			return nil
+		}
+		// Non-interactive (piped/closed stdin) — print every revision and
+		// exit, like the /log slash command's non-terminal fallback. The
+		// interactive loop spins forever on a closed stdin.
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			out, err := history.PrintRevisionHistoryBuffer()
+			if err != nil {
+				return err
+			}
+			fmt.Print(out)
 			return nil
 		}
 		return history.PrintRevisionHistory()

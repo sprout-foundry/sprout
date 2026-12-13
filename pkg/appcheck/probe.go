@@ -38,6 +38,9 @@ const (
 	// handStepDelay is the pause after each hand-filled field or picked day,
 	// so a chip or a calendar has time to appear.
 	handStepDelay = 300 * time.Millisecond
+	// reflowDelay is the pause after the viewport is resized, so the page
+	// has laid itself out again before it is photographed.
+	reflowDelay = 300 * time.Millisecond
 	// submitDelay is the pause after a submit, so the request it makes is
 	// recorded before the outcome is judged.
 	submitDelay = 800 * time.Millisecond
@@ -57,6 +60,7 @@ type probeRun struct {
 	formsUsed     int
 	probeKept     bool
 	budgetReached bool
+	design        *DesignShots
 }
 
 // probeConfig configures one probe.
@@ -69,6 +73,9 @@ type probeConfig struct {
 	ShotsDir string
 	// Budget bounds the time spent using the app.
 	Budget time.Duration
+	// Design is the agreed design's HTML, photographed after the app when
+	// there are screenshots ("" = none).
+	Design string
 }
 
 // probe uses the app in the browser and reports what it observed.
@@ -78,7 +85,11 @@ func probe(ctx context.Context, cfg probeConfig) (*probeRun, error) {
 		return nil, err
 	}
 	defer browser.close()
-	return runProbe(browser, browser.base, cfg.ShotsDir, cfg.Budget)
+	run, err := runProbe(browser, browser.base, cfg.ShotsDir, cfg.Budget)
+	if err == nil && cfg.Design != "" && cfg.ShotsDir != "" {
+		run.design = designShots(browser, cfg.Design, cfg.ShotsDir)
+	}
+	return run, err
 }
 
 // runProbe drives the probe over an already-open page. It is what the Rod
@@ -186,10 +197,7 @@ func (p *prober) freshLoads(routes []string) {
 		res, _ := p.page.load(route, navigationTimeout)
 		page := Page{Route: route, Status: res.status, Text: truncate(res.text, maxPageText)}
 		if p.shotsDir != "" {
-			path := filepath.Join(p.shotsDir, fmt.Sprintf("page-%d.png", len(p.run.pages)))
-			if err := p.page.screenshot(path); err == nil {
-				page.Screenshot = path
-			}
+			page.Screenshot, page.Phone = p.shots(fmt.Sprintf("page-%d", len(p.run.pages)))
 		}
 		p.run.pages = append(p.run.pages, page)
 		for _, r := range p.discover(route) {
@@ -271,7 +279,15 @@ func (p *prober) useForm(route string, index int) {
 
 	var blocked []string
 	_ = p.page.eval(formScript(blockedScript, index), nil, &blocked)
+	shot := ""
+	if hasSubmit && p.shotsDir != "" {
+		path := filepath.Join(p.shotsDir, fmt.Sprintf("sent-%d.png", len(p.run.forms)))
+		if err := p.page.screenshot(path, false); err == nil {
+			shot = path
+		}
+	}
 	p.run.forms = append(p.run.forms, FormOutcome{
+		Screenshot:   shot,
 		Route:        route,
 		Form:         truncate(label, 60),
 		Steps:        steps,

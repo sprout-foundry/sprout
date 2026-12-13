@@ -184,11 +184,12 @@ func writeFileContent(ctx context.Context, a *Agent, path, content, toolName str
 
 	// Pre-write read: the tracker stores this as OriginalCode for
 	// recovery. Must happen before tools.WriteFile mutates the file.
+	preData, preErr := os.ReadFile(path)
 	var preWriteOriginal string
-	if preData, preErr := os.ReadFile(path); preErr == nil {
+	if preErr == nil {
 		preWriteOriginal = string(preData)
 	}
-	if trackErr := a.TrackFileWrite(path, preWriteOriginal, content); trackErr != nil {
+	if trackErr := a.TrackFileWriteState(path, preWriteOriginal, content, preErr == nil); trackErr != nil {
 		a.Logger().Debug("Warning: Failed to track file write: %v\n", trackErr)
 	}
 

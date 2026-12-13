@@ -23,7 +23,6 @@ const RedactedContentMarker = history.RedactedContentMarker
 // buffer is over budget, while always retaining the earliest entry per path
 // (session_start recovery reads it) and the most recent entries.
 var (
-	// maxTrackedChanges caps the number of entries held in the buffer.
 	maxTrackedChanges = 5000
 	// maxTrackedBytes caps the total before+after content bytes held.
 	maxTrackedBytes = int64(64 * 1024 * 1024) // 64 MiB
@@ -411,7 +410,7 @@ func (ct *ChangeTracker) Commit(llmResponse string, conversation []api.Message) 
 			revisionID := ct.revisionID
 			instructions := ct.instructions
 			ct.mu.Unlock()
-			err := history.RecordChangeWithDetails(
+			err := history.RecordChangeWithState(
 				revisionID,
 				change.FilePath,
 				change.OriginalCode,
@@ -421,6 +420,7 @@ func (ct *ChangeTracker) Commit(llmResponse string, conversation []api.Message) 
 				instructions,
 				llmResponse,
 				ct.getAgentModel(),
+				change.Operation == "create",
 			)
 			if err != nil {
 				return agenterrors.Wrap(err, fmt.Sprintf("failed to record change for %s", change.FilePath))

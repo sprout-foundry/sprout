@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -117,7 +118,7 @@ func TestAgentResultMetrics_Serialization_RoundTrip(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	if restored != original {
+	if !reflect.DeepEqual(restored, original) {
 		t.Errorf("round-trip mismatch:\n  got:  %+v\n  want: %+v", restored, original)
 	}
 }
@@ -142,7 +143,7 @@ func TestAgentResultMetrics_Serialization_LargeValues(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	if restored != m {
+	if !reflect.DeepEqual(restored, m) {
 		t.Errorf("round-trip mismatch:\n  got:  %+v\n  want: %+v", restored, m)
 	}
 }
@@ -286,7 +287,7 @@ func TestAgentResult_Serialization_RoundTrip(t *testing.T) {
 			}
 		}
 	}
-	if restored.Metrics != original.Metrics {
+	if !reflect.DeepEqual(restored.Metrics, original.Metrics) {
 		t.Errorf("Metrics: got %+v, want %+v", restored.Metrics, original.Metrics)
 	}
 }

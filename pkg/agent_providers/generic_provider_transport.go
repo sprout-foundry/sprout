@@ -53,3 +53,22 @@ func newProviderTransport() *http.Transport {
 		MaxConnsPerHost: providerTransportMaxIdlePerHost * 2,
 	}
 }
+
+// newStreamingProviderTransport is newProviderTransport for streams, which
+// have no whole-request timeout: headerWait bounds the wait for the response
+// to start, and the stream's own first-chunk and idle deadlines bound the
+// body, so a stream that keeps sending is never cut.
+func newStreamingProviderTransport(headerWait time.Duration) *http.Transport {
+	t := newProviderTransport()
+	t.ResponseHeaderTimeout = headerWait
+	return t
+}
+
+// responseHeaderTimeout is the header wait of a client's transport, zero when
+// it has none or is not an *http.Transport.
+func responseHeaderTimeout(c *http.Client) time.Duration {
+	if t, ok := c.Transport.(*http.Transport); ok {
+		return t.ResponseHeaderTimeout
+	}
+	return 0
+}

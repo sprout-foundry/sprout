@@ -58,8 +58,11 @@ for s in "${shells[@]}"; do
       # path conversion for this spawn only (the .cmd file itself still uses
       # Windows-native paths throughout).
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
+      # Pass `call` and the path as separate arguments: MSYS does not convert
+      # literal /c or embedded quotes in a single "/c ..." string, and a quoted
+      # blob makes cmd.exe fail to find the batch file.
       HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
-        cmd.exe /c "call \"$cmd_file\"" &
+        cmd.exe /c call "$cmd_file" &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

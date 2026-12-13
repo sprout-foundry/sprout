@@ -48,21 +48,16 @@ pids=()
 for s in "${shells[@]}"; do
   case "$s" in
     powershell)
-      # -File resolves the path literally — pass Windows form.
-      ps_file="$(cygpath -w "$root/harness-inner-powershell.ps1" 2>/dev/null || echo "$root/harness-inner-powershell.ps1")"
-      HARNESS_SHELL_NAME=powershell MSYS_NO_PATHCONV=1 \
-        powershell.exe -NoProfile -NonInteractive -File "$ps_file" &
+      # Spawn from $root with a plain leaf filename: no Windows-path conversion
+      # or quoting, so MSYS cannot mangle the argument.
+      ( cd "$root" && HARNESS_SHELL_NAME=powershell MSYS_NO_PATHCONV=1 \
+        powershell.exe -NoProfile -NonInteractive -File harness-inner-powershell.ps1 ) &
       ;;
     cmd)
-      # MSYS mangles a Windows-style .cmd path as a spawn argument: it ends up
-      # as a re-quoted token for cmd.exe ('"D:\...\file.cmd"'), which is then
-      # "not recognized". Hand the path through the environment instead — env
-      # vars pass to native Windows processes verbatim — and let cmd.exe expand
-      # it inside the spawned command. Same mechanism the PowerShell lane uses
-      # for its paths.
-      cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
-      HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 HARNESS_CMD_FILE="$cmd_file" \
-        cmd.exe /c "call \"%HARNESS_CMD_FILE%\"" &
+      # Spawn from $root with a plain leaf filename: no Windows-path conversion
+      # or quoting, so MSYS cannot mangle the argument.
+      ( cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
+        cmd.exe /c "call harness-inner-cmd.cmd" ) &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

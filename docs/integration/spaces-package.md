@@ -909,6 +909,7 @@ It also tags the mockup Go module `mockup/vX.Y.Z` on the same commit. A
 published version can never be overwritten, so every release is a new
 version.
 
-After a package's first publish, in its GitHub package settings: set the
-visibility to public, and under "Manage Actions access" give each host
-repository read access.
+Both packages publish to npmjs through npm's trusted publishing, with no
+token. Each package's trusted publisher on npmjs names this repository and
+the `release.yml` workflow, since npm checks the workflow that started the
+run.

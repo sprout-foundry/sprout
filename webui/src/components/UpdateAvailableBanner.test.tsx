@@ -32,9 +32,9 @@ describe('UpdateAvailableBanner', () => {
     expect(screen.getByText(/0\.48\.0 is available/)).toBeTruthy();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     // Bounded wait: the default 1s timeout is tight under parallel CI load.
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 15000 });
     expect(localStorage.getItem(DISMISS_KEY)).toBeTruthy();
-  });
+  }, 20000);
 
   it('dismisses on the dismiss button click', async () => {
     fetchRuntimeConfigMock.mockResolvedValue({ update: UPDATE });

@@ -221,42 +221,42 @@ func classifyBrowserProfile(args map[string]interface{}) SecurityResult {
 	switch action {
 	case "create":
 		return SecurityResult{
-			Risk: SecurityCaution,
-			Reasoning: "create a persistent, sign-in-capable browser profile (state on disk) — approval required",
+			Risk:         SecurityCaution,
+			Reasoning:    "create a persistent, sign-in-capable browser profile (state on disk) — approval required",
 			ShouldPrompt: true,
-			Category: RiskCategoryProcessManagement,
+			Category:     RiskCategoryProcessManagement,
 		}
 	case "open":
 		return SecurityResult{
-			Risk: SecurityCaution,
-			Reasoning: "launch a headed, persistent browser profile (live browser on screen) — approval required",
+			Risk:         SecurityCaution,
+			Reasoning:    "launch a headed, persistent browser profile (live browser on screen) — approval required",
 			ShouldPrompt: true,
-			Category: RiskCategoryProcessManagement,
+			Category:     RiskCategoryProcessManagement,
 		}
 	case "info":
 		return SecurityResult{
-			Risk: SecuritySafe,
+			Risk:      SecuritySafe,
 			Reasoning: "read the live page state of a scoped browser profile",
-			Category: RiskCategoryReadOnly,
+			Category:  RiskCategoryReadOnly,
 		}
 	case "close":
 		return SecurityResult{
-			Risk: SecuritySafe,
+			Risk:      SecuritySafe,
 			Reasoning: "close the live browser profile instance (profile and sign-in state remain on disk)",
-			Category: RiskCategoryReadOnly,
+			Category:  RiskCategoryReadOnly,
 		}
 	case "list":
 		return SecurityResult{
-			Risk: SecuritySafe,
+			Risk:      SecuritySafe,
 			Reasoning: "list browser profiles",
-			Category: RiskCategoryReadOnly,
+			Category:  RiskCategoryReadOnly,
 		}
 	}
 	return SecurityResult{
-		Risk: SecurityCaution,
-		Reasoning: "unknown browser_profile action — approval required",
+		Risk:         SecurityCaution,
+		Reasoning:    "unknown browser_profile action — approval required",
 		ShouldPrompt: true,
-		Category: RiskCategoryProcessManagement,
+		Category:     RiskCategoryProcessManagement,
 	}
 }
 
@@ -264,17 +264,17 @@ func classifyBrowserProfile(args map[string]interface{}) SecurityResult {
 // page, so a profile call carrying one prompts the user. Derived from the
 // canonical step vocabulary (browseStepActions) rather than a hand-copied list.
 var profileMutatingStepVerbs = map[string]bool{
-	"back":     true,
-	"click":    true,
-	"eval":     true,
-	"fill":     true,
-	"forward":  true,
-	"hover":    true,
-	"navigate": true,
-	"press":    true,
-	"reload":   true,
+	"back":      true,
+	"click":     true,
+	"eval":      true,
+	"fill":      true,
+	"forward":   true,
+	"hover":     true,
+	"navigate":  true,
+	"press":     true,
+	"reload":    true,
 	"scroll_to": true,
-	"type":     true,
+	"type":      true,
 }
 
 // profileMutatingStepReason reports whether the steps list contains a

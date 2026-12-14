@@ -2,6 +2,47 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.49.0] - 2026-12-14
+
+- docs(changelog): browser_profile signed-in headed profile (1ba11e1a7)
+- fix: gofmt two files missed by the previous commit (0f7aca843)
+- feat: browser_profile — signed-in, persistent, scoped headed profiles (b0ded31db)
+- feat(kit): embed kit fonts named by looks; keep shown screens visible (5a0d6bb89)
+- Sign git in for the platform's git host (#332) (4d29439fe)
+- Fix CI on main (#330) (0f52f3c0f)
+- Fix CI on main (#331) (83577f258)
+- Fix CI on main (#329) (9464fc63b)
+- ci(packages): publish design and spaces to npmjs (#328) (041c7a6ec)
+- Fix CI on main (#327) (992723b9e)
+- Fix CI on main (#322) (5c87507d5)
+- Fix CI on main (#323) (df4fadd0e)
+- Fix CI on main (#325) (ccf8ca561)
+- Fix CI on main (#326) (c69e2bd47)
+- Fix CI on main (#321) (e60bed22f)
+- Fix the two failing checks on PR #310 (Localization pattern) and confirm the branch is green (#319) (c8fcc133a)
+- Fix CI on main (#324) (a844af023)
+- Fix CI on main (#320) (261a9e8cd)
+- Fix the two failing checks on PR #310 (Localization pattern) and confirm the branch is green (#318) (c8b625fa9)
+- feat(agent): report tool usage and costliest shell commands (#317) (2fb837a25)
+- fix(agent): include binary file bytes in the result diff (#315) (d4d419b62)
+- fix(deps): clear remaining Go CVEs in x/net, brotli, x/crypto and the Go toolchain (4a1e5c6ea)
+- fix(appcheck): check app finishes on database sites, and passkeys work in the probe (#314) (9f837f0b8)
+- feat(appcheck): screenshots of pages, sent forms and the design, attached by check_app (#311) (3df76006f)
+- fix(providers): no whole-request timeout on streams (#312) (d478d277c)
+- fix(semantic): find Go references over LSP (#313) (7973d399f)
+- test: retry gopls references query in TestLSPNavWithGopls (0dada27c1)
+- fix(lint): resolve gosec findings on main (9f370570c)
+- chore: bump version to 0.42.1 (02715c6d5)
+- chore: reformat per prettier 3.10 and gofmt; shrink change_tracking.go back under its grandfathered cap (cbb5e8e12)
+- fix(deps): resolve dependabot vulnerability sweep (780c49efd)
+- fix: delete created files on rollback; ship changelog in release tag (1bc938159)
+- feat(webcontent): surface missing browser system libraries on launch failure (c71ad82ca)
+- docs: clarify Docker install containment (fc943a33f)
+- docs: recommend the published Docker image in install docs (793a624c5)
+- feat: add hardened docker workspace launcher (47d24d6be)
+- docs(skills): tighten qa-review with stack-vs-plan and assertion-surface checks (c3d7909fa)
+- feat(ci): nightly Windows E2E harness driving real sprout from PowerShell, CMD and Git Bash (dc04f60dd)
+
 ## [Unreleased]
 
 - feat(browser): a signed-in, persistent, scoped headed browser profile — `browser_profile`. Named profiles keep cookies and sign-in state on disk (user data dir under the sprout state dir, 0700 dirs and 0600 config), so the human signs in once and the agent can then drive the live page with `browse_url` with `profile=<name>`. Profiles carry a domain scope enforced before launch (navigation outside the scope is refused, including `navigate` steps); `fill`/`type` steps targeting a password field are refused; and a confined persona still cannot use `browser_profile`. The sign-in handshake is ask-and-verify — the agent opens the headed window and asks the user to sign in, then `info` re-reads the page state (URL/title) to confirm the landing page before driving, and passwords are never typed by the agent. `close` closes the browser instance; the profile and its sign-in state stay on disk. Browser profiles are torn down on the agent's shutdown path.

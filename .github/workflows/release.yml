@@ -628,7 +628,7 @@ jobs:
     needs: version
     permissions:
       contents: write
-      packages: write
+      id-token: write
     uses: ./.github/workflows/publish-spaces.yml
     with:
       version: ${{ needs.version.outputs.number }}
@@ -639,7 +639,7 @@ jobs:
     needs: version
     permissions:
       contents: read
-      packages: write
+      id-token: write
     uses: ./.github/workflows/publish-design.yml
     with:
       version: ${{ needs.version.outputs.number }}

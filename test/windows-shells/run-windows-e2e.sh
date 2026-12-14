@@ -48,18 +48,24 @@ pids=()
 for s in "${shells[@]}"; do
   case "$s" in
     powershell)
-      # -File resolves the path literally — pass Windows form.
-      ps_file="$(cygpath -w "$root/harness-inner-powershell.ps1" 2>/dev/null || echo "$root/harness-inner-powershell.ps1")"
-      HARNESS_SHELL_NAME=powershell MSYS_NO_PATHCONV=1 \
-        powershell.exe -NoProfile -NonInteractive -File "$ps_file" &
+      # Spawn from $root with a plain leaf filename: no Windows-path conversion
+      # or quoting, so MSYS cannot mangle the argument.
+      ( cd "$root" && HARNESS_SHELL_NAME=powershell MSYS_NO_PATHCONV=1 \
+        powershell.exe -NoProfile -NonInteractive -File harness-inner-powershell.ps1 ) &
       ;;
     cmd)
-      # MSYS rewrites the literal /c switch into C:/ before spawning — suppress
-      # path conversion for this spawn only (the .cmd file itself still uses
-      # Windows-native paths throughout).
+      # Two layers of hardening against MSYS re-quoting:
+      #  - the launcher is spawned by bare leaf filename from $root, so no
+      #    Windows-form path appears in the command line (cmd.exe strips the
+      #    quotes and resolves the .cmd from the current directory);
+      #  - the inner script's own path travels in HARNESS_CMD_FILE, because
+      #    env vars reach native processes verbatim, and the launcher expands
+      #    it instead of it being a (re-quoted) driver argument.
+      # Keep the `call` prefix: it is required for a .cmd launched from a
+      # .cmd, and a bare filename after it survives MSYS quoting.
       cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
-      HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
-        cmd.exe /c "call \"$cmd_file\"" &
+      ( cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 HARNESS_CMD_FILE="$cmd_file" \
+        cmd.exe /c "call harness-launch-cmd.cmd" ) &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

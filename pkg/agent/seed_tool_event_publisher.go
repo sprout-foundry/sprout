@@ -48,6 +48,13 @@ func (r *richEventPublisher) Publish(eventType string, data any) {
 		if eventType == core.EventTypeToolEnd && r.agent != nil && r.agent.state != nil {
 			r.agent.state.IncrementTotalToolCalls()
 		}
+		if payload, ok := data.(map[string]interface{}); ok && r.agent != nil {
+			if eventType == core.EventTypeToolStart {
+				r.agent.toolUsageRecorder().start(payload)
+			} else {
+				r.agent.toolUsageRecorder().end(payload)
+			}
+		}
 		enriched := r.enrichEventData(data, eventType)
 		// Cap oversized arguments (write_file/edit_file embed whole files).
 		// seed builds the tool_start payload inline with raw arguments, so

@@ -161,3 +161,41 @@ func TestInstallGitCredentialHelperCreatesTheSection(t *testing.T) {
 		t.Fatalf("section not created:\n%s", data)
 	}
 }
+
+func TestAnswerGitCredentialUsesGitsUsernameWhenThePlatformNamesNone(t *testing.T) {
+	isolate(t)
+	if err := saveGitCredential(&GitCredential{Host: "git.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storeSecret(gitCredentialKey, "spt_git"); err != nil {
+		t.Fatal(err)
+	}
+	user, pass, ok := AnswerGitCredential(ParseCredentialRequest(strings.NewReader("protocol=https\nhost=git.example.com\nusername=ada\n\n")))
+	if !ok || user != "ada" || pass != "spt_git" {
+		t.Fatalf("answer = %q %q %v", user, pass, ok)
+	}
+	user, _, ok = AnswerGitCredential(ParseCredentialRequest(strings.NewReader("protocol=https\nhost=git.example.com\n\n")))
+	if !ok || user != "git" {
+		t.Fatalf("answer without a username = %q %v", user, ok)
+	}
+}
+
+func TestForgetGitCredentialLeavesNoStoreBehind(t *testing.T) {
+	isolate(t)
+	ForgetGitCredential()
+	if _, _, ok := LoadGitCredential(); ok {
+		t.Fatal("credential still loads after forgetting")
+	}
+}
+
+func TestRemoveGitCredentialHelperReportsNothingWhenNoHelperLine(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".gitconfig")
+	if err := os.WriteFile(path, []byte("[credential \"https://git.example.com\"]\n\tuseHttpPath = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, removed := RemoveGitCredentialHelper("git.example.com"); removed {
+		t.Fatal("reported a removal with no helper line")
+	}
+}

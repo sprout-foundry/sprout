@@ -108,7 +108,9 @@ func ForgetGitCredential() {
 	if activeBackendIsKeyring() {
 		_ = credentials.DeleteFromActiveBackend(gitCredentialKey)
 	}
-	if dir, err := signInDir(); err == nil {
+	// Only touch the file store when it already holds the token: opening it
+	// otherwise would create an empty store on a machine that never had one.
+	if dir, err := signInDir(); err == nil && readFromDir(dir, gitCredentialKey) != "" {
 		_ = credentials.AtomicModifyForDir(dir, func(s credentials.Store) error {
 			delete(s, gitCredentialKey)
 			return nil
@@ -175,12 +177,17 @@ func AnswerGitCredential(req CredentialRequest) (username, password string, ok b
 		return "", "", false
 	}
 	username = cred.Username
-	if u := req["username"]; u != "" && !strings.EqualFold(u, username) {
+	if u := req["username"]; u != "" && username != "" && !strings.EqualFold(u, username) {
 		// git asked for a specific account this machine is not signed in as.
 		return "", "", false
 	}
 	if username == "" {
-		username = "git"
+		// The platform named no handle: answer the one git asked for, else a
+		// throwaway (the endpoint accepts any username).
+		username = req["username"]
+		if username == "" {
+			username = "git"
+		}
 	}
 	return username, token, true
 }
@@ -235,7 +242,7 @@ func RemoveGitCredentialHelper(host string) (string, bool) {
 	}
 	lines := strings.Split(string(data), "\n")
 	out := make([]string, 0, len(lines))
-	inSection := false
+	inSection, dropped := false, false
 	for _, l := range lines {
 		trimmed := strings.TrimSpace(l)
 		if strings.HasPrefix(trimmed, "[") {
@@ -244,9 +251,13 @@ func RemoveGitCredentialHelper(host string) (string, bool) {
 			continue
 		}
 		if inSection && strings.HasPrefix(trimmed, "helper") {
+			dropped = true
 			continue
 		}
 		out = append(out, l)
+	}
+	if !dropped {
+		return path, false
 	}
 	if err := os.WriteFile(path, []byte(strings.Join(out, "\n")), 0o644); err != nil {
 		return path, false

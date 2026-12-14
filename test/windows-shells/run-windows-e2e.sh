@@ -54,10 +54,12 @@ for s in "${shells[@]}"; do
         powershell.exe -NoProfile -NonInteractive -File harness-inner-powershell.ps1 ) &
       ;;
     cmd)
-      # Spawn from $root with a plain leaf filename: no Windows-path conversion
-      # or quoting, so MSYS cannot mangle the argument.
+      # MSYS re-quotes the command line for cmd.exe, so no Windows-form path
+      # may appear in the argument. Spawn from $root and pass a bare leaf
+      # filename: cmd.exe strips the quotes (no whitespace between them) and
+      # resolves the .cmd from the current directory.
       ( cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
-        cmd.exe /c "call harness-inner-cmd.cmd" ) &
+        cmd.exe /c "harness-inner-cmd.cmd" ) &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

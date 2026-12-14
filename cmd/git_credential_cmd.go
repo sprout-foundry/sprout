@@ -26,7 +26,9 @@ func init() {
 			"has pointed its credential.helper at sprout for that host; you do not run it by hand. " +
 			"The entry is scoped to the platform's git host, so every other host's credentials stay " +
 			"with whatever helper you already use.",
-		Args: cobra.NoArgs,
+		// git runs a credential helper with the operation as its argument
+		// (`get`, `store`, `erase`).
+		Args: cobra.MaximumNArgs(1),
 		RunE: runGitCredentialHelper,
 	}
 	install := &cobra.Command{
@@ -48,7 +50,12 @@ func init() {
 }
 
 // runGitCredentialHelper is what git runs: read the request, answer it.
-func runGitCredentialHelper(cmd *cobra.Command, _ []string) error {
+func runGitCredentialHelper(cmd *cobra.Command, args []string) error {
+	// Only `get` needs an answer; `store` and `erase` ask this machine to keep
+	// or forget a credential, which the platform's token already covers.
+	if len(args) == 0 || args[0] != "get" {
+		return nil
+	}
 	req := platformauth.ParseCredentialRequest(cmd.InOrStdin())
 	username, password, ok := platformauth.AnswerGitCredential(req)
 	if !ok {

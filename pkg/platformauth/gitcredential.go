@@ -105,14 +105,14 @@ func ForgetGitCredential() {
 	if path, err := gitCredentialPath(); err == nil {
 		_ = os.Remove(path)
 	}
-	_ = storeSecret(gitCredentialKey, "")
-	if !activeBackendIsKeyring() {
-		if dir, err := signInDir(); err == nil {
-			_ = credentials.AtomicModifyForDir(dir, func(s credentials.Store) error {
-				delete(s, gitCredentialKey)
-				return nil
-			})
-		}
+	if activeBackendIsKeyring() {
+		_ = credentials.DeleteFromActiveBackend(gitCredentialKey)
+	}
+	if dir, err := signInDir(); err == nil {
+		_ = credentials.AtomicModifyForDir(dir, func(s credentials.Store) error {
+			delete(s, gitCredentialKey)
+			return nil
+		})
 	}
 }
 
@@ -202,12 +202,15 @@ func InstallGitCredentialHelper(host, sproutPath string) (string, error) {
 	path := filepath.Join(home, ".gitconfig")
 	data, _ := os.ReadFile(path)
 	text := string(data)
-	key := "credential.https://" + host + ".helper"
-	line := "\t" + key + " = !" + shellQuote(sproutPath) + " git-credential-helper"
-	if hasGitConfigKey(text, key) {
-		text = replaceGitConfigKey(text, key, line)
+	// A URL-scoped helper is a `[credential "https://<host>"]` subsection with
+	// a plain `helper` key: git reads the host from the section, not from the
+	// key.
+	section := `[credential "https://` + host + `"]`
+	line := "\thelper = !" + shellQuote(sproutPath) + " git-credential-helper"
+	if hasGitConfigSection(text, section) {
+		text = replaceGitConfigHelper(text, section, line)
 	} else {
-		text = appendToGitConfig(text, line)
+		text = appendToGitConfig(text, section, line)
 	}
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		return "", fmt.Errorf("writing %s: %w", path, err)
@@ -226,14 +229,21 @@ func RemoveGitCredentialHelper(host string) (string, bool) {
 	if err != nil {
 		return path, false
 	}
-	key := "credential.https://" + host + ".helper"
-	if !hasGitConfigKey(string(data), key) {
+	section := `[credential "https://` + host + `"]`
+	if !hasGitConfigSection(string(data), section) {
 		return path, false
 	}
 	lines := strings.Split(string(data), "\n")
 	out := make([]string, 0, len(lines))
+	inSection := false
 	for _, l := range lines {
-		if strings.TrimSpace(strings.SplitN(strings.TrimSpace(l), "=", 2)[0]) == key {
+		trimmed := strings.TrimSpace(l)
+		if strings.HasPrefix(trimmed, "[") {
+			inSection = trimmed == section
+			out = append(out, l)
+			continue
+		}
+		if inSection && strings.HasPrefix(trimmed, "helper") {
 			continue
 		}
 		out = append(out, l)
@@ -252,39 +262,43 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-func hasGitConfigKey(text, key string) bool {
+func hasGitConfigSection(text, section string) bool {
 	for _, l := range strings.Split(text, "\n") {
-		if strings.TrimSpace(strings.SplitN(strings.TrimSpace(l), "=", 2)[0]) == key {
+		if strings.TrimSpace(l) == section {
 			return true
 		}
 	}
 	return false
 }
 
-func replaceGitConfigKey(text, key, line string) string {
+// replaceGitConfigHelper replaces the helper lines of the section.
+func replaceGitConfigHelper(text, section, line string) string {
 	lines := strings.Split(text, "\n")
-	for i, l := range lines {
-		if strings.TrimSpace(strings.SplitN(strings.TrimSpace(l), "=", 2)[0]) == key {
-			lines[i] = line
+	out := make([]string, 0, len(lines))
+	inSection, replaced := false, false
+	for _, l := range lines {
+		trimmed := strings.TrimSpace(l)
+		if strings.HasPrefix(trimmed, "[") {
+			inSection = trimmed == section
+			out = append(out, l)
+			if inSection && !replaced {
+				out = append(out, line)
+				replaced = true
+			}
+			continue
 		}
+		if inSection && strings.HasPrefix(trimmed, "helper") {
+			continue
+		}
+		out = append(out, l)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(out, "\n")
 }
 
-// appendToGitConfig adds the line under [credential] (creating the section
-// when it is absent).
-func appendToGitConfig(text, line string) string {
-	if !strings.HasSuffix(text, "\n") && text != "" {
+// appendToGitConfig adds a new section with its line.
+func appendToGitConfig(text, section, line string) string {
+	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	lines := strings.Split(text, "\n")
-	for i, l := range lines {
-		if strings.TrimSpace(l) == "[credential]" {
-			out := append([]string{}, lines[:i+1]...)
-			out = append(out, line)
-			out = append(out, lines[i+1:]...)
-			return strings.Join(out, "\n")
-		}
-	}
-	return text + "[credential]\n" + line + "\n"
+	return text + section + "\n" + line + "\n"
 }

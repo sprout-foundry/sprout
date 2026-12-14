@@ -115,7 +115,10 @@ func TestInstallGitCredentialHelperScopesToTheHost(t *testing.T) {
 	}
 	data, _ := os.ReadFile(written)
 	text := string(data)
-	if !strings.Contains(text, "credential.https://git.example.com.helper = !'/usr/local/bin/sprout' git-credential-helper") {
+	if !strings.Contains(text, `[credential "https://git.example.com"]`) {
+		t.Fatalf("host section missing:\n%s", text)
+	}
+	if !strings.Contains(text, "helper = !'/usr/local/bin/sprout' git-credential-helper") {
 		t.Fatalf("helper entry missing:\n%s", text)
 	}
 	if !strings.Contains(text, "helper = osxkeychain") {
@@ -127,7 +130,10 @@ func TestInstallGitCredentialHelperScopesToTheHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ = os.ReadFile(written)
-	if n := strings.Count(string(data), "git.example.com.helper"); n != 1 {
+	if n := strings.Count(string(data), `[credential "https://git.example.com"]`); n != 1 {
+		t.Fatalf("host section appears %d times:\n%s", n, data)
+	}
+	if n := strings.Count(string(data), "git-credential-helper"); n != 1 {
 		t.Fatalf("helper entry appears %d times:\n%s", n, data)
 	}
 
@@ -135,7 +141,7 @@ func TestInstallGitCredentialHelperScopesToTheHost(t *testing.T) {
 		t.Fatal("uninstall reported nothing removed")
 	}
 	data, _ = os.ReadFile(written)
-	if strings.Contains(string(data), "git.example.com.helper") {
+	if strings.Contains(string(data), "git-credential-helper") {
 		t.Fatalf("entry still present:\n%s", data)
 	}
 	if !strings.Contains(string(data), "helper = osxkeychain") {
@@ -151,7 +157,7 @@ func TestInstallGitCredentialHelperCreatesTheSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), "[credential]\n\tcredential.https://git.example.com.helper") {
+	if !strings.Contains(string(data), "[credential \"https://git.example.com\"]\n\thelper = !") {
 		t.Fatalf("section not created:\n%s", data)
 	}
 }

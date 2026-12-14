@@ -14,6 +14,7 @@ import (
 var (
 	loginPlatform  string
 	loginNoBrowser bool
+	loginGit       bool
 )
 
 func init() {
@@ -36,6 +37,7 @@ session as ` + "`/login`" + `.`,
 	}
 	loginCmd.Flags().StringVar(&loginPlatform, "platform", "", "platform URL (default $SPROUT_PLATFORM_URL, else the previous sign-in, else "+runner.DefaultPlatformURL+")")
 	loginCmd.Flags().BoolVar(&loginNoBrowser, "no-browser", false, "print the approval URL without opening a browser (SSH sessions, headless machines)")
+	loginCmd.Flags().BoolVar(&loginGit, "git", false, "also sign git in for the platform's git host (a git-scoped token, used by `sprout git-credential-helper`)")
 	rootCmd.AddCommand(
 		loginCmd,
 		&cobra.Command{Use: "logout", Short: "Forget this machine's platform sign-in", Args: cobra.NoArgs, RunE: runLogout},
@@ -50,7 +52,7 @@ func runLogin(cmd *cobra.Command, _ []string) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	opts := platformauth.LoginOptions{PlatformURL: loginPlatform, NoBrowser: loginNoBrowser}
+	opts := platformauth.LoginOptions{PlatformURL: loginPlatform, NoBrowser: loginNoBrowser, Git: loginGit}
 	return platformauth.NewFlow(cmd.OutOrStdout()).Login(ctx, opts)
 }
 

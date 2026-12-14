@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	tools "github.com/sprout-foundry/sprout/pkg/agent_tools"
 	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 	"github.com/sprout-foundry/sprout/pkg/webcontent"
 )
@@ -89,6 +90,9 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 			}
 		}
 	}
+	if v, ok := args["profile"].(string); ok {
+		opts.Profile = strings.TrimSpace(v)
+	}
 	if rawSteps, ok := args["steps"].([]interface{}); ok {
 		steps, err := parseBrowseSteps(rawSteps)
 		if err != nil {
@@ -97,6 +101,13 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 		opts.Steps = steps
 	}
 
+	// A persistent profile drives its own page and stored sign-in state: the
+	// certificate/session/cookie/header knobs would fight it.
+	if strings.TrimSpace(opts.Profile) != "" {
+		if err := legacyProfileArgsError(args); err != nil {
+			return "", agenterrors.NewInvalidInputError(err.Error(), err)
+		}
+	}
 	// Validate screenshot_path for screenshot action
 	if action == "screenshot" && opts.ScreenshotPath == "" {
 		return "", agenterrors.NewInvalidInputError("screenshot_path is required for action=screenshot", nil)
@@ -115,6 +126,12 @@ func handleBrowseURL(ctx context.Context, a *Agent, args map[string]interface{})
 	}
 
 	return result, nil
+}
+
+// legacyProfileArgsError mirrors the browse_url handler's profile-conflict
+// validation so the legacy execution path admits the same calls.
+func legacyProfileArgsError(args map[string]interface{}) error {
+	return tools.ValidateProfileArgs(args)
 }
 
 // numericArg reads a numeric argument from the flexible map, accepting the

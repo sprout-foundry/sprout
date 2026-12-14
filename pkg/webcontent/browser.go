@@ -162,6 +162,10 @@ type BrowseOptions struct {
 	PersistSession bool
 	// CloseSession closes the referenced persistent session after this call completes.
 	CloseSession bool
+	// Profile names a persistent headed browser profile (see ProfileManager) to
+	// drive instead of the incognito path. The profile's page, sign-in state and
+	// declared domain scope are honored on every call.
+	Profile string
 	// WaitForSelector waits for a selector to appear before capturing output or running steps.
 	WaitForSelector string
 	// WaitTimeoutMs overrides the wait timeout for selector-based operations (default: 10000).

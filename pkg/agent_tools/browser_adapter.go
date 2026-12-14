@@ -141,6 +141,9 @@ func buildBrowseOptions(opts map[string]any) (webcontent.BrowseOptions, error) {
 	if v, ok := opts["allow_file_url"].(bool); ok {
 		browseOpts.AllowFileURL = v
 	}
+	if v, ok := opts["profile"].(string); ok {
+		browseOpts.Profile = strings.TrimSpace(v)
+	}
 
 	return browseOpts, nil
 }

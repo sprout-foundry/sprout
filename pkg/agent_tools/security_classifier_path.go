@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/sprout-foundry/sprout/pkg/configuration"
+	"github.com/sprout-foundry/sprout/pkg/webcontent"
 )
 
 // classifyWriteOperation classifies file write operations
@@ -181,12 +182,132 @@ func classifyBrowseURL(args map[string]interface{}) SecurityResult {
 		}
 	}
 
+	// (d) Named browser profile — a scoped, human-signed-in browser.
+	// Read-only use is safe; a mutating step against the signed-in page
+	// prompts like any other state change.
+	if profile, ok := args["profile"].(string); ok && strings.TrimSpace(profile) != "" {
+		profile = strings.TrimSpace(profile)
+		if mutating, reason := profileMutatingStepReason(args["steps"]); mutating {
+			return SecurityResult{
+				Risk:         SecurityCaution,
+				Reasoning:    fmt.Sprintf("%s against profile %q (a scoped browser with a live human sign-in)", reason, profile),
+				ShouldPrompt: true,
+				Category:     RiskCategoryNetwork,
+			}
+		}
+		return SecurityResult{
+			Risk:      SecuritySafe,
+			Reasoning: fmt.Sprintf("Read-only browse of scoped browser profile %q", profile),
+			Category:  RiskCategoryNetwork,
+		}
+	}
+
 	// (e) Default: safe network access
 	return SecurityResult{
 		Risk:      SecuritySafe,
 		Reasoning: "Network access tool with no auth or evaluation primitives",
 		Category:  RiskCategoryNetwork,
 	}
+}
+
+// classifyBrowserProfile classifies browser_profile tool calls by action.
+// create and open are state changes — they write persistent sign-in state to
+// disk and launch a headed browser on the user's screen — so they prompt.
+// info reads the live page (it does not navigate, but it may launch the
+// browser if none is running), list enumerates profiles, and close tears down
+// the live instance — all read-only.
+func classifyBrowserProfile(args map[string]interface{}) SecurityResult {
+	action := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["action"])))
+	switch action {
+	case "create":
+		return SecurityResult{
+			Risk: SecurityCaution,
+			Reasoning: "create a persistent, sign-in-capable browser profile (state on disk) — approval required",
+			ShouldPrompt: true,
+			Category: RiskCategoryProcessManagement,
+		}
+	case "open":
+		return SecurityResult{
+			Risk: SecurityCaution,
+			Reasoning: "launch a headed, persistent browser profile (live browser on screen) — approval required",
+			ShouldPrompt: true,
+			Category: RiskCategoryProcessManagement,
+		}
+	case "info":
+		return SecurityResult{
+			Risk: SecuritySafe,
+			Reasoning: "read the live page state of a scoped browser profile",
+			Category: RiskCategoryReadOnly,
+		}
+	case "close":
+		return SecurityResult{
+			Risk: SecuritySafe,
+			Reasoning: "close the live browser profile instance (profile and sign-in state remain on disk)",
+			Category: RiskCategoryReadOnly,
+		}
+	case "list":
+		return SecurityResult{
+			Risk: SecuritySafe,
+			Reasoning: "list browser profiles",
+			Category: RiskCategoryReadOnly,
+		}
+	}
+	return SecurityResult{
+		Risk: SecurityCaution,
+		Reasoning: "unknown browser_profile action — approval required",
+		ShouldPrompt: true,
+		Category: RiskCategoryProcessManagement,
+	}
+}
+
+// profileMutatingStepVerbs are canonical step verbs that change the signed-in
+// page, so a profile call carrying one prompts the user. Derived from the
+// canonical step vocabulary (browseStepActions) rather than a hand-copied list.
+var profileMutatingStepVerbs = map[string]bool{
+	"back":     true,
+	"click":    true,
+	"eval":     true,
+	"fill":     true,
+	"forward":  true,
+	"hover":    true,
+	"navigate": true,
+	"press":    true,
+	"reload":   true,
+	"scroll_to": true,
+	"type":     true,
+}
+
+// profileMutatingStepReason reports whether the steps list contains a
+// mutating action, and a short reason naming it. Each step's action is
+// normalized through the canonical resolver before the check, so aliases
+// (goto, keypress, wait, delay, screenshot) classify the same as the verbs
+// they resolve to.
+func profileMutatingStepReason(stepsVal any) (bool, string) {
+	steps, ok := stepsVal.([]interface{})
+	if !ok {
+		return false, ""
+	}
+	for _, raw := range steps {
+		m, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		selector := ""
+		if sel, ok := m["selector"].(string); ok {
+			selector = sel
+		}
+		action, err := webcontent.NormalizeBrowseStepAction(fmt.Sprint(m["action"]), selector)
+		if err != nil {
+			// An unresolvable action is not read-only; the executor will
+			// surface the same rejection. Treat it as mutating so the call
+			// prompts rather than sails through.
+			return true, "step with unresolvable action mutates the page"
+		}
+		if profileMutatingStepVerbs[action] {
+			return true, fmt.Sprintf("step %q mutates the page", action)
+		}
+	}
+	return false, ""
 }
 
 // isScreenshotPathAllowed checks if a cleaned screenshot path falls within

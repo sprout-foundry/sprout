@@ -231,7 +231,7 @@ A persona that declares `write_paths` (workspace-relative directories, e.g. `["d
 
 1. A tool outside `allowed_tools` is refused with a permission error, even if the model names it unprompted.
 2. `write_file`, `edit_file`, `write_structured_file`, `patch_structured_file` (and a `browse_url` `screenshot_path`) must resolve, symlinks followed, strictly inside one of `write_paths`. `..` escapes, absolute paths elsewhere, and look-alike directories (`design-old/`) are refused.
-3. `browse_url` only reads a page: `steps`, `action: interact|inspect`, persistent sessions, and `allow_file_url` are refused.
+3. `browse_url` only reads a page: `steps`, `action: interact|inspect`, persistent sessions, `allow_file_url` and the `profile` argument are refused. `browser_profile` — the tool for signed-in, persistent browsers — is refused outright.
 
 Tools that write to a fixed location of their own are governed by `allowed_tools` alone: the planner writes its plan only through `write_plan` (which validates against `plancontract` and writes `.sprout/plan.json` + `plan.md`) and its mockup only through `draw_mockup` (which writes `design/mockup.html`, inside its `write_paths`). It holds no file writers, so a raw write anywhere, including `.sprout/plan.json` or the mockup itself, is refused. Unconfined personas are unaffected.
 

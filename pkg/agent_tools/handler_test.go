@@ -781,8 +781,8 @@ func TestAllToolsRegistration(t *testing.T) {
 	if tools == nil {
 		t.Fatal("AllTools() returned nil")
 	}
-	if len(tools) != 52 {
-		t.Fatalf("AllTools() returned %d tools, want 52", len(tools))
+	if len(tools) != 53 {
+		t.Fatalf("AllTools() returned %d tools, want 53", len(tools))
 	}
 
 	expectedNames := map[string]string{
@@ -810,6 +810,7 @@ func TestAllToolsRegistration(t *testing.T) {
 		"git":                     "git",
 		"activate_skill":          "activate_skill",
 		"browse_url":              "browse_url",
+		"browser_profile":         "browser_profile",
 		"check_app":               "check_app",
 		"web_search":              "web_search",
 		"list_automate_workflows": "list_automate_workflows",

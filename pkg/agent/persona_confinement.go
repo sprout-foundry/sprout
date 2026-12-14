@@ -38,7 +38,7 @@ var confinedPathWriteTools = map[string]string{
 // confinedBrowseDeniedArgs are browse_url arguments a confined persona may not
 // set: each one turns a page read into an interaction, a persistent session,
 // or a local-file read.
-var confinedBrowseDeniedArgs = []string{"steps", "persist_session", "session_id", "close_session", "allow_file_url"}
+var confinedBrowseDeniedArgs = []string{"steps", "persist_session", "session_id", "close_session", "allow_file_url", "profile"}
 
 // activeConfinedPersona returns the active persona when it is confined, or nil.
 func (a *Agent) activeConfinedPersona() *configuration.SubagentType {
@@ -113,6 +113,12 @@ func confinementViolation(persona *configuration.SubagentType, projectFolder, to
 	if argName, ok := confinedPathWriteTools[toolName]; ok {
 		path, _ := args[argName].(string)
 		return checkConfinedWritePath(persona, projectFolder, toolName, path)
+	}
+
+	if toolName == "browser_profile" {
+		return agenterrors.NewPermission(
+			fmt.Sprintf("browser_profile is not available to the %s persona; only browse_url is, and read-only", persona.ID),
+			map[string]any{"tool": toolName, "persona": persona.ID})
 	}
 
 	if toolName == "browse_url" {

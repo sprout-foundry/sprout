@@ -173,6 +173,8 @@ func ClassifyToolCall(toolName string, args map[string]interface{}) SecurityResu
 		result = SecurityResult{Risk: SecuritySafe, Reasoning: "Network access tool", Category: RiskCategoryNetwork}
 	case "browse_url":
 		result = classifyBrowseURL(args)
+	case "browser_profile":
+		result = classifyBrowserProfile(args)
 	case "git":
 		result = classifyGitOperation(args)
 	case "run_automate":

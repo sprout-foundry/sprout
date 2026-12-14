@@ -9,21 +9,22 @@ import (
 
 // AttributeCommitMessage appends the Assisted-by trailer
 // (commit_attribution, on by default) to a commit message sprout is about
-// to create on this agent's behalf. The agent's own provider/model — the one
-// that made the changes in this session — is always listed; extra lists
-// further tool+model pairs that contributed, such as the model that wrote
-// the commit message. Duplicates collapse to one line. With the setting off
+// to create on this agent's behalf. The session's model — the agent's own
+// pair when the session bound one, else the config-recorded conversation
+// pair — is always listed; extra lists further tool+model pairs that
+// contributed, such as the model that wrote the commit message.
+// Duplicates collapse to one line. With the setting off
 // the message is returned unchanged.
 func (a *Agent) AttributeCommitMessage(message string, extra ...git.Assistant) string {
 	if a == nil || !a.GetConfig().CommitAttributionEnabled() {
 		return message
 	}
-	assistants := append([]git.Assistant{git.SproutAssistant(a.GetProvider(), a.GetModel())}, extra...)
+	assistants := append([]git.Assistant{a.agentPair()}, extra...)
 	return git.AppendAssistedBy(message, assistants...)
 }
 
-// attributeToolCommit is the commit tools' attribution hook: the agent's
-// model, plus the commit-message model when the message was generated.
+// attributeToolCommit is the commit tools' attribution hook: the session's
+// model (agentPair), plus the commit-message model when the message was generated.
 func (a *Agent) attributeToolCommit(message string, generated bool) string {
 	if !generated {
 		return a.AttributeCommitMessage(message)
@@ -36,9 +37,9 @@ func (a *Agent) attributeToolCommit(message string, generated bool) string {
 // call carries a transcript provider/model — the pair recorded in the
 // transcript of the session that did the work, which may not be this agent's
 // own (a resumed session, a subagent, a post-mortem reader). The recorded
-// pair names the agent's line; this agent's own pair is listed too when it
-// differs, so a commit never loses the model that actually made the changes.
-// When the transcript carries no usable pair, this agent's own applies.
+// pair names the agent's line; this agent's session pair is listed too when
+// it differs, so a commit never loses the model that actually made the changes.
+// When the transcript carries no usable pair, this session's pair applies.
 func (a *Agent) attributeFromTranscript(transcriptProvider, transcriptModel string, message string, generated bool) string {
 	if a == nil || !a.GetConfig().CommitAttributionEnabled() {
 		return message
@@ -52,11 +53,49 @@ func (a *Agent) attributeFromTranscript(transcriptProvider, transcriptModel stri
 	if !recorded.HasProviderModel() {
 		return a.AttributeCommitMessage(message, extra...)
 	}
-	own := git.SproutAssistant(a.GetProvider(), a.GetModel())
+	own := a.agentPair()
 	if own.HasProviderModel() && (!strings.EqualFold(own.Provider, recorded.Provider) || !strings.EqualFold(own.Model, recorded.Model)) {
 		extra = append(extra, own)
 	}
 	return git.AppendAssistedBy(message, append([]git.Assistant{recorded}, extra...)...)
+}
+
+// agentPair returns the Assistant naming the model that made the changes in
+// this session. The agent's own pair is used when the session bound one;
+// otherwise the config-recorded conversation pair names the session (the
+// main conversation's last-used provider and its model), which is the one
+// honest source a standalone/harness agent can fall back to. Never guesses:
+// when the config records nothing usable, the zero Assistant is returned and
+// the trailer is omitted.
+func (a *Agent) agentPair() git.Assistant {
+	if own := git.SproutAssistant(a.GetProvider(), a.GetModel()); own.HasProviderModel() {
+		return own
+	}
+	if a == nil {
+		return git.Assistant{}
+	}
+	if cm := a.GetConfigManager(); cm != nil {
+		return conversationAssistant(cm.GetConfig())
+	}
+	return git.Assistant{}
+}
+
+// conversationAssistant builds the Assistant for the main conversation
+// recorded in the config: the last-used provider and its configured model.
+// The zero Assistant is returned when either is missing or unusable.
+func conversationAssistant(cfg *configuration.Config) git.Assistant {
+	if cfg == nil {
+		return git.Assistant{}
+	}
+	provider := strings.TrimSpace(cfg.LastUsedProvider)
+	if provider == "" {
+		return git.Assistant{}
+	}
+	model := strings.TrimSpace(cfg.GetModelForProvider(provider))
+	if model == "" {
+		return git.Assistant{}
+	}
+	return git.SproutAssistant(provider, model)
 }
 
 // commitMessageModel reports the provider/model commit message generation

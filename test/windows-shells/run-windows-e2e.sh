@@ -54,11 +54,14 @@ for s in "${shells[@]}"; do
         powershell.exe -NoProfile -NonInteractive -File harness-inner-powershell.ps1 ) &
       ;;
     cmd)
-      # MSYS re-quotes a Windows-style path in the spawn argument, so the
-      # inner script must be invoked by a bare filename, from cwd=$root (cmd.exe
-      # inherits the caller's cwd). No Windows-form path in the command line.
-      ( cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 \
-        cmd.exe /c "call harness-inner-cmd.cmd" ) &
+      # MSYS re-quotes a Windows-style .cmd path as a spawn argument, producing
+      # '"D:\...file.cmd"' which cmd.exe reports as not recognized. Pass the
+      # inner script's path through the environment instead — env vars reach
+      # native processes verbatim — and let the bare-filename launcher expand
+      # it.
+      cmd_file="$(cygpath -w "$root/harness-inner-cmd.cmd" 2>/dev/null || echo "$root/harness-inner-cmd.cmd")"
+      ( cd "$root" && HARNESS_SHELL_NAME=cmd MSYS_NO_PATHCONV=1 HARNESS_CMD_FILE="$cmd_file" \
+        cmd.exe /c "call harness-launch-cmd.cmd" ) &
       ;;
     bash)
       HARNESS_SHELL_NAME=bash bash "$root/harness-inner-bash.sh" &

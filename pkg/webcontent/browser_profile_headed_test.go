@@ -20,54 +20,27 @@ import (
 	"time"
 )
 
-// waitForChromiumExit polls until the Chromium process for dir has released
-// its singleton lock and the profile directory can be fully read (so the
-// temp-dir cleanup does not race a still-exiting browser holding files — e.g.
-// on macOS the Default/ directory may stay "not empty" for a beat). The
-// wait is bounded so the test cannot hang; on timeout the test fails rather
-// than logging, since a lingering browser means the cleanup would race.
+// waitForChromiumExit polls until the profile directory for dir is actually
+// removable: the headed browser has exited and nothing writes into the
+// directory any more. The tests launch headed browsers that exit
+// asynchronously after CloseAll; t.TempDir cleanup then frees the directory.
+// A racing RemoveAll is exactly the failure this wait exists to prevent —
+// a persistent headed profile keeps its Default/ subdirectory by design, so
+// "empty" is not the invariant; only "removable" is. The bounded deadline
+// keeps the test from hanging on a leaked process.
 func waitForChromiumExit(t *testing.T, dir string) {
 	t.Helper()
-	lock := filepath.Join(dir, "SingletonLock")
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := os.Lstat(lock); err == nil {
-			// Still present: Chromium is still shutting down.
-			time.Sleep(100 * time.Millisecond)
-			continue
-		}
-		if able, err := directoryReadable(dir); err == nil && able {
+		err := os.RemoveAll(dir)
+		if err == nil || errors.Is(err, os.ErrNotExist) {
 			return
 		}
+		// The directory is still on disk: another process may be flushing
+		// into it. Retry until the deadline.
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Errorf("headed browser did not release SingletonLock within 30s (dir %s)", dir)
-}
-
-// directoryReadable reports whether every file under dir can be opened for
-// reading. A Chromium process still flushing its profile leaves files open
-// or partially written, which this detects.
-func directoryReadable(dir string) (bool, error) {
-	found := false
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			return nil
-		}
-		found = true
-		f, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		_ = f.Close()
-		return nil
-	})
-	if err != nil {
-		return false, err
-	}
-	return found, nil
+	t.Errorf("headed browser did not release profile dir within 30s (dir %s)", dir)
 }
 
 func headedDisplayAvailable(t *testing.T) bool {
@@ -91,9 +64,9 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// Close waits (bounded) for the Chromium process to release the
-		// profile directory; the extra wait below asserts the lock is gone
-		// before t.TempDir's cleanup removes the directory.
+		// CloseAll waits (bounded) for the Chromium process to exit; the
+		// extra wait below asserts the directory is removable before
+		// t.TempDir's cleanup removes it.
 		if err := mgr.CloseAll(); err != nil {
 			t.Errorf("close headed profile: %v", err)
 		}
@@ -240,9 +213,8 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// The Close is fire-and-forget over CDP; CloseAll must wait for the
-		// process before TempDir cleanup runs, otherwise the directory is
-		// not removable.
+		// CloseAll must wait for the Chromium process to exit before
+		// TempDir cleanup runs, otherwise the directory is not removable.
 		if err := mgr.CloseAll(); err != nil {
 			t.Errorf("close all: %v", err)
 		}

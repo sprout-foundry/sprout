@@ -188,6 +188,9 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
+// Teardown is synchronous: after the CDP closes are issued, it waits (bounded)
+// for the Chromium process to release its SingletonLock before returning, so
+// callers can safely remove the profile directory (e.g. t.TempDir cleanup).
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -202,7 +205,23 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
+	waitForChromiumExit(inst.Dir, 10*time.Second)
 	return nil
+}
+
+// waitForChromiumExit polls until the profile directory releases its
+// SingletonLock (or the deadline passes). The headed browser exits
+// asynchronously after the CDP Close is issued; this bounds the wait so a
+// wedged process cannot hang teardown forever.
+func waitForChromiumExit(dir string, timeout time.Duration) {
+	lock := filepath.Join(dir, "SingletonLock")
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if _, err := os.Lstat(lock); err != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // Launch returns the live instance for a profile, launching headed Chromium

@@ -20,23 +20,6 @@ import (
 	"time"
 )
 
-// waitForChromiumExit polls until the Chromium process for dir has released
-// its singleton lock (or the bounded deadline passes). The tests launch
-// headed browsers that exit asynchronously after CloseAll; t.TempDir cleanup
-// then free the directory. The wait is bounded so the test cannot hang.
-func waitForChromiumExit(t *testing.T, dir string) {
-	t.Helper()
-	lock := filepath.Join(dir, "SingletonLock")
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := os.Lstat(lock); err != nil {
-			return
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	t.Logf("headed browser did not release SingletonLock within 10s (dir %s)", dir)
-}
-
 func headedDisplayAvailable(t *testing.T) bool {
 	t.Helper()
 	switch runtime.GOOS {
@@ -58,10 +41,9 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// Close is fire-and-forget over CDP; the Chromium process takes a
-		// beat to flush and exit, and t.TempDir's cleanup must wait for it.
+		// Close is synchronous now (waits for Chromium exit); a second call
+		// is a no-op.
 		mgr.CloseAll()
-		waitForChromiumExit(t, filepath.Join(root, "headed-test"))
 	})
 
 	_, err := mgr.Create("headed-test", []string{"127.0.0.1"})
@@ -93,6 +75,22 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	if res2.Running == false {
 		t.Error("expected the reused open to report running")
 	}
+
+	// Teardown is synchronous: after CloseAll, Chromium has released its
+	// singleton lock, so t.TempDir's cleanup can remove the profile dir.
+	mgr.CloseAll()
+	lock := filepath.Join(root, "headed-test", "SingletonLock")
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Lstat(lock); err == nil {
+			time.Sleep(100 * time.Millisecond)
+			continue
+		}
+		break
+	}
+	if _, err := os.Lstat(lock); err == nil {
+		t.Fatalf("profile dir %s did not release SingletonLock after CloseAll", filepath.Join(root, "headed-test"))
+	}
 }
 
 // TestProfileHeadedNavigation exercises the real scoped navigation path: the
@@ -112,7 +110,6 @@ func TestProfileHeadedNavigation(t *testing.T) {
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
 		mgr.CloseAll()
-		waitForChromiumExit(t, filepath.Join(root, "headed-nav"))
 	})
 
 	if _, err := mgr.Create("headed-nav", []string{"127.0.0.1"}); err != nil {
@@ -157,7 +154,6 @@ func TestProfileHeadedInfo(t *testing.T) {
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
 		mgr.CloseAll()
-		waitForChromiumExit(t, filepath.Join(root, "headed-info"))
 	})
 
 	if _, err := mgr.Create("headed-info", []string{"127.0.0.1"}); err != nil {

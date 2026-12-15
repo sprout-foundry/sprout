@@ -27,6 +27,7 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 	"github.com/sprout-foundry/sprout/pkg/netproxy"
+	"github.com/sprout-foundry/sprout/pkg/utils/pidalive"
 )
 
 const (
@@ -60,6 +61,9 @@ type ProfileInstance struct {
 	Scope   []string
 	Browser *rod.Browser
 	Page    *rod.Page
+	// pid is the Chromium process id, used to bound the Close wait on the
+	// process rather than on CDP silence. 0 means unknown.
+	pid int
 }
 
 // ProfileManager owns the live headed profile instances. It is safe for
@@ -188,6 +192,11 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
+// Close waits (bounded) for the Chromium process to exit before returning:
+// Close is fire-and-forget over CDP unless the caller waits, and t.TempDir
+// cleanup (or any RemoveAll over the profile directory) races the process's
+// async flush/delete and reports "directory not empty". Tearing the
+// process down and waiting here keeps callers' cleanup safe.
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -202,7 +211,25 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
+	waitForProcessExit(inst.pid, 5*time.Second)
 	return nil
+}
+
+// waitForProcessExit blocks until pid is dead or the deadline passes. It is
+// a no-op for pid<=0 (unknown process) and never returns an error: teardown
+// is best-effort, and the caller's cleanup is the authority that the
+// directory is removable.
+func waitForProcessExit(pid int, timeout time.Duration) {
+	if pid <= 0 {
+		return
+	}
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if !pidalive.IsAlive(pid) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // Launch returns the live instance for a profile, launching headed Chromium
@@ -243,23 +270,30 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 		cause := fmt.Errorf("%w: %v", ErrBrowserUnavailable, err)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("launch headed Chromium for profile %q: %v (profiles require a machine with a display)", name, err), cause)
 	}
+	pid := l.PID()
 	browser := rod.New().ControlURL(u)
 	if err := browser.Connect(); err != nil {
+		// The process is up but unusable: kill it so it does not outlive
+		// the failed launch and race the caller's cleanup.
+		l.Kill()
+		waitForProcessExit(pid, 5*time.Second)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("connect headed browser for profile %q: %v", name, err), err)
 	}
 	page, err := browser.Page(proto.TargetCreateTarget{})
 	if err != nil {
 		_ = browser.Close()
+		waitForProcessExit(pid, 5*time.Second)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("open page in headed browser for profile %q: %v", name, err), err)
 	}
 
-	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page}
+	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid}
 	m.mu.Lock()
 	// A concurrent Launch may have won; discard ours.
 	if existing, ok := m.instances[name]; ok {
 		m.mu.Unlock()
 		_ = page.Close()
 		_ = browser.Close()
+		waitForProcessExit(pid, 5*time.Second)
 		return existing, nil
 	}
 	m.instances[name] = inst

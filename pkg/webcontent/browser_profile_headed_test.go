@@ -209,7 +209,7 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 		// CloseAll must wait for the Chromium process to exit before
 		// TempDir cleanup runs, otherwise the directory is not removable.
 		if err := mgr.CloseAll(); err != nil {
-			t.Errorf("close headed profile: %v", err)
+			t.Errorf("close all: %v", err)
 		}
 	})
 
@@ -228,7 +228,7 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	}
 
 	if err := mgr.CloseAll(); err != nil {
-		t.Fatalf("close headed profile: %v", err)
+		t.Fatalf("close all: %v", err)
 	}
 
 	// The profile directory keeps the on-disk sign-in state, so it is not

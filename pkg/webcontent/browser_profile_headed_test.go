@@ -215,3 +215,46 @@ func TestProfileHeadedInfo(t *testing.T) {
 		t.Errorf("expected the page to report the loopback server, got %q", res.FinalURL)
 	}
 }
+
+// TestProfileHeadedCloseAll leaves the TempDir removable: after CloseAll
+// returns, the profile directory must not still be being written by the
+// Chromium process, and removing it must succeed.
+func TestProfileHeadedCloseAll(t *testing.T) {
+	if !headedDisplayAvailable(t) {
+		t.Skip("headed browser requires a display")
+	}
+
+	root := t.TempDir()
+	mgr := NewProfileManager(root)
+	t.Cleanup(func() {
+		// The Close is fire-and-forget over CDP; CloseAll must wait for the
+		// process before TempDir cleanup runs, otherwise the directory is
+		// not removable.
+		mgr.CloseAll()
+	})
+
+	if _, err := mgr.Create("headed-closeall", []string{"127.0.0.1"}); err != nil {
+		t.Fatalf("create profile: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	if _, err := mgr.Open(ctx, "headed-closeall", ""); err != nil {
+		if errors.Is(err, ErrBrowserUnavailable) {
+			t.Skipf("headed browser unavailable: %v", err)
+		}
+		t.Fatalf("open headed profile: %v", err)
+	}
+
+	mgr.CloseAll()
+
+	// The profile directory keeps the on-disk sign-in state, so it is not
+	// expected to be empty — only that no Chromium process is still writing
+	// it, which the removal below proves. A removal failure is the
+	// "TempDir cleanup: directory not empty" failure the Close wait prevents.
+	dir := filepath.Join(root, "headed-closeall")
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("profile dir not removable after CloseAll: %v", err)
+	}
+}

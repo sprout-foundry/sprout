@@ -21,20 +21,22 @@ import (
 )
 
 // waitForChromiumExit polls until the Chromium process for dir has released
-// its singleton lock (or the bounded deadline passes). The tests launch
+// its singleton lock (the directory is safe to remove). The tests launch
 // headed browsers that exit asynchronously after CloseAll; t.TempDir cleanup
-// then free the directory. The wait is bounded so the test cannot hang.
+// then removes the directory. The wait is bounded so the test cannot hang,
+// and the test fails if the lock does not disappear in time: a racing
+// RemoveAll is exactly the failure this wait exists to prevent.
 func waitForChromiumExit(t *testing.T, dir string) {
 	t.Helper()
 	lock := filepath.Join(dir, "SingletonLock")
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, err := os.Lstat(lock); err != nil {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Logf("headed browser did not release SingletonLock within 10s (dir %s)", dir)
+	t.Errorf("headed browser did not release SingletonLock within 30s (dir %s)", dir)
 }
 
 func headedDisplayAvailable(t *testing.T) bool {
@@ -58,9 +60,12 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// Close is fire-and-forget over CDP; the Chromium process takes a
-		// beat to flush and exit, and t.TempDir's cleanup must wait for it.
-		mgr.CloseAll()
+		// Close waits (bounded) for the Chromium process to release the
+		// profile directory; the extra wait below asserts the lock is gone
+		// before t.TempDir's cleanup removes the directory.
+		if err := mgr.CloseAll(); err != nil {
+			t.Errorf("close headed profile: %v", err)
+		}
 		waitForChromiumExit(t, filepath.Join(root, "headed-test"))
 	})
 
@@ -111,7 +116,9 @@ func TestProfileHeadedNavigation(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		mgr.CloseAll()
+		if err := mgr.CloseAll(); err != nil {
+			t.Errorf("close headed profile: %v", err)
+		}
 		waitForChromiumExit(t, filepath.Join(root, "headed-nav"))
 	})
 
@@ -156,7 +163,9 @@ func TestProfileHeadedInfo(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		mgr.CloseAll()
+		if err := mgr.CloseAll(); err != nil {
+			t.Errorf("close headed profile: %v", err)
+		}
 		waitForChromiumExit(t, filepath.Join(root, "headed-info"))
 	})
 

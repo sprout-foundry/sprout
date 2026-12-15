@@ -205,7 +205,9 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 		// The Close is fire-and-forget over CDP; CloseAll must wait for the
 		// process before TempDir cleanup runs, otherwise the directory is
 		// not removable.
-		mgr.CloseAll()
+		if err := mgr.CloseAll(); err != nil {
+			t.Errorf("close headed profile: %v", err)
+		}
 	})
 
 	if _, err := mgr.Create("headed-closeall", []string{"127.0.0.1"}); err != nil {
@@ -222,7 +224,9 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 		t.Fatalf("open headed profile: %v", err)
 	}
 
-	mgr.CloseAll()
+	if err := mgr.CloseAll(); err != nil {
+		t.Errorf("close headed profile: %v", err)
+	}
 
 	// The profile directory keeps the on-disk sign-in state, so it is not
 	// expected to be empty — only that no Chromium process is still writing

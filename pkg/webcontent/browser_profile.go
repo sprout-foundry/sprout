@@ -64,6 +64,9 @@ type ProfileInstance struct {
 	// pid is the Chromium process id, used to bound the Close wait on the
 	// process rather than on CDP silence. 0 means unknown.
 	pid int
+	// launcher owns the Chromium process; Close waits (bounded) for the
+	// profile's SingletonLock to disappear, force-killing as a fallback.
+	launcher *launcher.Launcher
 }
 
 // ProfileManager owns the live headed profile instances. It is safe for
@@ -192,11 +195,12 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
-// Close waits (bounded) for the Chromium process to exit before returning:
-// Close is fire-and-forget over CDP unless the caller waits, and t.TempDir
-// cleanup (or any RemoveAll over the profile directory) races the process's
-// async flush/delete and reports "directory not empty". Tearing the
-// process down and waiting here keeps callers' cleanup safe.
+// Close waits (bounded) for the Chromium process to release the profile
+// directory before returning, so a caller can remove the directory right
+// afterwards. Close is synchronous to that extent: it does not return
+// until the lock is gone or the deadline passes. Close waits on the lock
+// (falling back to the process exit) so a caller can assume the directory
+// is removable.
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -211,7 +215,18 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
-	waitForProcessExit(inst.pid, 5*time.Second)
+	if inst.launcher != nil {
+		if !waitForProfileLockRelease(inst.Dir, 15*time.Second) {
+			// Chromium ignored the CDP close and did not exit in time: force
+			// it down. The launcher Kill is best-effort.
+			inst.launcher.Kill()
+			if !waitForProfileLockRelease(inst.Dir, 5*time.Second) {
+				return fmt.Errorf("chromium process did not release profile %q within the deadline", name)
+			}
+		}
+	} else {
+		waitForProcessExit(inst.pid, 5*time.Second)
+	}
 	return nil
 }
 
@@ -230,6 +245,21 @@ func waitForProcessExit(pid int, timeout time.Duration) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// waitForProfileLockRelease polls until the Chromium process for dir has
+// released its singleton lock (the directory is safe to remove). It returns
+// true when the lock disappears and false when the bounded deadline passes.
+func waitForProfileLockRelease(dir string, timeout time.Duration) bool {
+	lock := filepath.Join(dir, "SingletonLock")
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if _, err := os.Lstat(lock); err != nil {
+			return true
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return false
 }
 
 // Launch returns the live instance for a profile, launching headed Chromium
@@ -282,17 +312,19 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 	page, err := browser.Page(proto.TargetCreateTarget{})
 	if err != nil {
 		_ = browser.Close()
+		l.Kill()
 		waitForProcessExit(pid, 5*time.Second)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("open page in headed browser for profile %q: %v", name, err), err)
 	}
 
-	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid}
+	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid, launcher: l}
 	m.mu.Lock()
 	// A concurrent Launch may have won; discard ours.
 	if existing, ok := m.instances[name]; ok {
 		m.mu.Unlock()
 		_ = page.Close()
 		_ = browser.Close()
+		l.Kill()
 		waitForProcessExit(pid, 5*time.Second)
 		return existing, nil
 	}
@@ -372,17 +404,23 @@ func (m *ProfileManager) Info(ctx context.Context, name string) (*OpenResult, er
 	return &OpenResult{Name: inst.Name, FinalURL: info.URL, Title: info.Title, Running: true}, nil
 }
 
-// CloseAll tears down every live instance. Profile directories remain on disk.
-func (m *ProfileManager) CloseAll() {
+// CloseAll tears down every live instance, waiting (bounded) for each to
+// release its profile directory. Profile directories remain on disk. The
+// first Close error is returned; remaining instances are still closed.
+func (m *ProfileManager) CloseAll() error {
 	m.mu.Lock()
 	names := make([]string, 0, len(m.instances))
 	for name := range m.instances {
 		names = append(names, name)
 	}
 	m.mu.Unlock()
+	var firstErr error
 	for _, name := range names {
-		_ = m.Close(name)
+		if err := m.Close(name); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
+	return firstErr
 }
 
 // globalProfileManager is process-wide so the headed profile instance is
@@ -414,6 +452,6 @@ func GetGlobalProfileManager() (*ProfileManager, error) {
 // global manager.
 func CloseGlobalProfiles() {
 	if globalProfileManager != nil {
-		globalProfileManager.CloseAll()
+		_ = globalProfileManager.CloseAll()
 	}
 }

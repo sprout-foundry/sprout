@@ -225,7 +225,7 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	}
 
 	if err := mgr.CloseAll(); err != nil {
-		t.Errorf("close headed profile: %v", err)
+		t.Fatalf("close headed profile: %v", err)
 	}
 
 	// The profile directory keeps the on-disk sign-in state, so it is not

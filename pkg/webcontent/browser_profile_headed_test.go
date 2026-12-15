@@ -20,57 +20,27 @@ import (
 	"time"
 )
 
-// waitForChromiumExit polls until the Chromium process for dir has released
-// everything it wrote into the profile directory (or the bounded deadline
-// passes). The tests launch headed browsers that exit asynchronously after
-// CloseAll; t.TempDir cleanup then frees the directory. The wait is bounded
-// so the test cannot hang, and the test fails if the profile is not released
-// in time: a racing RemoveAll is exactly the failure this wait exists to
-// prevent. The only file the manager itself writes into the profile is the
-// metadata record, which may stay behind.
+// waitForChromiumExit polls until the profile directory for dir is actually
+// removable: the headed browser has exited and nothing writes into the
+// directory any more. The tests launch headed browsers that exit
+// asynchronously after CloseAll; t.TempDir cleanup then frees the directory.
+// A racing RemoveAll is exactly the failure this wait exists to prevent —
+// a persistent headed profile keeps its Default/ subdirectory by design, so
+// "empty" is not the invariant; only "removable" is. The bounded deadline
+// keeps the test from hanging on a leaked process.
 func waitForChromiumExit(t *testing.T, dir string) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		if profileDirEmpty(dir) {
+		err := os.RemoveAll(dir)
+		if err == nil || errors.Is(err, os.ErrNotExist) {
 			return
 		}
+		// The directory is still on disk: another process may be flushing
+		// into it. Retry until the deadline.
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Errorf("headed browser did not release profile dir within 30s (dir %s)", dir)
-}
-
-// profileDirEmpty reports whether dir is reduced to the manager-owned
-// metadata record (or already gone). Any remaining entries — including a
-// nested Default subdirectory — indicate the Chromium process is still
-// flushing.
-func profileDirEmpty(dir string) bool {
-	empty := true
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			// Already gone counts as empty.
-			if os.IsNotExist(err) {
-				return filepath.SkipAll
-			}
-			return err
-		}
-		if path == dir {
-			return nil
-		}
-		// The manager-owned metadata record (top-level only) may stay behind.
-		if !info.IsDir() && filepath.Dir(path) == dir && info.Name() == browserProfileConfigFile {
-			return nil
-		}
-		empty = false
-		return filepath.SkipAll
-	})
-	if err != nil {
-		if os.IsNotExist(err) {
-			return true
-		}
-		return false
-	}
-	return empty
 }
 
 func headedDisplayAvailable(t *testing.T) bool {
@@ -94,9 +64,9 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// Close waits (bounded) for the Chromium process to release the
-		// profile directory; the extra wait below asserts the lock is gone
-		// before t.TempDir's cleanup removes the directory.
+		// CloseAll waits (bounded) for the Chromium process to exit; the
+		// extra wait below asserts the directory is removable before
+		// t.TempDir's cleanup removes it.
 		if err := mgr.CloseAll(); err != nil {
 			t.Errorf("close headed profile: %v", err)
 		}
@@ -236,9 +206,8 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// The Close is fire-and-forget over CDP; CloseAll must wait for the
-		// process before TempDir cleanup runs, otherwise the directory is
-		// not removable.
+		// CloseAll must wait for the Chromium process to exit before
+		// TempDir cleanup runs, otherwise the directory is not removable.
 		mgr.CloseAll()
 	})
 

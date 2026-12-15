@@ -21,20 +21,54 @@ import (
 )
 
 // waitForChromiumExit polls until the Chromium process for dir has released
-// its singleton lock (or the bounded deadline passes). The tests launch
-// headed browsers that exit asynchronously after CloseAll; t.TempDir cleanup
-// then free the directory. The wait is bounded so the test cannot hang.
+// everything it wrote into the profile directory (or the bounded deadline
+// passes). The tests launch headed browsers that exit asynchronously after
+// CloseAll; t.TempDir cleanup then frees the directory. The wait is bounded
+// so the test cannot hang. The only file the manager itself writes into the
+// profile is the metadata record, which may stay behind.
 func waitForChromiumExit(t *testing.T, dir string) {
 	t.Helper()
-	lock := filepath.Join(dir, "SingletonLock")
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := os.Lstat(lock); err != nil {
+		if profileDirEmpty(dir) {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Logf("headed browser did not release SingletonLock within 10s (dir %s)", dir)
+	t.Logf("headed browser did not release profile dir within 30s (dir %s)", dir)
+}
+
+// profileDirEmpty reports whether dir is reduced to the manager-owned
+// metadata record (or already gone). Any remaining entries — including a
+// nested Default subdirectory — indicate the Chromium process is still
+// flushing.
+func profileDirEmpty(dir string) bool {
+	empty := true
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			// Already gone counts as empty.
+			if os.IsNotExist(err) {
+				return filepath.SkipAll
+			}
+			return err
+		}
+		if path == dir {
+			return nil
+		}
+		// The manager-owned metadata record (top-level only) may stay behind.
+		if !info.IsDir() && filepath.Dir(path) == dir && info.Name() == browserProfileConfigFile {
+			return nil
+		}
+		empty = false
+		return filepath.SkipAll
+	})
+	if err != nil {
+		if os.IsNotExist(err) {
+			return true
+		}
+		return false
+	}
+	return empty
 }
 
 func headedDisplayAvailable(t *testing.T) bool {

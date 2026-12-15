@@ -21,20 +21,53 @@ import (
 )
 
 // waitForChromiumExit polls until the Chromium process for dir has released
-// its singleton lock (or the bounded deadline passes). The tests launch
-// headed browsers that exit asynchronously after CloseAll; t.TempDir cleanup
-// then free the directory. The wait is bounded so the test cannot hang.
+// its singleton lock and the profile directory can be fully read (so the
+// temp-dir cleanup does not race a still-exiting browser holding files — e.g.
+// on macOS the Default/ directory may stay "not empty" for a beat). The wait
+// is bounded so the test cannot hang; on timeout it fails the test rather
+// than logging, since a lingering browser means the cleanup would race.
 func waitForChromiumExit(t *testing.T, dir string) {
 	t.Helper()
 	lock := filepath.Join(dir, "SingletonLock")
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := os.Lstat(lock); err != nil {
+		if _, err := os.Lstat(lock); err == nil {
+			// Still present: Chromium is still shutting down.
+			time.Sleep(100 * time.Millisecond)
+			continue
+		}
+		if able, err := directoryReadable(dir); err == nil && able {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Logf("headed browser did not release SingletonLock within 10s (dir %s)", dir)
+	t.Fatalf("headed browser did not fully exit within 10s (dir %s)", dir)
+}
+
+// directoryReadable reports whether every file under dir can be opened for
+// reading. A Chromium process still flushing its profile leaves files open
+// or partially written, which this detects.
+func directoryReadable(dir string) (bool, error) {
+	found := false
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		found = true
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		_ = f.Close()
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return found, nil
 }
 
 func headedDisplayAvailable(t *testing.T) bool {

@@ -112,3 +112,13 @@ func TestProfilesStayOutsideRepo(t *testing.T) {
 	assert.NotContains(t, root, ".sprout")
 	assert.False(t, strings.HasSuffix(root, "pkg/webcontent"))
 }
+
+func TestProfileManagerCloseWithLivePidIsBounded(t *testing.T) {
+	// A live instance with an unknown/dead pid (e.g. a process we lost) must
+	// not stall Close: the bounded wait must return, not hang.
+	mgr, _ := testManager(t)
+	mgr.mu.Lock()
+	mgr.instances["work"] = &ProfileInstance{Name: "work", Dir: t.TempDir(), pid: 0}
+	mgr.mu.Unlock()
+	assert.NoError(t, mgr.Close("work"))
+}

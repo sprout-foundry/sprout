@@ -65,7 +65,7 @@ type ProfileInstance struct {
 	// process rather than on CDP silence. 0 means unknown.
 	pid int
 	// launcher owns the Chromium process; Close waits (bounded) for the
-	// process to exit, force-killing as a fallback.
+	// profile's SingletonLock to disappear, force-killing as a fallback.
 	launcher *launcher.Launcher
 }
 
@@ -195,10 +195,12 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
-// Close waits (bounded) for the Chromium process to exit before returning,
-// so a caller can remove the directory right afterwards: the Chromium
-// process tree keeps flushing profile state asynchronously after the CDP
-// close returns, and a racing RemoveAll reports "directory not empty".
+// Close waits (bounded) for the Chromium process to release the profile
+// directory before returning, so a caller can remove the directory right
+// afterwards. Close is synchronous to that extent: it does not return
+// until the lock is gone or the deadline passes. Close waits on the lock
+// (falling back to the process exit) so a caller can assume the directory
+// is removable.
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -213,29 +215,38 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
-	if pid := inst.pid; pid > 0 {
-		// Chromium may ignore the CDP close and linger; the bounded wait
-		// falls back to a force-kill so the caller can rely on the directory
-		// being removable.
-		if waitForProcessExit(pid, 15*time.Second) {
-			return nil
-		}
-		if inst.launcher != nil {
+	if inst.launcher != nil {
+		if !waitForProfileLockRelease(inst.Dir, 15*time.Second) {
+			// Chromium ignored the CDP close and did not exit in time: force
+			// it down. The launcher Kill is best-effort.
 			inst.launcher.Kill()
+			if !waitForProfileLockRelease(inst.Dir, 5*time.Second) {
+				return fmt.Errorf("chromium process did not release profile %q within the deadline", name)
+			}
 		}
-		if waitForProcessExit(pid, 5*time.Second) {
-			return nil
+		// The SingletonLock is removed well before Chromium flushes the
+		// profile directory, so the lock alone cannot certify that the
+		// directory is removable: wait for the process to exit too.
+		if !waitForProcessExitTimeout(inst.pid, 20*time.Second) {
+			return fmt.Errorf("chromium process for profile %q did not exit within the deadline", name)
 		}
-		return fmt.Errorf("chromium process for profile %q did not exit within the deadline", name)
+	} else {
+		waitForProcessExit(inst.pid, 5*time.Second)
 	}
 	return nil
 }
 
-// waitForProcessExit blocks until pid is dead or the deadline passes, and
-// reports whether the process exited in time. It is a no-op for pid<=0
-// (unknown process): teardown is best-effort and the caller decides what
-// the outcome means.
-func waitForProcessExit(pid int, timeout time.Duration) bool {
+// waitForProcessExit blocks until pid is dead or the deadline passes. It is
+// a no-op for pid<=0 (unknown process) and never returns an error: teardown
+// is best-effort, and the caller's cleanup is the authority that the
+// directory is removable.
+func waitForProcessExit(pid int, timeout time.Duration) {
+	_ = waitForProcessExitTimeout(pid, timeout)
+}
+
+// waitForProcessExitTimeout is waitForProcessExit that reports whether the
+// process actually exited within the deadline.
+func waitForProcessExitTimeout(pid int, timeout time.Duration) bool {
 	if pid <= 0 {
 		return true
 	}
@@ -245,6 +256,21 @@ func waitForProcessExit(pid int, timeout time.Duration) bool {
 			return true
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	return false
+}
+
+// waitForProfileLockRelease polls until the Chromium process for dir has
+// released its singleton lock (the directory is safe to remove). It returns
+// true when the lock disappears and false when the bounded deadline passes.
+func waitForProfileLockRelease(dir string, timeout time.Duration) bool {
+	lock := filepath.Join(dir, "SingletonLock")
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if _, err := os.Lstat(lock); err != nil {
+			return true
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	return false
 }

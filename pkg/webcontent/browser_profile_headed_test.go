@@ -102,6 +102,13 @@ func TestProfileHeadedLaunch(t *testing.T) {
 	if res2.Running == false {
 		t.Error("expected the reused open to report running")
 	}
+
+	// Teardown is synchronous: after CloseAll, Chromium has released its
+	// singleton lock, so t.TempDir's cleanup can remove the profile dir.
+	if err := mgr.CloseAll(); err != nil {
+		t.Fatalf("close headed profile: %v", err)
+	}
+	waitForChromiumExit(t, filepath.Join(root, "headed-test"))
 }
 
 // TestProfileHeadedNavigation exercises the real scoped navigation path: the

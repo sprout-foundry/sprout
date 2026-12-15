@@ -224,6 +224,12 @@ func (m *ProfileManager) Close(name string) error {
 				return fmt.Errorf("chromium process did not release profile %q within the deadline", name)
 			}
 		}
+		// The SingletonLock is removed well before Chromium flushes the
+		// profile directory, so the lock alone cannot certify that the
+		// directory is removable: wait for the process to exit too.
+		if !waitForProcessExitTimeout(inst.pid, 20*time.Second) {
+			return fmt.Errorf("chromium process for profile %q did not exit within the deadline", name)
+		}
 	} else {
 		waitForProcessExit(inst.pid, 5*time.Second)
 	}
@@ -235,16 +241,23 @@ func (m *ProfileManager) Close(name string) error {
 // is best-effort, and the caller's cleanup is the authority that the
 // directory is removable.
 func waitForProcessExit(pid int, timeout time.Duration) {
+	_ = waitForProcessExitTimeout(pid, timeout)
+}
+
+// waitForProcessExitTimeout is waitForProcessExit that reports whether the
+// process actually exited within the deadline.
+func waitForProcessExitTimeout(pid int, timeout time.Duration) bool {
 	if pid <= 0 {
-		return
+		return true
 	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if !pidalive.IsAlive(pid) {
-			return
+			return true
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	return false
 }
 
 // waitForProfileLockRelease polls until the Chromium process for dir has

@@ -16,7 +16,7 @@ func terminateProcess(pid int) {
 	if pid <= 0 || pid > math.MaxUint32 {
 		return
 	}
-	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE, true, uint32(pid))
+	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE, true, uint32(pid)) //nolint:gosec // G115: guarded by the bound above
 	if err != nil {
 		return
 	}

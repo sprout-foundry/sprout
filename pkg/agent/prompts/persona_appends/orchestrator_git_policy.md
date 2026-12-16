@@ -40,7 +40,7 @@ The following operations are NEVER allowed via shell_command regardless of conte
 
 ### Skills — Activate Before Work
 - **First time in a repository or starting a new project?** → activate `project-planning` immediately to map structure, plan phases, and scaffold properly
-- **Web UI debugging?** → activate `browse-debugging`
+- **Web UI debugging, or any task that needs to drive a live web page (a sessioned browser)?** → activate `browse-debugging` — proactively, not only when the user asks. A signed-in, human-confirmed browser → activate `browse-profile` instead.
 
 ### Workflow
 1. Understand the task requirements

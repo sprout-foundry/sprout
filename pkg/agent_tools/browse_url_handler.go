@@ -33,7 +33,7 @@ func stepsParameterDescription() string {
 func (h *browseURLHandler) Definition() ToolDefinition {
 	return ToolDefinition{
 		Name:        "browse_url",
-		Description: "Open a URL in a headless browser for debugging, scraping, or UI verification. Supports screenshots, DOM capture, interaction steps, and assertions. Activate the 'browse-debugging' skill for detailed patterns.",
+		Description: "Open a URL in a headless browser for debugging, scraping, or UI verification. Supports screenshots, DOM capture, interaction steps, and assertions. Activate the 'browse-debugging' skill for detailed patterns. If the run opens a new window/tab, the result surfaces its URL in `new_tab_urls` — open a new session at that URL rather than assuming the popup is in this session.",
 		Required:    []string{"url"},
 		Parameters: []ParameterDef{
 			{Name: "url", Type: "string", Required: true, Description: "URL to browse (works with localhost). A file:// URL (or a malformed file:// URL like file://design/mockup.html, which is resolved against the working directory) is allowed with allow_file_url=true."},
@@ -78,6 +78,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 			{Name: "cookies", Type: "object", Description: "Pre-navigation cookies as name=value pairs"},
 			{Name: "headers", Type: "object", Description: "Custom HTTP headers for every request"},
 			{Name: "allow_file_url", Type: "boolean", Description: "Enable file:// URL navigation (opt-in)"},
+			{Name: "profile", Type: "string", Description: "Name of a named browser profile (created via browser_profile). Use a scoped, login-persistent headed browser instead of an incognito context. The profile's scope (allowed domains) and its human-driven sign-in are enforced — the agent never fills password fields. Not usable with session_id/persist_session/close_session, cookies, headers or allow_file_url."},
 		},
 	}
 }
@@ -86,7 +87,7 @@ func (h *browseURLHandler) Validate(args map[string]any) error {
 	if _, err := extractString(args, "url"); err != nil {
 		return agenterrors.NewInvalidInputError(err.Error(), err)
 	}
-	return nil
+	return ValidateProfileArgs(args)
 }
 
 func (h *browseURLHandler) Execute(ctx context.Context, env ToolEnv, args map[string]any) (ToolResult, error) {
@@ -152,6 +153,14 @@ func (h *browseURLHandler) Execute(ctx context.Context, env ToolEnv, args map[st
 	if structured, ok := env.WebBrowser.(structuredBrowseResult); ok {
 		if browse := structured.LastBrowseResult(); browse != nil {
 			toolResult.StructuredOut = browse
+			// The structured artifact never reaches the model in the real
+			// dispatch path, so the popup URLs are also rendered into the
+			// output text the model actually sees. Skip when the text
+			// output already carries them (inspect/interact JSON dump).
+			if len(browse.NewTabURLs) > 0 && !strings.Contains(result, "\"new_tab_urls\"") {
+				toolResult.Output = strings.TrimRight(result, "\n") +
+					"\nnew_tab_urls: " + strings.Join(browse.NewTabURLs, ", ")
+			}
 		}
 	}
 

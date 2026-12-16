@@ -36,6 +36,10 @@ When working on web apps, localhost UIs, or JS-rendered pages, `browse_url` give
 2. If it's a SPA, set `persist_session: true` and reuse the `session_id` across calls.
 3. Use interaction `steps` to click, type, or navigate through flows before capturing output.
 
+### Authenticated browser (browser_profile)
+
+For sign-in flows and any site that requires a live account, use the `browser_profile` tool instead of `browse_url`: it opens a headed, persistent browser whose sign-in state survives across calls (create → open → ask the user to sign in → info to verify the landing page → drive with `browse_url` profile=<name> → close). The profile is scoped to the domains you declare at creation, and the agent never types the password — the user signs in in the window. Activate the `browse-profile` skill for the full workflow.
+
 ## When You're Unsure
 
 - If the task description is ambiguous, make reasonable assumptions, state them, and proceed.

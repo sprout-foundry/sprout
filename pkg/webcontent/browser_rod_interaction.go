@@ -43,6 +43,9 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 // applies the options and navigates. The caller runs cleanup when done with
 // the page.
 func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptions) (*rod.Page, string, func(), error) {
+	if strings.TrimSpace(opts.Profile) != "" {
+		return r.navigateProfile(ctx, url, opts)
+	}
 	persistentSession := opts.PersistSession || strings.TrimSpace(opts.SessionID) != "" || opts.CloseSession
 	var (
 		page      *rod.Page
@@ -109,10 +112,9 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 		cleanup()
 		return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
 	}
-	if err := page.WaitStable(stableDuration); err != nil {
-		cleanup()
-		return nil, "", nil, fmt.Errorf("wait stable: %w", err)
-	}
+	// Best-effort settle: a busy page that never goes idle is not fatal;
+	// collectResult captures the DOM as it stands.
+	waitStableTolerant(page)
 
 	if err := waitForSelectorIfNeeded(page, opts.WaitForSelector, opts.WaitTimeoutMs); err != nil {
 		cleanup()
@@ -127,7 +129,17 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
 	result := &BrowseResult{}
 
+	profileScoped := strings.TrimSpace(opts.Profile) != ""
 	for i, step := range opts.Steps {
+		timeout := defaultWaitTimeout
+		if opts.WaitTimeoutMs > 0 {
+			timeout = time.Duration(opts.WaitTimeoutMs) * time.Millisecond
+		}
+		if profileScoped {
+			if err := r.profileStepGuard(page, opts, step, timeout); err != nil {
+				return nil, fmt.Errorf("step[%d] %s: %w", i, step.Action, err)
+			}
+		}
 		if err := executeBrowseStep(page, step, opts.WaitTimeoutMs, result); err != nil {
 			return nil, fmt.Errorf("step[%d] %s: %w", i, step.Action, err)
 		}
@@ -148,6 +160,9 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 	result.Title = info.Title
 	if readyState, err := evalToJSONString(page, `() => document.readyState`); err == nil {
 		result.ReadyState = strings.Trim(readyState, "\"")
+	}
+	if urls := collectNewTabURLs(page); len(urls) > 0 {
+		result.NewTabURLs = urls
 	}
 
 	if opts.ScreenshotPath != "" {
@@ -455,4 +470,18 @@ func injectCookiesAndHeaders(page *rod.Page, targetURL string, opts BrowseOption
 	}
 
 	return nil
+}
+
+// collectNewTabURLs returns the URLs of popup windows the main page opened
+// during the run. It is best-effort: a failure to enumerate targets is not
+// worth failing the run — the agent can still work with the final page.
+func collectNewTabURLs(page *rod.Page) []string {
+	if page == nil || page.Browser() == nil {
+		return nil
+	}
+	res, err := proto.TargetGetTargets{}.Call(page.Browser())
+	if err != nil {
+		return nil
+	}
+	return newTabURLsFromTargetInfos(res.TargetInfos, page.TargetID)
 }

@@ -27,6 +27,7 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/envutil"
 	"github.com/sprout-foundry/sprout/pkg/netproxy"
+	"github.com/sprout-foundry/sprout/pkg/utils/pidalive"
 )
 
 const (
@@ -60,6 +61,11 @@ type ProfileInstance struct {
 	Scope   []string
 	Browser *rod.Browser
 	Page    *rod.Page
+	// pid is the OS process id of the headed Chromium process, used so Close
+	// can wait for the process to fully exit (and terminate it if it does
+	// not) instead of racing t.TempDir cleanup or a reload with a still-live
+	// browser holding the profile directory. 0 means unknown.
+	pid int
 }
 
 // ProfileManager owns the live headed profile instances. It is safe for
@@ -188,6 +194,11 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
+// Close waits (bounded) for the Chromium process to fully exit before
+// returning, so a caller can remove the profile directory right
+// afterwards. The graceful path relies on the CDP close actually reaping
+// the process; if the process survives the graceful window, Close kills the
+// process group and waits again.
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -202,7 +213,50 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
+	// The caller may remove the profile directory as soon as Close returns,
+	// so Close must not return while Chromium still writes the profile.
+	// waitForExit is bounded and force-kills the process group as a
+	// fallback, so the directory is never handed back while Chromium owns it.
+	waitForExit(inst.pid, closeExitWait)
+	if pidalive.IsAlive(inst.pid) {
+		return fmt.Errorf("chromium process did not exit within the deadline for profile %q", name)
+	}
 	return nil
+}
+
+// closeExitWait is the bounded window in which Close waits for the headed
+// Chromium process to exit on its own. If Chromium is still alive once the
+// window passes, Close terminates the process and waits again, so the
+// profile directory is never handed to the caller while Chromium still owns
+// it.
+const closeExitWait = 5 * time.Second
+
+// waitForExit waits up to wait for the process with the given PID to exit.
+// When still alive, the process is terminated and the wait is retried, up to
+// a second bounded window. A non-positive PID (unknown process) returns
+// immediately.
+func waitForExit(pid int, wait time.Duration) {
+	if pid <= 0 {
+		return
+	}
+	deadline := time.Now().Add(wait)
+	for time.Now().Before(deadline) {
+		if !pidalive.IsAlive(pid) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !pidalive.IsAlive(pid) {
+		return
+	}
+	terminateProcess(pid)
+	remaining := time.Now().Add(2 * time.Second)
+	for time.Now().Before(remaining) {
+		if !pidalive.IsAlive(pid) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // Launch returns the live instance for a profile, launching headed Chromium
@@ -243,23 +297,32 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 		cause := fmt.Errorf("%w: %v", ErrBrowserUnavailable, err)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("launch headed Chromium for profile %q: %v (profiles require a machine with a display)", name, err), cause)
 	}
+	pid := l.PID()
 	browser := rod.New().ControlURL(u)
 	if err := browser.Connect(); err != nil {
+		// The process is up but unusable: kill it so it does not outlive
+		// the failed launch and race the caller's cleanup.
+		l.Kill()
+		waitForExit(pid, closeExitWait)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("connect headed browser for profile %q: %v", name, err), err)
 	}
 	page, err := browser.Page(proto.TargetCreateTarget{})
 	if err != nil {
 		_ = browser.Close()
+		l.Kill()
+		waitForExit(pid, closeExitWait)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("open page in headed browser for profile %q: %v", name, err), err)
 	}
 
-	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page}
+	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid}
 	m.mu.Lock()
 	// A concurrent Launch may have won; discard ours.
 	if existing, ok := m.instances[name]; ok {
 		m.mu.Unlock()
 		_ = page.Close()
 		_ = browser.Close()
+		l.Kill()
+		waitForExit(pid, closeExitWait)
 		return existing, nil
 	}
 	m.instances[name] = inst
@@ -338,17 +401,23 @@ func (m *ProfileManager) Info(ctx context.Context, name string) (*OpenResult, er
 	return &OpenResult{Name: inst.Name, FinalURL: info.URL, Title: info.Title, Running: true}, nil
 }
 
-// CloseAll tears down every live instance. Profile directories remain on disk.
-func (m *ProfileManager) CloseAll() {
+// CloseAll tears down every live instance, waiting (bounded) for each to
+// release its profile directory. Profile directories remain on disk. The
+// first Close error is returned; remaining instances are still closed.
+func (m *ProfileManager) CloseAll() error {
 	m.mu.Lock()
 	names := make([]string, 0, len(m.instances))
 	for name := range m.instances {
 		names = append(names, name)
 	}
 	m.mu.Unlock()
+	var firstErr error
 	for _, name := range names {
-		_ = m.Close(name)
+		if err := m.Close(name); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
+	return firstErr
 }
 
 // globalProfileManager is process-wide so the headed profile instance is
@@ -380,6 +449,6 @@ func GetGlobalProfileManager() (*ProfileManager, error) {
 // global manager.
 func CloseGlobalProfiles() {
 	if globalProfileManager != nil {
-		globalProfileManager.CloseAll()
+		_ = globalProfileManager.CloseAll()
 	}
 }

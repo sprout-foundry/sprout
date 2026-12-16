@@ -1,3 +1,5 @@
+//go:build !js
+
 package webcontent
 
 import (
@@ -67,4 +69,10 @@ func TestSystemBrowserPaths_NonTermuxUnchanged(t *testing.T) {
 	paths := systemBrowserPaths()
 	assert.Contains(t, paths, "/usr/bin/chromium")
 	assert.NotContains(t, paths[0], "/com.termux/")
+}
+
+func TestIsTermux_SubstringFalsePositiveRejected(t *testing.T) {
+	t.Setenv("TERMUX_VERSION", "")
+	t.Setenv("PREFIX", "/opt/x/com.termux/files/docs")
+	assert.False(t, isTermux())
 }

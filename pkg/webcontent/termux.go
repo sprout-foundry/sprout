@@ -15,7 +15,9 @@ func isTermux() bool {
 	if os.Getenv("TERMUX_VERSION") != "" {
 		return true
 	}
-	return strings.Contains(os.Getenv("PREFIX"), "com.termux/files")
+	// Only the Android/Termux package prefixes are a signal; anything else
+	// with a matching substring would be a false positive.
+	return strings.HasSuffix(os.Getenv("PREFIX"), "/com.termux/files/usr")
 }
 
 // termuxBrowserBins returns the pkg-installed Chromium binaries, derived from

@@ -68,11 +68,11 @@ func (a *Agent) attributeFromTranscript(transcriptProvider, transcriptModel stri
 // when the config records nothing usable, the zero Assistant is returned and
 // the trailer is omitted.
 func (a *Agent) agentPair() git.Assistant {
-	if own := git.SproutAssistant(a.GetProvider(), a.GetModel()); own.HasProviderModel() {
-		return own
-	}
 	if a == nil {
 		return git.Assistant{}
+	}
+	if own := git.SproutAssistant(a.GetProvider(), a.GetModel()); own.HasProviderModel() {
+		return own
 	}
 	if cm := a.GetConfigManager(); cm != nil {
 		return conversationAssistant(cm.GetConfig())

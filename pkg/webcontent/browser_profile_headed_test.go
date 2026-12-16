@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // waitForChromiumExit polls until the profile directory for dir is actually
@@ -246,4 +248,88 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatalf("profile dir not removable after CloseAll: %v", err)
 	}
+}
+
+// TestProfileHeadedSameURLKeepsPageState pins the persistent-page contract: a
+// call for the URL the profile page is already on continues the live page (an
+// open in-page dialog, a half-filled form survives), while a reload step or
+// another URL loads fresh. Reloading the page on every call discarded that
+// state between calls.
+func TestProfileHeadedSameURLKeepsPageState(t *testing.T) {
+	if !headedDisplayAvailable(t) {
+		t.Skip("headed browser requires a display")
+	}
+
+	// The in-page (DOM) confirm dialog a QA flow drives across calls: one
+	// button opens the panel, another confirms it.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<!doctype html><html><body>
+<h1 id="home">home</h1>
+<button id="open" onclick="document.getElementById('confirm').style.display='block'">open</button>
+<div id="confirm" style="display:none">
+  <button id="yes" onclick="document.getElementById('status').textContent='confirmed'; document.getElementById('confirm').style.display='none'">yes</button>
+</div>
+<p id="status"></p>
+</body></html>`))
+	}))
+	t.Cleanup(srv.Close)
+
+	root := t.TempDir()
+	mgr := NewProfileManager(root)
+	t.Cleanup(func() {
+		if err := mgr.CloseAll(); err != nil {
+			t.Errorf("close headed profile: %v", err)
+		}
+		waitForChromiumExit(t, filepath.Join(root, "headed-same-url"))
+	})
+
+	if _, err := mgr.Create("headed-same-url", []string{"127.0.0.1"}); err != nil {
+		t.Fatalf("create profile: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	r := &rodRenderer{profiles: mgr}
+
+	// Call 1: open the confirm panel.
+	if _, err := r.Run(ctx, srv.URL, BrowseOptions{
+		Profile: "headed-same-url",
+		Steps:   []BrowseStep{{Action: "click", Selector: "#open"}},
+	}); err != nil {
+		if errors.Is(err, ErrBrowserUnavailable) {
+			t.Skipf("headed browser unavailable: %v", err)
+		}
+		t.Fatalf("first call: %v", err)
+	}
+
+	// Call 2: same URL — the live page continues, so the open panel is still
+	// there and its confirm button works.
+	res, err := r.Run(ctx, srv.URL, BrowseOptions{
+		Profile:     "headed-same-url",
+		CaptureText: true,
+		Steps:       []BrowseStep{{Action: "click", Selector: "#yes"}},
+	})
+	if err != nil {
+		t.Fatalf("same-URL call: %v", err)
+	}
+	assert.Contains(t, res.VisibleText, "confirmed", "a call to the URL the page is already on must keep the open in-page dialog")
+
+	// Same URL with a reload step: the page loads fresh and the state is gone.
+	res, err = r.Run(ctx, srv.URL, BrowseOptions{
+		Profile:     "headed-same-url",
+		CaptureText: true,
+		Steps:       []BrowseStep{{Action: "reload"}},
+	})
+	if err != nil {
+		t.Fatalf("reload call: %v", err)
+	}
+	assert.NotContains(t, res.VisibleText, "confirmed", "a reload step must load the page fresh")
+
+	// A different URL navigates.
+	res, err = r.Run(ctx, srv.URL+"/other", BrowseOptions{Profile: "headed-same-url"})
+	if err != nil {
+		t.Fatalf("different-URL call: %v", err)
+	}
+	assert.True(t, strings.HasSuffix(res.FinalURL, "/other"), "expected navigation to the new URL, got %q", res.FinalURL)
 }

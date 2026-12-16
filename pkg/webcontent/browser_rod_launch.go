@@ -208,6 +208,10 @@ type rodRenderer struct {
 	// to be configured for outbound traffic must not answer for loopback.
 	directMode bool
 
+	// profiles overrides the process-wide profile manager (tests): a renderer
+	// built against its own profile root never touches the global one.
+	profiles *ProfileManager
+
 	mu       sync.Mutex
 	closed   bool
 	sessions map[string]*browserSession

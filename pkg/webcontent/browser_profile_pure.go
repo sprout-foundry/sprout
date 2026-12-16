@@ -172,3 +172,48 @@ func URLHost(u string) (string, error) {
 	}
 	return strings.ToLower(host), nil
 }
+
+// SameBrowseURL reports whether a and b address the same page: the same
+// scheme, host and port (a scheme's default port matches no port), path (an
+// empty path is "/"), query and fragment. A profile page is persistent, so a
+// call for the URL the page is already on continues the live page instead of
+// reloading it.
+func SameBrowseURL(a, b string) bool {
+	ua, err := url.Parse(strings.TrimSpace(a))
+	if err != nil {
+		return false
+	}
+	ub, err := url.Parse(strings.TrimSpace(b))
+	if err != nil {
+		return false
+	}
+	if !strings.EqualFold(ua.Scheme, ub.Scheme) {
+		return false
+	}
+	if !strings.EqualFold(ua.Hostname(), ub.Hostname()) || effectiveURLPort(ua) != effectiveURLPort(ub) {
+		return false
+	}
+	pa, pb := ua.Path, ub.Path
+	if pa == "" {
+		pa = "/"
+	}
+	if pb == "" {
+		pb = "/"
+	}
+	return pa == pb && ua.Query().Encode() == ub.Query().Encode() && ua.Fragment == ub.Fragment
+}
+
+// effectiveURLPort returns the URL's explicit port, or its scheme's default
+// port, so https://example.com:443/a and https://example.com/a compare equal.
+func effectiveURLPort(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	}
+	return ""
+}

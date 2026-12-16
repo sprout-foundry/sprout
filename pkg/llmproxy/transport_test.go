@@ -252,6 +252,11 @@ func TestMatchProvider_AllRegistered(t *testing.T) {
 		"cerebras":   "https://api.cerebras.ai/v1/models",
 		"groq":       "https://api.groq.com/openai/v1/models",
 		"together":   "https://api.together.xyz/v1/models",
+		"zai":        "https://api.z.ai/api/paas/v4/chat/completions",
+		"zai-coding": "https://api.z.ai/api/coding/paas/v4/chat/completions",
+		"deepseek":   "https://api.deepseek.com/v1/chat/completions",
+		"minimax":    "https://api.minimax.io/v1/chat/completions",
+		"chutes":     "https://llm.chutes.ai/v1/chat/completions",
 	}
 	seen := map[string]bool{}
 	for wantProvider, raw := range samples {

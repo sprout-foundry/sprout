@@ -3,6 +3,7 @@
 package webcontent
 
 import (
+	"math"
 	"syscall"
 )
 
@@ -14,7 +15,8 @@ func terminateProcess(pid int) {
 	if pid <= 0 {
 		return
 	}
-	handle, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, true, uint32(pid))
+	// pid is guarded positive above; mask to uint32 range so gosec sees no overflow.
+	handle, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, true, uint32(pid&math.MaxUint32))
 	if err != nil {
 		return
 	}

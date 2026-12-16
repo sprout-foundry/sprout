@@ -15,7 +15,7 @@ func terminateProcess(pid int) {
 	if pid <= 0 || pid > math.MaxUint32 {
 		return
 	}
-	handle, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, true, uint32(pid))
+	handle, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, true, uint32(pid)) //nolint:gosec // G115: Windows PIDs fit in uint32
 	if err != nil {
 		return
 	}

@@ -1,6 +1,6 @@
 ---
 name: Browse Debugging
-description: Multi-step interactive browser debugging with persistent sessions for web UI investigation.
+description: Multi-step interactive browser debugging with persistent sessions for web UI investigation — use proactively whenever a task needs to drive a web page, not only when the user asks for it.
 ---
 
 # Interactive Browser Debugging
@@ -24,6 +24,18 @@ Final:   close_session=true    → clean up (or sessions leak browser processes)
 Even with `session_id`, the `url` parameter triggers a navigation. If you want to stay on the current page, pass the `final_url` from the previous result. If you want to go somewhere new, pass the new URL.
 
 Do NOT assume `session_id` means "stay where you are." It means "reuse the same browser context (cookies, localStorage, service workers)."
+
+## When to Use This (and When Not To)
+
+Use this skill — and the sessioned browser behind it — **proactively**, but only when the task genuinely needs a live browser: open a session early (rather than trying a single-shot call that will fail) and **close it with `close_session=true` when the task is done** — a leaked session leaks a Chromium process. The user rarely needs to ask. Do not wait for a specific request to find the feature.
+
+Use `browse_url` (incognito sessions) for the common case. For a page that needs a **signed-in, human-confirmed browser**, use the `browse-profile` skill (headed, persistent) instead — that one owns the sign-in hand-off.
+
+## New Tabs Opened During a Run
+
+If the run opens a new window/tab (a link with `target="_blank"`, a `window.open()` call, an "Open in a new tab" button — by a step or by the page itself), that tab keeps its own window and the result surfaces its URL in `new_tab_urls` (the main page stays where it is). Open a **new `browse_url` session** pointed at that URL and do whatever is needed there — the popup is not captured by the current session. Do not try to get the popup into the same window.
+
+Known limit: only popups whose opener is the page itself are surfaced. A popup opened from an embedded frame or from another popup is not listed — open the popup tab and drive it directly instead. And as a snapshot, the list only covers popups open at the end of the run.
 
 ## When to Use Steps vs Round-Trips
 
@@ -141,4 +153,6 @@ Call: url="...", action="inspect",
 
 4. **Ignoring `page_errors` in inspect output** — JavaScript errors are reported separately from console messages. Check both.
 
-5. **Assuming selectors exist** — Dynamic pages may not have elements immediately. Use `wait_for` before interacting, or `wait_for_selector` at the top level.
+5. **Miss-reading `new_tab_urls`** — a window opened during the run is not in the current session. Check `new_tab_urls` in the result; open a new session at the URL there.
+
+6. **Assuming selectors exist** — Dynamic pages may not have elements immediately. Use `wait_for` before interacting, or `wait_for_selector` at the top level.

@@ -161,6 +161,9 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 	if readyState, err := evalToJSONString(page, `() => document.readyState`); err == nil {
 		result.ReadyState = strings.Trim(readyState, "\"")
 	}
+	if urls := collectNewTabURLs(page); len(urls) > 0 {
+		result.NewTabURLs = urls
+	}
 
 	if opts.ScreenshotPath != "" {
 		if err := r.captureCurrentPageScreenshot(page, opts.ScreenshotPath); err != nil {
@@ -467,4 +470,18 @@ func injectCookiesAndHeaders(page *rod.Page, targetURL string, opts BrowseOption
 	}
 
 	return nil
+}
+
+// collectNewTabURLs returns the URLs of popup windows the main page opened
+// during the run. It is best-effort: a failure to enumerate targets is not
+// worth failing the run — the agent can still work with the final page.
+func collectNewTabURLs(page *rod.Page) []string {
+	if page == nil || page.Browser() == nil {
+		return nil
+	}
+	res, err := proto.TargetGetTargets{}.Call(page.Browser())
+	if err != nil {
+		return nil
+	}
+	return newTabURLsFromTargetInfos(res.TargetInfos, page.TargetID)
 }

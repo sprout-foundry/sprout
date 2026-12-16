@@ -3,7 +3,9 @@
 package webcontent
 
 import (
-	"syscall"
+	"math"
+
+	"golang.org/x/sys/windows"
 )
 
 // terminateProcess kills the Chromium process tree. The headed launcher sets
@@ -11,15 +13,13 @@ import (
 // a full group-kill is not available on Windows, so we terminate the process
 // handle directly. A no-op when the PID is non-positive.
 func terminateProcess(pid int) {
-	if pid <= 0 {
+	if pid <= 0 || pid > math.MaxUint32 {
 		return
 	}
-	// Windows PIDs fit in uint32; the positive guard above rules out the only
-	// other case gosec would flag.
-	handle, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, true, uint32(pid)) //nolint:gosec // G115: Windows PIDs fit in uint32
+	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE, true, uint32(pid))
 	if err != nil {
 		return
 	}
-	_ = syscall.TerminateProcess(handle, 0)
-	_ = syscall.CloseHandle(handle)
+	_ = windows.TerminateProcess(handle, 0)
+	_ = windows.CloseHandle(handle)
 }

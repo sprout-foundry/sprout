@@ -97,6 +97,7 @@ const TESTIDS = {
   "terminal-tab-bar": "terminal-tab-bar",
   "spaces-terminal": "spaces-terminal", // the arranged terminal view (SproutSpaces `terminal` kind)
   "spaces-terminal-unavailable": "spaces-terminal-unavailable",
+  "terminal-only": "terminal-only", // the standalone terminal-only route (terminal-only.tsx)
 
   // Onboarding
   "onboarding-overlay": "onboarding-overlay",

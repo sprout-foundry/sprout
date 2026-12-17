@@ -220,11 +220,17 @@ func (t *toolRepeatTracker) observe(exactKey, nearKey, result string) (count int
 		t.keys[exactKey] = st
 		t.distinctCalls++
 	}
+	digest := digestOf(result)
+	identical = st.lastDigest != "" && digest == st.lastDigest
+	// A call whose result changed saw something new (a file read after an
+	// edit, a test run after a fix): it starts counting again.
+	if st.lastDigest != "" && !identical {
+		st.count = 0
+	}
 	st.count++
 	count = st.count
 	t.totalCalls++
-	identical = st.lastDigest != "" && digestOf(result) == st.lastDigest
-	st.lastDigest = digestOf(result)
+	st.lastDigest = digest
 	st.lastOutput = stallSummaryTrunc(result, stallSummaryOutputBytes)
 
 	nst, nok := t.nearKeys[nearKey]
@@ -232,7 +238,14 @@ func (t *toolRepeatTracker) observe(exactKey, nearKey, result string) (count int
 		nst = &toolRepeatState{}
 		t.nearKeys[nearKey] = nst
 	}
+	// The near count restarts only when the same exact call saw something
+	// new; calls whose arguments jitter keep adding up.
+	if nst.lastExact == exactKey && nst.lastDigest != "" && nst.lastDigest != digest {
+		nst.count = 0
+	}
 	nst.count++
+	nst.lastDigest = digest
+	nst.lastExact = exactKey
 	t.updateGrowthState(nst, exactKey)
 	return count, identical
 }

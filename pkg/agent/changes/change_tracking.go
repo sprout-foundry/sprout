@@ -81,6 +81,9 @@ func (ct *ChangeTracker) trimChangesLocked() {
 		ct.changes[i] = TrackedFileChange{}
 	}
 	ct.changes = kept
+	// The turn window is an index into changes: it moves with the evicted
+	// prefix, or the turn's own edits would read as none.
+	ct.turnMark = max(ct.turnMark-start, 0)
 }
 
 // entryBytes is the approximate retained size of one change.

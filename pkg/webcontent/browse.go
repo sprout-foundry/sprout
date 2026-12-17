@@ -131,6 +131,7 @@ func BrowseURL(url string, opts BrowseOptions) (string, error) {
 func hasAdvancedBrowseOptions(opts BrowseOptions) bool {
 	return strings.TrimSpace(opts.WaitForSelector) != "" ||
 		strings.TrimSpace(opts.SessionID) != "" ||
+		strings.TrimSpace(opts.Profile) != "" ||
 		opts.PersistSession ||
 		opts.CloseSession ||
 		len(opts.Steps) > 0 ||

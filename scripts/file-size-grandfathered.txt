@@ -12,7 +12,7 @@ pkg/agent/agent.go 601
 pkg/agent/agent_change_methods.go 524
 pkg/agent/agent_creation.go 707
 pkg/agent/approvals/broker.go 551
-pkg/agent/changes/change_tracking.go 684
+pkg/agent/changes/change_tracking.go 606
 pkg/agent/changes/change_tracking_mutations.go 517
 pkg/agent/changes/change_tracking_snapshot.go 546
 pkg/agent/changes/transcript_manifest.go 626

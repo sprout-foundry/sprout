@@ -112,7 +112,7 @@ export default function SubagentSettingsTab({
         <h4>Personas</h4>
         <div className="config-help settings-help-spaced">
           Sprout&apos;s personas are immutable. Create your own in <code>~/.config/sprout/personas/</code>
-          {copy('or.accept.a')} repository&apos;s from <code>.sprout/personas/</code>{' '}
+          {copy('or.accept.a')} repository&apos;s from <code>.sprout/personas/</code>
           {copy('each.row.shows.where.its.persona.came.from')}
         </div>
 

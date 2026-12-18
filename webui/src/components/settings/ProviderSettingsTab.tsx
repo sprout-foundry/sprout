@@ -292,7 +292,8 @@ export default function ProviderSettingsTab({
 
       {normalizedProviderFilter && filteredProviderEntries.length === 0 && (
         <div className="settings-empty">
-          {copy('no.providers.match')} {providerFilter}”
+          {copy('no.providers.match')}
+          {providerFilter}”
         </div>
       )}
 
@@ -485,8 +486,7 @@ export default function ProviderSettingsTab({
               setProviderModelContextSizes('');
             }}
           >
-            <Plus size={14} />
-            {copy('add.provider')}
+            <Plus size={14} /> {copy('add.provider')}
           </button>
         )}
       </div>

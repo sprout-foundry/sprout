@@ -178,8 +178,7 @@ function FileBrowser({
       <div className="filebrowser-container" onClick={(e) => e.stopPropagation()}>
         <div className="filebrowser-header">
           <h3>
-            <FolderOpen size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} />
-            {copy('file.browser')}
+            <FolderOpen size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} /> {copy('file.browser')}
             {selectedIds.size > 0 && (
               <span className="filebrowser-selection-count">
                 {formatCopy('selected.count', { count: selectedIds.size })}

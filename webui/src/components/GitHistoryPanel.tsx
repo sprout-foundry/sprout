@@ -255,7 +255,8 @@ function GitHistoryPanel({
         <div className="git-history-empty">
           <Search size={16} />
           <span>
-            {copy('no.commits.match')} {commitFilter}”
+            {copy('no.commits.match')}
+            {commitFilter}”
           </span>
         </div>
       ) : null}

@@ -277,8 +277,7 @@ export default function ComputerUseSettingsTab({
             'Testing...'
           ) : testPhase === 'ok' ? (
             <>
-              <Check size={14} />
-              {copy('backend.ready')}
+              <Check size={14} /> {copy('backend.ready')}
             </>
           ) : testPhase === 'disabled' ? (
             <>

@@ -9,7 +9,8 @@ import (
 
 // compactionSummaryHeaders are the content prefixes seed and sprout write on
 // compaction summaries. The second entry covers the "(brief)" / "(summary)" /
-// "(detailed)" layered headers.
+// "(detailed)" / "(layered summary)" headers; the third is the legacy layered
+// marker written by older seed versions.
 var compactionSummaryHeaders = []string{
 	"Compacted earlier conversation state:",
 	"Compacted earlier conversation state (",

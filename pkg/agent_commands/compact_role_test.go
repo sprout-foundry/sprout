@@ -120,3 +120,15 @@ func TestAssembleCompactedMessages_PreservesOrder(t *testing.T) {
 	assert.Equal(t, "s", msgs[1].Content)
 	assert.Equal(t, "t", msgs[2].Content)
 }
+
+func TestCompactAnchorEnd_SkipsSyntheticSummaryUser(t *testing.T) {
+	msgs := []api.Message{
+		{Role: "system", Content: "sys"},
+		{Role: "user", Content: "Compacted earlier conversation state:\n- old summary"},
+		{Role: "user", Content: "task"},
+		{Role: "assistant", Content: "ack"},
+	}
+	if got := compactAnchorEnd(msgs); got != 4 {
+		t.Fatalf("compactAnchorEnd = %d, want 4 (skip summary, anchor task + reply)", got)
+	}
+}

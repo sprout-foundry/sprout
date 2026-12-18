@@ -490,8 +490,7 @@ function OnboardingDialog({
 
         {onboarding.validationSuccess && (
           <div className="onboarding-success">
-            <Check size={14} />
-            {copy('api.key.validated')}{' '}
+            <Check size={14} /> {copy('api.key.validated')}
             {onboarding.validationModelCount > 0
               ? `${onboarding.validationModelCount} models available`
               : 'connection successful'}

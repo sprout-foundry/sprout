@@ -179,8 +179,7 @@ export default function MCPSettingsTab({
 
         {normalizedServerFilter && filteredServerEntries.length === 0 && (
           <div className="settings-empty">
-            {copy('no.servers.match')}
-            {serverFilter}”
+            {copy('no.servers.match')} {serverFilter}”
           </div>
         )}
 

@@ -25,7 +25,7 @@ export interface SecurityApprovalDialogProps {
   fsFolder?: string;
   fsPath?: string;
   // SP-124-2: LLM-generated analysis. Rendered above the command block when present.
-  // SP-124b Phase 2: when chainLength >{copy('1.also.renders.a.per.subcommand.2')}
+  // SP-124b Phase 2: when chainLength > 1, also renders a per-subcommand
   // stepper with tone-coded risk dots.
   securityAnalysis?: {
     summary: string;
@@ -392,11 +392,9 @@ function SecurityApprovalDialog({
         {/* SP-058: disclaimer for the Elevate action, shown only in 4-option mode */}
         {allowOptions && !isFilesystem && (
           <div className="security-approval-elevate-note" role="note">
-            <strong>Elevate</strong>
-            {copy('bumps.this.session.to.the')}
-            <code>permissive</code> risk profile — you won&apos;t see high-risk prompts again until restart. Critical
-            operations (rm&nbsp;-rf&nbsp;/, fork bombs) still block. Run <code>/risk-profile&nbsp;permissive</code>
-            {copy('to.make.this.persistent')}
+            <strong>Elevate</strong> {copy('bumps.this.session.to.the')} <code>permissive</code> risk profile — you
+            won&apos;t see high-risk prompts again until restart. Critical operations (rm&nbsp;-rf&nbsp;/, fork bombs)
+            still block. Run <code>/risk-profile&nbsp;permissive</code> {copy('to.make.this.persistent')}
           </div>
         )}
         {/* Filesystem sensitive-tier note: explain why "Allow folder this session" is missing */}

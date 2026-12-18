@@ -2,11 +2,11 @@
  * AdvancedSettingsTab — collapsible Advanced section combining the thin
  * Performance / Commit & Review / OCR-fallback tabs into one (per SP-017).
  *
- * Each subsection is wrapped in <Collapsible variant="flush">{copy('so.users')}
+ * Each subsection is wrapped in <Collapsible variant="flush"> so users
  * expand what they need. The same renderer hooks and config keys are
  * used as the original tabs, so all field writes go to the exact same
  * config paths and no behavior changes. AUDIT-GAP-1: replaced the
- * native <details>{copy('elements.with.the.shared.collapsible.primiti')}
+ * native <details> elements with the shared Collapsible primitive.
  */
 import { Collapsible } from '@sprout/ui';
 import type { SproutSettings, ProviderOption } from '../../services/api';

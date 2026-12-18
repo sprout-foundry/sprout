@@ -329,8 +329,7 @@ export default function MCPServerForm({
 
   return (
     <button type="button" className="crud-add-btn" onClick={handleShowAddForm}>
-      <Plus size={14} />
-      {copy('add.server')}
+      <Plus size={14} /> {copy('add.server')}
     </button>
   );
 }

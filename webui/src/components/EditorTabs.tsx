@@ -739,8 +739,7 @@ function EditorTabs({
               >
                 <ArrowRightLeft size={14} />
                 <span>
-                  {copy('move.to.split')}
-                  {paneOrder.get(pane.id) ?? index + 1}
+                  {copy('move.to.split')} {paneOrder.get(pane.id) ?? index + 1}
                 </span>
               </button>
             ))}

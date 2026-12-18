@@ -292,8 +292,7 @@ export default function ProviderSettingsTab({
 
       {normalizedProviderFilter && filteredProviderEntries.length === 0 && (
         <div className="settings-empty">
-          {copy('no.providers.match')}
-          {providerFilter}”
+          {copy('no.providers.match')} {providerFilter}”
         </div>
       )}
 

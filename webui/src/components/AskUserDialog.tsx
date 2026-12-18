@@ -281,8 +281,7 @@ function AskUserDialog({
               )}
               {sensitive ? (
                 <span className="ask-user-hint">
-                  Stored to <code>{credentialKey}</code>
-                  {copy('the.value.is.never.visible.in.the.conversati')}
+                  Stored to <code>{credentialKey}</code> {copy('the.value.is.never.visible.in.the.conversati')}
                 </span>
               ) : (
                 <span className="ask-user-hint">{copy('enter.to.submit.shift.enter.for.newline')}</span>

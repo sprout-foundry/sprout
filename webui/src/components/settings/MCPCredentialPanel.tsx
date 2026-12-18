@@ -39,8 +39,7 @@ export default function MCPCredentialPanel({
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
       <h4>
-        {copy('credentials.2')}
-        {credentialServer}
+        {copy('credentials.2')} {credentialServer}
       </h4>
 
       {credentialLoading ? (

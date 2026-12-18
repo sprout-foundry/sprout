@@ -617,9 +617,8 @@ function AgentChangesSession({
                 ) : (
                   <>
                     When the agent edits, creates, or deletes files, each entry will have a{' '}
-                    <Eye size={12} aria-hidden="true" />
-                    {copy('view.diff.and')}
-                    <Undo2 size={12} aria-hidden="true" /> revert button.
+                    <Eye size={12} aria-hidden="true" /> {copy('view.diff.and')} <Undo2 size={12} aria-hidden="true" />{' '}
+                    revert button.
                   </>
                 )}
               </p>
@@ -642,8 +641,7 @@ function AgentChangesSession({
                     onClick={() => void revertAll()}
                     title={copy('revert.all.changes.the.agent.made.this.sessi')}
                   >
-                    <Undo2 size={14} />
-                    {copy('revert.all')}
+                    <Undo2 size={14} /> {copy('revert.all')}
                   </button>
                 )}
               </div>

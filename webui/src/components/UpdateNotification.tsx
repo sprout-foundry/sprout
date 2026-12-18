@@ -314,8 +314,7 @@ function UpdateNotification(): JSX.Element | null {
         <div className="update-downloading-content">
           <Loader size={16} className="update-downloading-icon" />
           <span className="update-downloading-text">
-            {copy('downloading.update')}
-            {Math.round(downloadProgress)}%
+            {copy('downloading.update')} {Math.round(downloadProgress)}%
           </span>
         </div>
       </div>

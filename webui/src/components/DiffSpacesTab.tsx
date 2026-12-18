@@ -219,8 +219,7 @@ const DiffSpacesTab = React.memo(function DiffSpacesTab({
             {hasUnsavedEdits && mergeEditable && (
               <div className="spaces-diff-edit-bar" role="status">
                 <span className="spaces-diff-edit-bar-label">
-                  <Check size={13} />
-                  {copy('unsaved.edits.in.this.diff')}
+                  <Check size={13} /> {copy('unsaved.edits.in.this.diff')}
                 </span>
                 <div className="spaces-diff-edit-bar-actions">
                   <button

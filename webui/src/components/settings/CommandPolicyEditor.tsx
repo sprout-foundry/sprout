@@ -110,8 +110,7 @@ export default function CommandPolicyEditor({ settings, updateSetting }: Command
       <h4>{copy('command.policies')}</h4>
       <div className="config-help settings-help-spaced">
         Rules are checked first-match-wins. Patterns are glob (e.g. <code>{copy('git.push')}</code>). Critical
-        operations like <code>rm -rf /</code>
-        {copy('are.never.overridable')}
+        operations like <code>rm -rf /</code> {copy('are.never.overridable')}
       </div>
       <div className="policy-grid">
         {SECTIONS.map((section) => (

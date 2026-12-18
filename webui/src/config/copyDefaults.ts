@@ -56,15 +56,7 @@ export type CopyKey =
   | 'action.open'
   | 'action.newProject'
   | 'action.chooseRepo'
-  | '0.checked'
-  | '0.indexedfiles.length'
-  | '0.matchingsubs.section.subsections'
-  | '0.nonechecked'
-  | '0.stack.stack.length.1.containerendline'
   | '1.1.actual.size'
-  | '1.also.renders.a.per.subcommand'
-  | '1.also.renders.a.per.subcommand.2'
-  | '1.availablemodels.modelstate.finalavailablem'
   | '3.add.your.api.key'
   | 'about.alert'
   | 'about.sprout'
@@ -213,7 +205,6 @@ export type CopyKey =
   | 'collapse.terminal'
   | 'collapse.unchanged'
   | 'collapse.unchanged.regions'
-  | 'column.and'
   | 'command.output.stream'
   | 'command.palette'
   | 'command.policies'
@@ -336,7 +327,6 @@ export type CopyKey =
   | 'editor.reset.zoom'
   | 'editor.zoom.in'
   | 'editor.zoom.out'
-  | 'elements.with.the.shared.collapsible.primiti'
   | 'enable.auto.resume'
   | 'enable.desktop.notifications'
   | 'enter.api.key'
@@ -457,7 +447,6 @@ export type CopyKey =
   | 'http.remote.url'
   | 'import.failed'
   | 'import.vscode.theme'
-  | 'in.the.app.is.the'
   | 'info'
   | 'inherit'
   | 'initial.run'
@@ -622,7 +611,6 @@ export type CopyKey =
   | 'not.downloaded.yet'
   | 'not.recommended'
   | 'nothing.to.commit.edit.a.file.to.get.started'
-  | 'now.sits.inside.the'
   | 'offline.mode'
   | 'oldest.commit'
   | 'on.boot'
@@ -675,7 +663,6 @@ export type CopyKey =
   | 'previous.newer.commit'
   | 'previous.tab'
   | 'primary.agent'
-  | 'primitive.the.legacy'
   | 'private.repository'
   | 'pro.tip'
   | 'processing.request'
@@ -843,7 +830,6 @@ export type CopyKey =
   | 'signing.out'
   | 'since'
   | 'skip.confirmation.prompt'
-  | 'so.users'
   | 'something.went.wrong'
   | 'source.control'
   | 'source.control.isn.t.available'
@@ -920,7 +906,6 @@ export type CopyKey =
   | 'timed.out'
   | 'to.make.this.persistent'
   | 'to.open.the.command.palette.and.search.for.any.command.or.file'
-  | 'toggle.audit.gap.1.migrated'
   | 'toggle.file.explorer'
   | 'toggle.format.on.save'
   | 'toggle.inlay.hints'
@@ -971,12 +956,10 @@ export type CopyKey =
   | 'use.regular.expression'
   | 'user.input.required'
   | 'value.inherited.from.a.higher.scope'
-  | 'via.the'
   | 'view'
   | 'view.diff'
   | 'view.diff.and'
   | 'view.git.history'
-  | 'visiblecounts.section.id.visiblecounts.secti'
   | 'vision.model.optional'
   | 'vs.code'
   | 'warning'
@@ -1046,15 +1029,7 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'action.open': 'Open',
   'action.newProject': 'Start a new project',
   'action.chooseRepo': 'Choose from your repositories',
-  '0.checked': '0 && checked',
-  '0.indexedfiles.length': '0 && indexedFiles.length',
-  '0.matchingsubs.section.subsections': '0 ? matchingSubs : section.subsections,',
-  '0.nonechecked': '0 && !noneChecked',
-  '0.stack.stack.length.1.containerendline': '0 && stack[stack.length - 1].containerEndLine',
   '1.1.actual.size': '1:1 actual size',
-  '1.also.renders.a.per.subcommand': '1, also renders a per-subcommand',
-  '1.also.renders.a.per.subcommand.2': '1 also renders a per-subcommand',
-  '1.availablemodels.modelstate.finalavailablem': '1 ? availableModels : modelState.finalAvailableModels',
   '3.add.your.api.key': '3. Add your API key',
   'about.alert': 'sprout WebUI\nVersion {version}\n\nA modern, keyboard-accessible code editor.',
   'about.sprout': 'About sprout',
@@ -1207,7 +1182,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'collapse.terminal': 'Collapse terminal',
   'collapse.unchanged': 'Collapse Unchanged',
   'collapse.unchanged.regions': 'Collapse unchanged regions',
-  'column.and': 'column and',
   'command.output.stream': 'Command output stream',
   'command.palette': 'Command Palette…',
   'command.policies': 'Command Policies',
@@ -1332,7 +1306,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'editor.reset.zoom': 'Editor: Reset Zoom',
   'editor.zoom.in': 'Editor: Zoom In',
   'editor.zoom.out': 'Editor: Zoom Out',
-  'elements.with.the.shared.collapsible.primiti': 'elements with the shared Collapsible primitive.',
   'enable.auto.resume': 'Enable auto-resume',
   'enable.desktop.notifications': 'Enable desktop notifications',
   'enter.api.key': 'Enter API key',
@@ -1453,7 +1426,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'http.remote.url': 'http — remote URL',
   'import.failed': 'Import failed',
   'import.vscode.theme': 'Import VSCode theme',
-  'in.the.app.is.the': 'in the app is the',
   info: 'Info',
   inherit: '— inherit —',
   'initial.run': 'Initial run',
@@ -1619,7 +1591,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'not.downloaded.yet': 'Not downloaded yet',
   'not.recommended': 'Not recommended',
   'nothing.to.commit.edit.a.file.to.get.started': 'Nothing to commit. Edit a file to get started.',
-  'now.sits.inside.the': 'now sits inside the',
   'offline.mode': 'Offline mode',
   'oldest.commit': 'Oldest commit',
   'on.boot': 'on boot',
@@ -1674,7 +1645,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'previous.newer.commit': 'Previous (newer) commit',
   'previous.tab': 'Previous tab',
   'primary.agent': 'Primary agent',
-  'primitive.the.legacy': 'primitive. The legacy',
   'private.repository': 'Private repository',
   'pro.tip': 'Pro tip:',
   'processing.request': 'Processing request',
@@ -1738,7 +1708,7 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'restore.conversation': 'Restore conversation',
   'restore.file': 'Restore file',
   'restore.this.turn.and.all.later.turns': 'Restore this turn and all later turns',
-  'restore.this.turn.u2019s.files': 'Restore this turn\\u2019s files',
+  'restore.this.turn.u2019s.files': 'Restore this turn’s files',
   'retry.connection': 'Retry connection',
   'reveal.active.file.in.explorer': 'Reveal Active File in Explorer',
   'reveal.tab': 'Reveal tab',
@@ -1844,7 +1814,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'signing.out': 'Signing out…',
   since: 'Since:',
   'skip.confirmation.prompt': 'Skip confirmation prompt',
-  'so.users': 'so users',
   'something.went.wrong': 'Something went wrong',
   'source.control': 'Source control',
   'source.control.isn.t.available': "Source control isn't available",
@@ -1925,7 +1894,6 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'to.make.this.persistent': 'to make this persistent.',
   'to.open.the.command.palette.and.search.for.any.command.or.file':
     'to open the command palette and search for any command or file',
-  'toggle.audit.gap.1.migrated': 'toggle. AUDIT-GAP-1: migrated',
   'toggle.file.explorer': 'Toggle File Explorer',
   'toggle.format.on.save': 'Toggle Format on Save',
   'toggle.inlay.hints': 'Toggle Inlay Hints',
@@ -1977,12 +1945,10 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'use.regular.expression': 'Use regular expression',
   'user.input.required': 'User input required',
   'value.inherited.from.a.higher.scope': 'Value inherited from a higher scope',
-  'via.the': 'via the',
   view: 'View',
   'view.diff': 'View diff',
   'view.diff.and': 'view-diff and',
   'view.git.history': 'View Git History',
-  'visiblecounts.section.id.visiblecounts.secti': 'visibleCounts[section.id] && visibleCounts[section.id]',
   'vision.model.optional': 'Vision Model (optional)',
   'vs.code': 'VS Code',
   warning: 'Warning',

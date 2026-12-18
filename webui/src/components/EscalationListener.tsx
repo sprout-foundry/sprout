@@ -510,8 +510,7 @@ export function EscalationListener() {
                 aria-label={copy('confirm.running.a.cloud.task')}
               >
                 <p className="escalation-toast-confirm-lead">
-                  Run an agent on <strong>{repoURL}</strong>
-                  {copy('as.your.cloud.task')}
+                  Run an agent on <strong>{repoURL}</strong> {copy('as.your.cloud.task')}
                 </p>
                 <label className="escalation-toast-confirm-label" htmlFor="escalation-cloud-task-prompt">
                   Prompt

@@ -724,7 +724,7 @@ const AppContent: React.FC<AppContentProps> = ({
     },
   });
 
-  // The active mode's shell (space.Shell) owns the <main>{copy('column.and')}
+  // The active mode's shell (space.Shell) owns the <main> column and
   // the chrome that belongs to that mode — see spaces/shell.ts. Each
   // shell reads only the slice of this object its mode renders.
   const shellProps: SpacesShellProps = {

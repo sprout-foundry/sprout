@@ -117,14 +117,13 @@ function ModelSelectionModal({
   const title = isWarning ? 'Model Not Available' : 'Choose a model';
   const description = isWarning ? (
     <>
-      The configured model is not available for provider <strong>{provider}</strong>
+      The configured model is not available for provider <strong>{provider}</strong>{' '}
       {copy('please.select.a.different.model.to')}
       continue.
     </>
   ) : (
     <>
-      Select a model available on <strong>{provider}</strong>
-      {copy('the.change.applies.immediately.and.is.saved')}
+      Select a model available on <strong>{provider}</strong> {copy('the.change.applies.immediately.and.is.saved')}
       session.
     </>
   );

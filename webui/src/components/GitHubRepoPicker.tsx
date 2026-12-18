@@ -410,8 +410,7 @@ export default function GitHubRepoPicker({
                     </span>
                   ) : (
                     <span>
-                      {copy('no.repositories.match')}
-                      {query}”.
+                      {copy('no.repositories.match')} {query}”.
                     </span>
                   )}
                 </div>

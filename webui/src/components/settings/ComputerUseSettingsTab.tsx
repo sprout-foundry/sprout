@@ -153,9 +153,8 @@ export default function ComputerUseSettingsTab({
             color: 'var(--text-primary, inherit)',
           }}
         >
-          <strong style={{ color: 'var(--accent-warning)' }}>{copy('experimental')}</strong>
-          {copy('computer.use.gives.the.ai.direct')}
-          control of your mouse, keyboard, and screen. Use with caution.
+          <strong style={{ color: 'var(--accent-warning)' }}>{copy('experimental')}</strong>{' '}
+          {copy('computer.use.gives.the.ai.direct')} control of your mouse, keyboard, and screen. Use with caution.
         </span>
       </div>
 

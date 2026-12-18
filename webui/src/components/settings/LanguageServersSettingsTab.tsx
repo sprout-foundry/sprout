@@ -156,8 +156,7 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
                   </div>
                   {s.language_ids && s.language_ids.length > 0 && (
                     <div className="ls-row-langs">
-                      {copy('languages')}
-                      {s.language_ids.join(', ')}
+                      {copy('languages')} {s.language_ids.join(', ')}
                     </div>
                   )}
                 </div>
@@ -252,8 +251,7 @@ export default function LanguageServersSettingsTab({ settings, updateSetting }: 
         </div>
       ) : (
         <button type="button" className="settings-action-btn" onClick={startAdd}>
-          <Plus size={14} />
-          {copy('add.override')}
+          <Plus size={14} /> {copy('add.override')}
         </button>
       )}
     </div>

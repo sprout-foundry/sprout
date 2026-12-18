@@ -159,8 +159,7 @@ export function LocalLLMSettingsTab(): ReactElement {
 
       <div className="settings-info-note">
         Models are stored in <code>{status.model_dir}</code>
-        {copy('quantized.models.use.2.20.gb.of.disk.space.d')}
-        model size.
+        {copy('quantized.models.use.2.20.gb.of.disk.space.d')} model size.
       </div>
     </div>
   );
@@ -257,8 +256,7 @@ function ModelCard({
             >
               {starting ? (
                 <>
-                  <Loader2 size={14} className="spin" />
-                  {copy('starting')}
+                  <Loader2 size={14} className="spin" /> {copy('starting')}
                 </>
               ) : (
                 'Use'

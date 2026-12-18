@@ -630,8 +630,7 @@ function CredentialsSettingsTab(): JSX.Element {
           <div className="crud-inline-form">
             <div className="form-row">
               <label>
-                {copy('api.key.for')}
-                {providers.find((p) => p.provider === editingProvider)?.display_name}
+                {copy('api.key.for')} {providers.find((p) => p.provider === editingProvider)?.display_name}
               </label>
               <input
                 type="password"

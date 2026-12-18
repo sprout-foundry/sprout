@@ -134,8 +134,8 @@ Confirmed by:
 
 The rule: hand-edits to `docs/CLI_REFERENCE.md` are expected (like any
 hand-maintained doc), but the doc is not a generated artifact and is not
-produced by the spelling sweep. If the CLI gains a command, regenerate the
-CLI's own help text (via the Cobra `Use`/`Short`/`Long` strings) and hand-edit
+produced by the spelling sweep. If the CLI gains a command, update the CLI's
+own help text (the Cobra `Use`/`Short`/`Long` strings) and hand-edit
 `docs/CLI_REFERENCE.md` to match — never by a script.
 
 ## What is out of scope

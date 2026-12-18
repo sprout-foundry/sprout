@@ -19,6 +19,34 @@ import (
 // readers (and the next /transcript snapshot) classify it correctly.
 const compactSummaryHeader = "Compacted earlier conversation state:"
 
+// compactionSummaryHeaders are the content prefixes a compaction summary can
+// open with: the canonical header, the graduated "(brief)/(summary)/(detailed)"
+// and "(layered summary)" headers, and the legacy layered marker.
+var compactionSummaryHeaders = []string{
+	compactSummaryHeader,
+	"Compacted earlier conversation state (",
+	"[Context compaction — layered summary]",
+}
+
+// isSyntheticSummary reports whether m is a compaction artifact — tagged
+// in-process, or recognized by its content header after a reload lost the
+// unserialized Meta marker.
+func isSyntheticSummary(m api.Message) bool {
+	if m.Role != "user" && m.Role != "assistant" {
+		return false
+	}
+	if m.Meta != nil && m.Meta[core.MetaKeyCheckpoint] == "true" {
+		return true
+	}
+	trimmed := strings.TrimLeft(m.Content, " \t\r\n")
+	for _, header := range compactionSummaryHeaders {
+		if strings.HasPrefix(trimmed, header) {
+			return true
+		}
+	}
+	return false
+}
+
 // Manual /compact tuning constants.
 const (
 	compactMinMessagesToCompact = 30
@@ -224,11 +252,14 @@ func compactAnchorEnd(messages []api.Message) int {
 	}
 
 	for i := anchorEnd; i < len(messages); i++ {
-		if messages[i].Role != "user" {
+		if messages[i].Role != "user" || isSyntheticSummary(messages[i]) {
 			continue
 		}
 		anchorEnd = i + 1
-		if i+1 < len(messages) && messages[i+1].Role == "assistant" && len(messages[i+1].ToolCalls) == 0 {
+		if i+1 < len(messages) &&
+			messages[i+1].Role == "assistant" &&
+			len(messages[i+1].ToolCalls) == 0 &&
+			!isSyntheticSummary(messages[i+1]) {
 			anchorEnd = i + 2
 		}
 		break

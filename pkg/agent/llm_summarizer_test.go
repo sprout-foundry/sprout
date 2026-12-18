@@ -701,3 +701,18 @@ func readRunlogEvents(t *testing.T) []map[string]any {
 	}
 	return events
 }
+
+func TestIsCheckpointMessage_RecognizesLayeredHeaders(t *testing.T) {
+	for _, content := range []string{
+		"Compacted earlier conversation state (layered summary):\n### Earlier activities (brief)\n- x",
+		"  \nCompacted earlier conversation state (brief):\n- x",
+		"[Context compaction — layered summary]\n\n### Earlier activities (brief)\n- x",
+	} {
+		if !isCheckpointMessage(core.Message{Role: "assistant", Content: content}) {
+			t.Errorf("expected checkpoint classification for %q", content)
+		}
+	}
+	if isCheckpointMessage(core.Message{Role: "assistant", Content: "Compacted earlier conversation state is what happened."}) {
+		t.Error("prose mentioning the header must not be classified as a summary")
+	}
+}

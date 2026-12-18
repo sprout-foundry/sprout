@@ -237,3 +237,18 @@ func TestRenderSessionTail_NotesSkippedSummary(t *testing.T) {
 		t.Fatalf("skip note missing from the header:\n%s", out)
 	}
 }
+
+func TestIsCompactionSummary_LayeredHeadersWithoutMeta(t *testing.T) {
+	for _, content := range []string{
+		"Compacted earlier conversation state (layered summary):\n### Earlier activities (brief)\n- x",
+		"  Compacted earlier conversation state (detailed):\n- x",
+		"[Context compaction — layered summary]\n\n- x",
+	} {
+		if !isCompactionSummary(api.Message{Role: "assistant", Content: content}) {
+			t.Errorf("expected layered summary %q to be recognized", content)
+		}
+	}
+	if isCompactionSummary(api.Message{Role: "assistant", Content: "Compacted earlier conversation state is what happened."}) {
+		t.Error("prose mentioning the header must not be treated as a summary")
+	}
+}

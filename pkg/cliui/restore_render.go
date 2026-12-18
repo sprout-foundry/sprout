@@ -22,8 +22,17 @@ import (
 // compactionSummaryMarker flags the substitute for compacted history in both
 // emission paths: seed's structural compaction (user message) and /compact
 // (assistant message). The checkpoint meta is not persisted (json:"-"), so the
-// header substring is the only signal after a resume.
+// header is the only signal after a resume.
 const compactionSummaryMarker = "Compacted earlier conversation state:"
+
+// compactionSummaryHeaders are the content prefixes a compaction summary can
+// open with: the canonical header, the graduated "(brief)/(summary)/(detailed)"
+// and "(layered summary)" headers, and the legacy layered marker.
+var compactionSummaryHeaders = []string{
+	compactionSummaryMarker,
+	"Compacted earlier conversation state (",
+	"[Context compaction — layered summary]",
+}
 
 // isCompactionSummary reports whether m is the checkpoint substitute for
 // compacted history, wherever it came from.
@@ -31,7 +40,13 @@ func isCompactionSummary(msg api.Message) bool {
 	if msg.Meta != nil && msg.Meta[core.MetaKeyCheckpoint] == "true" {
 		return true
 	}
-	return strings.Contains(msg.Content, compactionSummaryMarker)
+	trimmed := strings.TrimLeft(msg.Content, " \t\r\n")
+	for _, header := range compactionSummaryHeaders {
+		if strings.HasPrefix(trimmed, header) {
+			return true
+		}
+	}
+	return false
 }
 
 // RestoreTailLines is how many rendered lines of a resumed session are

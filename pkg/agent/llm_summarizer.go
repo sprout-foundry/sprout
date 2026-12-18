@@ -399,7 +399,7 @@ func isCheckpointMessage(msg core.Message) bool {
 	if msg.Meta != nil && msg.Meta[core.MetaKeyCheckpoint] == "true" {
 		return true
 	}
-	return strings.Contains(msg.Content, CompactedSummaryHeader)
+	return isCompactionSummaryContent(msg.Content)
 }
 
 func firstLine(s string) string {

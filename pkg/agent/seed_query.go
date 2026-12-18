@@ -399,18 +399,10 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	// Context-management wiring for seed's compaction cascade. Seed pins the
 	// run's opening brief verbatim through every path, so never pass a
 	// demoting summarizer or a pruner that drops the first user message.
+	// The pruner is never wired: seed's cascade prefers it over the LLM
+	// summarizer, and its drop paths discard working state with no recap.
 	if optWrap := a.state.GetOptimizer(); optWrap != nil {
 		opts.Optimizer = optWrap.Inner()
-	}
-	// Seed's cascade prefers the pruner over the LLM summarizer when both are
-	// set, and adaptive only summarizes above 0.80 usage — above the 0.70
-	// trigger, so it falls to importance-based dropping with no recap. Wire
-	// the pruner only for explicitly chosen drop-only strategies.
-	if pruner := a.state.GetConversationPruner(); pruner != nil {
-		switch pruner.Strategy() {
-		case PruneStrategyImportance, PruneStrategySlidingWindow, PruneStrategyNone:
-			opts.Pruner = pruner
-		}
 	}
 	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider(), logCompactionSummaryUsage), a)
 	// The file-change record renders once per pass (seed merges the summary).
@@ -420,10 +412,8 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	budget := a.compactionBudgetFor(a.getModelContextLimit())
 	opts.CompactionTriggerFraction = budget.TriggerFraction
 	opts.CompactionSettleMargin = budget.SettleMargin
-	// Whole-session summary: cheap only when the provider serves the prefix from cache.
-	if supportsPromptCaching(clientSnap) {
-		opts.ContinuationCompaction = budget.Continuation
-	}
+	// The cache-aware whole-session summary is the default compaction path.
+	opts.ContinuationCompaction = budget.Continuation
 	opts.SubstitutionTargetFraction = 0.50
 
 	// When the project's starter manifest names a starter, its

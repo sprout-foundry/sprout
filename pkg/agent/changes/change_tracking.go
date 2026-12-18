@@ -576,8 +576,6 @@ func (ct *ChangeTracker) ShellCachePrimed() bool {
 
 // Helper functions
 
-// Helper functions
-
 // RecordRevert records that a revert or recovery restored filePath, so the
 // change history reflects it: list_changes nets the file out (it is back to
 // its original state) instead of still listing the reverted change, and a

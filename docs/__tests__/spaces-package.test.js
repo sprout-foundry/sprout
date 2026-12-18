@@ -1284,7 +1284,7 @@ describe(
       const bareOffenders = [];
       for (const file of declarations) {
         const source = fs.readFileSync(path.join(PACKAGE_DIR, file), "utf-8");
-        for (const match of source.matchAll(/from\s*["']([^"'.][^"']*)["']/g)) {
+        for (const match of source.matchAll(/(?:^|[;}])\s*(?:import|export)\b[^;]*?\bfrom\s*["']([^"']+)["']/g)) {
           const spec = match[1];
           if (!/^react(-dom)?(\/|$)/.test(spec))
             bareOffenders.push(`${file}: ${spec}`);

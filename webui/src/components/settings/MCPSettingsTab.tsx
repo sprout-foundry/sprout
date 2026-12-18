@@ -7,6 +7,7 @@ import ListFilter from './ListFilter';
 import MCPCredentialPanel from './MCPCredentialPanel';
 import MCPServerForm from './MCPServerForm';
 import type { FieldRenderers } from './useSettingsFieldRenderers';
+import { copy } from '../../config/copy';
 
 const FILTER_THRESHOLD = 4;
 
@@ -153,7 +154,7 @@ export default function MCPSettingsTab({
 
   return (
     <div className="section" data-testid="settings-mcp-tab">
-      <h4>MCP Configuration</h4>
+      <h4>{copy('mcp.configuration')}</h4>
 
       {renderToggle('mcp.enabled', 'MCP enabled')}
       {renderToggle('mcp.auto_start', 'Auto-start servers')}
@@ -173,11 +174,14 @@ export default function MCPSettingsTab({
         )}
 
         {serverEntries.length === 0 && !editingServer && (
-          <div className="settings-empty">No MCP servers configured</div>
+          <div className="settings-empty">{copy('no.mcp.servers.configured')}</div>
         )}
 
         {normalizedServerFilter && filteredServerEntries.length === 0 && (
-          <div className="settings-empty">No servers match “{serverFilter}”</div>
+          <div className="settings-empty">
+            {copy('no.servers.match')}
+            {serverFilter}”
+          </div>
         )}
 
         <div className="crud-list">
@@ -191,7 +195,7 @@ export default function MCPSettingsTab({
                     type="button"
                     className="crud-btn"
                     data-testid="mcp-server-test-button"
-                    title="Test connection"
+                    title={copy('test.connection')}
                     disabled={testState[name]?.phase === 'testing'}
                     onClick={() => handleTestServer(name)}
                   >
@@ -208,7 +212,7 @@ export default function MCPSettingsTab({
                   <button
                     type="button"
                     className="crud-btn"
-                    title="Manage credentials"
+                    title={copy('manage.credentials')}
                     onClick={() => handleLoadCredentials(name)}
                   >
                     <Lock size={12} />
@@ -216,7 +220,7 @@ export default function MCPSettingsTab({
                   <button
                     type="button"
                     className="crud-btn"
-                    title="Edit server"
+                    title={copy('edit.server')}
                     onClick={() => {
                       setEditingServer({ mode: 'edit', originalName: name });
                       setServerName(name);
@@ -237,7 +241,7 @@ export default function MCPSettingsTab({
                     type="button"
                     className="crud-btn danger"
                     data-testid="mcp-server-delete-button"
-                    title="Delete server"
+                    title={copy('delete.server')}
                     onClick={async () => {
                       const confirmed = await showThemedConfirm(
                         `Delete MCP server "${name}"? This removes its config and disconnects it.`,

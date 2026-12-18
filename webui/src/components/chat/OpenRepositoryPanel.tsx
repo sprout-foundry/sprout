@@ -49,7 +49,7 @@ export function OpenRepositoryPanel(): ReactElement {
             setError(null);
           }}
           placeholder="owner/repo, or a GitHub, GitLab or Bitbucket URL"
-          aria-label="Repository to open"
+          aria-label={copy('repository.to.open')}
           aria-invalid={error ? true : undefined}
           data-testid="open-repo-input"
         />

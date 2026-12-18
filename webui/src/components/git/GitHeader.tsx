@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Check, GitBranch, GitPullRequest, Plus, RefreshCw } from 'lucide-react';
 import type { GitBranchesState, GitStatusData } from '../../types/git-types';
+import { copy } from '../../config/copy';
 
 export interface GitHeaderProps {
   gitStatus: GitStatusData;
@@ -71,8 +72,8 @@ function GitHeader({
           className="git-toolbar-icon-btn"
           onClick={onCreateBranch}
           disabled={isActing || isLoading}
-          title="Create branch"
-          aria-label="Create branch"
+          title={copy('create.branch')}
+          aria-label={copy('create.branch')}
         >
           <Plus size={14} />
         </button>
@@ -95,8 +96,8 @@ function GitHeader({
             className="git-toolbar-icon-btn"
             onClick={onRefresh}
             disabled={isActing || isLoading}
-            title="Refresh git status"
-            aria-label="Refresh git status"
+            title={copy('refresh.git.status')}
+            aria-label={copy('refresh.git.status')}
           >
             <RefreshCw size={14} className={isLoading ? 'git-spin' : undefined} />
           </button>
@@ -135,7 +136,7 @@ function GitHeader({
             onClick={onOpenPrDialog}
             disabled={isActing || isLoading || pullRequestDisabled}
             title={pullRequestDisabled ? unsupportedTooltip : 'Create pull request on GitHub'}
-            aria-label="Create pull request"
+            aria-label={copy('create.pull.request')}
           >
             <GitPullRequest size={14} />
           </button>

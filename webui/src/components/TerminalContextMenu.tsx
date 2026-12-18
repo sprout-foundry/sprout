@@ -3,6 +3,7 @@ import type { Terminal } from '@xterm/xterm';
 import { Copy, ClipboardPaste, Search, Trash2, Rows2, Columns2, TextSelect, Link2 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, type RefObject } from 'react';
 import { debugLog } from '../utils/log';
+import { copy } from '../config/copy';
 
 interface TerminalMenuState {
   visible: boolean;
@@ -230,7 +231,7 @@ function TerminalContextMenu({
     <ContextMenu isOpen={menu.visible} x={menu.x} y={menu.y} onClose={close}>
       <button className="context-menu-item" onClick={handleCopy} disabled={!hasSel} type="button">
         <Copy size={13} />
-        <span className="menu-item-label">{copiedAction === 'text' ? 'Copied!' : 'Copy'}</span>
+        <span className="menu-item-label">{copiedAction === 'text' ? copy('copied') : copy('copy')}</span>
         <span className="menu-item-shortcut">Ctrl+Shift+C</span>
       </button>
       <button className="context-menu-item" onClick={handlePaste} type="button">
@@ -266,7 +267,7 @@ function TerminalContextMenu({
           <div className="context-menu-divider" />
           <button className="context-menu-item" onClick={handleCopyLink} type="button">
             <Link2 size={13} />
-            <span className="menu-item-label">{copiedAction === 'link' ? 'Copied!' : 'Copy Link'}</span>
+            <span className="menu-item-label">{copiedAction === 'link' ? copy('copied') : copy('copy.link')}</span>
           </button>
         </>
       )}

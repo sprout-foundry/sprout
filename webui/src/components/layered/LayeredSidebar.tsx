@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { copy } from '../../config/copy';
+import { copy, type CopyKey } from '../../config/copy';
 import { useHost, useHostCapabilities } from '../../host';
 import type { SectionTab } from '../../hooks/useSidebarState';
 import type { SproutInstance } from '../../services/api';
@@ -24,13 +24,13 @@ import GitHubRepoPicker from '../GitHubRepoPicker';
 import ProjectRail, { type RailProject } from './ProjectRail';
 import './Layered.css';
 
-const SECTION_TITLES: Record<string, string> = {
-  files: 'Files',
-  search: 'Search',
-  git: 'Source control',
-  automations: 'Automations',
-  settings: 'Settings',
-  logs: 'Logs',
+const SECTION_TITLES: Record<string, CopyKey> = {
+  files: 'files',
+  search: 'search',
+  git: 'source.control',
+  automations: 'automations',
+  settings: 'settings',
+  logs: 'logs',
 };
 
 function basename(path: string | undefined): string {
@@ -282,7 +282,7 @@ export default function LayeredSidebar(props: LayeredSidebarProps): ReactElement
           footerEntries={footerEntries}
           drill={
             open
-              ? { title: SECTION_TITLES[open.id] ?? open.id, content: drillContent, onBack: () => setOpen(null) }
+              ? { title: copy(SECTION_TITLES[open.id] ?? open.id), content: drillContent, onBack: () => setOpen(null) }
               : undefined
           }
         />

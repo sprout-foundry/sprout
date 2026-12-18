@@ -140,7 +140,7 @@ func LookPrompt(evidence string) string {
 Answer in JSON only:
 {"colors":{"bg":"","surface":"","soft":"","border":"","text":"","muted":"","primary":"","on_primary":"","accent":"","on_accent":""},"font_body":"","font_head":"","radius":"","dark":false,"notes":""}
 
-- colors: hex colours. bg is the page, surface a card or panel on it, soft a tinted area, border the lines, text and muted the words, primary the main action (on_primary the words on it), accent a second highlight. Use the product's own values; where its code does not say, choose what fits the rest. If it has a light and a dark theme, describe the one it opens in.
+- colors: hex colors. bg is the page, surface a card or panel on it, soft a tinted area, border the lines, text and muted the words, primary the main action (on_primary the words on it), accent a second highlight. Use the product's own values; where its code does not say, choose what fits the rest. If it has a light and a dark theme, describe the one it opens in.
 - font_body, font_head: font stacks as the code names them ("Inter, system-ui, sans-serif"); empty when it does not say.
 - radius: the corner radius of its cards, like "8px".
 - dark: true for a dark interface.

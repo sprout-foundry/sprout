@@ -32,6 +32,7 @@ import { debugLog } from '../utils/log';
 import './GitHubRepoPicker.css';
 import GitHubAccountPanel from './GitHubAccountPanel';
 import { showThemedConfirm } from './ThemedDialog';
+import { copy } from '../config/copy';
 
 export interface GitHubRepoPickerProps {
   isOpen: boolean;
@@ -365,7 +366,7 @@ export default function GitHubRepoPicker({
                 // Token present but no cached profile (e.g. written by an older
                 // flow): still offer sign-out from here.
                 <div className="gh-account-card gh-account-card--compact">
-                  <span className="gh-account-name">Signed in with a stored token</span>
+                  <span className="gh-account-name">{copy('signed.in.with.a.stored.token')}</span>
                   <button
                     type="button"
                     className="gh-account-signout"
@@ -386,7 +387,7 @@ export default function GitHubRepoPicker({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={onSelect ? 'Filter, or type owner/name…' : 'Filter repositories…'}
-                  aria-label="Filter repositories"
+                  aria-label={copy('filter.repositories')}
                   disabled={Boolean(cloningRepo)}
                   data-testid="gh-picker-search"
                 />
@@ -395,7 +396,7 @@ export default function GitHubRepoPicker({
               {loading && (
                 <div className="gh-picker-state" data-testid="gh-picker-loading">
                   <Loader2 size={16} className="spin" />
-                  <span>Loading repositories…</span>
+                  <span>{copy('loading.repositories')}</span>
                 </div>
               )}
 
@@ -408,7 +409,10 @@ export default function GitHubRepoPicker({
                         : 'No repositories visible to this token.'}
                     </span>
                   ) : (
-                    <span>No repositories match “{query}”.</span>
+                    <span>
+                      {copy('no.repositories.match')}
+                      {query}”.
+                    </span>
                   )}
                 </div>
               )}
@@ -452,7 +456,7 @@ export default function GitHubRepoPicker({
                             <span className="gh-repo-name">
                               {repo.name}
                               {repo.private && (
-                                <span className="gh-repo-badge" title="Private repository">
+                                <span className="gh-repo-badge" title={copy('private.repository')}>
                                   <Lock size={10} /> Private
                                 </span>
                               )}

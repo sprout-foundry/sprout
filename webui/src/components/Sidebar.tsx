@@ -419,7 +419,7 @@ function Sidebar({
         if (!supportsGit) {
           return (
             <div className="git-sidebar-panel">
-              <div className="empty">No git in browser mode — use repo import instead.</div>
+              <div className="empty">{copy('no.git.in.browser.mode.use.repo.import.inste')}</div>
             </div>
           );
         }
@@ -597,7 +597,7 @@ function Sidebar({
               <div
                 className="sidebar-icon-rail"
                 role="navigation"
-                aria-label="Sidebar navigation"
+                aria-label={copy('sidebar.navigation')}
                 data-testid="sidebar-icon-rail"
               >
                 {/* Main section tabs: the active mode's rail, or the Code
@@ -642,7 +642,7 @@ function Sidebar({
                 {pluginPanels.length > 0 && (
                   <>
                     <div className="sidebar-icon-rail-divider" role="separator" />
-                    <nav aria-label="Plugin panels">
+                    <nav aria-label={copy('plugin.panels')}>
                       {pluginPanels.map((panel) => {
                         const IconComponent = panel.icon
                           ? (PLATFORM_ICON_MAP[panel.icon] ?? ExternalLink)

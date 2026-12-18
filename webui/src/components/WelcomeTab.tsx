@@ -1,5 +1,5 @@
 import { Terminal, GitBranch, MessageSquare, Zap, BookOpen, Settings, Command, X } from 'lucide-react';
-import { copy } from '../config/copy';
+import { copy, formatCopy } from '../config/copy';
 import { useHostCapabilities } from '../host';
 import { useProjectFolder } from '../hooks/useProjectFolder';
 import ProjectFolderPicker from './ProjectFolderPicker';
@@ -74,26 +74,26 @@ function WelcomeContent({
   const quickActions = [
     {
       icon: <Command size={20} />,
-      title: 'Open Command Palette',
-      description: `Press ${PRIMARY_KEY}+P to search and open files`,
+      title: copy('open.command.palette'),
+      description: formatCopy('press.primary.p.to.search.and.open.files', { primary: PRIMARY_KEY }),
       action: onOpenCommandPalette,
     },
     {
       icon: <Terminal size={20} />,
-      title: 'Open Terminal',
-      description: 'Run commands and shell scripts',
+      title: copy('open.terminal'),
+      description: copy('run.commands.and.shell.scripts'),
       action: onOpenTerminal,
     },
     {
       icon: <GitBranch size={20} />,
-      title: 'View Git History',
-      description: 'Browse commits and file history',
+      title: copy('view.git.history'),
+      description: copy('browse.commits.and.file.history'),
       action: onViewGit,
     },
     {
       icon: <MessageSquare size={20} />,
-      title: 'Start Chat',
-      description: 'Ask for code help or analysis',
+      title: copy('start.chat'),
+      description: copy('ask.for.code.help.or.analysis'),
       action: onStartChat,
     },
   ];
@@ -101,20 +101,20 @@ function WelcomeContent({
   const helpfulLinks = [
     {
       icon: <BookOpen size={18} />,
-      title: 'Documentation',
-      description: 'Learn how to use sprout',
+      title: copy('documentation'),
+      description: copy('learn.how.to.use.sprout'),
       action: () => window.open('https://sprout.dev/docs', '_blank'),
     },
     {
       icon: <Settings size={18} />,
-      title: 'Settings',
-      description: 'Customize your editor',
+      title: copy('settings'),
+      description: copy('customize.your.editor'),
       action: onOpenSettings ?? (() => window.dispatchEvent(new CustomEvent('sprout:open-settings-focus'))),
     },
     {
       icon: <Zap size={18} />,
-      title: 'Keyboard Shortcuts',
-      description: 'Edit your bindings',
+      title: copy('keyboard.shortcuts'),
+      description: copy('edit.your.bindings'),
       action: onOpenHotkeysConfig ?? (() => window.dispatchEvent(new CustomEvent('sprout:open-hotkeys-config'))),
     },
   ];
@@ -127,7 +127,7 @@ function WelcomeContent({
           <p>{copy('welcome.subtitle')}</p>
         </div>
         {onDismiss && (
-          <button className="welcome-dismiss-btn" onClick={onDismiss} title="Dismiss welcome tab">
+          <button className="welcome-dismiss-btn" onClick={onDismiss} title={copy('dismiss.welcome.tab')}>
             <X size={18} />
           </button>
         )}
@@ -135,7 +135,7 @@ function WelcomeContent({
 
       <div className="welcome-content">
         <section className="welcome-section">
-          <h2>Quick Actions</h2>
+          <h2>{copy('quick.actions')}</h2>
           <div className="quick-actions-grid">
             {quickActions.map((action, index) => (
               <button
@@ -161,7 +161,7 @@ function WelcomeContent({
          * + Resources, which actually do things. */}
 
         <section className="welcome-section welcome-links">
-          <h2>Resources</h2>
+          <h2>{copy('resources')}</h2>
           <div className="resources-grid">
             {helpfulLinks.map((link, index) => (
               <button
@@ -184,7 +184,8 @@ function WelcomeContent({
 
       <div className="welcome-footer">
         <p>
-          Pro tip: Press <kbd>{PRIMARY_KEY}+P</kbd> to open the command palette and search for any command or file
+          {copy('pro.tip')} Press <kbd>{PRIMARY_KEY}+P</kbd>{' '}
+          {copy('to.open.the.command.palette.and.search.for.any.command.or.file')}
         </p>
       </div>
     </div>

@@ -396,23 +396,21 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 		EventPublisher: seedPublisher,
 	}
 
-	// Context-management wiring: hand seed the optimizer, summarizer, and
-	// pruner so the chat loop's compaction cascade (proactive threshold +
-	// recovery-on-overflow) uses sprout's configuration end-to-end. All three
-	// fields are nil-tolerant on the seed side, so any that aren't configured
-	// here simply fall back to seed's defaults.
-	//
-	// Note the seed side pins the run's opening brief (the first user message)
-	// verbatim through every compaction path — substitution, checkpoint
-	// compaction, the LLM summarizer and continuation compaction — and
-	// preserves it across pruner strategies and the agentic headroom pass.
-	// Do not pass a demoting/stubbing summarizer or a pruner that drops the
-	// first user message here; that is the bug this cascade is pinned against.
+	// Context-management wiring for seed's compaction cascade. Seed pins the
+	// run's opening brief verbatim through every path, so never pass a
+	// demoting summarizer or a pruner that drops the first user message.
 	if optWrap := a.state.GetOptimizer(); optWrap != nil {
 		opts.Optimizer = optWrap.Inner()
 	}
+	// Seed's cascade prefers the pruner over the LLM summarizer when both are
+	// set, and adaptive only summarizes above 0.80 usage — above the 0.70
+	// trigger, so it falls to importance-based dropping with no recap. Wire
+	// the pruner only for explicitly chosen drop-only strategies.
 	if pruner := a.state.GetConversationPruner(); pruner != nil {
-		opts.Pruner = pruner
+		switch pruner.Strategy() {
+		case PruneStrategyImportance, PruneStrategySlidingWindow, PruneStrategyNone:
+			opts.Pruner = pruner
+		}
 	}
 	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider(), logCompactionSummaryUsage), a)
 	// The file-change record renders once per pass (seed merges the summary).

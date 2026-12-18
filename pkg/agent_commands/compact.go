@@ -144,7 +144,7 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	}
 
 	summaryMsg := api.Message{
-		Role:    "assistant",
+		Role:    compactSummaryRole(anchor, tail),
 		Content: summaryContent,
 	}
 	// Tag the summary the way seed's own structural summaries are tagged, so
@@ -153,10 +153,7 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	// span and append a second file-change record on top of the one above.
 	summaryMsg.SetMeta(core.MetaKeyCheckpoint, "true")
 	// Anchor and recent preserved verbatim; middle replaced by summary.
-	newMessages := make([]api.Message, 0, len(anchor)+1+len(tail))
-	newMessages = append(newMessages, anchor...)
-	newMessages = append(newMessages, summaryMsg)
-	newMessages = append(newMessages, tail...)
+	newMessages := assembleCompactedMessages(anchor, summaryMsg, tail)
 	chatAgent.SetMessages(newMessages)
 
 	// Drop turn checkpoints — their stored indices are no longer meaningful.
@@ -178,6 +175,39 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	}
 
 	return nil
+}
+
+// compactSummaryRole picks the role for the summary spliced between the
+// anchor and the recent tail.
+//
+// A "user" summary avoids two problems. If the anchor ends with an assistant
+// message, an assistant summary would sit next to it (two consecutive
+// assistants, which strict chat templates reject). If the anchor ends with a
+// user message, an assistant summary sits immediately after the first user
+// message, and seed's compactionAnchorEnd treats that as the anchor assistant
+// and demotes it to an "[Acknowledged...]" stub on the next pass — losing the
+// summary. Seed's checkpoint compaction uses user-role summaries for the same
+// reason.
+func compactSummaryRole(anchor, tail []api.Message) string {
+	if len(anchor) > 0 {
+		switch anchor[len(anchor)-1].Role {
+		case "assistant", "user":
+			return "user"
+		}
+	}
+	if len(tail) > 0 && tail[0].Role == "assistant" {
+		return "user"
+	}
+	return "assistant"
+}
+
+// assembleCompactedMessages builds anchor + summary + tail.
+func assembleCompactedMessages(anchor []api.Message, summaryMsg api.Message, tail []api.Message) []api.Message {
+	out := make([]api.Message, 0, len(anchor)+1+len(tail))
+	out = append(out, anchor...)
+	out = append(out, summaryMsg)
+	out = append(out, tail...)
+	return out
 }
 
 // compactAnchorEnd returns the index past the opening task anchor —

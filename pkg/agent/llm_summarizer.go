@@ -270,7 +270,11 @@ func buildSummarizerTranscript(messages []core.Message, maxChars int) string {
 	for _, msg := range messages {
 		switch msg.Role {
 		case "user":
-			b.WriteString("[user] ")
+			if isCheckpointMessage(msg) {
+				b.WriteString("[checkpoint summary] ")
+			} else {
+				b.WriteString("[user] ")
+			}
 			b.WriteString(msg.Content)
 			b.WriteString("\n")
 		case "assistant":

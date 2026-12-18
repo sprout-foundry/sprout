@@ -15,6 +15,23 @@ type cacheCapableClient struct{ *ScriptedClient }
 
 func (c *cacheCapableClient) SupportsPromptCaching() bool { return true }
 
+// compactionSummaryText is a summarizer reply long enough to pass the
+// summarizer's minimum-length check (a shorter reply is rejected and retried).
+const compactionSummaryText = "Summary of earlier work: read pkg/auth/jwt.go and pkg/auth/session.go, " +
+	"edited pkg/auth/jwt.go to validate the token audience, ran make test-auth and the auth tests pass. " +
+	"Open: none. Unverified: none. Next: report the diff to the user."
+
+// scriptedCompactionSummaries returns n summarizer replies followed by tail.
+// A first compaction over a long middle is layered (brief / summary /
+// detailed), so it makes three summarizer calls.
+func scriptedCompactionSummaries(n int, tail ...*ScriptedResponse) []*ScriptedResponse {
+	out := make([]*ScriptedResponse, 0, n+len(tail))
+	for i := 0; i < n; i++ {
+		out = append(out, NewScriptedTextResponse(compactionSummaryText))
+	}
+	return append(out, tail...)
+}
+
 // TestSupportsPromptCaching verifies the gate reads the provider's surface.
 func TestSupportsPromptCaching(t *testing.T) {
 	if supportsPromptCaching(nil) {
@@ -31,15 +48,13 @@ func TestSupportsPromptCaching(t *testing.T) {
 // TestNonCacheProviderSkipsContinuationSummary drives a full compaction turn
 // against a client that cannot serve the prefix from cache and asserts the
 // summary request is NOT the whole-session continuation shape — the cascade
-// uses the pruner path instead, so no request re-sends the session.
+// falls back to the middle-only LLM summary, so no request re-sends the
+// session.
 func TestNonCacheProviderSkipsContinuationSummary(t *testing.T) {
 	mgr, cleanup := configuration.NewTestManager(t)
 	defer cleanup()
 
-	client := NewScriptedClient(
-		NewScriptedTextResponse("summary-answer"),
-		NewScriptedTextResponse("done"),
-	)
+	client := NewScriptedClient(scriptedCompactionSummaries(3, NewScriptedTextResponse("done"))...)
 	a, err := NewAgentWithClient(client, api.TestClientType, mgr)
 	if err != nil {
 		t.Fatalf("NewAgentWithClient: %v", err)
@@ -77,12 +92,20 @@ func TestNonCacheProviderSkipsContinuationSummary(t *testing.T) {
 		}
 	}
 
+	foundSummary := false
 	for i, req := range requests {
 		for _, m := range req {
 			if strings.Contains(m.Content, "The conversation so far is about to be compacted") {
 				t.Errorf("request %d carries the whole-session continuation instruction: %q", i, truncateForTest(m.Content, 80))
 			}
+			if strings.Contains(m.Content, "Compacted earlier conversation state") ||
+				strings.Contains(m.Content, "Context compaction — layered summary") {
+				foundSummary = true
+			}
 		}
+	}
+	if !foundSummary {
+		t.Error("expected the middle-only LLM summary to be produced for a non-cache provider")
 	}
 }
 

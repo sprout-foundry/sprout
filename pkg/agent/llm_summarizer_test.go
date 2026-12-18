@@ -108,6 +108,24 @@ func TestBuildSummarizerTranscript_IgnoresNonAssistantReasoning(t *testing.T) {
 	}
 }
 
+// A checkpoint summary carried on a user message (seed's checkpoint
+// compaction and manual /compact use that role) must be tagged as a
+// checkpoint in the transcript, not shown as a user instruction.
+func TestBuildSummarizerTranscript_TagsUserRoleCheckpointSummary(t *testing.T) {
+	msgs := []core.Message{
+		{Role: "user", Content: "Compacted earlier conversation state:\n- summarized"},
+		{Role: "user", Content: "next question"},
+	}
+
+	got := buildSummarizerTranscript(msgs, llmSummarizerMaxInputChars)
+	if !strings.Contains(got, "[checkpoint summary] Compacted earlier conversation state:") {
+		t.Errorf("user-role summary not tagged as checkpoint:\n%s", got)
+	}
+	if !strings.Contains(got, "[user] next question") {
+		t.Errorf("plain user message lost its tag:\n%s", got)
+	}
+}
+
 // The summarizer call's prompt/cached token counts must reach the callback —
 // the summary prompt is the largest in a session, so its cache-hit rate is
 // the number worth recording.

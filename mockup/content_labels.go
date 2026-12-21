@@ -55,6 +55,33 @@ func textLabel(text, class string) string {
 	return ""
 }
 
+// fieldLabel is a text's label, the one the design gave or else the one the
+// drawing gives it, and the part of a drawn label (labelPart).
+func fieldLabel(given, tag, class, text string) (label, part string) {
+	if given != "" {
+		return given, ""
+	}
+	if !interactiveTag(tag, class) {
+		label = textLabel(text, class)
+	}
+	if label == "" {
+		label = elementLabel(tag, class)
+	}
+	return label, labelPart(label)
+}
+
+// labelPart is where a label textLabel or elementLabel gave belongs: the
+// thing's own details, the words on a page, or what a person acts on.
+func labelPart(label string) string {
+	switch label {
+	case "Name", "Email", "Phone":
+		return "fact"
+	case "Button", "Link", "Choice", "Field label", "Placeholder":
+		return "action"
+	}
+	return "words"
+}
+
 // interactiveTag is text the person acts on or a form names: it keeps its
 // element's label (a button saying a date is still a button).
 func interactiveTag(tag, class string) bool {
@@ -124,11 +151,11 @@ func sameKind(saved Field, now, nowText string) bool {
 	return elementLabels[saved.Label] && saved.Label == now
 }
 
-func placeholderLabel(t nethtml.Token) string {
+func placeholderLabel(t nethtml.Token) (label, part string) {
 	if l := attr(t, labelAttr); l != "" {
-		return l
+		return l, ""
 	}
-	return "Placeholder"
+	return "Placeholder", labelPart("Placeholder")
 }
 
 // humanize turns a screen id ("host-view") into words ("Host view").

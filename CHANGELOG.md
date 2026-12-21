@@ -4,6 +4,10 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- fix(mockup): on a phone, the nav's links stay on one row that scrolls sideways, with the last links fading out at the edge, instead of wrapping onto several lines under the brand. A masthead nav keeps its links centred while they fit.
+
+- feat(mockup): each field the drawing labelled itself carries a `part`: `fact` (a name, email or phone), `action` (a button, link, choice, field label or placeholder) or `words` (everything else). A host showing the design's details can place those fields without keeping its own copy of the label names. A field whose label the design gave (`data-label`) has no `part`, as before.
+
 - fix(webui): a web UI whose events socket keeps being refused (its dev space stopped, or a host that answers 503) backs off as it should: each retry waits twice as long as the one before, up to 30 seconds, and it stops after 30 tries until the tab is shown again or the network returns. Each retry used to restart the backoff, so a page left open asked every few seconds for as long as it stayed open.
 
 - fix(browser): `browse_url` with a named profile continues the live page when the URL is the one the page is already on, instead of reloading it — an open in-page confirm dialog or a half-filled form survives across calls. A `reload` step (or another URL) still forces a fresh load.

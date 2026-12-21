@@ -55,6 +55,18 @@ func textLabel(text, class string) string {
 	return ""
 }
 
+// labelPart is where a label textLabel or elementLabel gave belongs: the
+// thing's own details, the words on a page, or what a person acts on.
+func labelPart(label string) string {
+	switch label {
+	case "Name", "Email", "Phone":
+		return "fact"
+	case "Button", "Link", "Choice", "Field label", "Placeholder":
+		return "action"
+	}
+	return "words"
+}
+
 // interactiveTag is text the person acts on or a form names: it keeps its
 // element's label (a button saying a date is still a button).
 func interactiveTag(tag, class string) bool {

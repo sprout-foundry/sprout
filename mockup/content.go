@@ -192,16 +192,7 @@ func Keyed(doc string, saved *Content) (string, Content) {
 		}
 		setAttr(&f.token, keyAttr, key)
 		pieces[f.tagPiece] = renderTag(f.token, false)
-		label, part := f.label, ""
-		if label == "" && !interactiveTag(f.tag, attr(f.token, "class")) {
-			label = textLabel(text, attr(f.token, "class"))
-		}
-		if label == "" {
-			label = elementLabel(f.tag, attr(f.token, "class"))
-		}
-		if f.label == "" {
-			part = labelPart(label)
-		}
+		label, part := fieldLabel(f.label, f.tag, attr(f.token, "class"), text)
 		// A heading starts its own section rather than ending the one before.
 		if f.tag == "h1" || f.tag == "h2" || f.tag == "h3" {
 			heading = text
@@ -260,10 +251,7 @@ func Keyed(doc string, saved *Content) (string, Content) {
 					}
 					setAttr(&tok, "placeholder", text)
 					setAttr(&tok, placeholderAttr, key)
-					label, part := placeholderLabel(tok), ""
-					if attr(tok, labelAttr) == "" {
-						part = labelPart(label)
-					}
+					label, part := placeholderLabel(tok)
 					fields = append(fields, Field{Key: key, Label: label, Section: section(), Text: text, Mine: keep, Kind: "Placeholder", Part: part, pos: len(pieces)})
 					pieces = append(pieces, renderTag(tok, tt == nethtml.SelfClosingTagToken))
 					continue

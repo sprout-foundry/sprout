@@ -19,6 +19,8 @@
     "dist/views.d.ts",
     "dist/providers.js",
     "dist/providers.d.ts",
+    "dist/builder.js",
+    "dist/builder.d.ts",
     "dist/agent.js",
     "dist/agent.d.ts",
     "dist/spaces.css",
@@ -38,6 +40,10 @@
     "./providers": {
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js"
+    },
+    "./builder": {
+      "types": "./dist/builder.d.ts",
+      "import": "./dist/builder.js"
     },
     "./agent": {
       "types": "./dist/agent.d.ts",

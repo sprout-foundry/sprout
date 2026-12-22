@@ -417,6 +417,14 @@ const TESTIDS = {
   "views-slot-overlay": "views-slot-overlay",
   "views-example-embedding": "views-example-embedding", // the example composition's root
 
+  // Builder layout configuration (the light @sprout-foundry/spaces/builder
+  // entry): webui/src/views/BuilderLayout.tsx
+  "builder-layout": "builder-layout", // the builder arrangement renderer's root
+  "builder-slot-left": "builder-slot-left", // pattern builder-slot-${slot}, slot ∈ BuilderSlot
+  "builder-slot-center": "builder-slot-center",
+  "builder-slot-right": "builder-slot-right",
+  "builder-slot-overlay": "builder-slot-overlay",
+
   // Language guard (chat message original-text disclosure, MessageItem)
   "language-guard-original": "language-guard-original",
 

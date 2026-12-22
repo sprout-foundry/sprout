@@ -36,17 +36,30 @@ vi.mock('./EditorSettingsContext', async (importOriginal) => {
   };
 });
 
-vi.mock('../services/formatter', async (importOriginal) => {
+vi.mock('../services/formatterSupport', async (importOriginal) => {
   const actual = await importOriginal();
-  return {
-    ...actual,
-    formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
-      formatted: formatSettings.formatted,
-      error: undefined,
-    })),
-    isFormattable: vi.fn(() => true),
-  };
+  return { ...actual, isFormattable: vi.fn(() => true) };
 });
+
+vi.mock('../services/formatter', () => ({
+  formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
+    formatted: formatSettings.formatted,
+    error: undefined,
+  })),
+  formatCode: vi.fn(async (content: string) => ({ formatted: content })),
+  clearConfigCache: vi.fn(),
+  setConfigFetcher: vi.fn(),
+}));
+
+vi.mock('../services/formatterLazy', () => ({
+  formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
+    formatted: formatSettings.formatted,
+    error: undefined,
+  })),
+  formatCode: vi.fn(async (content: string) => ({ formatted: content })),
+  clearConfigCache: vi.fn(),
+  setConfigFetcher: vi.fn(),
+}));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -101,6 +114,9 @@ async function actAndUpdate(fn: () => void) {
   // eslint-disable-next-line testing-library/no-unnecessary-act
   await act(async () => {
     await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    // Dynamic imports (the lazy formatter) resolve through one more tick.
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -230,6 +246,11 @@ describe('format-on-save honest buffer state', () => {
     await actAndUpdate(() => {
       ctx().saveBuffer(bufferId, { force: true });
     });
+    // The lazy formatter resolves through an extra microtask round-trip;
+    // flush until the write lands rather than assuming a fixed tick count.
+    for (let i = 0; i < 10 && sproutFetchMock.mock.calls.length === 0; i++) {
+      await actAndUpdate(() => {});
+    }
 
     // The write carried the formatted content.
     const written = JSON.parse(sproutFetchMock.mock.calls[0][1].body).content;
@@ -258,6 +279,12 @@ describe('format-on-save honest buffer state', () => {
     await actAndUpdate(() => {
       ctx().saveBuffer(bufferId, { force: true });
     });
+    for (let i = 0; i < 10 && seenBufferId === null; i++) {
+      await actAndUpdate(() => {});
+    }
+    // One more flush: the post-write buffer sync lands after the fetch
+    // resolves, which the loop above only observes through the mock call.
+    await actAndUpdate(() => {});
 
     expect(seenBufferId).toBe(bufferId);
     const buf = ctx().buffers.get(bufferId);

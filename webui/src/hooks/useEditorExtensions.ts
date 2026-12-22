@@ -109,7 +109,8 @@ export function foldMarkerGutter(): Extension {
 
 export interface ThemeConfig {
   themePack: ThemePack;
-  customHighlightStyle: HighlightStyle | null;
+  // Forwarded from ThemeContext, which builds it lazily from tokenColors.
+  customHighlightStyle: unknown | null;
 }
 
 export interface BufferInfo {
@@ -263,7 +264,7 @@ export function useEditorExtensions(): UseEditorExtensionsReturn {
       bracketMatching(),
       bracketColorizationPlugin(),
       syntaxHighlighting(
-        customHighlightStyle ||
+        (customHighlightStyle as HighlightStyle | null) ||
           (themePack.editorSyntaxStyle === 'one-dark' ? oneDarkHighlightStyle : defaultHighlightStyle),
       ),
 

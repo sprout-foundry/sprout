@@ -331,6 +331,10 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 		durationMs = int64(v)
 	}
 	icon := ToolEndGlyph(name, status).Prefix()
+	failure, shellFailed := readShellFailure(name, status, data)
+	if shellFailed {
+		icon = failure.icon()
+	}
 	// ToolEnd doesn't carry arguments; recover them from
 	// the ToolStart cache so the collapse-line preview
 	// shows real paths instead of empty parens.
@@ -361,7 +365,7 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	// Errors are always shown so the user sees what went wrong.
 	// CLI-UX-3 exception: file edits still show a compact +N -M diffstat
 	// so the user has minimal feedback in compact mode.
-	if s.IsCompact() && status == "completed" {
+	if s.IsCompact() && status == "completed" && !shellFailed {
 		if diffSuffix := ComputeDiffStat(name, args); diffSuffix != "" {
 			s.flushExternalWrite()
 			console.WriteTranscriptTo(os.Stderr, fmt.Sprintf("%s%s%s\n", console.SGR(os.Stderr, console.ColorDim), FormatCompactDiffLine(name, args, diffSuffix), console.SGR(os.Stderr, console.ColorReset)))
@@ -401,7 +405,13 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	// would invalidate the row math).
 	s.flushExternalWrite()
 	now := time.Now()
-	if s.run != nil && s.run.Matches(name, depth, persona) && now.Sub(s.run.LastEnd) < 30*time.Second {
+	if shellFailed {
+		// Never collapsed: the run line is rewritten in place one row up,
+		// and this entry spans the output tail's rows too.
+		indicator.Replace(FormatToolEndLine(depth, persona, icon, name,
+			preview, float64(durationMs)/1000.0) + resultSuffix + failure.suffix() + failure.tailBlock(depth))
+		s.run = nil
+	} else if s.run != nil && s.run.Matches(name, depth, persona) && now.Sub(s.run.LastEnd) < 30*time.Second {
 		s.run.Count++
 		s.run.AppendArg(preview)
 		s.run.TotalMs += durationMs

@@ -34,11 +34,25 @@ func stdinIsTTY() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
 }
 
-// readAnswer reads the user's typed answer: one Enter submits, a multi-line
-// paste arrives whole, and a cancelled read leaves nothing parked on stdin
-// to swallow the keystrokes that follow. A variable so tests can drive the
-// prompt paths without a terminal.
-var readAnswer = console.ReadLineCtx
+// readAnswer reads the user's typed answer and readHidden a credential: one
+// Enter submits, a multi-line paste arrives whole, and a cancelled read
+// leaves nothing parked on stdin to swallow the keystrokes that follow.
+// Variables so tests can drive the prompt paths without a terminal.
+var (
+	readAnswer = readAnswerLine
+	readHidden = console.ReadHiddenLineCtx
+)
+
+// readAnswerLine reads the typed answer and, when the read is cancelled or
+// times out, closes the prompt so a half-typed answer and the open "> " row
+// don't spill into the output and input that follow.
+func readAnswerLine(ctx context.Context) (string, error) {
+	answer, err := console.ReadLineCtx(ctx)
+	if err != nil && ctx.Err() != nil {
+		console.AbandonPrompt(os.Stdout, ctx.Err())
+	}
+	return answer, err
+}
 
 // renderCLIPrompt writes the question and (optionally) the numbered
 // option list to w. Kept on a separate function so the tests can call
@@ -165,6 +179,9 @@ func runAskUserSelectList(ctx context.Context, req AskUserRequest) (string, erro
 	})
 
 	value, ok, err := sl.Run(ctx)
+	if ctx.Err() != nil {
+		console.AbandonPrompt(os.Stdout, ctx.Err())
+	}
 	if err != nil {
 		// SelectList reports a cancelled context as an error. A deadline is
 		// the caller's own bound, so it resolves to the default rather than

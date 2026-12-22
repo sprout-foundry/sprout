@@ -67,14 +67,22 @@ func TestSteerPanel_RepeatedPromptCyclesStayInRegion(t *testing.T) {
 	require.Equal(t, []string{"q1", "a1", "q2", "a2", "q3", "a3", ""}, region[len(region)-7:])
 }
 
-// Growth while the panel is already open (typing wraps, the dropdown opens)
-// keeps the cursor in place — the existing no-scroll contract for keystrokes.
-func TestSteerPanel_GrowWhileOpenDoesNotLift(t *testing.T) {
+// Growth while the panel is already open and no prose is streaming (typing
+// wraps with the spinner on the region's last row) must lift the live line
+// above the panel: a cursor left on its old row sits below the new margin,
+// and the next prose lines overwrite the footer instead of scrolling.
+func TestSteerPanel_GrowWhileOpenKeepsCursorInRegion(t *testing.T) {
 	f, scr := newPromptCycleFooter(t, 14)
-	before, _ := scr.Cursor()
 	f.SetSteerLineWithCursor("one\ntwo", 0)
-	after, _ := scr.Cursor()
-	require.Equal(t, before, after, "keystroke growth must not move the live line")
+	require.True(t, scr.CursorInRegion(), "growth stranded the cursor below the margins:\n%s", scr.Dump())
+
+	for i := 1; i <= 4; i++ {
+		_, _ = fmt.Fprintf(scr, "p%d\n", i)
+	}
+	region := scr.RegionLines()
+	require.Equal(t, []string{"p1", "p2", "p3", "p4", ""}, region[len(region)-5:],
+		"prose must scroll inside the region:\n%s", scr.Dump())
+	require.NotContains(t, strings.Join(region, "\n"), "one", "a steer row landed in the transcript:\n%s", scr.Dump())
 }
 
 // The same cycle with the streaming flag still set when the panel reopens —

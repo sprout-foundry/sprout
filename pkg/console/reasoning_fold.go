@@ -154,7 +154,7 @@ func (f *ReasoningFold) Resolve() {
 	if f.indicator != nil && f.indicator.IsTTY() {
 		f.indicator.ClearStatic()
 	}
-	fmt.Fprintf(os.Stderr, "⋯ thought for %d tokens · %.1fs\n", tokens, elapsed)
+	PrintLine(fmt.Sprintf("⋯ thought for %d tokens · %.1fs", tokens, elapsed))
 
 	// Reset non-TTY flag so the next Start() prints its own header.
 	f.mu.Lock()
@@ -187,7 +187,7 @@ func (f *ReasoningFold) Interrupt() {
 	if f.indicator != nil && f.indicator.IsTTY() {
 		f.indicator.ClearStatic()
 	}
-	fmt.Fprintf(os.Stderr, "⋯ thinking interrupted (%d tokens)\n", tokens)
+	PrintLine(fmt.Sprintf("⋯ thinking interrupted (%d tokens)", tokens))
 
 	// Reset non-TTY flag.
 	f.mu.Lock()

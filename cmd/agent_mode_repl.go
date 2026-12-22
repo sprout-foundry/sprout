@@ -85,7 +85,10 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 				// footer's scroll region before the user starts typing.
 				// Idempotent when nothing is wrong. Must run here (the
 				// idle-prompt seam), never mid-turn, where the steer
-				// reader and streaming writer own the TTY.
+				// reader and streaming writer own the TTY. A question the
+				// turn abandoned may still be restoring the terminal, so
+				// let it finish first.
+				console.WaitTerminalQuestionIdle(2 * time.Second)
 				console.ResyncTerminal()
 
 				var err error

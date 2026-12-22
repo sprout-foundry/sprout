@@ -25,7 +25,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require github.com/sprout-foundry/seed v1.12.4
+require github.com/sprout-foundry/seed v1.12.5
 
 require github.com/odvcencio/gotreesitter v0.16.0
 

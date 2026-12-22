@@ -14,6 +14,7 @@ export {
   BuilderLayout,
   resolveBuilderArrangement,
   DEFAULT_BUILDER_ARRANGEMENT,
+  DEFAULT_BUILDER_PROPS,
   BUILDER_VIEWS_BY_KIND,
   BUILDER_SLOT_ORDER,
 } from '../../../webui/src/views/BuilderLayout';
@@ -37,8 +38,15 @@ export type { PreviewPanelProps } from '../../../webui/src/components/PreviewPan
 export { usePreviewStatus } from '../../../webui/src/hooks/usePreviewStatus';
 export type { UsePreviewStatusReturn } from '../../../webui/src/hooks/usePreviewStatus';
 
-// The chat unit and the provider wrapper the builder layout needs.
-export { SproutProviders, type SproutProvidersProps } from '../../../webui/src/providers/SproutProviders';
+// The chat unit the builder layout renders. The provider stack is
+// deliberately NOT re-exported here: `SproutProviders` nests
+// `EditorManagerProvider`, so importing the wrapper from this entry would
+// pull the whole buffer/pane editor context stack into a graph meant to be
+// editor-free. The builder views read the adapter/events/theme contexts,
+// not the editor ones (only `SpacesEditorContext`/`AppContent` read them),
+// so a host that wants the wrapper mounts `./providers` itself and wraps
+// `BuilderLayout` in it; `BuilderLayout` renders bare, and the views it
+// mounts find the stack they need.
 export { SpacesChatProvider, useSpacesChat, useSpacesChatProps, createEmptyChatState } from '../../../webui/src/views/SpacesChatContext';
 export type {
   SpacesChatProviderProps,

@@ -1171,6 +1171,35 @@ describe(
       );
     });
 
+    test("no file in the builder graph contains editor context code", () => {
+      // The builder drops `SproutProviders` on purpose: the wrapper nests
+      // `EditorManagerProvider` (buffer/pane state), so a graph assertion on
+      // CodeMirror alone would pass while the builder still eagerly builds
+      // the editor's state machinery. These are the provider-stack markers
+      // the wrapper inlines.
+      const offenders = contents
+        .filter(([, source]) =>
+          /BufferManagerContext|PaneManagerContext|EditorManagerContext|useUnsavedChangesWarning/.test(source),
+        )
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `editor context code is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("no file in the builder graph contains Prettier", () => {
+      const offenders = contents
+        .filter(([, source]) => /prettier\/standalone|prettier\/plugins/.test(source))
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `Prettier is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
     test("the builder entry exports the light views and the layout", () => {
       const source = fs.readFileSync(
         path.join(PACKAGE_DIR, "dist/builder.js"),
@@ -1180,6 +1209,7 @@ describe(
         "BuilderLayout",
         "resolveBuilderArrangement",
         "DEFAULT_BUILDER_ARRANGEMENT",
+        "DEFAULT_BUILDER_PROPS",
         "BUILDER_VIEWS_BY_KIND",
         "ChatView",
         "AgentChangesPanel",
@@ -1187,21 +1217,23 @@ describe(
         "PreviewPane",
         "PreviewPanel",
         "usePreviewStatus",
-        "SproutProviders",
         "SpacesChatProvider",
         "useSpacesChat",
       ]) {
         assert.ok(source.includes(name), `builder.js does not export ${name}`);
       }
+      // The provider wrapper is not on the builder surface: it nests the
+      // editor context stack, so a host mounts `./providers` itself.
+      assert.ok(
+        !/export\s*\{[^}]*\bSproutProviders\b/.test(source),
+        "builder.js must not export SproutProviders",
+      );
       // The terminal, editor and git views belong to the `views` entry only.
-      for (const name of [
-        "SpacesTerminalView",
-        "SpacesGitView",
-        "SpacesSearchView",
-        "Editor",
-      ]) {
+      // Match export specifiers, not bare substrings: an identifier merely
+      // containing "Editor" (e.g. a type) is not the editor view.
+      for (const name of ["SpacesTerminalView", "SpacesGitView", "SpacesSearchView", "Editor"]) {
         assert.ok(
-          !source.includes(name),
+          !new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`).test(source),
           `builder.js must not export the heavy view ${name}`,
         );
       }

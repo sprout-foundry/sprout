@@ -51,9 +51,15 @@ let gitModulePromise: Promise<{ git: GitModule; http: unknown }> | null = null;
 
 async function loadGit(): Promise<{ git: GitModule; http: unknown }> {
   if (!gitModulePromise) {
-    gitModulePromise = Promise.all([import('isomorphic-git'), import('isomorphic-git/http/web')]).then(
-      ([gitMod, httpMod]) => ({ git: gitMod.default as unknown as GitModule, http: httpMod.default }),
-    );
+    gitModulePromise = Promise.all([import('isomorphic-git'), import('isomorphic-git/http/web')])
+      .then(([gitMod, httpMod]) => ({ git: gitMod.default as unknown as GitModule, http: httpMod.default }))
+      // A failed chunk load (offline, stale deploy) must not poison the
+      // cache for the life of the page: clear the rejected promise so the
+      // next caller retries the import.
+      .catch((err) => {
+        gitModulePromise = null;
+        throw err;
+      });
   }
   return gitModulePromise;
 }

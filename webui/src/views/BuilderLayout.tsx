@@ -42,6 +42,19 @@ export const BUILDER_VIEWS_BY_KIND: Record<BuilderKind, BuilderViewComponent> = 
   previewPanel: PreviewPanel,
 };
 
+/**
+ * The per-kind props the builder surface carries when a host passes none of
+ * its own: the changes panel in its plain-language `'builder'` mode (the
+ * developer diff/revert surface is the `./views` default, not this entry),
+ * and the preview panel open (its `open` gate renders nothing when unset,
+ * so an overlay slot with no props would stay permanently empty). Host
+ * props win: `BuilderLayout` merges these under `props[kind]`.
+ */
+export const DEFAULT_BUILDER_PROPS: Partial<Record<BuilderKind, object>> = {
+  changes: { mode: 'builder' },
+  previewPanel: { open: true, onClose: () => undefined },
+};
+
 export function resolveBuilderArrangement(supplied?: BuilderArrangement): BuilderArrangement {
   const resolved: BuilderArrangement = {};
   for (const slot of BUILDER_SLOT_ORDER) {
@@ -71,6 +84,14 @@ export interface BuilderLayoutProps {
 
 export function BuilderLayout({ arrangement, props, className, components }: BuilderLayoutProps): JSX.Element {
   const resolved = resolveBuilderArrangement(arrangement);
+  // Default per-kind props sit under the host's: a host that passes its own
+  // `previewPanel` (e.g. `open: false`) replaces the default wholesale,
+  // while a host that passes nothing still gets an open panel and builder
+  // changes. The merge is per kind, not per prop key, matching `props`.
+  const mergedProps: Partial<Record<BuilderKind, object>> = {};
+  for (const kind of Object.keys(DEFAULT_BUILDER_PROPS) as BuilderKind[]) {
+    mergedProps[kind] = props?.[kind] ?? DEFAULT_BUILDER_PROPS[kind];
+  }
   const rootClass = className ? `sprout-views-layout ${className}` : 'sprout-views-layout';
   return (
     <div className={rootClass} data-testid="builder-layout">
@@ -78,7 +99,7 @@ export function BuilderLayout({ arrangement, props, className, components }: Bui
         <div key={slot} data-slot={slot} className="sprout-views-layout__slot" data-testid={`builder-slot-${slot}`}>
           {(resolved[slot] ?? []).map((kind) => {
             const View = components?.[kind] ?? BUILDER_VIEWS_BY_KIND[kind];
-            return <View key={kind} {...(props?.[kind] ?? {})} />;
+            return <View key={kind} {...(mergedProps[kind] ?? props?.[kind] ?? {})} />;
           })}
         </div>
       ))}

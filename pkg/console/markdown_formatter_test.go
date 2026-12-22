@@ -392,7 +392,7 @@ func TestMarkdownFormatter_BasicFormatting(t *testing.T) {
 				"──── go ────",
 				"│ ",
 				ColorBlue + "func",
-				ColorGreen + "hello",
+				ColorGreen + `"hello"`,
 			},
 		},
 	}

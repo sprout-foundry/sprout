@@ -338,65 +338,56 @@ type toolImageBatch struct {
 // N+1 appends more history, so provider prompt caching (vLLM auto-prefix,
 // Anthropic cache_control) keeps hitting.
 //
-// Seed strips images for non-vision models upstream, so images arriving
-// here are bound for a multimodal model; a provider that still rejects
-// them self-heals via reconcileVisionCapability (strip + one retry +
-// learned known-false).
+// Each delivery is a user-role message, so its note labels every image by
+// the tool result it came from and says it is not a new request: a run of
+// image-only user turns otherwise reads as the user pasting photos, and the
+// model drops the task in progress to ask what to do with them.
+//
+// The image count is bounded upstream by applyRequestImageBudget. A
+// provider that rejects images self-heals via reconcileVisionCapability.
 func (p *GenericProvider) insertToolResultImageDeliveries(converted []map[string]interface{}, batches []toolImageBatch) []map[string]interface{} {
 	if len(batches) == 0 {
 		return converted
 	}
 
-	caps := api.VisionCapabilitiesOrDefault(p.VisionCapabilities())
-
-	// Batches are recorded in emission order; deliver back-to-front so
-	// earlier afterIndex values stay valid as later insertions grow the
-	// slice. Adjacent batches (afterIndex differs by exactly 1 — nothing
-	// but the next tool result between them) belong to ONE tool run: they
-	// must merge into a single delivery after the run's last tool result.
-	// Inserting between two results of the same run would break the strict
-	// tool-result threading most backends enforce.
+	// Adjacent batches (afterIndex differs by exactly 1 — nothing but the
+	// next tool result between them) belong to ONE tool run: they merge into
+	// a single delivery after the run's last tool result. Inserting between
+	// two results of the same run would break tool-result threading.
 	type pendingDelivery struct {
 		afterIndex int
 		images     []api.ImageData
+		labels     []string
 	}
 	var deliveries []pendingDelivery
 	for _, b := range batches {
+		labels := toolImageLabels(converted[b.afterIndex-1], len(b.images))
 		if n := len(deliveries); n > 0 && b.afterIndex-deliveries[n-1].afterIndex == 1 {
 			deliveries[n-1].afterIndex = b.afterIndex
 			deliveries[n-1].images = append(deliveries[n-1].images, b.images...)
+			deliveries[n-1].labels = append(deliveries[n-1].labels, labels...)
 			continue
 		}
-		deliveries = append(deliveries, pendingDelivery(b))
+		deliveries = append(deliveries, pendingDelivery{b.afterIndex, b.images, labels})
 	}
 
+	// Deliver back-to-front so earlier afterIndex values stay valid as
+	// later insertions grow the slice.
 	for i := len(deliveries) - 1; i >= 0; i-- {
 		d := deliveries[i]
-		images := d.images
-		omitted := 0
-		if caps.MaxImageCount > 0 && len(images) > caps.MaxImageCount {
-			omitted = len(images) - caps.MaxImageCount
-			images = images[len(images)-caps.MaxImageCount:]
-		}
-		note := "Images from the tool results above, in call order."
-		if omitted > 0 {
-			note += fmt.Sprintf(" %d older image(s) omitted to stay within the per-request image cap.", omitted)
-		}
+		note := toolImageDeliveryNote(d.labels)
 
 		insertAt := d.afterIndex
-		// Two fold paths avoid inserting a user message adjacent to an
-		// existing user message (the main loop merges those, but this
-		// insertion runs post-loop):
-		//
-		//   1. ConvertToolRoleToUser providers render the tool result
-		//      itself as a user message → fold into it (append note).
-		//   2. A transient user message may directly follow the tool run
-		//      ("Please continue…") → fold into it (prepend note).
+		// Fold instead of inserting next to an existing user message:
+		//   1. ConvertToolRoleToUser renders the tool result itself as a
+		//      user message → append the note to it.
+		//   2. A transient user message directly follows the tool run
+		//      ("Please continue…") → prepend the note to it.
 		if insertAt > 0 {
 			prev := converted[insertAt-1]
 			if role, _ := prev["role"].(string); role == "user" {
 				if s, ok := prev["content"].(string); ok {
-					prev["content"] = p.buildMultiModalContent(s+"\n"+note, images)
+					prev["content"] = p.buildMultiModalContent(s+"\n"+note, d.images)
 					continue
 				}
 			}
@@ -405,7 +396,7 @@ func (p *GenericProvider) insertToolResultImageDeliveries(converted []map[string
 			next := converted[insertAt]
 			if role, _ := next["role"].(string); role == "user" {
 				if s, ok := next["content"].(string); ok {
-					next["content"] = p.buildMultiModalContent(note+"\n"+s, images)
+					next["content"] = p.buildMultiModalContent(note+"\n"+s, d.images)
 					continue
 				}
 			}
@@ -413,11 +404,45 @@ func (p *GenericProvider) insertToolResultImageDeliveries(converted []map[string
 
 		delivery := map[string]interface{}{
 			"role":    "user",
-			"content": p.buildMultiModalContent(note, images),
+			"content": p.buildMultiModalContent(note, d.images),
 		}
 		converted = append(converted, nil)
 		copy(converted[insertAt+1:], converted[insertAt:])
 		converted[insertAt] = delivery
 	}
 	return converted
+}
+
+const toolImageLabelMaxRunes = 120
+
+// toolImageLabels names each image of one tool result after the first line
+// of that result's content (e.g. "[image: page_04.png (16146 bytes,
+// image/png) attached]").
+func toolImageLabels(toolMsg map[string]interface{}, count int) []string {
+	label, _ := toolMsg["content"].(string)
+	label, _, _ = strings.Cut(strings.TrimSpace(label), "\n")
+	if r := []rune(label); len(r) > toolImageLabelMaxRunes {
+		label = string(r[:toolImageLabelMaxRunes]) + "…"
+	}
+	if label == "" {
+		label = "tool result"
+	}
+	labels := make([]string, count)
+	for i := range labels {
+		labels[i] = label
+		if count > 1 {
+			labels[i] = fmt.Sprintf("%s (image %d of %d)", label, i+1, count)
+		}
+	}
+	return labels
+}
+
+func toolImageDeliveryNote(labels []string) string {
+	var b strings.Builder
+	b.WriteString("Tool output, not a new request: the images returned by the tool calls above, in order:")
+	for i, l := range labels {
+		fmt.Fprintf(&b, "\n%d. %s", i+1, l)
+	}
+	b.WriteString("\nUse them for the task already in progress.")
+	return b.String()
 }

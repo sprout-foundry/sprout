@@ -218,8 +218,8 @@ func TestReadFile_ImageBranch_VisionPrimarySkipsOCR(t *testing.T) {
 	if strings.Contains(res.Output, "OCR text") {
 		t.Errorf("vision primary should not receive OCR text, got %q", res.Output)
 	}
-	if !strings.Contains(res.Output, "describe what you see") {
-		t.Errorf("expected see-the-pixels note, got %q", res.Output)
+	if !strings.HasSuffix(res.Output, "attached]") || strings.Contains(res.Output, "describe") {
+		t.Errorf("expected a neutral attached note with no instruction, got %q", res.Output)
 	}
 }
 
@@ -242,7 +242,7 @@ func TestReadFile_ImageBranch_NonVisionPrimaryGetsOCRText(t *testing.T) {
 	}
 	// A 1x1 white PNG has no text; either OCR-empty note or the
 	// non-vision note is acceptable — but never the vision-primary note.
-	if strings.Contains(res.Output, "describe what you see") {
+	if strings.HasSuffix(res.Output, "attached]") {
 		t.Errorf("non-vision primary got the vision note: %q", res.Output)
 	}
 	if !strings.HasPrefix(res.Output, "[image") {

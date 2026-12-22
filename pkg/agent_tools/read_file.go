@@ -472,7 +472,7 @@ func (h *readFileHandler) handleImage(ctx context.Context, env ToolEnv, path str
 	}
 	if textContent == "" {
 		if primarySees {
-			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached — describe what you see]",
+			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached]",
 				filepath.Base(path), info.Size(), mimeType)
 		} else {
 			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached for visual analysis; OCR text unavailable]",
@@ -564,7 +564,7 @@ func (h *readFileHandler) handleRemote(ctx context.Context, env ToolEnv, url str
 		}
 	}
 
-	note := fmt.Sprintf("[remote image: %s — attached, describe what you see]", url)
+	note := fmt.Sprintf("[remote image: %s — attached]", url)
 	if result.Text != "" {
 		note = result.Text
 	}

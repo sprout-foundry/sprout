@@ -46,6 +46,8 @@ type sproutProvider struct {
 	// the durable write is skipped and only the in-flight re-seed runs.
 	recoveryStateMu sync.RWMutex
 	recoveryState   recoveryStateHandle
+
+	imageBudget learnedImageBudget
 }
 
 // setRecoveryState installs the live seed State the repetition-recovery

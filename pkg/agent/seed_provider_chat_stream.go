@@ -205,6 +205,7 @@ func (sp *sproutProvider) ChatStream(ctx context.Context, req *core.ChatRequest,
 	// observes; reasoning chunks are delivered unchanged.
 	reasoningGuard := NewRepetitionGuard(sp.reasoningGuardConfigFromAgent(), nil)
 	callback := func(content string, contentType string) {
+		sp.agent.noteModelOutput()
 		if contentType == "reasoning" {
 			reasoningGuard.Write(content)
 			if reasoningGuard.Looping() {
@@ -253,6 +254,7 @@ func (sp *sproutProvider) ChatStream(ctx context.Context, req *core.ChatRequest,
 		handler.OnError(err)
 		return err
 	}
+	sp.agent.noteModelOutput()
 	// Finalize the hold-back for this streamed response —
 	// release a below-threshold stream, and (when held) regenerate the reply
 	// and deliver the corrected text (or the language notice) instead of the

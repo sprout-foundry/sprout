@@ -182,16 +182,14 @@ func CostPrefix(cost string) string {
 }
 
 // TurnFirstTokenAt is set (atomically) to the Unix nano time of the
-// first non-empty stream chunk in the current turn. Read by
-// PrintPerTurnSummary to compute time-to-first-token, then reset to 0
-// at the start of each turn. Package-level so the streaming callback
-// in SetupAgentEvents (no agent-state to hang it on) can flip it.
+// model's first output in the current turn. Read by PrintPerTurnSummary to
+// compute time-to-first-token, then reset to 0 at the start of each turn.
 var TurnFirstTokenAt int64
 
-// NoteFirstStreamChunk is invoked once per turn from the streaming
-// callback. CompareAndSwap ensures only the very first non-empty chunk
-// updates the timestamp — later chunks are no-ops.
-func NoteFirstStreamChunk() {
+// NoteFirstModelOutput is the agent's model-output hook
+// (Agent.SetModelOutputHook). CompareAndSwap keeps only the turn's first
+// call — later output is a no-op.
+func NoteFirstModelOutput() {
 	atomic.CompareAndSwapInt64(&TurnFirstTokenAt, 0, time.Now().UnixNano())
 }
 

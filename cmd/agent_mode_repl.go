@@ -340,6 +340,7 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 					ChangedPaths:      chatAgent.TurnChangedPaths(),
 					Duration:          time.Since(turnStart),
 					MaxIterations:     chatAgent.GetMaxIterations(),
+					FinishedAt:        time.Now(),
 				})
 			}
 			// SP-048-5c: print the per-turn summary line if any LLM tokens

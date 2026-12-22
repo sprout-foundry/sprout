@@ -161,6 +161,7 @@ func (sp *sproutProvider) doChatNonStream(ctx context.Context, req *core.ChatReq
 	if err != nil {
 		return nil, err
 	}
+	sp.agent.noteModelOutput()
 	return sproutResponseToSeed(resp), nil
 }
 
@@ -225,6 +226,7 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// observes; reasoning chunks are delivered unchanged.
 	reasoningGuard := NewRepetitionGuard(sp.reasoningGuardConfigFromAgent(), nil)
 	callback := func(content string, contentType string) {
+		sp.agent.noteModelOutput()
 		if contentType == "reasoning" {
 			reasoningGuard.Write(content)
 			if reasoningGuard.Looping() {
@@ -264,6 +266,7 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	if err != nil {
 		return nil, err
 	}
+	sp.agent.noteModelOutput()
 
 	// Reasoning-model fallback: some models stream visible prose as
 	// reasoning_content and put the visible text only in the final response.

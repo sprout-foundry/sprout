@@ -2086,11 +2086,11 @@ func TestLoadFirstRunState_Missing(t *testing.T) {
 // agent_modes.go — shouldShowTurnStats (already tested but add coverage)
 // =============================================================================
 
-func TestNoteFirstStreamChunk(t *testing.T) {
+func TestNoteFirstModelOutput(t *testing.T) {
 	t.Parallel()
 	// These functions use package-level atomic state.
 	// Verify they don't panic.
-	cliui.NoteFirstStreamChunk()
+	cliui.NoteFirstModelOutput()
 	cliui.ResetTurnFirstToken()
 }
 

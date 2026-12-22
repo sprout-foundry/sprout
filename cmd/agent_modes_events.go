@@ -60,6 +60,10 @@ func SetupAgentEvents(chatAgent *agent.Agent, eventBus *events.EventBus, indicat
 	// ("text being shown to the user shouldn't be cut off"). Tool
 	// results don't reach this callback (they route via RouteAgentMessage
 	// / RouteTerminalOnly), so there's no blob-output risk on this path.
+	// Time to first token counts any model output — reasoning, prose, or a
+	// tool-call-only reply — not just the first prose chunk, which in a
+	// tool-heavy turn only arrives with the final answer.
+	chatAgent.SetModelOutputHook(cliui.NoteFirstModelOutput)
 	if !agentNoStreaming {
 		chatAgent.EnableStreaming(func(chunk string) {
 			// Suppress streaming output while an interactive prompt
@@ -69,10 +73,6 @@ func SetupAgentEvents(chatAgent *agent.Agent, eventBus *events.EventBus, indicat
 				return
 			}
 			if chunk != "" {
-				// CompareAndSwap: only the FIRST non-empty chunk records
-				// the ttft. Subsequent chunks are a no-op so reading the
-				// timestamp later yields "first token landed at X".
-				cliui.NoteFirstStreamChunk()
 				// SP-056: Resolve any active reasoning fold on the first assistant
 				// text chunk so the fold line is finalized before prose appears.
 				if fold := currentReasoningFold; fold != nil && fold.IsActive() {

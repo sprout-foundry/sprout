@@ -32,6 +32,33 @@ func TestREPL_FailingShellCommandReadsAsFailure(t *testing.T) {
 	}
 }
 
+// A failed tool call reads as its one end line with a short reason; the full
+// error chain, with its absolute paths, stays out of the transcript.
+func TestREPL_ToolErrorIsOneLineWithAReason(t *testing.T) {
+	s := start(t, 100, 30,
+		toolCall("Reading it.", "read_file", `{"path":"missing/nope.go"}`),
+		"AFTER-READ done",
+	)
+	waitForPrompt(s)
+	s.typeLine("read the file")
+	s.waitForText("AFTER-READ done", 30*time.Second)
+
+	screen := s.allText()
+	var errorLines []string
+	for _, line := range strings.Split(screen, "\n") {
+		if strings.Contains(line, "✗") {
+			errorLines = append(errorLines, line)
+		}
+	}
+	if len(errorLines) != 1 || !strings.Contains(errorLines[0], "✗ read_file (missing/nope.go) · ") ||
+		!strings.Contains(errorLines[0], "no such file") {
+		t.Fatalf("want one failed read_file line with its reason:\n%s", s.scr.Dump())
+	}
+	if strings.Contains(screen, "failed to resolve path") || strings.Contains(screen, "lstat /") {
+		t.Fatalf("the full error chain reached the transcript:\n%s", s.scr.Dump())
+	}
+}
+
 // An ask_user picker on a narrow terminal: the question wraps between words
 // under its indent, the picker's own key hint is on the footer, and the
 // picked answer stays in the transcript on a row of its own.

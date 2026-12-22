@@ -390,7 +390,10 @@ func (s *TerminalSubscriberState) runEventLoop(ctx context.Context, ch <-chan ev
 			case events.EventTypeTodoUpdate:
 				s.HandleTodoUpdateEvent(data, indicator, footer)
 			case events.EventTypeAgentMessage:
-				s.HandleAgentMessageEvent(data, indicator, footer)
+				// The failed call's end line carries the reason.
+				if category, _ := data["category"].(string); category != "tool_error" {
+					s.HandleAgentMessageEvent(data, indicator, footer)
+				}
 			case events.EventTypeLanguageGuardReplacement:
 				s.HandleLanguageGuardReplacementEvent(data, indicator, footer)
 			case events.EventTypeProgressMilestone,

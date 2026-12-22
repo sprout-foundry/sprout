@@ -7,6 +7,7 @@ package console
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/term"
@@ -58,32 +59,51 @@ func (a *ActivityIndicator) render(frame int) {
 	if !TryLockOutput() {
 		return
 	}
-	// Truncate msg so the full rendered line (spinner + space + msg + elapsed
-	// suffix) fits within one terminal row. Without this, a long message wraps
-	// to a second physical line; on the next tick \r only returns the cursor to
-	// column 0 of the BOTTOM (wrapped) line, leaving stale frames frozen above.
-	width := a.terminalWidth()
+	_, _ = fmt.Fprint(a.w, "\r\033[K"+spinnerLine(spinnerFrames[frame], msg, elapsed, a.terminalWidth()))
+	UnlockOutput()
+}
+
+// spinnerLine lays out one spinner row so it fits within width: a long
+// message wrapped to a second physical row would leave stale frames behind,
+// since \r only returns to the start of the bottom row.
+func spinnerLine(frame, msg string, elapsed time.Duration, width int) string {
+	if lead, label, ok := strings.Cut(msg, toolRowSlot); ok {
+		return toolRowLine(frame, lead, label, elapsed, width)
+	}
 	suffix := fmt.Sprintf(" (%.1fs)", elapsed.Seconds())
-	// Fixed overhead: spinner frame (1 col) + space (1 col).
-	const overhead = 2
-	// Progressive degradation so the rendered line never exceeds width:
-	//   width >= overhead + suffix + 1  → spinner + msg + elapsed
-	//   width >= overhead + 1           → spinner + msg (drop elapsed)
-	//   width >= 1                      → spinner only
-	// Each branch emits exactly one row so \r on the next tick clears it.
+	const overhead = 2 // spinner frame + space
 	switch {
 	case width >= overhead+displayWidth(suffix)+1:
-		msgBudget := width - overhead - displayWidth(suffix)
-		msg = truncateLinePreservingANSI(msg, msgBudget)
-		fmt.Fprintf(a.w, "\r\033[K%s %s%s", spinnerFrames[frame], msg, suffix)
+		return frame + " " + truncateLinePreservingANSI(msg, width-overhead-displayWidth(suffix)) + suffix
 	case width >= overhead+1:
-		msgBudget := width - overhead
-		msg = truncateLinePreservingANSI(msg, msgBudget)
-		fmt.Fprintf(a.w, "\r\033[K%s %s", spinnerFrames[frame], msg)
+		return frame + " " + truncateLinePreservingANSI(msg, width-overhead)
 	default:
-		fmt.Fprintf(a.w, "\r\033[K%s", spinnerFrames[frame])
+		return frame
 	}
-	UnlockOutput()
+}
+
+// toolRowSlot marks where the spinner goes in a ToolRow message.
+const toolRowSlot = "\x1f"
+
+// ToolRow builds a spinner message laid out like the tool's end line: lead,
+// then the spinner in the column the end line's glyph takes, then label and
+// a dim " · 1.2s" duration. Completion then swaps only the glyph and the
+// duration.
+func ToolRow(lead, label string) string {
+	return lead + toolRowSlot + label
+}
+
+func toolRowLine(frame, lead, label string, elapsed time.Duration, width int) string {
+	head := lead + frame + " "
+	suffix := fmt.Sprintf(" %s· %.1fs%s", Esc(ColorDim), elapsed.Seconds(), Esc(ColorReset))
+	switch budget := width - displayWidth(head); {
+	case budget >= displayWidth(suffix)+1:
+		return head + truncateLinePreservingANSI(label, budget-displayWidth(suffix)) + suffix
+	case budget >= 1:
+		return head + truncateLinePreservingANSI(label, budget)
+	default:
+		return truncateLinePreservingANSI(head, width)
+	}
 }
 
 // terminalWidth returns the column count to budget the rendered line against.

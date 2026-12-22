@@ -131,7 +131,8 @@ func (s *TerminalSubscriberState) VerboseMaxArgLen() int {
 // (edit_file, write_file). In verbose mode the full diff is shown; in
 // default mode it's truncated to EditDiffMaxLines. Compact mode reaches
 // this only for errors — successes return early with just the diffstat.
-func (s *TerminalSubscriberState) MaybeDisplayEditDiff(toolName, argsJSON string) {
+func (s *TerminalSubscriberState) MaybeDisplayEditDiff(toolName, argsJSON string, depth int) {
+	indent := console.PersonaIndent(depth) + EditDiffIndent
 	switch toolName {
 	case "edit_file":
 		oldStr := extractStrArg(argsJSON, "old_str")
@@ -143,7 +144,7 @@ func (s *TerminalSubscriberState) MaybeDisplayEditDiff(toolName, argsJSON string
 		if s.IsVerbose() {
 			maxLines = 0 // unlimited
 		}
-		diff := ComputeEditDiff(oldStr, newStr, maxLines)
+		diff := ComputeEditDiff(oldStr, newStr, maxLines, indent)
 		if diff != "" {
 			console.WriteTranscriptTo(os.Stderr, diff)
 		}
@@ -156,7 +157,7 @@ func (s *TerminalSubscriberState) MaybeDisplayEditDiff(toolName, argsJSON string
 		if s.IsVerbose() {
 			maxLines = 0
 		}
-		diff := ComputeWriteFileDiff(content, maxLines)
+		diff := ComputeWriteFileDiff(content, maxLines, indent)
 		if diff != "" {
 			console.WriteTranscriptTo(os.Stderr, diff)
 		}
@@ -317,19 +318,19 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	if name == "" {
 		return
 	}
+	status, _ := data["status"].(string)
+	durationMs := ReadEventInt64(data, "duration_ms")
 	if agent.IsInteractiveTool(name) {
-		// No spinner was started; emit no result chrome.
+		// No spinner was started, so only a failure gets a line.
+		if status != "completed" {
+			s.flushExternalWrite()
+			line := FormatToolEndLine(ReadEventDepth(data), ReadEventPersona(data),
+				console.GlyphError.Prefix(), name, "", float64(durationMs)/1000.0)
+			console.WriteTranscriptTo(os.Stderr, line+failedToolSuffix(line, data, chatAgent)+"\n")
+		}
 		return
 	}
 	delete(s.toolsInFlight, toolInFlightKey(data, name))
-	status, _ := data["status"].(string)
-	var durationMs int64
-	switch v := data["duration_ms"].(type) {
-	case int64:
-		durationMs = v
-	case float64:
-		durationMs = int64(v)
-	}
 	icon := ToolEndGlyph(name, status).Prefix()
 	failure, shellFailed := readShellFailure(name, status, data)
 	if shellFailed {
@@ -355,11 +356,11 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	// all the transcript keeps; this is where the full text is still in
 	// hand. Recorded before the compact-mode early return so compact turns
 	// are addressable too.
-	if result, ok := data["result"].(string); ok {
-		RecordToolOutput(name, preview, status, result)
-	} else {
-		RecordToolOutput(name, preview, status, "")
+	output, _ := data["result"].(string)
+	if output == "" {
+		output, _ = data["error"].(string)
 	}
+	RecordToolOutput(name, preview, status, output)
 
 	// Compact mode: suppress result lines for successful tools.
 	// Errors are always shown so the user sees what went wrong.
@@ -393,7 +394,7 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	// mode this is the ONLY feedback for file edits (full diff and
 	// tool-end lines are suppressed). In default/verbose modes it
 	// complements the existing tool-end line.
-	if diffSuffix := ComputeDiffStat(name, args); diffSuffix != "" {
+	if diffSuffix := ComputeDiffStat(name, args); diffSuffix != "" && status == "completed" {
 		resultSuffix += " " + diffSuffix
 	}
 
@@ -410,6 +411,11 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 		// and this entry spans the output tail's rows too.
 		indicator.Replace(FormatToolEndLine(depth, persona, icon, name,
 			preview, float64(durationMs)/1000.0) + resultSuffix + failure.suffix() + failure.tailBlock(depth))
+		s.run = nil
+	} else if status != "completed" {
+		// Never collapsed, so the reason stays on the call it belongs to.
+		line := FormatToolEndLine(depth, persona, icon, name, preview, float64(durationMs)/1000.0) + resultSuffix
+		indicator.Replace(line + failedToolSuffix(line, data, chatAgent))
 		s.run = nil
 	} else if s.run != nil && s.run.Matches(name, depth, persona) && now.Sub(s.run.LastEnd) < 30*time.Second {
 		s.run.Count++
@@ -447,7 +453,7 @@ func (s *TerminalSubscriberState) HandleToolEndEvent(data map[string]interface{}
 	// Display edit diff for file-editing tools in default/verbose mode.
 	// Compact mode already showed just the diffstat and returned early.
 	if status == "completed" && args != "" {
-		s.MaybeDisplayEditDiff(name, args)
+		s.MaybeDisplayEditDiff(name, args, depth)
 	}
 	if len(s.toolsInFlight) > 0 {
 		s.resumeToolSpinner(indicator)

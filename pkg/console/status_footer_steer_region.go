@@ -265,6 +265,7 @@ func (f *StatusFooter) clearSteerLineLocked() {
 	f.steerCursorRow = -1
 	f.steerCursorCol = 0
 	f.lastSteerRows = 0
+	f.menuHint = ""
 	active := f.active
 	f.mu.Unlock()
 	if !active || !wasActive {

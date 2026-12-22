@@ -8,8 +8,8 @@ import (
 func TestKeymapHintRow_FollowsComposerMode(t *testing.T) {
 	cases := map[ComposerMode][]string{
 		ComposerIdle:  {"Enter send", "Alt+Enter newline", "/ commands", "? shortcuts"},
-		ComposerSteer: {"Enter steer", "Tab queue instead", "^C interrupt"},
-		ComposerQueue: {"Enter queue", "Tab steer instead", "^C interrupt"},
+		ComposerSteer: {"Enter steer", "Tab queue instead", "^C stop"},
+		ComposerQueue: {"Enter queue", "Tab steer instead", "^C stop"},
 	}
 	for mode, wants := range cases {
 		got := KeymapHintRow(mode)

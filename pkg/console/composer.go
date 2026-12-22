@@ -36,7 +36,7 @@ func composerPlaceholder(mode ComposerMode) string {
 	case ComposerQueue:
 		return "Queue a message for when this turn ends…"
 	default:
-		return "Message sprout…  (/ commands)"
+		return "Message sprout…"
 	}
 }
 

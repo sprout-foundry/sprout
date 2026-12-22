@@ -81,6 +81,8 @@ type StatusFooter struct {
 	// hintOverride, when set, replaces the hint row's wording (an open
 	// picker shows its own keys there).
 	hintOverride string
+	// menuHint, when set, shows the open completion menu's keys.
+	menuHint string
 	// workingLabel, when set, replaces the hint row's keymap wording for
 	// the whole duration of a turn ("⚙ working — steer or Ctrl+C to
 	// stop"). It is the turn's stable in-progress indication: unlike the

@@ -41,12 +41,15 @@ func (f *StatusFooter) SetWorkingLabel(text string) {
 	}
 }
 
-// workingLabelLocked returns the hint-row text for the current state:
-// the picker override, else the turn's working label, else the keymap
-// hints. Caller must hold f.mu.
+// workingHintLocked returns the hint-row text for the current state:
+// the picker override, else the open completion menu's keys, else the
+// turn's working label, else the keymap hints. Caller must hold f.mu.
 func (f *StatusFooter) workingHintLocked(mode ComposerMode) string {
 	if f.hintOverride != "" {
 		return f.hintOverride
+	}
+	if f.menuHint != "" {
+		return f.menuHint
 	}
 	if f.workingLabel != "" {
 		return f.workingLabel
@@ -136,6 +139,31 @@ func (f *StatusFooter) SetHintOverride(text string) bool {
 	return shown
 }
 
+// SetMenuHintLocked shows text on the hint row while a completion menu is
+// open; "" restores the row. Caller must hold outputMu.
+func (f *StatusFooter) SetMenuHintLocked(text string) {
+	if f == nil {
+		return
+	}
+	f.mu.Lock()
+	changed := f.menuHint != text
+	f.menuHint = text
+	f.mu.Unlock()
+	if changed {
+		f.drawHintRowLocked()
+	}
+}
+
+// SetMenuHint is SetMenuHintLocked for callers not holding outputMu.
+func (f *StatusFooter) SetMenuHint(text string) {
+	if f == nil {
+		return
+	}
+	LockOutput()
+	defer UnlockOutput()
+	f.SetMenuHintLocked(text)
+}
+
 // drawHintRowLocked repaints only the hint row. Like the steer rows it sits
 // below the scroll region, so it is safe to paint while prose streams, when
 // full footer draws are suppressed. Caller must hold outputMu.
@@ -153,7 +181,7 @@ func (f *StatusFooter) drawHintRowLocked() {
 	if !active || hintRows == 0 || rows < reserved+1 {
 		return
 	}
-	rendered := padToWidth(truncateToWidth(hintLine, cols, "…"), cols)
+	rendered := padToWidth(fitHintRow(hintLine, cols), cols)
 	_, _ = fmt.Fprintf(f.w, "\0337\033[%d;1H\033[K%s%s%s\0338",
 		rows-1-hintRows, footerBaseColor, rendered, footerResetAll)
 }

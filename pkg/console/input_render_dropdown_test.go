@@ -284,7 +284,7 @@ func TestBuildDropdownBlock_ScrollWindowKeepsSelectionVisible(t *testing.T) {
 	if len(lines) != maxDropdownRows+1 {
 		t.Fatalf("expected %d rows, got %d", maxDropdownRows+1, len(lines))
 	}
-	if !strings.Contains(lines[3], "▶") {
+	if !strings.Contains(lines[3], "❯") {
 		t.Errorf("selected=3 should show marker in window row 3, got %q", lines[3])
 	}
 
@@ -297,7 +297,7 @@ func TestBuildDropdownBlock_ScrollWindowKeepsSelectionVisible(t *testing.T) {
 		t.Fatalf("expected %d rows, got %d", maxDropdownRows+1, len(lines2))
 	}
 	// Window covers candidates 5..9; the selected one (9) is last.
-	if !strings.Contains(lines2[maxDropdownRows-1], "/cmd09") || !strings.Contains(lines2[maxDropdownRows-1], "▶") {
+	if !strings.Contains(lines2[maxDropdownRows-1], "/cmd09") || !strings.Contains(lines2[maxDropdownRows-1], "❯") {
 		t.Errorf("selected=9 should be the last visible row with marker, got %q", lines2[maxDropdownRows-1])
 	}
 	if strings.Contains(full2, "/cmd00") {
@@ -307,7 +307,7 @@ func TestBuildDropdownBlock_ScrollWindowKeepsSelectionVisible(t *testing.T) {
 	// Selection at the very end → window clamped to the tail.
 	full3, _, _ := r.buildDropdownLine("> ", "/c", 2, 80, candidates, 11)
 	lines3 := strings.Split(full3, "\n")
-	if !strings.Contains(lines3[maxDropdownRows-1], "/cmd11") || !strings.Contains(lines3[maxDropdownRows-1], "▶") {
+	if !strings.Contains(lines3[maxDropdownRows-1], "/cmd11") || !strings.Contains(lines3[maxDropdownRows-1], "❯") {
 		t.Errorf("selected=11 should be the last visible row with marker, got %q", lines3[maxDropdownRows-1])
 	}
 }

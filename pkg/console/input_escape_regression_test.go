@@ -33,3 +33,22 @@ func TestEscapeParserDoesNotFlushIncompleteArrowSequence(t *testing.T) {
 		t.Fatalf("expected parser to reset to state 0, got %d", parser.state)
 	}
 }
+
+func TestEscapeParserFlushLoneEscape(t *testing.T) {
+	parser := NewEscapeParser()
+	if event := parser.FlushLoneEscape(); event != nil {
+		t.Fatalf("idle parser flushed %#v", event)
+	}
+	parser.Parse(27)
+	if event := parser.FlushLoneEscape(); event == nil || event.Type != EventEscape {
+		t.Fatalf("lone ESC flushed %#v, want EventEscape", event)
+	}
+	if parser.state != 0 {
+		t.Fatalf("parser not reset after flush, state %d", parser.state)
+	}
+	parser.Parse(27)
+	parser.Parse('[')
+	if event := parser.FlushLoneEscape(); event != nil {
+		t.Fatalf("partial CSI must not flush as Esc, got %#v", event)
+	}
+}

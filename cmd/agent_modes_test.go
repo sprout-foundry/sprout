@@ -508,7 +508,7 @@ func TestWriteKeyboardHelp_IncludesSteerKeys(t *testing.T) {
 		"↑ / ↓",
 		"pull back un-picked steer; else recall prior steers",
 		"Ctrl+C",
-		"interrupt the current turn",
+		"stop the current turn",
 		"Idle prompt",
 		"slash command",
 		"exit / quit",

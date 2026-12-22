@@ -247,9 +247,6 @@ func (f *StatusFooter) Start() {
 	doneCh := f.winchDone
 	f.mu.Unlock()
 
-	f.applyScrollRegion()
-	f.draw()
-
 	// Fingerprint the terminal flavor NOW, before any input reader
 	// parks on stdin. The DA2 probe reads a reply from fd 0; when it
 	// ran lazily on the first Resize() (the first soft-keyboard toggle
@@ -263,9 +260,20 @@ func (f *StatusFooter) Start() {
 	// every keyboard dismiss. Probing here is safe: the terminal is
 	// cooked, no reader is active, and on Termux the reply lands in
 	// <10ms (early return at the terminator).
+	//
+	// It runs before the region is applied because the same round trip
+	// reports where the cursor stands, which only means something before
+	// the footer moves it.
 	LockOutput()
+	probedCursor.Store(nil)
 	bottomAnchoredResize()
+	if cursor, ok := takeProbedCursor(); ok && !wasActive {
+		f.joinRegionBottomLocked(cursor)
+	}
 	UnlockOutput()
+
+	f.applyScrollRegion()
+	f.draw()
 
 	if !wasActive {
 		go f.watchResize(stopCh, doneCh)

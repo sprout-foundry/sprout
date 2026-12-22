@@ -102,13 +102,15 @@ func TestFormatTokens(t *testing.T) {
 		{0, "0"},
 		{50, "50"},
 		{999, "999"},
-		{1000, "1k"},
-		{1500, "1k"},
-		{12345, "12k"},
+		{1000, "1.0k"},
+		{1500, "1.5k"},
+		{12345, "12.3k"},
+		{99_999, "99.9k"},
 		{100000, "100k"},
+		{128000, "128k"},
 		{1_000_000, "1M"},
 		{2_000_000, "2M"},
-		{1_500_000, "1M"},
+		{1_500_000, "1.5M"},
 	}
 	for _, c := range cases {
 		if got := formatTokens(c.in); got != c.want {
@@ -144,9 +146,9 @@ func TestFormatCtx(t *testing.T) {
 	}{
 		{0, 0, "0"},
 		{50, 0, "50"},
-		{0, 200000, "200k"},
+		{0, 200000, "0/200k"},
 		{500, 200000, "500/200k"},
-		{14200, 200000, "14k/200k"},
+		{14200, 200000, "14.2k/200k"},
 	}
 	for _, c := range cases {
 		got := formatCtx(c.used, c.limit)
@@ -240,7 +242,7 @@ func TestStatusFooter_ComposeLine_NonTTY_StillProducesString(t *testing.T) {
 	if !strings.Contains(line, "claude-opus-4-7") {
 		t.Errorf("composeLine should include model name; got %q", line)
 	}
-	if !strings.Contains(line, "14k/200k") {
+	if !strings.Contains(line, "14.2k/200k") {
 		t.Errorf("composeLine should include context; got %q", line)
 	}
 	if !strings.Contains(line, "$0.42") {
@@ -290,12 +292,12 @@ func TestStatusFooter_ComposeLine_ModelBadgeBrandColor(t *testing.T) {
 }
 
 func TestStatusFooter_ComposeLine_ContextBadgeColors(t *testing.T) {
-	// Low usage → green.
+	// Low usage → no accent of its own.
 	f1 := NewStatusFooter(&nonTTYWriter{}, &stubSource{
 		model: "x", used: 1000, limit: 10000, workdir: "/x",
 	})
-	if !strings.Contains(f1.composeLine(120), badgeColorCtxOK) {
-		t.Error("low ctx usage should render green")
+	if line := f1.composeLine(120); strings.Contains(line, badgeColorCtxWarn) || strings.Contains(line, badgeColorCtxAlert) {
+		t.Errorf("low ctx usage should not be highlighted: %q", line)
 	}
 	// High usage → red.
 	f2 := NewStatusFooter(&nonTTYWriter{}, &stubSource{
@@ -468,14 +470,14 @@ func TestStatusFooter_ComposeLine_BaselineSourceOmitsSubagentSuffix(t *testing.T
 	}
 }
 
-// SP-048-3d: cost styling should keep the footer's base color (cyan) on
+// SP-048-3d: cost styling should keep the footer's base color on
 // either side of the highlighted span, so the line reads as a coherent
 // chrome rather than three separately-colored pieces.
 func TestStatusFooter_StyleCost_RestoresBaseColorAfterAlert(t *testing.T) {
 	f := &StatusFooter{WarnCost: 1.0, AlertCost: 5.0}
 	got := f.styleCost(10.0, "$10.00")
-	if !strings.HasPrefix(got, "\033[31m") {
-		t.Errorf("alert cost should start with red ANSI, got %q", got)
+	if !strings.Contains(got, "\033[31m$10.00") {
+		t.Errorf("alert cost should be red, got %q", got)
 	}
 	if !strings.HasSuffix(got, footerResetFgKeepBase) {
 		t.Errorf("alert cost should end by popping fg back to base color, got %q", got)
@@ -972,34 +974,31 @@ func TestStatusFooter_ComposeLine_SubscriptionNonZeroCost_ShowsDollarAmount(t *t
 	}
 }
 
-// SP-113: backward compat — a source that does NOT implement the optional
-// billingTypeSource interface renders the legacy "$0.0000" at zero cost
-// rather than any billing-type label.
-func TestStatusFooter_ComposeLine_BaselineZeroCost_ShowsDollarAmount(t *testing.T) {
+// A source without a billing type and a zero cost shows no cost at all, as
+// the per-turn stats line does, and no billing label either.
+func TestStatusFooter_ComposeLine_BaselineZeroCost_HidesCost(t *testing.T) {
 	f := NewStatusFooter(&nonTTYWriter{}, &stubSource{
 		model: "m", used: 1, limit: 10000, cost: 0, workdir: "/x",
 	})
 	line := f.composeLine(120)
-	if !strings.Contains(line, "$0.0000") {
-		t.Errorf("baseline source with zero cost should show '$0.0000', got %q", line)
+	if strings.Contains(line, "$") {
+		t.Errorf("baseline source with zero cost should hide the cost, got %q", line)
 	}
 	if strings.Contains(line, "included") || strings.Contains(line, "free") {
 		t.Errorf("baseline source should not render billing labels, got %q", line)
 	}
 }
 
-// SP-113: a billingTypeSource reporting "pay_per_token" at zero cost falls
-// through to the default dollar rendering — only subscription/free are
-// annotated, so pay-per-token with zero cost (e.g. fresh session, cached
-// tokens) still shows "$0.0000".
-func TestStatusFooter_ComposeLine_PayPerTokenZeroCost_ShowsDollarAmount(t *testing.T) {
+// Pay-per-token at zero cost (a fresh session) gets no label and, like any
+// zero cost, no "$0.0000".
+func TestStatusFooter_ComposeLine_PayPerTokenZeroCost_HidesCost(t *testing.T) {
 	f := NewStatusFooter(&nonTTYWriter{}, &billingSrc{
 		stubSource: stubSource{model: "m", used: 1, limit: 10000, cost: 0, workdir: "/x"},
 		billing:    "pay_per_token",
 	})
 	line := f.composeLine(120)
-	if !strings.Contains(line, "$0.0000") {
-		t.Errorf("pay_per_token + zero cost should show '$0.0000', got %q", line)
+	if strings.Contains(line, "$") {
+		t.Errorf("pay_per_token + zero cost should hide the cost, got %q", line)
 	}
 }
 

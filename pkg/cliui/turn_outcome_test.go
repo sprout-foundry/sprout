@@ -299,3 +299,20 @@ func TestPrintTurnOutcome_SinkCapture(t *testing.T) {
 func kindForTest(s string) plancontract.Kind {
 	return plancontract.Kind(s)
 }
+
+func TestFormatTurnOutcomeLine_FinishedAtInLocalTime(t *testing.T) {
+	finished := time.Date(2026, time.December, 22, 16, 32, 0, 0, time.UTC)
+	want := "finished " + finished.Local().Format("3:04 PM MST")
+	for name, facts := range map[string]TurnOutcomeFacts{
+		"succeeded": {Duration: 5 * time.Second, FinishedAt: finished},
+		"failed":    {Err: errors.New("boom"), FinishedAt: finished},
+		"stopped":   {TerminationReason: agent.RunTerminationInterrupted, FinishedAt: finished},
+	} {
+		if line := FormatTurnOutcomeLine(facts); !strings.Contains(line, want) {
+			t.Errorf("%s: line %q missing %q", name, line, want)
+		}
+	}
+	if line := FormatTurnOutcomeLine(TurnOutcomeFacts{Duration: time.Second}); strings.Contains(line, "finished") {
+		t.Errorf("no FinishedAt should print no timestamp: %q", line)
+	}
+}

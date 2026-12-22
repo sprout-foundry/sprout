@@ -71,6 +71,7 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 			break
 		}
 	}
+	msgs = p.applyRequestImageBudget(msgs)
 
 	flush := func() {
 		if pendingRole == "" {
@@ -126,16 +127,9 @@ func (p *GenericProvider) convertMessages(messages []api.Message, reasoning stri
 			// reconcileVisionCapability.
 			content := interface{}(msg.Content)
 			if content == "" {
-				// Empty-content normalization is role-aware. A tool result with
-				// no output must stay a STRING on the wire: backends such as
-				// ninfer (and vLLM/llama.cpp strict modes) reject a tool message
-				// whose content is null with HTTP 400 "tool messages must
-				// contain content". The placeholder keeps role alternation and
-				// tool_call_id threading intact and gives the model an explicit
-				// "no output" signal. Assistant content, by contrast, may be
-				// null alongside tool_calls — that is what Z.AI/GLM require
-				// (they 400 on "" for assistant+tool_calls, error 1214) and what
-				// the OpenAI schema allows, so assistant keeps nil.
+				// Tool results must stay a string (strict backends 400 on null
+				// tool content); assistant content stays nil alongside
+				// tool_calls (Z.AI/GLM 400 on "", error 1214).
 				if msg.Role == "tool" {
 					content = emptyToolContentPlaceholder
 				} else {

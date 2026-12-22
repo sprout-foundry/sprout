@@ -17,15 +17,15 @@ import (
 	providers "github.com/sprout-foundry/sprout/pkg/agent_providers"
 )
 
-// bodyBudgetImageBytes is the pre-flight image budget, in base64 payload
-// bytes, for a single provider request. It is a BYTES budget, not a count:
-// a fixed part count either shed a vision model's images to make room for
-// long history (the failure this replaces) or let a bulk-screenshot turn
-// blow the provider's body limit. The budget covers the image parts only;
-// the request's text gets the rest of the conservative 10MB server limit,
-// and a 413 from a tighter limit triggers the shrink-and-retry cascade in
-// the retry loops below, which sheds old history text before images.
-const bodyBudgetImageBytes = 8 << 20
+// bodyBudgetImageBytes is the default pre-flight image budget, in payload
+// bytes, for a single provider request — a bytes budget, not a count. 4MB
+// stays under common proxy limits (Vercel 4.5MB, Lambda 6MB, API Gateway
+// 10MB) and rarely binds: attached images are capped at 1568px, so twenty
+// of them typically total 2-4MB.
+// An endpoint with a tighter limit answers 413; the cascade in the retry
+// loops shrinks the request and the provider remembers the image budget
+// that fit (seed_provider_body_budget.go).
+const bodyBudgetImageBytes = 4 << 20
 
 // bodyBudgetKeepTail is the number of most-recent non-system messages kept
 // when a 413 persists after every inline image has been shed — the point at
@@ -84,29 +84,14 @@ func (sp *sproutProvider) doChatRetrying(ctx context.Context, clock providerRetr
 			return classifyImagePayloadError(err), false
 		}
 
-		// HTTP 413 (body too large): the payload, not the endpoint, is the
-		// problem. A vision model's 413 in a long session is almost always
-		// the TEXT history overflowing, not a handful of images — so shed
-		// text first: trim the oldest non-system history (a tail that halves
-		// each retry) and leave the current turn's attached images alone,
-		// since those are the user's explicit intent for this turn and
-		// losing them is the failure this cascade must avoid. Only when the
-		// text is already at its floor is the image mass the overflow —
-		// then shed image bytes (most recent kept) and stop re-attaching the
-		// current paste, since the images themselves now exceed the limit.
-		// Without the text stage a long session whose text alone exceeds the
-		// server limit 413s forever; without the image stage a bulk
-		// screenshot turn does the same.
+		// HTTP 413 (body too large): shrink the payload and retry in place
+		// (see api.ShrinkForBodyBudget). Once images are shed, stop
+		// re-attaching the current paste or the next attempt undoes the shed.
 		if isBodyTooLargeError(err) {
-			before := len(req.Messages)
-			keep := max(bodyBudgetKeepTail>>uint(attempt), 1)
-			req.Messages = api.TrimMessagesForBodyBudget(req.Messages, keep)
-			if len(req.Messages) == before {
-				// Text is at the floor: the image mass is the overflow.
-				if n := api.MessagesBodyImageBytes(req.Messages); n > 0 {
-					req.Messages = api.TrimImageBudget(req.Messages, n/2)
-					sp.clearPastedImages()
-				}
+			var shed bool
+			req.Messages, shed = sp.shrinkFor413(req.Messages, attempt)
+			if shed {
+				sp.clearPastedImages()
 			}
 			if attempt >= maxInPlaceRetries {
 				return err, false
@@ -155,7 +140,7 @@ func (sp *sproutProvider) doChatNonStream(ctx context.Context, req *core.ChatReq
 	// Body budget: keep the inline image parts whose base64 mass fits the
 	// budget (older images withheld with a note) so the request stays
 	// under the provider's body limit.
-	messages = api.TrimImageBudget(messages, bodyBudgetImageBytes)
+	messages = api.TrimImageBudget(messages, sp.imageBodyBudget())
 
 	sproutReq := seedRequestToSprout(req)
 
@@ -176,6 +161,7 @@ func (sp *sproutProvider) doChatNonStream(ctx context.Context, req *core.ChatReq
 	if err != nil {
 		return nil, err
 	}
+	sp.agent.noteModelOutput()
 	return sproutResponseToSeed(resp), nil
 }
 
@@ -191,7 +177,7 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// Body budget: keep the inline image parts whose base64 mass fits the
 	// budget (older images withheld with a note) so the request stays
 	// under the provider's body limit.
-	messages = api.TrimImageBudget(messages, bodyBudgetImageBytes)
+	messages = api.TrimImageBudget(messages, sp.imageBodyBudget())
 
 	sproutReq := seedRequestToSprout(req)
 
@@ -240,6 +226,7 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	// observes; reasoning chunks are delivered unchanged.
 	reasoningGuard := NewRepetitionGuard(sp.reasoningGuardConfigFromAgent(), nil)
 	callback := func(content string, contentType string) {
+		sp.agent.noteModelOutput()
 		if contentType == "reasoning" {
 			reasoningGuard.Write(content)
 			if reasoningGuard.Looping() {
@@ -279,6 +266,7 @@ func (sp *sproutProvider) doChatStream(ctx context.Context, req *core.ChatReques
 	if err != nil {
 		return nil, err
 	}
+	sp.agent.noteModelOutput()
 
 	// Reasoning-model fallback: some models stream visible prose as
 	// reasoning_content and put the visible text only in the final response.

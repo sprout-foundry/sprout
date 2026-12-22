@@ -66,6 +66,9 @@ type TurnOutcomeFacts struct {
 	// MaxIterations is the configured per-turn iteration cap, used only
 	// to phrase the max-iterations stop reason.
 	MaxIterations int
+	// FinishedAt is when the turn ended, shown in the user's local time
+	// zone so a turn that finished while they were away says when.
+	FinishedAt time.Time
 }
 
 // ResolveTurnOutcome classifies a finished turn into succeeded / failed /
@@ -91,15 +94,25 @@ func ResolveTurnOutcome(facts TurnOutcomeFacts) TurnOutcome {
 // line is dim by default — it states the outcome without shouting; the
 // error block above it already carries the raw evidence.
 func FormatTurnOutcomeLine(facts TurnOutcomeFacts) string {
+	var glyph console.Glyph
+	var line string
 	switch ResolveTurnOutcome(facts) {
 	case TurnFailed:
-		return formatFailedOutcome(facts)
+		glyph, line = console.GlyphError, formatFailedOutcome(facts)
 	case TurnStopped:
-		return formatStoppedOutcome(facts)
+		glyph, line = console.GlyphStopped, formatStoppedOutcome(facts)
 	default:
-		return formatSucceededOutcome(facts)
+		glyph, line = console.GlyphSuccess, formatSucceededOutcome(facts)
 	}
+	if !facts.FinishedAt.IsZero() {
+		line += " · finished " + facts.FinishedAt.Local().Format(turnFinishedTimeLayout)
+	}
+	return glyph.Prefix() + console.SGR(os.Stderr, console.ColorDim) + line + console.SGR(os.Stderr, console.ColorReset)
 }
+
+// turnFinishedTimeLayout renders the finish time with its zone, e.g.
+// "4:32 PM CST".
+const turnFinishedTimeLayout = "3:04 PM MST"
 
 // PrintTurnOutcome writes the outcome line to stderr. Silent when stderr
 // is not a TTY, mirroring the turn summary's gate. Test-only capture goes
@@ -115,13 +128,11 @@ func PrintTurnOutcome(facts TurnOutcomeFacts) {
 func formatSucceededOutcome(facts TurnOutcomeFacts) string {
 	if facts.Verification != nil {
 		if facts.Verification.Passed() {
-			return console.GlyphSuccess.Prefix() + console.SGR(os.Stderr, console.ColorDim) +
-				"Turn succeeded — " + facts.Verification.Summary() + console.SGR(os.Stderr, console.ColorReset)
+			return "Turn succeeded — " + facts.Verification.Summary()
 		}
 		// A result that neither passed nor failed ran no checks; say so
 		// rather than implying anything was verified.
-		return console.GlyphSuccess.Prefix() + console.SGR(os.Stderr, console.ColorDim) +
-			"Turn succeeded (nothing was verified)" + console.SGR(os.Stderr, console.ColorReset)
+		return "Turn succeeded (nothing was verified)"
 	}
 	parts := changedFilesSegment(facts.ChangedPaths)
 	if facts.Duration > 0 {
@@ -131,7 +142,7 @@ func formatSucceededOutcome(facts TurnOutcomeFacts) string {
 	if len(parts) > 0 {
 		line += " · " + strings.Join(parts, " · ")
 	}
-	return console.GlyphSuccess.Prefix() + console.SGR(os.Stderr, console.ColorDim) + line + console.SGR(os.Stderr, console.ColorReset)
+	return line
 }
 
 // formatFailedOutcome names the cause in the user's words. The phrasing
@@ -148,7 +159,7 @@ func formatFailedOutcome(facts TurnOutcomeFacts) string {
 	if cause != "" {
 		line += " — " + cause
 	}
-	return console.GlyphError.Prefix() + console.SGR(os.Stderr, console.ColorDim) + line + console.SGR(os.Stderr, console.ColorReset)
+	return line
 }
 
 // formatStoppedOutcome says what completed and that the turn ended before
@@ -167,7 +178,7 @@ func formatStoppedOutcome(facts TurnOutcomeFacts) string {
 	if facts.Duration > 0 {
 		line += " after " + CompactDuration(facts.Duration)
 	}
-	return console.GlyphStopped.Prefix() + console.SGR(os.Stderr, console.ColorDim) + line + console.SGR(os.Stderr, console.ColorReset)
+	return line
 }
 
 // changedFilesSegment turns the turn's changed paths into the success

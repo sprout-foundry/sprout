@@ -28,23 +28,16 @@ func (f *StatusFooter) applySteerRegion(wasActive bool, prevRows, newRows int) {
 // overwrites them and scrolls them into the transcript. Caller must hold
 // outputMu.
 func (f *StatusFooter) resizeSteerPanelLocked(wasActive bool, prevRows, newRows int) {
-	f.mu.Lock()
-	streaming := f.proseStreaming
-	f.mu.Unlock()
 	if wasActive && newRows < prevRows {
 		f.clearOrphanedSteerRows(prevRows, newRows)
 	}
-	switch {
-	case newRows > prevRows && (!wasActive || streaming):
-		// Opening the panel, or growing it under streaming prose, claims
-		// rows that hold the newest transcript and the cursor: lift them
-		// above the panel instead of painting over them.
+	if newRows > prevRows {
+		// The rows a growing panel claims are the region's bottom rows: the
+		// newest transcript and the cursor the spinner or prose writes at.
+		// Lift them above the panel; blanking them in place instead strands
+		// the cursor below the new margin, and the next line feeds pour
+		// transcript into the footer rows.
 		f.liftRegionContentLocked()
-	case newRows > prevRows:
-		// Growing an open panel between writes (typing wraps, the dropdown
-		// opens) keeps the content in place so keystrokes don't push
-		// history into scrollback.
-		f.blankNewSteerRows(prevRows, newRows)
 	}
 	f.applyScrollRegionKeepingCursorLocked()
 }
@@ -226,30 +219,6 @@ func (f *StatusFooter) clearOrphanedSteerRows(prevRows, newRows int) {
 		fmt.Fprintf(f.w, "\033[%d;1H\033[K", row)
 	}
 	fmt.Fprint(f.w, "\0338")
-}
-
-// blankNewSteerRows blanks the rows the block newly occupies when it grows,
-// before the scroll region claims them. The rows were outside the old
-// region, so they can still hold a wrapped footer row or a stale steer
-// frame; the region is dropped for the write and re-applied by the caller.
-func (f *StatusFooter) blankNewSteerRows(prevRows, newRows int) {
-	_, rows := f.terminalSize()
-	if rows < 3 {
-		return
-	}
-	f.mu.Lock()
-	hintRows := f.hintRowCountLocked()
-	f.mu.Unlock()
-	_, _ = fmt.Fprint(f.w, "\0337")
-	_, _ = fmt.Fprint(f.w, "\033[r")
-	for i := prevRows; i < newRows; i++ {
-		row := rows - 1 - hintRows - i
-		if row < 1 {
-			continue
-		}
-		_, _ = fmt.Fprintf(f.w, "\033[%d;1H\033[K", row)
-	}
-	_, _ = fmt.Fprint(f.w, "\0338")
 }
 
 // ClearSteerLine drops the steer panel and contracts the scroll region back

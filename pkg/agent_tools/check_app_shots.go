@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"image/jpeg"
 	_ "image/png"
 	"os"
 	"path/filepath"
@@ -97,7 +96,7 @@ func screenTop(path string) ([]byte, error) {
 	top := image.NewRGBA(image.Rect(0, 0, b.Dx(), height))
 	draw.Draw(top, top.Bounds(), img, b.Min, draw.Src)
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, top, &jpeg.Options{Quality: 80}); err != nil {
+	if err := EncodeJPEG(&out, top, 80); err != nil {
 		return nil, fmt.Errorf("encode %s: %w", filepath.Base(path), err)
 	}
 	return out.Bytes(), nil

@@ -4,7 +4,7 @@ package tools
 
 import (
 	"bytes"
-	"crypto/rand"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
@@ -20,18 +20,20 @@ func encodeTestPNG(t *testing.T, img image.Image) []byte {
 	return buf.Bytes()
 }
 
-// opaqueImage is a flat teal image, or random noise (incompressible, so it
-// lands over the passthrough size as PNG) when noisy is set.
+// opaqueImage is a flat teal image, or deterministic xorshift noise
+// (incompressible, so it lands over the passthrough size as PNG) when noisy
+// is set.
 func opaqueImage(t *testing.T, w, h int, noisy bool) *image.NRGBA {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	if noisy {
-		if _, err := rand.Read(img.Pix); err != nil {
-			t.Fatal(err)
-		}
-	}
+	x := uint32(2463534242)
 	for i := 0; i < len(img.Pix); i += 4 {
-		if !noisy {
+		if noisy {
+			x ^= x << 13
+			x ^= x >> 17
+			x ^= x << 5
+			binary.LittleEndian.PutUint32(img.Pix[i:], x)
+		} else {
 			img.Pix[i], img.Pix[i+1], img.Pix[i+2] = 20, 140, 160
 		}
 		img.Pix[i+3] = 255
@@ -114,7 +116,13 @@ func TestPrepareInlineAttachmentReencodesMidSizeImages(t *testing.T) {
 // multi-MB PNG; it is flattened onto white and sent as JPEG instead.
 func TestPrepareInlineAttachmentFlattensLargeTransparentImage(t *testing.T) {
 	img := opaqueImage(t, 1200, 800, true)
-	img.SetNRGBA(0, 0, color.NRGBA{A: 0})
+	// A whole transparent corner, checked in its interior, so JPEG blocks
+	// cannot bleed the neighbouring noise into the sampled pixel.
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{})
+		}
+	}
 	got, mime, err := prepareInlineAttachmentPayload("photo.png", encodeTestPNG(t, img), "image/png")
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +134,7 @@ func TestPrepareInlineAttachmentFlattensLargeTransparentImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, g, b, _ := dec.At(0, 0).RGBA(); r>>8 < 200 || g>>8 < 200 || b>>8 < 200 {
+	if r, g, b, _ := dec.At(8, 8).RGBA(); r>>8 < 240 || g>>8 < 240 || b>>8 < 240 {
 		t.Errorf("transparent pixel flattened to (%d,%d,%d), want near white", r>>8, g>>8, b>>8)
 	}
 }

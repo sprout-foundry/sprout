@@ -16,7 +16,6 @@ import type { EditorView } from '@codemirror/view';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveLanguageId } from '../extensions/languageRegistry';
 import { ApiService } from '../services/api';
-import { setConfigFetcher } from '../services/formatter';
 import { useProjectFolder } from '../services/projectFolderStore';
 import type { EditorBuffer } from '../types/editor';
 import { copyToClipboard } from '../utils/clipboard';
@@ -169,10 +168,13 @@ export function useEditorContextMenu(
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    // Set up Prettier config fetcher for formatter service
-    setConfigFetcher(async (filePath: string) => {
-      return apiService.getPrettierConfig(filePath);
-    });
+    // Set up Prettier config fetcher for formatter service, lazily — the
+    // formatter module is only loaded when the editor first formats.
+    void import('../services/formatterLazy').then(({ setConfigFetcher }) =>
+      setConfigFetcher(async (filePath: string) => {
+        return apiService.getPrettierConfig(filePath);
+      }),
+    );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {

@@ -8,6 +8,14 @@ import * as prettierPluginHtml from 'prettier/plugins/html';
 import * as prettierPluginMarkdown from 'prettier/plugins/markdown';
 import * as prettierPluginYaml from 'prettier/plugins/yaml';
 import * as prettierPluginGraphql from 'prettier/plugins/graphql';
+import {
+  EXTENSION_TO_PARSER,
+  MAX_FORMAT_SIZE,
+  getExtension,
+  isFormattable,
+} from './formatterSupport';
+
+export { EXTENSION_TO_PARSER, MAX_FORMAT_SIZE, getExtension, isFormattable } from './formatterSupport';
 
 /**
  * Plugins required by the browser standalone bundle.
@@ -44,42 +52,6 @@ function resolvePlugins(formatOptions: Record<string, unknown>): Plugin[] {
   const userPlugins = Array.isArray(formatOptions.plugins) ? (formatOptions.plugins as Plugin[]) : [];
   return [...PLUGINS, ...userPlugins];
 }
-
-/** Supported Prettier parsers mapped from file extensions */
-const EXTENSION_TO_PARSER: Partial<Record<string, BuiltInParserName>> = {
-  // JS/TS
-  '.js': 'babel',
-  '.jsx': 'babel',
-  '.mjs': 'babel',
-  '.cjs': 'babel',
-  '.ts': 'typescript',
-  '.tsx': 'typescript',
-  // CSS
-  '.css': 'css',
-  '.scss': 'scss',
-  '.less': 'less',
-  // HTML
-  '.html': 'html',
-  '.htm': 'html',
-  '.vue': 'vue',
-  // Data
-  '.json': 'json',
-  '.json5': 'json5',
-  '.jsonc': 'jsonc',
-  // Markup
-  '.md': 'markdown',
-  '.markdown': 'markdown',
-  '.mdx': 'mdx',
-  // YAML
-  '.yaml': 'yaml',
-  '.yml': 'yaml',
-  // GraphQL
-  '.graphql': 'graphql',
-  '.gql': 'graphql',
-};
-
-/** Maximum file size to attempt formatting (1 MB). */
-const MAX_FORMAT_SIZE = 1024 * 1024;
 
 /** Default Prettier options */
 const DEFAULT_OPTIONS = {
@@ -192,21 +164,7 @@ export async function formatCodeWithConfigDiscovery(
   return formatCode(content, filePath, fileSize, config);
 }
 
-/**
- * Check if a file can be formatted by Prettier based on its extension.
- */
-export function isFormattable(filePath: string): boolean {
-  const ext = getExtension(filePath);
-  return ext in EXTENSION_TO_PARSER;
-}
-
 /** Clear the config cache (useful for testing). */
 export function clearConfigCache(): void {
   cachedConfig = null;
-}
-
-function getExtension(filePath: string): string {
-  const lastDot = filePath.lastIndexOf('.');
-  if (lastDot === -1 || lastDot === filePath.length - 1) return '';
-  return filePath.slice(lastDot).toLowerCase();
 }

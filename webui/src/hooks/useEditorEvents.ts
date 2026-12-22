@@ -25,7 +25,6 @@ import { openSearchPanel } from '@codemirror/search';
 import { Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { useEffect, useCallback, useRef } from 'react';
-import { formatCodeWithConfigDiscovery } from '../services/formatter';
 import { notificationBus } from '../services/notificationBus';
 import type { EditorBuffer } from '../types/editor';
 import { debugLog } from '../utils/log';
@@ -219,7 +218,11 @@ export function useEditorEvents(options: UseEditorEventsOptions): void {
         const currentBuffer = bufferRef.current;
         if (viewRef.current && currentBuffer) {
           const content = viewRef.current.state.doc.toString();
-          formatCodeWithConfigDiscovery(content, currentBuffer.file.path, currentBuffer.file.size).then((result) => {
+          void import('../services/formatterLazy')
+            .then(({ formatCodeWithConfigDiscovery }) =>
+              formatCodeWithConfigDiscovery(content, currentBuffer.file.path, currentBuffer.file.size),
+            )
+            .then((result) => {
             if (bufferRef.current?.id !== currentBuffer.id) return;
             if (result.error) {
               notificationBus.notify('warning', 'Format Document', `Format failed: ${result.error}`);

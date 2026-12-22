@@ -1684,16 +1684,16 @@ func TestFormatToolPreview_WithAgent_RunParallelSubagents_Coverage(t *testing.T)
 }
 
 // =============================================================================
-// agent_modes.go — printPerTurnSummary
+// cliui.PrintTurnOutcome
 // =============================================================================
 
-func TestPrintPerTurnSummary_NonTTY_Coverage(t *testing.T) {
-	// In test env, stderr is not a TTY, so printPerTurnSummary should not output.
+func TestPrintTurnOutcome_NonTTY_Silent(t *testing.T) {
+	// In test env, stderr is not a TTY, so the turn summary must not print.
 	old := os.Stderr
 	r, w, _ := os.Pipe()
 	os.Stderr = w
 
-	cliui.PrintPerTurnSummary(nil, time.Now().Add(-time.Second), 0, 0, 0)
+	cliui.PrintTurnOutcome(cliui.TurnOutcomeFacts{Duration: time.Second})
 
 	w.Close()
 	os.Stderr = old

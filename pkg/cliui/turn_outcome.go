@@ -5,7 +5,6 @@ package cliui
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -15,11 +14,10 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/verify"
 )
 
-// turn_outcome.go — the plain-language outcome line every finished LLM
-// turn prints before the closing marker. Where the marker (turn_stats.go)
-// says "the turn is over", this line says "and here is how it went":
-// succeeded, failed, or stopped, in the user's words rather than a raw
-// exception. Detail is never invented: the failure phrasing is a fixed
+// turn_outcome.go — the one summary line every finished LLM turn closes
+// with: how it went (succeeded, failed, or stopped, in the user's words
+// rather than a raw exception) plus the turn's facts. Detail is never
+// invented: the failure phrasing is a fixed
 // mapping from the runtime's own error classification
 // (pkg/errors TypedError codes, the legacy AgentError categories), and
 // when an SP-149 verification result exists its summary is used verbatim
@@ -39,10 +37,6 @@ const (
 	TurnStopped
 )
 
-// turnOutcomeMaxChangedFiles caps how many file paths the success line
-// lists before it collapses to a count.
-const turnOutcomeMaxChangedFiles = 3
-
 // TurnOutcomeFacts carries what the runtime observed about a finished
 // turn. Every field is optional; the renderer says only what the facts
 // support.
@@ -58,9 +52,10 @@ type TurnOutcomeFacts struct {
 	// Verification is the turn's SP-149 verification result, when the
 	// turn-end hook ran one. Its Summary() is used verbatim.
 	Verification *verify.Result
-	// ChangedPaths are the project folder paths this turn changed, when
-	// change tracking observed any.
-	ChangedPaths []string
+	// ChangedPaths are the paths this turn changed, when change tracking
+	// observed any. Absolute paths are shown relative to ProjectFolder.
+	ChangedPaths  []string
+	ProjectFolder string
 	// Duration is the turn's wall time.
 	Duration time.Duration
 	// MaxIterations is the configured per-turn iteration cap, used only
@@ -69,6 +64,9 @@ type TurnOutcomeFacts struct {
 	// FinishedAt is when the turn ended, shown in the user's local time
 	// zone so a turn that finished while they were away says when.
 	FinishedAt time.Time
+	Usage      TurnUsage
+	// Width is the terminal width the line must fit in; 0 means unbounded.
+	Width int
 }
 
 // ResolveTurnOutcome classifies a finished turn into succeeded / failed /
@@ -89,42 +87,36 @@ func ResolveTurnOutcome(facts TurnOutcomeFacts) TurnOutcome {
 	return TurnSucceeded
 }
 
-// FormatTurnOutcomeLine renders the one-line outcome sentence for a
-// finished turn, with its leading glyph and color already applied. The
-// line is dim by default — it states the outcome without shouting; the
-// error block above it already carries the raw evidence.
+// FormatTurnOutcomeLine renders the single end-of-turn summary line: the
+// outcome glyph in its colour, then the outcome and the turn's facts dim,
+// fitted to facts.Width by dropping whole low-priority segments.
 func FormatTurnOutcomeLine(facts TurnOutcomeFacts) string {
 	var glyph console.Glyph
-	var line string
+	var head string
 	switch ResolveTurnOutcome(facts) {
 	case TurnFailed:
-		glyph, line = console.GlyphError, formatFailedOutcome(facts)
+		glyph, head = console.GlyphError, formatFailedOutcome(facts)
 	case TurnStopped:
-		glyph, line = console.GlyphStopped, formatStoppedOutcome(facts)
+		glyph, head = console.GlyphStopped, formatStoppedOutcome(facts)
 	default:
-		glyph, line = console.GlyphSuccess, formatSucceededOutcome(facts)
+		glyph, head = console.GlyphSuccess, formatSucceededOutcome(facts)
 	}
-	if !facts.FinishedAt.IsZero() {
-		line += " · finished " + facts.FinishedAt.Local().Format(turnFinishedTimeLayout)
-	}
-	return glyph.Prefix() + console.SGR(os.Stderr, console.ColorDim) + line + console.SGR(os.Stderr, console.ColorReset)
+	return layoutTurnSummary(glyph, head, turnSummarySegments(facts), facts.Width)
 }
 
-// turnFinishedTimeLayout renders the finish time with its zone, e.g.
-// "4:32 PM CST".
-const turnFinishedTimeLayout = "3:04 PM MST"
-
-// PrintTurnOutcome writes the outcome line to stderr. Silent when stderr
-// is not a TTY, mirroring the turn summary's gate. Test-only capture goes
-// through the same sink the turn marker uses.
+// PrintTurnOutcome writes the summary line to stderr, fitted to the
+// terminal width when facts.Width is unset. Silent when stderr is not a
+// TTY; test-only capture goes through the turn-end sink.
 func PrintTurnOutcome(facts TurnOutcomeFacts) {
+	if facts.Width == 0 {
+		facts.Width = turnSummaryTerminalWidth()
+	}
 	writeTurnEnd(FormatTurnOutcomeLine(facts))
 }
 
-// formatSucceededOutcome states what a completed turn did: the
-// verification result verbatim when one exists, else the deterministic
-// turn facts (changed files, wall time). The model's own reply is already
-// on screen and is never restated here.
+// formatSucceededOutcome uses the verification result verbatim when one
+// exists. The model's own reply is already on screen and is never
+// restated here.
 func formatSucceededOutcome(facts TurnOutcomeFacts) string {
 	if facts.Verification != nil {
 		if facts.Verification.Passed() {
@@ -134,15 +126,7 @@ func formatSucceededOutcome(facts TurnOutcomeFacts) string {
 		// rather than implying anything was verified.
 		return "Turn succeeded (nothing was verified)"
 	}
-	parts := changedFilesSegment(facts.ChangedPaths)
-	if facts.Duration > 0 {
-		parts = append(parts, CompactDuration(facts.Duration))
-	}
-	line := "Turn succeeded"
-	if len(parts) > 0 {
-		line += " · " + strings.Join(parts, " · ")
-	}
-	return line
+	return "Turn succeeded"
 }
 
 // formatFailedOutcome names the cause in the user's words. The phrasing
@@ -162,58 +146,17 @@ func formatFailedOutcome(facts TurnOutcomeFacts) string {
 	return line
 }
 
-// formatStoppedOutcome says what completed and that the turn ended before
-// finishing on its own.
+// formatStoppedOutcome says the turn ended before finishing on its own,
+// and why.
 func formatStoppedOutcome(facts TurnOutcomeFacts) string {
-	var reason string
 	switch facts.TerminationReason {
 	case agent.RunTerminationMaxIterations:
-		reason = fmt.Sprintf("reached the iteration limit (%d)", facts.MaxIterations)
+		return fmt.Sprintf("Turn stopped — reached the iteration limit (%d)", facts.MaxIterations)
 	case agent.RunTerminationFleetBudgetExceeded:
-		reason = "the fleet token budget ran out"
+		return "Turn stopped — the fleet token budget ran out"
 	default:
-		reason = "interrupted"
+		return "Turn stopped — interrupted"
 	}
-	line := "Turn stopped — " + reason
-	if facts.Duration > 0 {
-		line += " after " + CompactDuration(facts.Duration)
-	}
-	return line
-}
-
-// changedFilesSegment turns the turn's changed paths into the success
-// line's file segment: up to three paths by name, else a bare count.
-func changedFilesSegment(paths []string) []string {
-	var parts []string
-	if len(paths) == 0 {
-		return parts
-	}
-	if len(paths) <= turnOutcomeMaxChangedFiles {
-		names := make([]string, 0, len(paths))
-		for _, p := range paths {
-			names = append(names, shortPathName(p))
-		}
-		parts = append(parts, "changed "+strings.Join(names, ", "))
-		return parts
-	}
-	parts = append(parts, fmt.Sprintf("changed %d files", len(paths)))
-	return parts
-}
-
-// shortPathName trims a tracked path to its project-folder-relative tail so a
-// success line stays one line.
-func shortPathName(p string) string {
-	p = strings.TrimPrefix(p, "./")
-	if i := strings.LastIndex(p, "/"); i >= 0 && i < len(p)-1 {
-		if len(p)-i-1 <= 0 {
-			return p
-		}
-		// Keep the last two components: file plus its immediate directory.
-		if j := strings.LastIndex(p[:i], "/"); j >= 0 {
-			return p[j+1:]
-		}
-	}
-	return p
 }
 
 // failureCause maps a classified error to a plain sentence. Unknown errors

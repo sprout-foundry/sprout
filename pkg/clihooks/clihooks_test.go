@@ -88,3 +88,22 @@ func TestSetSuspendIndicator_ConcurrentSafe(t *testing.T) {
 		t.Errorf("expected %d calls, got %d", goroutines*callsEach, got)
 	}
 }
+
+func TestSuspendStreaming_RunsHookOnlyWhenFirstSuspended(t *testing.T) {
+	t.Cleanup(func() { SetStreamingSuspendHook(nil) })
+	called := 0
+	SetStreamingSuspendHook(func() { called++ })
+
+	SuspendStreaming()
+	SuspendStreaming()
+	ResumeStreaming()
+	ResumeStreaming()
+	if called != 1 {
+		t.Fatalf("nested suspend ran the hook %d times, want 1", called)
+	}
+	SuspendStreaming()
+	ResumeStreaming()
+	if called != 2 {
+		t.Fatalf("a fresh suspend ran the hook %d times in total, want 2", called)
+	}
+}

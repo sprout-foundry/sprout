@@ -64,6 +64,11 @@ func SetupAgentEvents(chatAgent *agent.Agent, eventBus *events.EventBus, indicat
 	// tool-call-only reply — not just the first prose chunk, which in a
 	// tool-heavy turn only arrives with the final answer.
 	chatAgent.SetModelOutputHook(cliui.NoteFirstModelOutput)
+	clihooks.SetStreamingSuspendHook(func() {
+		if r := currentTurnRenderer.Load(); r != nil {
+			r.OnExternalWrite()
+		}
+	})
 	if !agentNoStreaming {
 		chatAgent.EnableStreaming(func(chunk string) {
 			// Suppress streaming output while an interactive prompt

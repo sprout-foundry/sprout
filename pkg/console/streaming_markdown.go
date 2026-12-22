@@ -2,8 +2,13 @@ package console
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// sgrPattern matches SGR (colour/attribute) escapes, the only styling the
+// formatter emits; with colours off they are removed and the layout kept.
+var sgrPattern = regexp.MustCompile("\x1b\\[[0-9;:]*m")
 
 // StreamingMarkdownFormatter applies markdown formatting line-by-line as
 // text arrives, maintaining cross-line state (code blocks, tables) so that
@@ -40,6 +45,17 @@ func NewStreamingMarkdownFormatter(f *MarkdownFormatter) *StreamingMarkdownForma
 //   - single line + \n — regular markdown line or code-block content
 //   - multiple lines — table flush triggered by a non-table line after buffered rows
 func (s *StreamingMarkdownFormatter) ProcessLine(line string) string {
+	return s.styled(s.processLine(line))
+}
+
+func (s *StreamingMarkdownFormatter) styled(out string) string {
+	if s.formatter.enableColors {
+		return out
+	}
+	return sgrPattern.ReplaceAllString(out, "")
+}
+
+func (s *StreamingMarkdownFormatter) processLine(line string) string {
 	// Code block fence handling.
 	if strings.HasPrefix(line, "```") {
 		if !s.inCodeBlock {
@@ -83,7 +99,7 @@ func (s *StreamingMarkdownFormatter) Flush() string {
 	if len(s.tableBuffer) > 0 {
 		out := s.formatter.flushTable(s.tableBuffer)
 		s.tableBuffer = nil
-		return out
+		return s.styled(out)
 	}
 	return ""
 }

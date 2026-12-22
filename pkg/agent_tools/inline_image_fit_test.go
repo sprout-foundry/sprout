@@ -4,10 +4,10 @@ package tools
 
 import (
 	"bytes"
+	"crypto/rand"
 	"image"
 	"image/color"
 	"image/png"
-	"math/rand"
 	"testing"
 )
 
@@ -20,17 +20,21 @@ func encodeTestPNG(t *testing.T, img image.Image) []byte {
 	return buf.Bytes()
 }
 
-func opaqueImage(w, h int, noisy bool) *image.NRGBA {
+// opaqueImage is a flat teal image, or random noise (incompressible, so it
+// lands over the passthrough size as PNG) when noisy is set.
+func opaqueImage(t *testing.T, w, h int, noisy bool) *image.NRGBA {
+	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	r := rand.New(rand.NewSource(1))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			c := color.NRGBA{R: 20, G: 140, B: 160, A: 255}
-			if noisy {
-				c.R, c.G, c.B = uint8(r.Intn(256)), uint8(r.Intn(256)), uint8(r.Intn(256))
-			}
-			img.SetNRGBA(x, y, c)
+	if noisy {
+		if _, err := rand.Read(img.Pix); err != nil {
+			t.Fatal(err)
 		}
+	}
+	for i := 0; i < len(img.Pix); i += 4 {
+		if !noisy {
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2] = 20, 140, 160
+		}
+		img.Pix[i+3] = 255
 	}
 	return img
 }
@@ -45,7 +49,7 @@ func decodedBounds(t *testing.T, data []byte) image.Rectangle {
 }
 
 func TestPrepareInlineAttachmentSmallImagePassesThrough(t *testing.T) {
-	data := encodeTestPNG(t, opaqueImage(400, 300, false))
+	data := encodeTestPNG(t, opaqueImage(t, 400, 300, false))
 	got, mime, err := prepareInlineAttachmentPayload("s.png", data, "image/png")
 	if err != nil || mime != "image/png" || !bytes.Equal(got, data) {
 		t.Fatalf("small image should attach unchanged: err=%v mime=%s same=%v", err, mime, bytes.Equal(got, data))
@@ -55,7 +59,7 @@ func TestPrepareInlineAttachmentSmallImagePassesThrough(t *testing.T) {
 // A file can be tiny and still huge in pixels; the dimension cap applies
 // regardless of file size.
 func TestPrepareInlineAttachmentDownscalesLargeDimensions(t *testing.T) {
-	data := encodeTestPNG(t, opaqueImage(3000, 2000, false))
+	data := encodeTestPNG(t, opaqueImage(t, 3000, 2000, false))
 	if len(data) > inlineImagePassthroughBytes {
 		t.Fatalf("fixture should be under the passthrough size, got %d", len(data))
 	}
@@ -93,7 +97,7 @@ func TestPrepareInlineAttachmentKeepsTransparencyAsPNG(t *testing.T) {
 // The bug this replaces: a PNG just under the old 1MB passthrough went out
 // raw, several times the size of a re-encoded multi-MB photo.
 func TestPrepareInlineAttachmentReencodesMidSizeImages(t *testing.T) {
-	data := encodeTestPNG(t, opaqueImage(800, 400, true))
+	data := encodeTestPNG(t, opaqueImage(t, 800, 400, true))
 	if len(data) <= inlineImagePassthroughBytes {
 		t.Fatalf("fixture should exceed the passthrough size, got %d", len(data))
 	}
@@ -109,7 +113,7 @@ func TestPrepareInlineAttachmentReencodesMidSizeImages(t *testing.T) {
 // A large image with an alpha channel (a photo, not an icon) would stay a
 // multi-MB PNG; it is flattened onto white and sent as JPEG instead.
 func TestPrepareInlineAttachmentFlattensLargeTransparentImage(t *testing.T) {
-	img := opaqueImage(1200, 800, true)
+	img := opaqueImage(t, 1200, 800, true)
 	img.SetNRGBA(0, 0, color.NRGBA{A: 0})
 	got, mime, err := prepareInlineAttachmentPayload("photo.png", encodeTestPNG(t, img), "image/png")
 	if err != nil {

@@ -2,6 +2,16 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+const formatterLazy = vi.hoisted(() => ({
+  formatCodeWithConfigDiscovery: vi.fn(),
+}));
+vi.mock('../services/formatterLazy', () => formatterLazy);
+
+const notificationNotify = vi.hoisted(() => vi.fn());
+vi.mock('../services/notificationBus', () => ({
+  notificationBus: { notify: notificationNotify },
+}));
+
 import { useEditorEvents } from './useEditorEvents';
 import type { EditorBuffer } from '../types/editor';
 
@@ -150,5 +160,69 @@ describe('useEditorEvents — clipboard commands', () => {
     mountHook();
     fire('editor-paste');
     await vi.waitFor(() => expect(view.state.doc.toString()).toBe('bye world'));
+  });
+});
+
+describe('useEditorEvents — editor-format-document (lazy formatter)', () => {
+  let view: EditorView;
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    formatterLazy.formatCodeWithConfigDiscovery.mockReset();
+    notificationNotify.mockClear();
+    view = new EditorView({
+      state: EditorState.create({ doc: 'const x=1;' }),
+      parent: document.body,
+    });
+  });
+
+  afterEach(() => {
+    unmount?.();
+    view.destroy();
+  });
+
+  const buffer = {
+    id: 'b1',
+    file: { path: '/w/a.ts', size: 10 },
+  } as EditorBuffer;
+
+  function mountHook(): void {
+    ({ unmount } = renderHook(() =>
+      useEditorEvents({
+        viewRef: { current: view },
+        bufferRef: { current: buffer },
+        isActiveRef: { current: true },
+        handleGoToLine: () => undefined,
+        onToggleWordWrap: () => undefined,
+        onToggleMinimap: () => undefined,
+        onToggleRelativeLineNumbers: () => undefined,
+        onCycleWhitespaceRendering: () => undefined,
+        toggleLinkedScroll: () => undefined,
+        handleFindAllReferences: () => undefined,
+      }),
+    ));
+  }
+
+  it('dispatches the formatted doc through the lazy import', async () => {
+    formatterLazy.formatCodeWithConfigDiscovery.mockResolvedValue({ formatted: 'const x = 1;' });
+    mountHook();
+    document.dispatchEvent(new CustomEvent('editor-format-document'));
+    await vi.waitFor(() => expect(view.state.doc.toString()).toBe('const x = 1;'));
+    expect(formatterLazy.formatCodeWithConfigDiscovery).toHaveBeenCalledWith(
+      'const x=1;',
+      '/w/a.ts',
+      10,
+    );
+  });
+
+  it('notifies a warning and leaves the doc untouched on formatter error', async () => {
+    formatterLazy.formatCodeWithConfigDiscovery.mockResolvedValue({
+      formatted: 'const x=1;',
+      error: 'bad syntax',
+    });
+    mountHook();
+    document.dispatchEvent(new CustomEvent('editor-format-document'));
+    await vi.waitFor(() => expect(notificationNotify).toHaveBeenCalled());
+    expect(view.state.doc.toString()).toBe('const x=1;');
   });
 });

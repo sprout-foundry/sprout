@@ -223,24 +223,24 @@ export function useEditorEvents(options: UseEditorEventsOptions): void {
               formatCodeWithConfigDiscovery(content, currentBuffer.file.path, currentBuffer.file.size),
             )
             .then((result) => {
-            if (bufferRef.current?.id !== currentBuffer.id) return;
-            if (result.error) {
-              notificationBus.notify('warning', 'Format Document', `Format failed: ${result.error}`);
-              return;
-            }
-            if (result.formatted !== content && viewRef.current) {
-              // Bail out if the user edited while formatting was in progress
-              if (viewRef.current.state.doc.toString() !== content) return;
-              viewRef.current.dispatch({
-                changes: {
-                  from: 0,
-                  to: viewRef.current.state.doc.length,
-                  insert: result.formatted,
-                },
-                annotations: [Transaction.addToHistory.of(false)],
-              });
-            }
-          });
+              if (bufferRef.current?.id !== currentBuffer.id) return;
+              if (result.error) {
+                notificationBus.notify('warning', 'Format Document', `Format failed: ${result.error}`);
+                return;
+              }
+              if (result.formatted !== content && viewRef.current) {
+                // Bail out if the user edited while formatting was in progress
+                if (viewRef.current.state.doc.toString() !== content) return;
+                viewRef.current.dispatch({
+                  changes: {
+                    from: 0,
+                    to: viewRef.current.state.doc.length,
+                    insert: result.formatted,
+                  },
+                  annotations: [Transaction.addToHistory.of(false)],
+                });
+              }
+            });
         }
       } else if (e.type === 'editor-find-all-references') {
         handleFindAllReferences();

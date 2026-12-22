@@ -1,6 +1,6 @@
 // Roll the package's public types up into self-contained declaration files.
 //
-// The package publishes four typed entries, each its own subpath and chunk:
+// The package publishes five typed entries, each its own subpath and chunk:
 //
 //   - `.`        — `src/index.ts`, the host contract (the `exports.types`
 //                  `dist/index.d.ts`).
@@ -8,6 +8,9 @@
 //                  provider wrapper (`dist/views.d.ts`).
 //   - `./providers` — `src/providersChunk.ts`, the provider wrapper on its own
 //                  (`dist/providers.d.ts`).
+//   - `./builder` — `src/builderChunk.ts`, the light builder surface (chat,
+//                  changes, file tree, preview) with no editor or terminal
+//                  (`dist/builder.d.ts`).
 //   - `./agent`  — `src/agentChunk.ts`, the headless agent API
 //                  (`dist/agent.d.ts`); its graph is the package's own source.
 //
@@ -211,6 +214,48 @@ const ENTRIES = [
     declaration: "packages/spaces/src/providersChunk.d.ts",
     outFile: "providers.d.ts",
     required: ["SproutProviders", "SproutProvidersProps"],
+  },
+  {
+    subpath: "./builder",
+    source: "src/builderChunk.ts",
+    declaration: "packages/spaces/src/builderChunk.d.ts",
+    outFile: "builder.d.ts",
+    required: [
+      "BuilderLayout",
+      "resolveBuilderArrangement",
+      "DEFAULT_BUILDER_ARRANGEMENT",
+      "BUILDER_VIEWS_BY_KIND",
+      "BUILDER_SLOT_ORDER",
+      "BuilderLayoutProps",
+      "BuilderArrangement",
+      "BuilderKind",
+      "BuilderSlot",
+      "BuilderViewComponent",
+      "ChatView",
+      "AgentChangesPanel",
+      "FileTree",
+      "FileTreeProps",
+      "PreviewPane",
+      "PreviewPaneProps",
+      "PreviewPanel",
+      "PreviewPanelProps",
+      "usePreviewStatus",
+      "UsePreviewStatusReturn",
+      "SproutProviders",
+      "SproutProvidersProps",
+      "SpacesChatProvider",
+      "SpacesChatProviderProps",
+      "useSpacesChat",
+      "useSpacesChatProps",
+      "createEmptyChatState",
+      "SpacesChatValue",
+      "SpacesChatRefs",
+      "SpacesChatViewProps",
+      "SpacesChatPropsOverrides",
+      "SpacesChatReviewProps",
+      "SpacesChatDiffState",
+      "SpacesAgentPrompts",
+    ],
   },
   {
     subpath: "./agent",

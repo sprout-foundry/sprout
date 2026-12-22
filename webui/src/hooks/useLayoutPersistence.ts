@@ -26,7 +26,7 @@ import {
 } from '../services/layoutPersistence';
 import { ensureProjectFolder } from '../services/projectFolderStore';
 import type { EditorBuffer, EditorPane, PaneLayout, PaneSize } from '../types/editor';
-import { resolveEditorFilePath, getLSPClientService } from '../services/lspClientService';
+import { resolveEditorFilePath, setEditorFilePathProjectFolder } from '../services/editorFilePaths';
 import { debugLog } from '../utils/log';
 import { onProjectFolderChanged, type ProjectFolderChangedDetail } from '../services/projectFolderEvents';
 
@@ -271,7 +271,7 @@ export function useLayoutPersistence({
         if (!cancelled && ws.project_folder) {
           // Seed the LSP client service's cached project folder so path
           // resolution (relative → absolute) works before any LSP client connects.
-          getLSPClientService().setProjectFolder(ws.project_folder);
+          setEditorFilePathProjectFolder(ws.project_folder);
         }
       })
       .catch((err) => {
@@ -449,7 +449,7 @@ export function useLayoutPersistence({
   useEffect(() => {
     const handleProjectFolderChanged = ({ projectFolder: nextRoot }: ProjectFolderChangedDetail) => {
       if (nextRoot) {
-        getLSPClientService().setProjectFolder(nextRoot);
+        setEditorFilePathProjectFolder(nextRoot);
         // The server returning to the project folder this tab already shows (a
         // restore after a reconnect or daemon restart) leaves the tab's
         // buffers and saved layout valid; only a different root clears them.

@@ -12,9 +12,9 @@ import { searchForRepo } from '../services/homeView';
 import { gitCorsProxy } from '../services/gitCorsProxy';
 import { cloneIntoProjectFolder } from '../services/projectFolderClone';
 import { useProjectFolderCwd, setProjectFolderCwd } from '../services/projectFolderCwd';
-import { getProjectFolderFs, listProjectFolderRepos } from '../services/projectFolderFs/backendsExport';
+import { getProjectFolderFs } from '../services/projectFolderFs/backendsExport';
 import type { FsEntry } from '../services/projectFolderFs/types';
-import { parseRepoRef, repoDir } from '../services/projectFolderFs/projectFolderGit';
+import { parseRepoRef, repoDir } from '../services/projectFolderFs/repoRef';
 import { repoSlug } from '../host/repoName';
 import { useProjectFolderFileTree } from '../views/useProjectFolderFileTree';
 import GitHubRepoPicker from './GitHubRepoPicker';
@@ -94,7 +94,8 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
     // remount.
     const [repos, setRepos] = useState<string[]>([]);
     const refreshRepos = useCallback(() => {
-      listProjectFolderRepos()
+      import('../services/projectFolderFs/projectFolderGit')
+        .then(({ listRepos }) => listRepos())
         .then((list) => setRepos(list))
         .catch(() => {
           // No repos/ yet (or the backend is unreachable): keep [].

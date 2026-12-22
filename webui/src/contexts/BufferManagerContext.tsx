@@ -4,7 +4,7 @@ import { useAutoReloadCleanBuffers } from '../hooks/useAutoReloadCleanBuffers';
 import { useExternalFileWatcher } from '../hooks/useExternalFileWatcher';
 import { useLayoutPersistence } from '../hooks/useLayoutPersistence';
 import { formatCodeWithConfigDiscovery, isFormattable } from '../services/formatter';
-import { resolveEditorFilePath } from '../services/lspClientService';
+import { resolveEditorFilePath } from '../services/editorFilePaths';
 import { notificationBus } from '../services/notificationBus';
 import type { EditorBuffer, EditorPane, EditorFileEntry, PaneLayout, PaneSize } from '../types/editor';
 import { fileEntryAtPath, isWithinPath, movedBufferPath } from './bufferPathSync';

@@ -8,13 +8,13 @@
 
 import type { LSPClient } from '@codemirror/lsp-client';
 import type { Extension } from '@codemirror/state';
-import { LSPClientService, getFileURI, resolveEditorFilePath } from '../services/lspClientService';
+import { LSPClientService } from '../services/lspClientService';
+import { getFileURI } from '../services/editorFilePaths';
 
 // ---------------------------------------------------------------------------
 // Helper Functions
 // ---------------------------------------------------------------------------
 
-// getFileURI and uriToFilePath are now imported from lspClientService
 
 // ---------------------------------------------------------------------------
 // Check if LSP client is connected and ready
@@ -71,10 +71,8 @@ export {
   setGlobalDisplayFileCallback,
   getGlobalDisplayFileCallback,
   type DisplayFileCallback,
-  getFileURI,
-  resolveEditorFilePath,
-  uriToFilePath,
   registerEditorView,
   unregisterEditorView,
   findEditorView,
 } from '../services/lspClientService';
+export { getFileURI, resolveEditorFilePath, uriToFilePath } from '../services/editorFilePaths';

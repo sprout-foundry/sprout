@@ -17,10 +17,7 @@ function announceRepoChanged(): void {
  * clone through the projectFolderFs seam into repos/<owner>/<name>/.
  */
 export async function cloneIntoProjectFolder(url: string, opts: { token?: string } = {}): Promise<CloneResult> {
-  const [repoRef, proxy] = await Promise.all([
-    import('./projectFolderFs/repoRef'),
-    import('./gitCorsProxy'),
-  ]);
+  const [repoRef, proxy] = await Promise.all([import('./projectFolderFs/repoRef'), import('./gitCorsProxy')]);
   const { parseRepoRef } = repoRef;
   const { gitCorsProxy } = proxy;
   if (!gitCorsProxy()) {

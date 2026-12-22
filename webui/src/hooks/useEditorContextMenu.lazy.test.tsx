@@ -35,9 +35,7 @@ describe('useEditorContextMenu formatter config wiring (lazy)', () => {
   it('registers a fetcher that delegates to ApiService.getPrettierConfig', async () => {
     const viewRef = { current: null };
     const bufferRef = { current: buffer };
-    renderHook(() =>
-      useEditorContextMenu(buffer, bufferRef as any, viewRef as any, {} as any),
-    );
+    renderHook(() => useEditorContextMenu(buffer, bufferRef as any, viewRef as any, {} as any));
     await waitFor(() => expect(formatterLazy.setConfigFetcher).toHaveBeenCalledTimes(1));
 
     const fetcher = formatterLazy.setConfigFetcher.mock.calls[0][0];

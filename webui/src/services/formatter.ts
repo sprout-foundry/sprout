@@ -8,12 +8,7 @@ import * as prettierPluginHtml from 'prettier/plugins/html';
 import * as prettierPluginMarkdown from 'prettier/plugins/markdown';
 import * as prettierPluginYaml from 'prettier/plugins/yaml';
 import * as prettierPluginGraphql from 'prettier/plugins/graphql';
-import {
-  EXTENSION_TO_PARSER,
-  MAX_FORMAT_SIZE,
-  getExtension,
-  isFormattable,
-} from './formatterSupport';
+import { EXTENSION_TO_PARSER, MAX_FORMAT_SIZE, getExtension, isFormattable } from './formatterSupport';
 
 export { EXTENSION_TO_PARSER, MAX_FORMAT_SIZE, getExtension, isFormattable } from './formatterSupport';
 

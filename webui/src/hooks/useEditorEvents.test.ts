@@ -208,11 +208,7 @@ describe('useEditorEvents — editor-format-document (lazy formatter)', () => {
     mountHook();
     document.dispatchEvent(new CustomEvent('editor-format-document'));
     await vi.waitFor(() => expect(view.state.doc.toString()).toBe('const x = 1;'));
-    expect(formatterLazy.formatCodeWithConfigDiscovery).toHaveBeenCalledWith(
-      'const x=1;',
-      '/w/a.ts',
-      10,
-    );
+    expect(formatterLazy.formatCodeWithConfigDiscovery).toHaveBeenCalledWith('const x=1;', '/w/a.ts', 10);
   });
 
   it('notifies a warning and leaves the doc untouched on formatter error', async () => {

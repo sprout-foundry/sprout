@@ -16,7 +16,9 @@ vi.mock('../components/ChatView', () => ({
   default: () => <div data-testid="builder-test-chat" />,
 }));
 vi.mock('../components/AgentChangesPanel', () => ({
-  default: (props: { mode?: string }) => <div data-testid="builder-test-changes" data-mode={props.mode ?? 'developer'} />,
+  default: (props: { mode?: string }) => (
+    <div data-testid="builder-test-changes" data-mode={props.mode ?? 'developer'} />
+  ),
 }));
 vi.mock('../components/PreviewPanel', () => ({
   PreviewPanel: (props: { open?: boolean; onClose?: () => void }) => (

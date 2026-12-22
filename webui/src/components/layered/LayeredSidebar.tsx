@@ -12,7 +12,7 @@ import type { SproutInstance } from '../../services/api';
 import { useActiveRepoURL } from '../../services/activeRepo';
 import { closeHome, openHome, searchForRepo, useHomeView } from '../../services/homeView';
 import { useRecentRepos } from '../../services/recentRepos';
-import { parseRepoRef } from '../../services/projectFolderFs/projectFolderGit';
+import { parseRepoRef } from '../../services/projectFolderFs/repoRef';
 import { showThemedAlert, showThemedPrompt } from '../ThemedDialog';
 import type { ViewType } from '../../types/app';
 import { repoSlug as repoSlugFromURL } from '../../host/repoName';

@@ -1,7 +1,7 @@
 import { FolderTree, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
-import { repoDir } from '../services/projectFolderFs/projectFolderGit';
+import { repoDir } from '../services/projectFolderFs/repoRef';
 import { copy } from '../config/copy';
 
 /**

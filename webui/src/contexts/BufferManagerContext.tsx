@@ -3,8 +3,8 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { useAutoReloadCleanBuffers } from '../hooks/useAutoReloadCleanBuffers';
 import { useExternalFileWatcher } from '../hooks/useExternalFileWatcher';
 import { useLayoutPersistence } from '../hooks/useLayoutPersistence';
-import { formatCodeWithConfigDiscovery, isFormattable } from '../services/formatter';
-import { resolveEditorFilePath } from '../services/lspClientService';
+import { isFormattable } from '../services/formatterSupport';
+import { resolveEditorFilePath } from '../services/editorFilePaths';
 import { notificationBus } from '../services/notificationBus';
 import type { EditorBuffer, EditorPane, EditorFileEntry, PaneLayout, PaneSize } from '../types/editor';
 import { fileEntryAtPath, isWithinPath, movedBufferPath } from './bufferPathSync';
@@ -861,11 +861,13 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       let formattedContent: string | undefined;
       if (isFormatOnSaveEnabled && isFormattable(buffer.file.path)) {
         try {
+          const { formatCodeWithConfigDiscovery } = await import('../services/formatterLazy');
           const formatPromise = formatCodeWithConfigDiscovery(buffer.content, buffer.file.path, buffer.file.size);
           const formatTimeout = new Promise<{ formatted: string; error?: string }>((resolve) =>
             setTimeout(() => resolve({ formatted: buffer.content, error: 'Format timed out' }), 2000),
           );
           const result = await Promise.race([formatPromise, formatTimeout]);
+          debugLog(`[saveBuffer] format-on-save result for ${buffer.file.path}: ${JSON.stringify(result)}`);
           if (!result.error && result.formatted !== buffer.content) {
             contentToSave = result.formatted;
             formattedContent = result.formatted;

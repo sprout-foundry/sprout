@@ -71,7 +71,7 @@ func renderQuestionBlock(w io.Writer, req AskUserRequest) string {
 	bar := strings.Repeat("─", max(1, min(width, 100)))
 	writeWrapped := func(text string) {
 		for _, line := range console.WrapWords(text, max(10, width-2)) {
-			fmt.Fprintf(w, "  %s\n", line)
+			_, _ = fmt.Fprintf(w, "  %s\n", line)
 		}
 	}
 	fmt.Fprintln(w)
@@ -121,7 +121,7 @@ func renderCLIPrompt(w io.Writer, req AskUserRequest) {
 // renderCLIFraming writes the question chrome without the option list, for
 // the arrow-key picker, which renders its own options pane.
 func renderCLIFraming(w io.Writer, req AskUserRequest) {
-	fmt.Fprintln(w, renderQuestionBlock(w, req))
+	_, _ = fmt.Fprintln(w, renderQuestionBlock(w, req))
 }
 
 // askUserCustomAnswerSentinel is the SelectItem.Value we attach to the
@@ -228,7 +228,7 @@ func echoPickedAnswer(w io.Writer, req AskUserRequest, value string) {
 			break
 		}
 	}
-	fmt.Fprintf(w, "> %s\n", label)
+	_, _ = fmt.Fprintf(w, "> %s\n", label)
 }
 
 // readCustomAnswer reads a free-text answer under the picker. typed is what

@@ -280,7 +280,7 @@ func lastAssistantResponse(a *agent.Agent) string {
 
 // stableDiffCmd runs git with stable diff prefixes/colour flags.
 func stableDiffCmd(args ...string) *exec.Cmd {
-	return exec.Command("git", gitops.StableDiffArgs(args)...)
+	return exec.Command("git", gitops.StableDiffArgs(args)...) // #nosec G204 -- fixed git binary; args are caller-supplied subcommand/flags, StableDiffArgs only inserts fixed flags
 }
 
 // appendDiffPiece appends one git diff's output to a combined diff, unchanged

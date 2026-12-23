@@ -43,7 +43,7 @@ func GetStagedDiff(dir string) (string, error) {
 
 // GetDiff runs a git diff subcommand with stable prefix/colour flags.
 func GetDiff(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", StableDiffArgs(args)...)
+	cmd := exec.Command("git", StableDiffArgs(args)...) // #nosec G204 -- fixed git binary; args are caller-supplied subcommand/flags, StableDiffArgs only inserts fixed flags
 	if dir != "" {
 		cmd.Dir = dir
 	}

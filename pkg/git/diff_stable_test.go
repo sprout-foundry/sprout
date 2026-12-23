@@ -76,7 +76,7 @@ func TestStableDiffArgs(t *testing.T) {
 func TestGetStagedDiff_MnemonicPrefixConfig(t *testing.T) {
 	dir := newTestGitRepo(t)
 	run := func(args ...string) {
-		cmd := exec.Command("git", args...)
+		cmd := exec.Command("git", args...) // #nosec G204 -- test helper: fixed git binary, arguments come from the test
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)

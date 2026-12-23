@@ -151,6 +151,9 @@ func handleReadFileWithImages(ctx context.Context, a *Agent, args map[string]int
 
 	// Only use image path for files with image extensions and when model supports vision
 	if !isImageExtension(path) || a == nil || a.client == nil || !api.ResolveVisionCapability(a.client).AcceptsImages {
+		if api.IsVideoExtension(path) {
+			return handleReadVideoFile(ctx, a, path)
+		}
 		result, err := handleReadFile(ctx, a, args)
 		if err != nil {
 			return nil, result, agenterrors.NewTool("read_file", "handle read file", err).WithDetail("path", path)

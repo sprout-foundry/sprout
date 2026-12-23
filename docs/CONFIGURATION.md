@@ -144,11 +144,11 @@ and `worker` (delegated routine subtasks).
 Set one with `sprout config set role.<name>.model …` /
 `role.<name>.provider …`, or under Settings → Role Models. An unset field
 falls back to the conversation's provider/model; an unset role resolves to the
-conversation's pair, so behaviour is unchanged until a role is pointed at a
+conversation's pair, so behavior is unchanged until a role is pointed at a
 model.
 
 The `worker` role serves the `worker` subagent persona, which the main agent
-uses for delegated routine subtasks — reading and searching, summarising files
+uses for delegated routine subtasks — reading and searching, summarizing files
 or logs, mechanical edits, running a test and reporting the result, and
 boilerplate. Leave `worker` unset and it falls back to the coder model, so
 delegation is unchanged until you point it at a cheaper model. Planning,

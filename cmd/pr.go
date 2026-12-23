@@ -74,7 +74,7 @@ Examples:
 			}
 		}
 
-		// --- Synthesise title / body if needed and not skipping prompt ---
+		// --- Synthesize title / body if needed and not skipping prompt ---
 		title := prTitle
 		body := prBody
 
@@ -227,7 +227,7 @@ func promptWithEditor(
 	existingTitle string,
 	existingBody string,
 ) (title, body string, err error) {
-	// Synthesise title if missing
+	// Synthesize title if missing
 	if existingTitle == "" {
 		existingTitle, err = synthesizeTitle(ctx, repoDir, base)
 		if err != nil {
@@ -235,7 +235,7 @@ func promptWithEditor(
 		}
 	}
 
-	// Synthesise body if missing
+	// Synthesize body if missing
 	if existingBody == "" {
 		existingBody, err = synthesizeBodyForPrompt(ctx, repoDir, base)
 		if err != nil {

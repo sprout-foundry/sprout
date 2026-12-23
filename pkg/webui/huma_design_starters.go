@@ -22,7 +22,7 @@ func registerDesignStartersHumaOperations(api huma.API, ws *ReactWebServer) {
 		OperationID: "startersList",
 		Method:      http.MethodGet,
 		Path:        "/api/starters",
-		Summary:     "List the starter project catalogue.",
+		Summary:     "List the starter project catalog.",
 		Description: "Lists the embedded starter projects the new-project flow can instantiate, with their metadata.",
 		Tags:        []string{"starters"},
 	}, ws.startersListHumaHandler)

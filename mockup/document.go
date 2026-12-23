@@ -57,7 +57,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
 			"do not name others. Of those, pick what suits this idea best.\n"
 	}
-	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
+	return stripCharterVersion(text) + "\n\n## The kit's catalog\n\n" + cat
 }
 
 // withOfferedComposition rewrites the charter's composition/font guidance

@@ -50,8 +50,12 @@ func fontFaces(list []Font) string {
 			continue
 		}
 		seen[f.ID] = true
-		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");font-display:swap}\n",
-			f.Family, base64.StdEncoding.EncodeToString(fontFiles[f.ID]))
+		weight := ""
+		if f.Weights != "" {
+			weight = "font-weight:" + f.Weights + ";"
+		}
+		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");%sfont-display:swap}\n",
+			f.Family, base64.StdEncoding.EncodeToString(fontFiles[f.ID]), weight)
 	}
 	return b.String()
 }

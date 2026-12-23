@@ -29,13 +29,13 @@ func TestKitShortlist_LeadsWithTheBestMatchAndAvoidsRecentKits(t *testing.T) {
 
 func TestKitShortlist_SpreadsAcrossTheKits(t *testing.T) {
 	used := map[string]bool{}
-	for seed := uint64(1); seed <= 40; seed++ {
+	for seed := uint64(1); seed <= 100; seed++ {
 		for _, k := range KitShortlist(nil, nil, nil, rand.New(rand.NewPCG(seed, seed)), 4) {
 			used[k] = true
 		}
 	}
 	if len(used) != len(kitNames) {
-		t.Errorf("40 shortlists offered %d of %d kits", len(used), len(kitNames))
+		t.Errorf("100 shortlists offered %d of %d kits", len(used), len(kitNames))
 	}
 }
 

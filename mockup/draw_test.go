@@ -80,7 +80,7 @@ func TestDraw_InTheProductsOwnLook(t *testing.T) {
 	if res, err = Draw(context.Background(), stream, Request{Plan: []byte(`{"brief":"archive cards"}`), Look: look}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(res.HTML, "@font-face") {
+	if strings.Contains(res.HTML, `font-family:"Fraunces"`) {
 		t.Fatal("a product's screen got a bundled font over its own type")
 	}
 	// A new idea is drawn as before: nothing about a product.

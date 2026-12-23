@@ -1,15 +1,15 @@
 {
   "name": "@sprout-foundry/design",
-  "version": "0.42.0",
+  "version": "0.42.1",
   "description": "Design tokens and the Sprout Foundry brand theme — CSS custom properties for theming",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git://github.com/sprout-foundry/sprout.git",
+    "url": "git+https://github.com/sprout-foundry/sprout.git",
     "directory": "packages/design"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "files": [
     "tokens.css",

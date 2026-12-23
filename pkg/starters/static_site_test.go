@@ -147,6 +147,75 @@ func TestStaticSiteLockfileMatchesPackageJSON(t *testing.T) {
 		require.Truef(t, ok, "devDependency %s must have a lockfile entry", name)
 		assert.Equal(t, version, entry.Version, "devDependency %s must resolve to its pinned version", name)
 	}
+
+	// postcss-selector-parser is transitive (not a direct dependency); the
+	// package.json overrides floor must hold for every resolved entry,
+	// top-level and nested alike.
+	foundSelectorParser := false
+	for path, entry := range lock.Packages {
+		if !isPostcssSelectorParserEntry(path) {
+			continue
+		}
+		foundSelectorParser = true
+		assert.GreaterOrEqualf(t, compareSemver(entry.Version, "7.1.8"), 0,
+			"postcss-selector-parser at %s must be >= 7.1.8, got %s", path, entry.Version)
+	}
+	require.True(t, foundSelectorParser, "lockfile must resolve postcss-selector-parser")
+}
+
+// isPostcssSelectorParserEntry reports whether a lockfile packages path is a
+// postcss-selector-parser entry (top-level or nested under node_modules).
+func isPostcssSelectorParserEntry(path string) bool {
+	const name = "node_modules/postcss-selector-parser"
+	return path == name || filepath.Base(path) == name
+}
+
+// compareSemver compares dotted numeric versions, returning -1, 0 or 1.
+func compareSemver(a, b string) int {
+	pa, pb := splitSemver(a), splitSemver(b)
+	for i := 0; i < len(pa) || i < len(pb); i++ {
+		var av, bv int
+		if i < len(pa) {
+			av = pa[i]
+		}
+		if i < len(pb) {
+			bv = pb[i]
+		}
+		if av != bv {
+			if av < bv {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+func splitSemver(v string) []int {
+	var out []int
+	for _, part := range splitOnDot(v) {
+		n := 0
+		for _, c := range part {
+			if c < '0' || c > '9' {
+				break
+			}
+			n = n*10 + int(c-'0')
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+func splitOnDot(s string) []string {
+	var parts []string
+	start := 0
+	for i, c := range s {
+		if c == '.' {
+			parts = append(parts, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(parts, s[start:])
 }
 
 // TestStaticSiteIsUserFacing pins the catalogue split: the static-site

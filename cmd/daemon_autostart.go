@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"time"
 
@@ -62,15 +63,22 @@ func maybeAutoStartDaemon(ctx context.Context, daemonMode bool) func() {
 				"daemon auto-start failed (%v); continuing in-process\n", err)
 			return
 		}
-		if already {
-			console.GlyphDim.Printf("daemon already running at %s", spec.DaemonURL)
-		} else {
-			console.GlyphDim.Printf("background daemon started at %s (idle timeout %s)",
-				spec.DaemonURL, defaultDaemonIdleTimeout)
+		if msg := daemonStartNotice(already, spec.DaemonURL); msg != "" {
+			console.GlyphDim.Print(msg)
 		}
 	}()
 
 	// P2 has no connection to register; P3/P4 will Add/Remove on the
 	// lifecycle as the CLI opens/closes daemon sessions.
 	return func() {}
+}
+
+// daemonStartNotice is the transcript line for the auto-start outcome. A
+// daemon that was already running changed nothing for this session, so it
+// gets none.
+func daemonStartNotice(already bool, url string) string {
+	if already {
+		return ""
+	}
+	return fmt.Sprintf("background daemon started at %s (idle timeout %s)", url, defaultDaemonIdleTimeout)
 }

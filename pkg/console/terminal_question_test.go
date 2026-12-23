@@ -64,3 +64,29 @@ func TestTerminalQuestion_ReentrantOnTheHoldingGoroutine(t *testing.T) {
 	require.NoError(t, err, "fully released after the outer release")
 	again()
 }
+
+// The idle prompt waits for a question that is still unwinding after its
+// turn ended, and stops waiting at the bound if it never lets go.
+func TestWaitTerminalQuestionIdle(t *testing.T) {
+	release, err := AcquireTerminalQuestion(context.Background())
+	require.NoError(t, err)
+	releasing := make(chan struct{})
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		close(releasing)
+		release()
+	}()
+	WaitTerminalQuestionIdle(5 * time.Second)
+	select {
+	case <-releasing:
+	default:
+		t.Fatal("returned while the question still held the terminal")
+	}
+
+	release, err = AcquireTerminalQuestion(context.Background())
+	require.NoError(t, err)
+	t.Cleanup(release)
+	start := time.Now()
+	WaitTerminalQuestionIdle(50 * time.Millisecond)
+	require.Less(t, time.Since(start), 2*time.Second)
+}

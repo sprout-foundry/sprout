@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/filesystem"
 	"github.com/sprout-foundry/sprout/pkg/injection"
@@ -165,6 +166,10 @@ func (h *readFileHandler) Execute(ctx context.Context, env ToolEnv, args map[str
 	// get OCR-extracted text.
 	if isImageExtension(path) {
 		return h.handleImage(ctx, env, path, ocrRequested(args))
+	}
+
+	if api.IsVideoExtension(path) {
+		return h.handleVideo(ctx, env, path)
 	}
 
 	// Use existing read logic. Off-project-folder paths will fail
@@ -472,7 +477,7 @@ func (h *readFileHandler) handleImage(ctx context.Context, env ToolEnv, path str
 	}
 	if textContent == "" {
 		if primarySees {
-			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached — describe what you see]",
+			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached]",
 				filepath.Base(path), info.Size(), mimeType)
 		} else {
 			textContent = fmt.Sprintf("[image: %s (%d bytes, %s) attached for visual analysis; OCR text unavailable]",
@@ -564,7 +569,7 @@ func (h *readFileHandler) handleRemote(ctx context.Context, env ToolEnv, url str
 		}
 	}
 
-	note := fmt.Sprintf("[remote image: %s — attached, describe what you see]", url)
+	note := fmt.Sprintf("[remote image: %s — attached]", url)
 	if result.Text != "" {
 		note = result.Text
 	}
@@ -618,16 +623,4 @@ func decodeDataURI(uri string) ([]byte, string, bool) {
 		return nil, "", false
 	}
 	return data, mimeType, true
-}
-
-// toIntArg converts an interface{} to int, handling float64 from JSON.
-func toIntArg(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case float64:
-		return int(n)
-	default:
-		return 0
-	}
 }

@@ -41,9 +41,9 @@ type CustomProviderConfig struct {
 	RequiresAPIKey         bool                        `json:"requires_api_key"`
 	ToolCalls              []string                    `json:"tool_calls,omitempty"`               // Optional explicit tool allowlist; when set, only these tools are exposed. An entry ending in "*" admits a prefix ("mcp_*": every MCP tool)
 	EnvVar                 string                      `json:"env_var,omitempty"`                  // Environment variable name for API key
-	ChunkTimeoutMs         int                         `json:"chunk_timeout_ms,omitempty"`         // Streaming chunk timeout in milliseconds
-	FirstChunkTimeoutMs    int                         `json:"first_chunk_timeout_ms,omitempty"`   // Deadline for the first streamed chunk (capped by chunk_timeout_ms)
-	IdleChunkTimeoutMs     int                         `json:"idle_chunk_timeout_ms,omitempty"`    // Deadline between chunks after the first; does not shorten chunk_timeout_ms
+	ChunkTimeoutMs         int                         `json:"chunk_timeout_ms,omitempty"`         // Whole non-streaming request timeout in milliseconds; the idle deadline when idle_chunk_timeout_ms is unset
+	FirstChunkTimeoutMs    int                         `json:"first_chunk_timeout_ms,omitempty"`   // Deadline for the response headers and first streamed chunk
+	IdleChunkTimeoutMs     int                         `json:"idle_chunk_timeout_ms,omitempty"`    // Deadline between chunks after the first
 	IncludeUsage           *bool                       `json:"include_usage,omitempty"`            // Request usage stats in streaming responses (stream_options.include_usage); on unless false
 	Conversion             providers.MessageConversion `json:"message_conversion,omitempty"`       // Message conversion configuration
 	SupportsVision         *bool                       `json:"supports_vision,omitempty"`          // Tri-state: nil assumes vision, false opts out

@@ -121,77 +121,15 @@ func ShouldShowTurnStats() bool {
 	return term.IsTerminal(int(os.Stderr.Fd()))
 }
 
-// FormatTurnStatsLine builds the dim single-line turn-summary string.
-// When color is disabled (NO_COLOR), ANSI dim codes are stripped.
-// SP-048-5a.
-//
-// ttft (time to first token) is rendered as a separate segment when
-// non-zero. Threshold coloring (yellow >2s, red >5s) makes slow
-// provider connections visible at a glance — they're the most common
-// cause of "is sprout stuck?" perception even when the actual model
-// run is fast once it starts streaming.
-func FormatTurnStatsLine(promptDelta, completionDelta int, costDelta float64, elapsed, ttft time.Duration) string {
-	colorOn := envutil.ResolveColorPreference(true)
-	var dim, reset string
-	if colorOn {
-		dim, reset = "\033[2m", "\033[0m"
-	}
-
-	ttftSeg := ""
-	if ttft > 0 {
-		ttftStr := CompactDuration(ttft)
-		styled := ttftStr
-		if colorOn {
-			switch {
-			case ttft > 5*time.Second:
-				// Pop out of dim into red for the duration of this segment,
-				// then drop back into dim so the rest of the line stays muted.
-				styled = reset + "\033[31m" + ttftStr + reset + dim
-			case ttft > 2*time.Second:
-				styled = reset + "\033[33m" + ttftStr + reset + dim
-			}
-		}
-		ttftSeg = fmt.Sprintf(" · ttft %s", styled)
-	}
-
-	costSeg := CompactCost(costDelta)
-	if costDelta <= 0 {
-		costSeg = "" // omit "$0.0000" for models without pricing
-	}
-
-	return fmt.Sprintf("%s⎯ this turn: %s in / %s out%s%s · %s%s ⎯%s\n",
-		dim,
-		CompactTokens(promptDelta),
-		CompactTokens(completionDelta),
-		CostPrefix(costSeg),
-		costSeg,
-		CompactDuration(elapsed),
-		ttftSeg,
-		reset,
-	)
-}
-
-// CostPrefix returns " · " when cost is non-empty, "" when empty, so
-// the turn-summary line omits the cost segment cleanly for models
-// without pricing.
-func CostPrefix(cost string) string {
-	if cost == "" {
-		return ""
-	}
-	return " · "
-}
-
 // TurnFirstTokenAt is set (atomically) to the Unix nano time of the
-// first non-empty stream chunk in the current turn. Read by
-// PrintPerTurnSummary to compute time-to-first-token, then reset to 0
-// at the start of each turn. Package-level so the streaming callback
-// in SetupAgentEvents (no agent-state to hang it on) can flip it.
+// model's first output in the current turn. Read by MeasureTurnUsage to
+// compute time-to-first-token, then reset to 0 at the start of each turn.
 var TurnFirstTokenAt int64
 
-// NoteFirstStreamChunk is invoked once per turn from the streaming
-// callback. CompareAndSwap ensures only the very first non-empty chunk
-// updates the timestamp — later chunks are no-ops.
-func NoteFirstStreamChunk() {
+// NoteFirstModelOutput is the agent's model-output hook
+// (Agent.SetModelOutputHook). CompareAndSwap keeps only the turn's first
+// call — later output is a no-op.
+func NoteFirstModelOutput() {
 	atomic.CompareAndSwapInt64(&TurnFirstTokenAt, 0, time.Now().UnixNano())
 }
 
@@ -201,23 +139,8 @@ func ResetTurnFirstToken() {
 	atomic.StoreInt64(&TurnFirstTokenAt, 0)
 }
 
-// PrintTurnEndMarker emits the closing marker every turn ends with,
-// regardless of token count, fast path, or error. When the turn consumed
-// tokens PrintPerTurnSummary's stats line already closes it; this shorter
-// marker covers every other end — slash commands, shell fast paths, and
-// turns that failed before any token — so "if you see it, the turn is
-// over" holds unconditionally. Only shown when stderr is a TTY.
-func PrintTurnEndMarker() {
-	rule := console.Sym().RuleThin
-	if envutil.ResolveColorPreference(true) {
-		writeTurnEnd("\033[2m" + rule + " turn over " + rule + "\033[0m")
-		return
-	}
-	writeTurnEnd(rule + " turn over " + rule)
-}
-
-// turnEndSink lets tests capture the turn-end lines (the outcome line and
-// the closing marker) that production TTY-gates behind ShouldShowTurnStats.
+// turnEndSink lets tests capture the turn summary line that production
+// TTY-gates behind ShouldShowTurnStats.
 // Nil in production; every write checks it first. The pointer indirection
 // keeps concurrent readers safe without locking a plain interface field.
 var turnEndSink atomic.Pointer[io.Writer]
@@ -242,38 +165,6 @@ func writeTurnEnd(line string) {
 		return
 	}
 	console.WriteTranscriptTo(os.Stderr, line+"\n")
-}
-
-// PrintPerTurnSummary emits a dim single-line summary of what just happened
-// in the LLM round-trip: input/output tokens consumed, $ spent, elapsed
-// wall time, plus ttft when available. When no tokens were used (e.g. the
-// turn was a slash command or zsh fast path, or the turn failed before any
-// token) the stats segments are dropped and a short closing marker still
-// prints — the marker is the contract: if you see it, the turn is over.
-// Only shown when stderr is a TTY (respects NO_COLOR for ANSI codes).
-// SP-048-5a.
-func PrintPerTurnSummary(chatAgent *agent.Agent, start time.Time, promptBefore, completionBefore int, costBefore float64) {
-	if turnEndSink.Load() == nil && !ShouldShowTurnStats() {
-		return
-	}
-	promptDelta := chatAgent.GetPromptTokens() - promptBefore
-	completionDelta := chatAgent.GetCompletionTokens() - completionBefore
-	if promptDelta <= 0 && completionDelta <= 0 {
-		PrintTurnEndMarker()
-		return
-	}
-	elapsed := time.Since(start)
-
-	var ttft time.Duration
-	if firstAt := atomic.LoadInt64(&TurnFirstTokenAt); firstAt > 0 {
-		ttft = time.Duration(firstAt - start.UnixNano())
-		if ttft < 0 {
-			ttft = 0
-		}
-	}
-
-	costDelta := chatAgent.GetTotalCost() - costBefore
-	writeTurnEnd(strings.TrimRight(FormatTurnStatsLine(promptDelta, completionDelta, costDelta, elapsed, ttft), "\n"))
 }
 
 // CompactTokens formats token counts compactly.

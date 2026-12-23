@@ -1,15 +1,15 @@
 {
   "name": "@sprout-foundry/spaces",
-  "version": "0.42.0",
+  "version": "0.42.1",
   "description": "Composition API for Sprout — its spaces and views, for hosts that embed them",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git://github.com/sprout-foundry/sprout.git",
+    "url": "git+https://github.com/sprout-foundry/sprout.git",
     "directory": "packages/spaces"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "type": "module",
   "files": [
@@ -19,6 +19,8 @@
     "dist/views.d.ts",
     "dist/providers.js",
     "dist/providers.d.ts",
+    "dist/builder.js",
+    "dist/builder.d.ts",
     "dist/agent.js",
     "dist/agent.d.ts",
     "dist/spaces.css",
@@ -38,6 +40,10 @@
     "./providers": {
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js"
+    },
+    "./builder": {
+      "types": "./dist/builder.d.ts",
+      "import": "./dist/builder.js"
     },
     "./agent": {
       "types": "./dist/agent.d.ts",

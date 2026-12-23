@@ -17,7 +17,7 @@
 import type { FileInfo, FileTreeProps } from '@sprout/ui';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useEditorManager } from '../contexts/EditorManagerContext';
-import { getProjectFolderPath, resolveEditorFilePath } from '../services/lspClientService';
+import { getProjectFolderPath, resolveEditorFilePath } from '../services/editorFilePaths';
 import type { EditorBuffer } from '../types/editor';
 
 /** A file open in the editor. */

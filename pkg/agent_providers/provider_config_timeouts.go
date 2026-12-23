@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// GetTimeout returns the configured timeout duration
+// GetTimeout returns the whole-request timeout of a non-streaming call.
 func (c *ProviderConfig) GetTimeout() time.Duration {
 	if c.Streaming.ChunkTimeoutMs > 0 {
 		return time.Duration(c.Streaming.ChunkTimeoutMs) * time.Millisecond
@@ -19,26 +19,14 @@ func (c *ProviderConfig) GetTimeout() time.Duration {
 	return 300 * time.Second // Default timeout (5 minutes)
 }
 
-// GetStreamingTimeout returns the configured streaming timeout duration
-func (c *ProviderConfig) GetStreamingTimeout() time.Duration {
-	if c.Streaming.ChunkTimeoutMs > 0 {
-		return time.Duration(c.Streaming.ChunkTimeoutMs) * time.Millisecond
-	}
-	return 900 * time.Second // Default streaming timeout (15 minutes)
-}
-
-// GetFirstChunkTimeout returns the deadline for the first chunk of a
-// streaming response. Defaults far above the inter-chunk deadline because
-// prompt prefill on large contexts (or slow/local models) can legitimately
-// run many minutes before the first token. Must stay <= the HTTP client's
-// streaming timeout or the transport kills the stream first.
+// GetFirstChunkTimeout returns the deadline for the response headers and
+// then the first chunk of a streaming response. Defaults far above the
+// inter-chunk deadline because prompt prefill on large contexts (or
+// slow/local models) can legitimately run many minutes before the first
+// token.
 func (c *ProviderConfig) GetFirstChunkTimeout() time.Duration {
 	if c.Streaming.FirstChunkTimeoutMs > 0 {
-		d := time.Duration(c.Streaming.FirstChunkTimeoutMs) * time.Millisecond
-		if streamCap := c.GetStreamingTimeout(); d > streamCap {
-			return streamCap
-		}
-		return d
+		return time.Duration(c.Streaming.FirstChunkTimeoutMs) * time.Millisecond
 	}
 	return 10 * time.Minute
 }
@@ -47,7 +35,7 @@ func (c *ProviderConfig) GetFirstChunkTimeout() time.Duration {
 // the first chunk has arrived. A stall mid-generation (proxy idle hole,
 // dead upstream) is detected here and surfaced as a retryable network
 // error. IdleChunkTimeoutMs takes precedence over the legacy ChunkTimeoutMs
-// knob without shortening the HTTP client timeout.
+// knob.
 func (c *ProviderConfig) GetIdleChunkTimeout() time.Duration {
 	if c.Streaming.IdleChunkTimeoutMs > 0 {
 		return time.Duration(c.Streaming.IdleChunkTimeoutMs) * time.Millisecond

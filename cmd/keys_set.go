@@ -27,23 +27,78 @@ file).
 
 Usage:
   sprout keys set <provider>   # prompt for the key interactively
+  sprout keys set <provider> --global
+  sprout keys set <provider> --local
 
 If no provider is given and stdin is a terminal, a selectable list of
 providers that require an API key is shown.
 
+Target store (file backend only; the OS keyring is machine-wide):
+  --global   Store in the machine-global credential store so every repo on
+             this machine can use the key (default when run inside a git
+             repo with an isolated .sprout config).
+  --local    Store in this repo's .sprout/credentials/ store, overriding the
+             global one (default outside a repo).
+
 The new key replaces any existing key for that provider (after confirmation).`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runKeysSet(args)
+		targetGlobal, _ := cmd.Flags().GetBool("global")
+		targetLocal, _ := cmd.Flags().GetBool("local")
+		return runKeysSet(args, keysSetTarget{
+			global: targetGlobal,
+			local:  targetLocal,
+		})
 	},
 }
 
 func init() {
+	keysSetCmd.Flags().Bool("global", false, "store the key in the machine-global credential store")
+	keysSetCmd.Flags().Bool("local", false, "store the key in this repo's .sprout credential store")
 	keysCmd.AddCommand(keysSetCmd)
 }
 
+// keysSetTarget picks which credential store `keys set` writes to.
+// Exactly one of global/local may be forced; when neither is, the default
+// is the global store when the process is repo-isolated (ambient config root
+// differs from the machine-global one), else the ambient store.
+type keysSetTarget struct {
+	global bool
+	local  bool
+}
+
+// resolveConfigDir returns the config root to write credentials into, or ""
+// for the active/ambient backend.
+func (t keysSetTarget) resolveConfigDir() (string, error) {
+	globalDir, err := credentials.GlobalConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve global config dir: %w", err)
+	}
+	if t.local {
+		return "", nil
+	}
+	if t.global {
+		return globalDir, nil
+	}
+	ambientDir, err := credentials.AmbientConfigRoot()
+	if err != nil {
+		return "", fmt.Errorf("resolve ambient config dir: %w", err)
+	}
+	if ambientDir != globalDir {
+		// Repo-isolated: default to the central store so the key serves
+		// every repo on the machine.
+		return globalDir, nil
+	}
+	return "", nil
+}
+
 // runKeysSet implements `sprout keys set [provider]`.
-func runKeysSet(args []string) error {
+func runKeysSet(args []string, target keysSetTarget) error {
+	targetDir, err := target.resolveConfigDir()
+	if err != nil {
+		return err
+	}
+
 	// 1. Resolve the provider argument.
 	var provider string
 	if len(args) >= 1 {
@@ -89,7 +144,7 @@ func runKeysSet(args []string) error {
 	// Only check the stored backend (keyring/file) — env-var credentials are
 	// not "replaceable" from here, and the default HasProviderAuth returns true
 	// for unknown providers, so we gate it behind the known-provider check above.
-	if hasStoredKey(provider) {
+	if hasStoredKeyInDir(provider, targetDir) {
 		console.GlyphWarning.Printf("An API key for %s is already configured. This will replace it.\n", displayName)
 		if !ConfirmPrompt("Continue?") {
 			return nil // user declined — exit silently
@@ -103,14 +158,18 @@ func runKeysSet(args []string) error {
 	}
 
 	// 5. Validate against the live API and persist (rolls back on failure).
-	modelCount, err := configuration.ValidateAndSaveAPIKey(provider, key)
+	modelCount, err := configuration.ValidateAndSaveAPIKeyInDir(provider, key, targetDir)
 	if err != nil {
 		return fmt.Errorf("failed to validate and save API key for %s: %w", displayName, err)
 	}
 
 	// 6. Success.
 	console.GlyphSuccess.Fprintf(os.Stdout, "API key for %s validated and saved (%d models available).", displayName, modelCount)
-	fmt.Println("Run 'sprout agent' to start using it, or 'sprout keys encrypt' to encrypt it at rest.")
+	if targetDir != "" {
+		fmt.Printf("Saved to the central credential store (%s) — every repo on this machine can use it.\n", targetDir)
+	} else {
+		fmt.Println("Run 'sprout agent' to start using it, or 'sprout keys encrypt' to encrypt it at rest.")
+	}
 	return nil
 }
 
@@ -220,4 +279,22 @@ func isKnownProvider(name string, cfg *configuration.Config) bool {
 func hasStoredKey(provider string) bool {
 	value, _, err := credentials.GetFromActiveBackend(provider)
 	return err == nil && strings.TrimSpace(value) != ""
+}
+
+// hasStoredKeyInDir is hasStoredKey with an explicit file-store target dir
+// ("" = active backend), matching where runKeysSet is about to write. The
+// keyring backend is machine-wide and dir-agnostic, so it is checked via the
+// active backend regardless of the dir.
+func hasStoredKeyInDir(provider, configDir string) bool {
+	if configDir == "" {
+		return hasStoredKey(provider)
+	}
+	if backend, err := credentials.GetStorageBackend(); err == nil && backend.Source() == "keyring" {
+		return hasStoredKey(provider)
+	}
+	store, err := credentials.LoadFromDir(configDir)
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(store[provider]) != ""
 }

@@ -67,7 +67,7 @@ func maybeShowFirstRunHint() {
 		state = &sproutState{}
 	}
 
-	fmt.Fprintln(os.Stderr, "Type /help for commands, or ? for keyboard shortcuts. Ctrl-D exits.")
+	fmt.Fprintln(os.Stderr, "Type /help for commands, or ? for keyboard shortcuts. Ctrl+D exits.")
 
 	state.SeenFirstRunHint = append(state.SeenFirstRunHint, cwd)
 	if err := saveFirstRunState(statePath, state); err != nil {

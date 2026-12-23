@@ -26,6 +26,7 @@ When working with web content, choose the right tool:
 
 - **`fetch_url`** — Quick HTTP GET for static content, APIs, plain text. No JS execution.
 - **`browse_url`** — Full headless browser for JS-rendered pages, interaction, and runtime inspection.
+- **`browser_profile`** — Headed, persistent, sign-in-capable browser profile for accounts the user signed in. Only when sign-in is the point of the task; the agent never types passwords — the user signs in (activate the `browse-profile` skill).
 
 Use `browse_url` when you need to inspect rendered state, interact with a page, or diagnose browser-specific issues. Use `fetch_url` for simple content retrieval.
 

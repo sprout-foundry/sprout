@@ -21,22 +21,6 @@ func captureTurnEnd(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
-// TestPrintTurnEndMarker_PrintsClosingMarker pins the 162b contract: the
-// short closing marker prints whenever a turn ended without token
-// movement, and it reads as "the turn is over".
-func TestPrintTurnEndMarker_PrintsClosingMarker(t *testing.T) {
-	buf := captureTurnEnd(t)
-	PrintTurnEndMarker()
-	out := strings.Trim(buf.String(), "\n")
-	plain := stripANSI(out)
-	if !strings.Contains(plain, "turn over") {
-		t.Errorf("closing marker missing from output: %q", out)
-	}
-	if !strings.HasPrefix(plain, "⎯") && !strings.HasPrefix(plain, "-") {
-		t.Errorf("marker should open with the rule glyph: %q", out)
-	}
-}
-
 // stripANSI removes ANSI escape sequences so assertions read plain text.
 func stripANSI(s string) string {
 	var b strings.Builder
@@ -57,52 +41,33 @@ func stripANSI(s string) string {
 	return b.String()
 }
 
-// TestPrintPerTurnSummary_ZeroDelta_PrintsMarkerInsteadOfStats covers the
-// fast-path / zero-token / failed-before-any-token shape: the early-return
-// that used to print nothing must now print the closing marker.
-func TestPrintPerTurnSummary_ZeroDelta_PrintsMarkerInsteadOfStats(t *testing.T) {
-	a := newTurnStatsTestAgent(t)
-	buf := captureTurnEnd(t)
-
-	PrintPerTurnSummary(a, time.Now().Add(-time.Second), 0, 0, 0)
-
-	out := buf.String()
-	if !strings.Contains(out, "turn over") {
-		t.Errorf("zero-token turn must still print the closing marker, got: %q", out)
-	}
-	if strings.Contains(out, "this turn:") {
-		t.Errorf("stats segments must be absent for a zero-token turn: %q", out)
-	}
-}
-
-// TestPrintPerTurnSummary_TokenDelta_PrintsStatsLine pins the unchanged
-// full stats line for turns that consumed tokens.
-func TestPrintPerTurnSummary_TokenDelta_PrintsStatsLine(t *testing.T) {
+func TestMeasureTurnUsage_Deltas(t *testing.T) {
 	a := newTurnStatsTestAgent(t)
 	a.TrackMetricsFromResponse(1200, 300, 1500, 0, 0, 0, 0, 0)
-	buf := captureTurnEnd(t)
+	ResetTurnFirstToken()
+	t.Cleanup(ResetTurnFirstToken)
+	start := time.Now().Add(-2 * time.Second)
+	NoteFirstModelOutput()
 
-	PrintPerTurnSummary(a, time.Now().Add(-2*time.Second), 0, 0, 0)
-
-	out := buf.String()
-	if !strings.Contains(out, "this turn:") {
-		t.Errorf("token-consuming turn must print the stats line, got: %q", out)
+	u := MeasureTurnUsage(a, start, 200, 100, 0)
+	if u.PromptTokens != 1000 || u.CompletionTokens != 200 {
+		t.Errorf("token deltas = %d in / %d out, want 1000 / 200", u.PromptTokens, u.CompletionTokens)
 	}
-	if !strings.Contains(out, "1.2k in") || !strings.Contains(out, "300 out") {
-		t.Errorf("stats line should carry token deltas, got: %q", out)
+	if u.TTFT < 2*time.Second {
+		t.Errorf("ttft = %v, want >= 2s", u.TTFT)
 	}
 }
 
-// TestPrintPerTurnSummary_SinkBypassesTTYGate proves the sink capture
-// works even though the test process has no TTY — the sink short-circuits
-// the TTY gate rather than the gate being removed.
-func TestPrintPerTurnSummary_SinkBypassesTTYGate(t *testing.T) {
+// TestPrintTurnOutcome_SinkBypassesTTYGate proves the sink capture works
+// even though the test process has no TTY — the sink short-circuits the
+// TTY gate rather than the gate being removed.
+func TestPrintTurnOutcome_SinkBypassesTTYGate(t *testing.T) {
 	if ShouldShowTurnStats() {
 		t.Skip("stderr is a TTY in this environment; the gate cannot be observed")
 	}
 	buf := captureTurnEnd(t)
 
-	PrintTurnEndMarker()
+	PrintTurnOutcome(TurnOutcomeFacts{Duration: time.Second})
 
 	if buf.Len() == 0 {
 		t.Fatal("sink capture should bypass the TTY gate")

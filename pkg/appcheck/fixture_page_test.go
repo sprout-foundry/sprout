@@ -66,6 +66,8 @@ type fixturePageOps struct {
 	// submitted records, per route and form, whether it submitted.
 	submitted map[string]bool
 	shots     int
+	viewports []viewport
+	shown     string
 }
 
 func newFixturePageOps(site *fixtureSite) *fixturePageOps {
@@ -213,12 +215,25 @@ func (p *fixturePageOps) evalText(script string, args any) (string, error) {
 	return text, nil
 }
 
-// screenshot implements pageOps.
+// pressEnter implements pageOps.
 func (p *fixturePageOps) pressEnter() error { return nil }
 
-func (p *fixturePageOps) screenshot(path string) error {
+// screenshot implements pageOps.
+func (p *fixturePageOps) screenshot(path string, _ bool) error {
 	p.shots++
 	return writeEmptyFile(path)
+}
+
+// setViewport implements pageOps.
+func (p *fixturePageOps) setViewport(size viewport) error {
+	p.viewports = append(p.viewports, size)
+	return nil
+}
+
+// showDocument implements pageOps.
+func (p *fixturePageOps) showDocument(html string) error {
+	p.shown = html
+	return nil
 }
 
 // setPhase implements pageOps.

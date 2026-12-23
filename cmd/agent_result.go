@@ -13,6 +13,7 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	"github.com/sprout-foundry/sprout/pkg/console"
+	gitops "github.com/sprout-foundry/sprout/pkg/git"
 )
 
 // AgentResult is the structured output produced when --output-format=json is used.
@@ -56,6 +57,10 @@ type AgentResultMetrics struct {
 	SecurityCautionsIssued      int64 `json:"security_cautions_issued"`       // Times a SECURITY_CAUTION_REQUIRED was produced
 	SecurityRetriesAfterCaution int64 `json:"security_retries_after_caution"` // Times the LLM retried the same blocked op after a caution
 	SecurityLoopsDetected       int64 `json:"security_loops_detected"`        // Times loop-detection fired (3+ identical blocks)
+	// Tools is the run's tool use by tool, longest first; ShellCommands the
+	// costliest shell commands, grouped by what they run.
+	Tools         []agent.ToolUsage `json:"tools,omitempty"`
+	ShellCommands []agent.ToolUsage `json:"shell_commands,omitempty"`
 }
 
 // outputFormatJSON is the flag value for JSON output mode.
@@ -106,6 +111,7 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		result.Metrics.SecurityCautionsIssued = a.GetSecurityCautionsIssued()
 		result.Metrics.SecurityRetriesAfterCaution = a.GetSecurityRetriesAfterCaution()
 		result.Metrics.SecurityLoopsDetected = a.GetSecurityLoopsDetected()
+		result.Metrics.Tools, result.Metrics.ShellCommands = a.ToolUsage()
 		result.Steers = a.SteerInboxReport()
 	}
 
@@ -135,21 +141,21 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		}
 	}
 
-	// Collect git diff (best-effort)
-	// The pieces are joined byte for byte: trimming a piece would drop a
+	// Collect git diff (best-effort). --binary carries binary files' bytes,
+	// without which they cannot be landed. The pieces are joined byte for byte: trimming a piece would drop a
 	// hunk's trailing blank context line (" "), leaving the hunk shorter
 	// than its header says and the patch unappliable.
 	var diffOutput string
 	noHEAD := false
-	if diff, err := exec.Command("git", "diff", "HEAD").Output(); err == nil {
+	if diff, err := stableDiffCmd("diff", "--binary", "HEAD").Output(); err == nil {
 		diffOutput = appendDiffPiece(diffOutput, string(diff))
 	} else {
 		// No HEAD ref - try combining unstaged and staged diffs
 		noHEAD = true
-		if unstaged, err := exec.Command("git", "diff").Output(); err == nil {
+		if unstaged, err := stableDiffCmd("diff", "--binary").Output(); err == nil {
 			diffOutput = appendDiffPiece(diffOutput, string(unstaged))
 		}
-		if staged, err := exec.Command("git", "diff", "--cached").Output(); err == nil {
+		if staged, err := stableDiffCmd("diff", "--binary", "--cached").Output(); err == nil {
 			diffOutput = appendDiffPiece(diffOutput, string(staged))
 		}
 	}
@@ -163,7 +169,7 @@ func emitJSONResult(query string, startTime time.Time, runErr error, a *agent.Ag
 		for _, f := range strings.Split(strings.TrimSpace(string(untracked)), "\n") {
 			if f = strings.TrimSpace(f); f != "" {
 				untrackedFiles = append(untrackedFiles, f)
-				cmd := exec.Command("git", "diff", "--no-index", os.DevNull, f) //nolint:gosec // G204: f is a repo-relative path from git ls-files --others
+				cmd := stableDiffCmd("diff", "--binary", "--no-index", os.DevNull, f) //nolint:gosec // G204: f is a repo-relative path from git ls-files --others
 				d, err := cmd.Output()
 				if err != nil {
 					// Exit code 1 = files differ (normal); accept output.
@@ -270,6 +276,11 @@ func lastAssistantResponse(a *agent.Agent) string {
 		}
 	}
 	return ""
+}
+
+// stableDiffCmd runs git with stable diff prefixes/colour flags.
+func stableDiffCmd(args ...string) *exec.Cmd {
+	return exec.Command("git", gitops.StableDiffArgs(args)...) // #nosec G204 -- fixed git binary; args are caller-supplied subcommand/flags, StableDiffArgs only inserts fixed flags
 }
 
 // appendDiffPiece appends one git diff's output to a combined diff, unchanged
@@ -399,6 +410,8 @@ func headerLinePath(s string) string {
 	if s == "/dev/null" || s == "" {
 		return ""
 	}
-	s = strings.TrimPrefix(s, "a/")
-	return strings.TrimPrefix(s, "b/")
+	if i := strings.IndexByte(s, '/'); i >= 0 {
+		s = s[i+1:]
+	}
+	return s
 }

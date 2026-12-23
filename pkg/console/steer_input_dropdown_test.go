@@ -342,10 +342,10 @@ func TestSteerInputReader_Dropdown_UpRecallsHistoryWhenHidden(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestFormatSteerDropdownRow_SelectedHasMarker(t *testing.T) {
-	row := formatDropdownRow(CompletionCandidate{Text: "/help", Description: "Show help"}, true, 60)
-	// Selected row starts with the ▶ marker.
-	if !strings.Contains(row, "▶ ") {
-		t.Fatalf("selected row should contain ▶ marker, got %q", row)
+	row := formatDropdownRow(CompletionCandidate{Text: "/help", Description: "Show help"}, true, 60, 0)
+	// Selected row starts with the ❯ marker.
+	if !strings.Contains(row, "❯ ") {
+		t.Fatalf("selected row should contain ❯ marker, got %q", row)
 	}
 	if !strings.Contains(row, "/help") {
 		t.Fatalf("selected row should include command text, got %q", row)
@@ -356,9 +356,9 @@ func TestFormatSteerDropdownRow_SelectedHasMarker(t *testing.T) {
 }
 
 func TestFormatSteerDropdownRow_UnselectedHasNoMarker(t *testing.T) {
-	row := formatDropdownRow(CompletionCandidate{Text: "/help", Description: "Show help"}, false, 60)
-	if strings.Contains(row, "▶") {
-		t.Fatalf("unselected row should NOT have ▶ marker, got %q", row)
+	row := formatDropdownRow(CompletionCandidate{Text: "/help", Description: "Show help"}, false, 60, 0)
+	if strings.Contains(row, "❯") {
+		t.Fatalf("unselected row should NOT have ❯ marker, got %q", row)
 	}
 	if !strings.Contains(row, "/help") {
 		t.Fatalf("unselected row should include command text, got %q", row)
@@ -366,7 +366,7 @@ func TestFormatSteerDropdownRow_UnselectedHasNoMarker(t *testing.T) {
 }
 
 func TestFormatSteerDropdownRow_NoDescription(t *testing.T) {
-	row := formatDropdownRow(CompletionCandidate{Text: "/help"}, true, 60)
+	row := formatDropdownRow(CompletionCandidate{Text: "/help"}, true, 60, 0)
 	if !strings.Contains(row, "/help") {
 		t.Fatalf("expected command text, got %q", row)
 	}
@@ -374,7 +374,7 @@ func TestFormatSteerDropdownRow_NoDescription(t *testing.T) {
 
 func TestFormatSteerDropdownRow_TruncatesLongDescription(t *testing.T) {
 	long := strings.Repeat("x", 100)
-	row := formatDropdownRow(CompletionCandidate{Text: "/cmd", Description: long}, false, 30)
+	row := formatDropdownRow(CompletionCandidate{Text: "/cmd", Description: long}, false, 30, 0)
 	if visibleLen(row) > 30 {
 		t.Fatalf("row should fit within cols (30), got visible width %d: %q", visibleLen(row), row)
 	}
@@ -410,9 +410,9 @@ func TestBuildDropdownLine_LayoutHasCandidateRowsPlusInputLine(t *testing.T) {
 	if cursorCol < prefixW {
 		t.Fatalf("cursorCol should be ≥ prefixWidth (%d), got %d", prefixW, cursorCol)
 	}
-	// First line should be the selected (with ▶ marker) candidate.
-	if !strings.Contains(lines[0], "▶") {
-		t.Fatalf("first candidate (selected) should have ▶ marker, got %q", lines[0][:min(20, len(lines[0]))])
+	// First line should be the selected (with ❯ marker) candidate.
+	if !strings.Contains(lines[0], "❯") {
+		t.Fatalf("first candidate (selected) should have ❯ marker, got %q", lines[0][:min(20, len(lines[0]))])
 	}
 }
 
@@ -431,8 +431,8 @@ func TestBuildDropdownLine_SelectedHighlight(t *testing.T) {
 	if !strings.HasPrefix(lines[0], "  ") {
 		t.Fatalf("unselected first candidate should have '  ' prefix, got %q", lines[0][:min(20, len(lines[0]))])
 	}
-	if !strings.Contains(lines[1], "▶") {
-		t.Fatalf("selected second candidate should have ▶ prefix, got %q", lines[1][:min(20, len(lines[1]))])
+	if !strings.Contains(lines[1], "❯") {
+		t.Fatalf("selected second candidate should have ❯ prefix, got %q", lines[1][:min(20, len(lines[1]))])
 	}
 	// No ANSI codes — plain text only.
 	if strings.Contains(lines[1], "\033[") {

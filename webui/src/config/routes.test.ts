@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isKnownRoute, routePath } from './routes';
+import { isKnownRoute, isTerminalViewRoute, routePath } from './routes';
 
 describe('routePath', () => {
   it('leaves the root alone', () => {
@@ -24,10 +24,28 @@ describe('routePath', () => {
   });
 });
 
+describe('isTerminalViewRoute', () => {
+  it('matches only the terminal-only path', () => {
+    expect(isTerminalViewRoute('/full-terminal')).toBe(true);
+    expect(isTerminalViewRoute('/full-terminal/')).toBe(true);
+    expect(isTerminalViewRoute('/webui/full-terminal', '/webui')).toBe(true);
+    expect(isTerminalViewRoute('/')).toBe(false);
+    expect(isTerminalViewRoute('/full-terminal-extra')).toBe(false);
+    expect(isTerminalViewRoute('/full-terminal/nested')).toBe(false);
+    expect(isTerminalViewRoute('/terminal')).toBe(false);
+  });
+});
+
 describe('isKnownRoute', () => {
   it('treats the app root as known', () => {
     expect(isKnownRoute('/')).toBe(true);
     expect(isKnownRoute('')).toBe(true);
+  });
+
+  it('treats the terminal-only view as known', () => {
+    expect(isKnownRoute('/full-terminal')).toBe(true);
+    expect(isKnownRoute('/full-terminal/')).toBe(true);
+    expect(isKnownRoute('/webui/full-terminal', '/webui')).toBe(true);
   });
 
   it('treats SSH proxy paths as known', () => {

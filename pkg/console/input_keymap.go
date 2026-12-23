@@ -184,12 +184,44 @@ func KeymapHelpTable() string {
 func KeymapHintRow(mode ComposerMode) string {
 	switch mode {
 	case ComposerSteer:
-		return "Enter steer · Tab queue instead · ^C interrupt"
+		return "Enter steer · Tab queue instead · ^C stop"
 	case ComposerQueue:
-		return "Enter queue · Tab steer instead · ^C interrupt"
+		return "Enter queue · Tab steer instead · ^C stop"
 	default:
 		return "Enter send · Alt+Enter newline · / commands · ? shortcuts"
 	}
+}
+
+// DropdownHintRow is the hint row while the completion menu is open. Only
+// the idle prompt's Enter accepts a slash command and runs it; mid-turn,
+// Enter sends the typed text as is.
+func DropdownHintRow(fileMode, enterRuns bool) string {
+	switch {
+	case fileMode:
+		return "↑↓ select · Tab/Enter complete · Esc close"
+	case enterRuns:
+		return "↑↓ select · Tab complete · Enter run · Esc close"
+	default:
+		return "↑↓ select · Tab complete · Esc close"
+	}
+}
+
+const hintSeparator = " · "
+
+// fitHintRow drops whole " · " segments from the end until hint fits cols,
+// so a narrow terminal never shows half a key hint. A first segment that is
+// itself too wide is cut with an ellipsis.
+func fitHintRow(hint string, cols int) string {
+	if displayWidth(hint) <= cols {
+		return hint
+	}
+	segments := strings.Split(hint, hintSeparator)
+	for n := len(segments) - 1; n >= 1; n-- {
+		if fitted := strings.Join(segments[:n], hintSeparator); displayWidth(fitted) <= cols {
+			return fitted
+		}
+	}
+	return truncateToWidth(segments[0], cols, "…")
 }
 
 // WorkingHintRow renders the footer's mid-turn wording: it states that

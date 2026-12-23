@@ -85,7 +85,10 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 				// footer's scroll region before the user starts typing.
 				// Idempotent when nothing is wrong. Must run here (the
 				// idle-prompt seam), never mid-turn, where the steer
-				// reader and streaming writer own the TTY.
+				// reader and streaming writer own the TTY. A question the
+				// turn abandoned may still be restoring the terminal, so
+				// let it finish first.
+				console.WaitTerminalQuestionIdle(2 * time.Second)
 				console.ResyncTerminal()
 
 				var err error
@@ -187,10 +190,6 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 				// rebuild the prompt prefix so the next prompt reflects it.
 				inputReader.SetPrompt(cliui.BuildPromptPrefix(chatAgent.GetModel()))
 				footer.Refresh()
-				// A slash command is a turn too: close it with the same
-				// unconditional marker an LLM turn gets, so the user is
-				// never left guessing whether the command finished.
-				cliui.PrintTurnEndMarker()
 				continue
 			}
 
@@ -206,7 +205,7 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 			}
 
 			// SP-048-5c: snapshot per-turn metrics before submit so we can
-			// emit a "this turn" cost / tokens / elapsed line after the
+			// put the turn's cost / tokens / elapsed on the summary line after the
 			// model finishes.
 			turnStart := time.Now()
 			turnPromptStart := chatAgent.GetPromptTokens()
@@ -236,8 +235,8 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 			// Role header so the boundary between user input and assistant
 			// reply is visually obvious. Uses a brand-colored bar + dim
 			// "assistant" label — pops out in scrollback without being noisy.
-			// Paired at the bottom with the existing dim `⎯ this turn: … ⎯`
-			// summary line, which acts as the closing separator.
+			// Paired at the bottom with the turn summary line, which acts as
+			// the closing separator.
 			if !fastPathExecuted {
 				cliui.PrintAssistantHeader(chatAgent.GetModel())
 			}
@@ -326,26 +325,24 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 			// SP-048-3: refresh the footer at turn-end so cost / context /
 			// model changes (e.g. /model switch) land immediately.
 			footer.Refresh()
-			// State the outcome in plain language before the closing
-			// marker: succeeded, failed (with the classified cause, not a
-			// raw exception), or stopped partway. A fast-path turn needs no
-			// outcome line — its own output already is the outcome — but an
-			// LLM turn always gets one, because the REPL's own completion
-			// lines are suppressed while the terminal subscriber is active.
+			// One summary line closes every LLM turn: how it ended (with the
+			// classified cause, not a raw exception) plus its facts. A
+			// fast-path turn's own output already is the outcome. The REPL
+			// prints it because the terminal subscriber's completion lines
+			// are suppressed while the REPL owns the turn summary.
 			if !fastPathExecuted {
 				cliui.PrintTurnOutcome(cliui.TurnOutcomeFacts{
 					Err:               turnErr,
 					TerminationReason: chatAgent.GetLastRunTerminationReason(),
 					Verification:      chatAgent.LastVerificationResult(),
 					ChangedPaths:      chatAgent.TurnChangedPaths(),
+					ProjectFolder:     chatAgent.GetProjectFolder(),
 					Duration:          time.Since(turnStart),
 					MaxIterations:     chatAgent.GetMaxIterations(),
+					FinishedAt:        time.Now(),
+					Usage:             cliui.MeasureTurnUsage(chatAgent, turnStart, turnPromptStart, turnCompletionStart, turnCostStart),
 				})
 			}
-			// SP-048-5c: print the per-turn summary line if any LLM tokens
-			// were actually consumed. Suppressed for zero-cost turns (slash
-			// commands, zsh fast paths, empty responses).
-			cliui.PrintPerTurnSummary(chatAgent, turnStart, turnPromptStart, turnCompletionStart, turnCostStart)
 			// Charge REPL-run auto-resume turns against the wakeup budget —
 			// the background-goroutine path does this in TryAutoResume, so
 			// this keeps both surfaces equivalent.

@@ -12,7 +12,6 @@ package kit
 
 import (
 	"embed"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -491,14 +490,7 @@ func Block(c Choice, iconNames []string) string {
 		fmt.Fprintf(&b, "%s:%s;", k, vars[k])
 	}
 	b.WriteString("}\n")
-	if hasFont {
-		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");font-display:swap}\n",
-			font.Family, base64.StdEncoding.EncodeToString(fontFiles[font.ID]))
-	}
-	if hasBody && !(hasFont && body.ID == font.ID) {
-		fmt.Fprintf(&b, "@font-face{font-family:%q;src:url(data:font/woff2;base64,%s) format(\"woff2\");font-display:swap}\n",
-			body.Family, base64.StdEncoding.EncodeToString(fontFiles[body.ID]))
-	}
+	b.WriteString(fontFaces(blockFonts(c)))
 	b.WriteString(baseCSS)
 	if strings.HasSuffix(c.Palette, "-dark") || (c.Look != nil && c.Look.Dark) {
 		// The page is already dark: a dark band is a slightly lifted surface

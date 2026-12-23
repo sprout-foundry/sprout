@@ -355,6 +355,18 @@ func (keys *APIKeys) PopulateFromJSONEnv() bool {
 // If validation fails, the old key is preserved and an error is returned.
 // Returns the number of models available if validation succeeds.
 func ValidateAndSaveAPIKey(provider, key string) (int, error) {
+	return ValidateAndSaveAPIKeyInDir(provider, key, "")
+}
+
+// ValidateAndSaveAPIKeyInDir is ValidateAndSaveAPIKey with an explicit
+// credential-store target dir ("" = the active/ambient backend). For the
+// file backend, configDir is a config root whose <dir>/credentials/ holds
+// the store (SP-177: `sprout keys set --global` writes the machine-global
+// store; --local writes the repo store). The keyring backend is machine-wide
+// and ignores configDir. Validation uses the same live ListModels call as
+// the ambient variant, and the old key is restored in the same target dir on
+// failure.
+func ValidateAndSaveAPIKeyInDir(provider, key, configDir string) (int, error) {
 	keyValidationMutex.Lock()
 	defer keyValidationMutex.Unlock()
 
@@ -364,18 +376,30 @@ func ValidateAndSaveAPIKey(provider, key string) (int, error) {
 		return 0, fmt.Errorf("unsupported provider: %s", provider)
 	}
 
-	// Get the old key for restoration if validation fails
+	// Get the old key for restoration if validation fails. With an explicit
+	// dir and the file backend active, the old key lives in that dir's store;
+	// for the keyring backend (machine-wide, dir-agnostic) it comes from the
+	// active backend either way.
 	oldValue, hasOldValue := "", false
-	if val, _, err := credentials.GetFromActiveBackend(provider); err == nil && strings.TrimSpace(val) != "" {
+	backend, backendErr := credentials.GetStorageBackend()
+	keyringActive := backendErr == nil && backend != nil && backend.Source() == "keyring"
+	if configDir != "" && !keyringActive {
+		if store, loadErr := credentials.LoadFromDir(configDir); loadErr == nil {
+			if val := strings.TrimSpace(store[provider]); val != "" {
+				oldValue = val
+				hasOldValue = true
+			}
+		}
+	} else if val, _, err := credentials.GetFromActiveBackend(provider); err == nil && strings.TrimSpace(val) != "" {
 		oldValue = val
 		hasOldValue = true
 	}
 
 	// Set the new key temporarily
-	if err := credentials.SetToActiveBackend(provider, key); err != nil {
+	if err := saveKeyToTargetDir(provider, key, configDir); err != nil {
 		// Failed to set key at all - restore old if it existed
 		if hasOldValue {
-			_ = credentials.SetToActiveBackend(provider, oldValue)
+			_ = saveKeyToTargetDir(provider, oldValue, configDir)
 		}
 		return 0, fmt.Errorf("failed to store temporary key: %w", err)
 	}
@@ -402,19 +426,38 @@ func ValidateAndSaveAPIKey(provider, key string) (int, error) {
 		}
 		// Validation failed - restore old key if it existed
 		if hasOldValue {
-			if restoreErr := credentials.SetToActiveBackend(provider, oldValue); restoreErr != nil {
+			if restoreErr := saveKeyToTargetDir(provider, oldValue, configDir); restoreErr != nil {
 				log.Printf("[config] Warning: failed to restore old key for %q: %v", provider, restoreErr)
 			}
 		} else {
 			// No old key existed, remove the bad key
-			_ = credentials.DeleteFromActiveBackend(provider)
+			_ = deleteKeyFromTargetDir(provider, configDir)
 		}
 		return 0, fmt.Errorf("validation failed: %s", sanitizeValidationError(err))
 	}
 
-	// Validation succeeded - key is already stored in backend via SetToActiveBackend above
+	// Validation succeeded - key is already stored above
 	log.Printf("[config] API key for %q validated successfully (%d models available)", provider, len(models))
 	return len(models), nil
+}
+
+// saveKeyToTargetDir stores a credential into the explicit configDir's file
+// store, or the active backend when configDir is "". The keyring backend is
+// machine-wide, so an explicit dir is only honored for the file backend.
+func saveKeyToTargetDir(provider, key, configDir string) error {
+	if configDir == "" {
+		return credentials.SetToActiveBackend(provider, key)
+	}
+	return credentials.SetToDirBackend(provider, key, configDir)
+}
+
+// deleteKeyFromTargetDir removes a credential from the explicit configDir's
+// file store, or the active backend when configDir is "".
+func deleteKeyFromTargetDir(provider, configDir string) error {
+	if configDir == "" {
+		return credentials.DeleteFromActiveBackend(provider)
+	}
+	return credentials.DeleteFromDirBackend(provider, configDir)
 }
 
 // sanitizeValidationError maps internal API errors to user-friendly messages.

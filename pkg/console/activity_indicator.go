@@ -171,16 +171,12 @@ func (a *ActivityIndicator) Stop() {
 	}
 
 	// \r returns the cursor to column 0; \033[K clears to end-of-line.
-	// We only reach here when a spinner or static text was actually on
-	// the row. Use TryLockOutput to avoid re-entering the same deadlock
-	// that may have trapped the render goroutine.
-	if TryLockOutput() {
+	// The wait is bounded so a stuck terminal write cannot trap Stop. On
+	// timeout the clear is skipped: written unlocked, it could land mid
+	// footer draw, with the cursor parked on a pinned row.
+	if tryLockOutputFor(backgroundLockWait) {
 		fmt.Fprint(a.w, "\r\033[K")
 		UnlockOutput()
-	} else {
-		// Best-effort clear without the lock — the worst case is a
-		// momentary visual glitch, which is far better than a deadlock.
-		fmt.Fprint(a.w, "\r\033[K")
 	}
 }
 
@@ -194,8 +190,13 @@ func (a *ActivityIndicator) Replace(line string) {
 	if a == nil {
 		return
 	}
-	if a.isTTY {
-		a.Stop()
+	if !a.isTTY {
+		_, _ = fmt.Fprintln(a.w, line)
+		return
+	}
+	a.Stop()
+	if tryLockOutputFor(backgroundLockWait) {
+		defer UnlockOutput()
 	}
 	fmt.Fprintln(a.w, line)
 }
@@ -234,9 +235,9 @@ func (a *ActivityIndicator) ReplaceLastN(line string, n int) {
 		n = 1
 	}
 	// Serialize the cursor-positioning writes so they can't interleave
-	// with a concurrent footer draw or InputReader render. Use TryLock
-	// to avoid the cascade deadlock (see render/Stop comments).
-	if !TryLockOutput() {
+	// with a concurrent footer draw or InputReader render. The wait is
+	// bounded to avoid the cascade deadlock (see render/Stop comments).
+	if !tryLockOutputFor(backgroundLockWait) {
 		// Fallback: print without cursor manipulation. Less pretty but
 		// never deadlocks.
 		fmt.Fprintln(a.w, line)
@@ -323,7 +324,7 @@ func (a *ActivityIndicator) SetStatic(line string) {
 	// Render static line (same pattern as render, but no spinner/elapsed).
 	// Truncate to terminal width so a long static line doesn't wrap to a
 	// second physical row (same wrap bug as the spinner).
-	if TryLockOutput() {
+	if tryLockOutputFor(backgroundLockWait) {
 		width := a.terminalWidth()
 		fmt.Fprint(a.w, "\r\033[K"+truncateLinePreservingANSI(sanitizeLine(line), width))
 		UnlockOutput()
@@ -345,7 +346,7 @@ func (a *ActivityIndicator) ClearStatic() {
 	a.staticMsg = ""
 	a.mu.Unlock()
 
-	if TryLockOutput() {
+	if tryLockOutputFor(backgroundLockWait) {
 		fmt.Fprint(a.w, "\r\033[K")
 		UnlockOutput()
 	}

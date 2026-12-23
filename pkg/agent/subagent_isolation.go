@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sprout-foundry/sprout/pkg/envutil"
+	gitops "github.com/sprout-foundry/sprout/pkg/git"
 )
 
 // isolationGitBudget bounds git commands that touch a whole worktree (add,
@@ -36,6 +37,7 @@ type isolatedProjectFolder struct {
 func runGitIn(ctx context.Context, dir string, args ...string) (string, error) {
 	cmdCtx, cancel := context.WithTimeout(ctx, isolationGitBudget)
 	defer cancel()
+	args = gitops.StableDiffArgs(args)
 	cmd := exec.CommandContext(cmdCtx, "git", append([]string{"-C", dir, "--no-pager", "-c", "color.ui=false"}, args...)...) //nolint:gosec // G204: fixed git subcommands on sprout-managed worktrees
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=sprout", "GIT_AUTHOR_EMAIL=sprout@localhost",
 		"GIT_COMMITTER_NAME=sprout", "GIT_COMMITTER_EMAIL=sprout@localhost")

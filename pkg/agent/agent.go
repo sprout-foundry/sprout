@@ -113,13 +113,18 @@ type Agent struct {
 	client     api.ClientInterface
 	clientType api.ClientType
 	// clientMu protects client and clientType from concurrent access.
-	clientMu sync.RWMutex
+	clientMu        sync.RWMutex
+	modelOutputHook atomic.Pointer[func()]
 
 	systemPrompt     string
 	baseSystemPrompt string // Base prompt restored when persona is cleared
 	// personaReplacedPrompt: a persona's own prompt replaced the embedded one (workspace_context.go).
 	personaReplacedPrompt bool
 	maxIterations         int
+
+	// Tool use by tool and shell command (tool_usage.go).
+	toolUsageOnce sync.Once
+	toolUsage     *toolUsageRecorder
 
 	// Conversation timing
 	conversationStartTime time.Time
@@ -135,10 +140,8 @@ type Agent struct {
 	turnLangMu           sync.RWMutex
 	turnUserLanguage     langguard.Language
 	streamHoldbackActive bool
-	// turnUserQuery is the current turn's user message (the user's last
-	// message), stored so the streaming regeneration prompt can carry it
-	// without a query-run context. Set once per turn in prepareQueryRun
-	// (setTurnLanguageGuard).
+	// turnUserQuery is the current turn's user message, kept for the streaming
+	// regeneration prompt. Set once per turn in prepareQueryRun.
 	turnUserQuery string
 	// reasoningLoopNudge is the steering system message armed when the
 	// reasoning-channel guard confirms a degenerate thinking loop (see
@@ -317,16 +320,8 @@ type Agent struct {
 	changeTracker         *ChangeTracker
 	preparedTools         sync.RWMutex
 	lastToolNames         []string
-	// turnVerification is this agent's per-turn verification state:
-	// the last run's result, the per-check repair attempts
-	// it consumed, and the configured repair limit N — the single access
-	// the final-reply contract and the verification event
-	// read. The turn-end hook stores a fresh state on every verification
-	// run (pass, fail, or stop-rule); prepareQueryRun resets it at each
-	// turn start so a previous turn's result never attaches to a later
-	// reply. A nil result means the hook never ran for this turn
-	// (verification disabled, no code change, subagent, or a runner setup
-	// error).
+	// turnVerification is the per-turn verification state, reset at each
+	// turn start; a nil result means the hook did not run this turn.
 	turnVerificationMu sync.Mutex
 	turnVerification   turnVerification
 	// turnVerificationSetupErr records that this agent's turn-end

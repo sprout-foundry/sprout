@@ -124,6 +124,8 @@ function staticImportGraph(entryName, seen = new Set()) {
 const EDITOR_MARKERS = /@codemirror\/|CodeMirror|cm-editor/;
 /** Markers that identify the WASM agent (its loader / instantiation). */
 const WASM_MARKERS = /sprout\.wasm|wasm_exec|WebAssembly\.instantiate/;
+/** Markers that identify the git stack (isomorphic-git / lightning-fs). */
+const GIT_MARKERS = /isomorphic-git|lightning-fs/;
 
 /** The package's one emitted stylesheet (`exports["./styles.css"]`). */
 const STYLESHEET = "dist/spaces.css";
@@ -392,10 +394,12 @@ describe("stylesheet scoping pass", () => {
 // ── Package manifest ───────────────────────────────────────────────────
 
 describe("@sprout-foundry/spaces package.json", () => {
-  test("is published to GitHub Packages like @sprout-foundry/design", () => {
+  test("is published publicly like @sprout-foundry/design", () => {
     const design = readJson("packages/design/package.json");
     assert.equal(pkg.name, "@sprout-foundry/spaces");
-    assert.equal(pkg.publishConfig.registry, design.publishConfig.registry);
+    assert.equal(pkg.publishConfig.access, "public");
+    assert.equal(pkg.publishConfig.registry, undefined);
+    assert.deepEqual(pkg.publishConfig, design.publishConfig);
     assert.equal(pkg.license, design.license);
     assert.equal(pkg.repository.type, design.repository.type);
     assert.equal(pkg.repository.url, design.repository.url);
@@ -1098,6 +1102,147 @@ describe(
       assert.ok(
         reachableFromViews.length > 0,
         `the views entry must load the heavy chunks (heavy: ${heavyChunks.join(", ")})`,
+      );
+    });
+  },
+);
+
+// ── The light builder entry ─────────────────────────────────────────────
+
+describe(
+  "builder entry: chat + preview + layout without editor, terminal or git",
+  { skip: !built && "packages/spaces/dist not built" },
+  () => {
+    // `@sprout-foundry/spaces/builder` is the light embed entry: the chat
+    // view, the preview panes, the changes panel and the file tree, arranged
+    // by `BuilderLayout`. It must never statically reach the editor
+    // (CodeMirror), the terminal (xterm) or the git stack (isomorphic-git),
+    // which the `views` entry carries. Dynamic imports are lazy boundaries,
+    // so `staticImportGraph` is the right measure here.
+    const graph = staticImportGraph("dist/builder.js");
+    const contents = [...graph].map((file) => [
+      file,
+      fs.readFileSync(path.join(PACKAGE_DIR, file), "utf-8"),
+    ]);
+
+    test("the builder facade is a thin re-export (it does not bundle the views)", () => {
+      const size = fs.statSync(path.join(PACKAGE_DIR, "dist/builder.js"))
+        .size;
+      assert.ok(size < 16 * 1024, `dist/builder.js is ${size} bytes`);
+    });
+
+    test("the builder graph reaches files (the walk is real, not vacuous)", () => {
+      assert.ok(
+        graph.size >= 2,
+        `the builder statically imports at least one chunk, reached ${graph.size}`,
+      );
+    });
+
+    test("no file in the builder graph contains editor code", () => {
+      const offenders = contents
+        .filter(([, source]) => /@codemirror\/|cm-editor/.test(source))
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `editor code is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("no file in the builder graph contains the WASM loader", () => {
+      const offenders = contents
+        .filter(([, source]) => WASM_MARKERS.test(source))
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `the WASM loader is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("no file in the builder graph contains the git stack", () => {
+      const offenders = contents
+        .filter(([, source]) => GIT_MARKERS.test(source))
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `the git stack is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("no file in the builder graph contains editor context code", () => {
+      // The builder drops `SproutProviders` on purpose: the wrapper nests
+      // `EditorManagerProvider` (buffer/pane state), so a graph assertion on
+      // CodeMirror alone would pass while the builder still eagerly builds
+      // the editor's state machinery. These are the provider-stack markers
+      // the wrapper inlines.
+      const offenders = contents
+        .filter(([, source]) =>
+          /BufferManagerContext|PaneManagerContext|EditorManagerContext|useUnsavedChangesWarning/.test(source),
+        )
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `editor context code is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("no file in the builder graph contains Prettier", () => {
+      const offenders = contents
+        .filter(([, source]) => /prettier\/standalone|prettier\/plugins/.test(source))
+        .map(([file]) => file);
+      assert.deepEqual(
+        offenders,
+        [],
+        `Prettier is eagerly imported by the builder: ${offenders.join(", ")}`,
+      );
+    });
+
+    test("the builder entry exports the light views and the layout", () => {
+      const source = fs.readFileSync(
+        path.join(PACKAGE_DIR, "dist/builder.js"),
+        "utf-8",
+      );
+      for (const name of [
+        "BuilderLayout",
+        "resolveBuilderArrangement",
+        "DEFAULT_BUILDER_ARRANGEMENT",
+        "DEFAULT_BUILDER_PROPS",
+        "BUILDER_VIEWS_BY_KIND",
+        "ChatView",
+        "AgentChangesPanel",
+        "FileTree",
+        "PreviewPane",
+        "PreviewPanel",
+        "usePreviewStatus",
+        "SpacesChatProvider",
+        "useSpacesChat",
+      ]) {
+        assert.ok(source.includes(name), `builder.js does not export ${name}`);
+      }
+      // The provider wrapper is not on the builder surface: it nests the
+      // editor context stack, so a host mounts `./providers` itself.
+      assert.ok(
+        !/export\s*\{[^}]*\bSproutProviders\b/.test(source),
+        "builder.js must not export SproutProviders",
+      );
+      // The terminal, editor and git views belong to the `views` entry only.
+      // Match export specifiers, not bare substrings: an identifier merely
+      // containing "Editor" (e.g. a type) is not the editor view.
+      for (const name of ["SpacesTerminalView", "SpacesGitView", "SpacesSearchView", "Editor"]) {
+        assert.ok(
+          !new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`).test(source),
+          `builder.js must not export the heavy view ${name}`,
+        );
+      }
+    });
+
+    test("the builder declaration is emitted alongside the facade", () => {
+      assert.ok(
+        fs.existsSync(path.join(PACKAGE_DIR, "dist/builder.d.ts")),
+        "dist/builder.d.ts is missing",
       );
     });
   },

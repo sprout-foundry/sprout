@@ -174,7 +174,7 @@ export function usePaneManagement({
           const primary = prev.find((p) => p.position === 'primary');
           return primary ? [primary] : prev;
         });
-        activePaneId && setActivePaneId(activePaneId);
+        if (activePaneId) setActivePaneId(activePaneId);
       }
     },
     [activePaneId, setPaneLayoutState, setPanes, setActivePaneId],

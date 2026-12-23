@@ -179,3 +179,42 @@ func TestExecuteCommit_Attribution(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentPair_FallsBackToConfigConversationPair(t *testing.T) {
+	// A bare agent with no LLM client bound reports "unknown" — its own
+	// pair is unusable, so the config-recorded conversation pair must name
+	// the trailer instead of dropping it silently.
+	mgr, err := configuration.NewManagerWithDir(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, mgr.UpdateConfigNoSave(func(cfg *configuration.Config) error {
+		cfg.LastUsedProvider = "ai-worker"
+		cfg.ProviderModels = map[string]string{"ai-worker": "inkling-2-mini"}
+		return nil
+	}))
+
+	bare := &Agent{configManager: mgr}
+	require.Equal(t, "unknown", bare.GetProvider())
+	require.Equal(t, "unknown", bare.GetModel())
+
+	pair := bare.agentPair()
+	require.True(t, pair.HasProviderModel())
+	assert.Equal(t, "ai-worker", pair.Provider)
+	assert.Equal(t, "inkling-2-mini", pair.Model)
+	assert.Equal(t, "Assisted-by: sprout/dev (ai-worker/inkling-2-mini)", pair.Trailer())
+
+	// The same fallback is what the commit tool hook writes.
+	got := bare.attributeToolCommit("fix: x", false)
+	assert.Equal(t, "fix: x\n\nAssisted-by: sprout/dev (ai-worker/inkling-2-mini)\n", got)
+}
+
+func TestConversationAssistant_UnusableConfigYieldsZero(t *testing.T) {
+	assert.False(t, conversationAssistant(nil).HasProviderModel())
+	assert.False(t, conversationAssistant(&configuration.Config{}).HasProviderModel())
+	// A last-used provider with no configured model cannot name an honest pair.
+	assert.False(t, conversationAssistant(&configuration.Config{LastUsedProvider: "ai-worker"}).HasProviderModel())
+}
+
+func TestAgentPair_NilManagerYieldsZeroAssistant(t *testing.T) {
+	bare := &Agent{}
+	assert.False(t, bare.agentPair().HasProviderModel())
+}

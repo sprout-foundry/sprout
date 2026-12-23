@@ -528,7 +528,7 @@ func AnnotateMessages(messages []api.Message) []MessageAnnotation {
 }
 
 func classifyMessageSource(m api.Message) MessageSource {
-	if strings.Contains(m.Content, checkpointMarker) {
+	if isCompactionSummaryContent(m.Content) {
 		return MessageSourceLLMCheckpoint
 	}
 	return MessageSourceOriginal

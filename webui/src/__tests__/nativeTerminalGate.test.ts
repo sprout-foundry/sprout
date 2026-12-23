@@ -40,15 +40,13 @@ function makeBridge(
   excluded: Array<Record<string, unknown>> = [],
 ): { getCapabilities: ReturnType<typeof vi.fn> } {
   return {
-    getCapabilities: vi.fn(
-      async (): Promise<SproutStudioCapabilities> => ({
-        schemaVersion: 1,
-        capabilities,
-        excluded: excluded as unknown as SproutStudioCapabilities['excluded'],
-        manifestPresent: excluded.length > 0,
-        servable: true,
-      }),
-    ),
+    getCapabilities: vi.fn(async (): Promise<SproutStudioCapabilities> => ({
+      schemaVersion: 1,
+      capabilities,
+      excluded: excluded as unknown as SproutStudioCapabilities['excluded'],
+      manifestPresent: excluded.length > 0,
+      servable: true,
+    })),
   };
 }
 

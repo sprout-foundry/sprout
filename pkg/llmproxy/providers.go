@@ -35,6 +35,30 @@ var knownProviders = []providerMatch{
 	{host: "api.groq.com", provider: "groq"},
 	// Together AI (api.together.xyz/v1/...)
 	{host: "api.together.xyz", provider: "together"},
+	// Z.AI (api.z.ai — two plans share the host; the coding plan's
+	// /api/coding prefix must match first because matching is
+	// HasPrefix-ordered, and the platform hosts a separate
+	// zai-coding route/key)
+	{host: "api.z.ai", pathPrefix: "/api/coding", provider: "zai-coding"},
+	{host: "api.z.ai", provider: "zai"},
+	// DeepSeek (api.deepseek.com/v1/...)
+	{host: "api.deepseek.com", provider: "deepseek"},
+	// MiniMax (api.minimax.io/v1/...)
+	{host: "api.minimax.io", provider: "minimax"},
+	// Chutes (llm.chutes.ai/v1/...)
+	{host: "llm.chutes.ai", provider: "chutes"},
+}
+
+// KnownProviderHosts returns the hostnames the rewrite transport matches,
+// lowercase. Exposed for the provider-config drift gate in
+// pkg/agent_providers: a config whose remote host is absent here is never
+// proxied.
+func KnownProviderHosts() []string {
+	hosts := make([]string, 0, len(knownProviders))
+	for _, p := range knownProviders {
+		hosts = append(hosts, p.host)
+	}
+	return hosts
 }
 
 // matchProvider returns the provider identifier and the path suffix that

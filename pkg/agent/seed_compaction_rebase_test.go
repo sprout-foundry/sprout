@@ -24,9 +24,7 @@ func TestSeedCompactionPersistRebasesSproutCheckpoints(t *testing.T) {
 	// Scripted client: 128K window (factory default), two responses — a
 	// final text answer keeps the turn single-request so the timing of the
 	// compaction persist is deterministic (before request 1).
-	client := NewScriptedClient(
-		NewScriptedTextResponse("done"),
-	)
+	client := NewScriptedClient(scriptedCompactionSummaries(3, NewScriptedTextResponse("done"))...)
 
 	a, err := NewAgentWithClient(client, api.TestClientType, mgr)
 	if err != nil {

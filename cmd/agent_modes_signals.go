@@ -106,6 +106,7 @@ func startSignalHandler(ctx context.Context, cancel context.CancelFunc, chatAgen
 				// (kept off any configured proxy), so both are closed.
 				webcontent.CloseGlobalBrowser()
 				webcontent.CloseDirectBrowser()
+				webcontent.CloseGlobalProfiles()
 
 				// Signal that shutdown has started
 				close(shutdown)

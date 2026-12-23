@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWordColumn(t *testing.T) {
@@ -66,11 +67,22 @@ func TestLSPNavWithGopls(t *testing.T) {
 		t.Fatalf("definition = %q, want lib.go:4", res.Output)
 	}
 
-	res, err = (&findReferencesHandler{}).Execute(context.Background(), env, map[string]any{"path": "lib.go", "line": 4.0, "symbol": "Greet"})
-	if err != nil || res.IsError {
-		t.Fatalf("references: %+v %v", res, err)
+	// gopls runs a cold session per CLI invocation; on a loaded CI runner the
+	// references query can race the package load and come back empty. Retry
+	// instead of failing (test-flakiness policy: loop, don't sleep once).
+	var refsOut string
+	for attempt := 0; attempt < 5; attempt++ {
+		res, err := (&findReferencesHandler{}).Execute(context.Background(), env, map[string]any{"path": "lib.go", "line": 4.0, "symbol": "Greet"})
+		if err != nil || res.IsError {
+			t.Fatalf("references: %+v %v", res, err)
+		}
+		refsOut = res.Output
+		if strings.Contains(refsOut, "use.go:4") {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
-	if !strings.Contains(res.Output, "use.go:4") {
-		t.Fatalf("references = %q, want use.go:4", res.Output)
+	if !strings.Contains(refsOut, "use.go:4") {
+		t.Fatalf("references = %q, want use.go:4", refsOut)
 	}
 }

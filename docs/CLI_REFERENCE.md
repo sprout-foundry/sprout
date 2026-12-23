@@ -161,6 +161,26 @@ Show diagnostic information about configuration and environment.
 sprout diag [flags]
 ```
 
+### `sprout keys`
+
+Manage credentials: add/replace API keys (`set`), inspect encryption
+(`status`, `encrypt`, `migrate`, `rotate`), and control the storage backend
+(`backend`).
+
+**Basic Usage:**
+```bash
+sprout keys set <provider>           # prompt, validate against the live API, store
+sprout keys set <provider> --global  # store in the machine-wide central store
+sprout keys set <provider> --local   # store in this repo's .sprout store
+sprout keys status                    # encryption status
+sprout keys backend                   # storage backend status
+```
+
+`set` flags (file backend only — the OS keyring is already machine-wide):
+inside a git repo the default target is the central store, so one key serves
+every repo on the machine; `--local` keeps the key repo-scoped as an
+override, and `--global` forces the central store from anywhere.
+
 ### `sprout version`
 
 Print version, build, and platform information.
@@ -381,9 +401,25 @@ the total remaining. The terminal footer shows the remaining credits while a
 session runs on the platform.
 
 ```bash
-sprout login [--platform <url>] [--no-browser]
+sprout login [--platform <url>] [--no-browser] [--git]
 sprout whoami    # the account and plan this machine is signed in to, and the MCP server
 sprout logout    # revoke the sign-in and remove the MCP server on this machine
+```
+
+`--git` also signs git in for the platform's git host: the platform mints a
+personal access token with the git scopes (listed, and revocable, under
+**Account → Developer** like any other) and sprout keeps it beside the
+sign-in. `sprout git-credential-helper install` then points git's credential
+helper at sprout for that host — and only that host, so every other host's
+credentials stay with whatever helper you already use — and a clone or push
+from a platform project asks for no password. `sprout
+git-credential-helper uninstall` removes the entry. `sprout logout` forgets
+the git token too.
+
+```bash
+sprout login --git
+sprout git-credential-helper install
+git clone https://<platform-git-host>/<your-handle>/<project>.git
 ```
 
 The same three are slash commands — `/login [platform-url] [--no-browser]`,

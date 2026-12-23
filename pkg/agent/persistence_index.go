@@ -179,6 +179,7 @@ func ImportStateFromJSONFile(filename string) (*ConversationState, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return nil, agenterrors.NewAgent("persistence", "failed to unmarshal state from file", err)
 	}
+	retagConversationStateCompactionSummaries(&state)
 
 	return &state, nil
 }

@@ -23,8 +23,15 @@ type pageOps interface {
 	evalText(script string, args any) (string, error)
 	// pressEnter presses Enter on the focused element, as a real key.
 	pressEnter() error
-	// screenshot writes a full-page screenshot.
-	screenshot(path string) error
+	// screenshot writes a screenshot of the whole page, or of what shows in
+	// the viewport when full is false.
+	screenshot(path string, full bool) error
+	// setViewport resizes the viewport (the page reflows; it is not
+	// reloaded).
+	setViewport(size viewport) error
+	// showDocument replaces the page with the given HTML, outside the app,
+	// and waits for it to settle.
+	showDocument(html string) error
 	// setPhase switches the pass failing requests are classified for (1 =
 	// using the app, 2 = fresh page loads).
 	setPhase(phase int)

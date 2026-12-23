@@ -1,10 +1,8 @@
 name: Sprout PR Review
 
+# Pull requests are reviewed by the platform; this workflow runs the
+# sprout-agent action's review only when a comment asks for it.
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-  pull_request_review:
-    types: [submitted]
   pull_request_review_comment:
     types: [created]
   issue_comment:
@@ -20,13 +18,10 @@ concurrency:
 
 jobs:
   review-pr:
-    # Run on PRs (non-draft), changes_requested reviews, review comments,
-    # and issue comments with /sprout-review. Skip if labeled "no-sprout".
+    # Run on review comments and PR comments with /sprout-review. Skip if
+    # labeled "no-sprout".
     if: |
-      ((github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
-       (github.event_name == 'pull_request_review' && github.event.review.state == 'changes_requested' &&
-        github.event.review.author.login != 'github-actions[bot]') ||
-       (github.event_name == 'pull_request_review_comment' &&
+      ((github.event_name == 'pull_request_review_comment' &&
         contains(github.event.comment.body, '/sprout-review')) ||
        (github.event_name == 'issue_comment' &&
         github.event.issue.pull_request != null &&

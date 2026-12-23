@@ -21,14 +21,15 @@ func TestReportJSONShape(t *testing.T) {
 		Status:         StatusRan,
 		HasServer:      true,
 		Findings:       []Finding{{Severity: SeverityProblem, Text: "p"}, {Severity: SeverityNote, Text: "n"}},
-		Pages:          []Page{{Route: "/", Status: 200, Text: "hello", Screenshot: "app-check/page-0.png"}},
-		Forms:          []FormOutcome{{Route: "/", Form: "Signup", Steps: 1, SubmitButton: true, Sent: []string{"201 POST /api/x"}, Blocked: []string{}}},
+		Pages:          []Page{{Route: "/", Status: 200, Text: "hello", Screenshot: "app-check/page-0.png", Phone: "app-check/page-0-phone.png"}},
+		Forms:          []FormOutcome{{Route: "/", Form: "Signup", Steps: 1, SubmitButton: true, Sent: []string{"201 POST /api/x"}, Blocked: []string{}, Screenshot: "app-check/sent-0.png"}},
 		FailedRequests: []string{"500 GET /api/reports"},
 		ConsoleErrors:  []string{"boom"},
 		ProbeKept:      true,
 		BudgetReached:  false,
 		DurationMS:     1234,
 		Screenshot:     "app-check/page-0.png",
+		Design:         &DesignShots{Desktop: "app-check/design.png", Phone: "app-check/design-phone.png"},
 	}
 	path := filepath.Join(t.TempDir(), "app-check.json")
 	if err := r.WriteJSON(path); err != nil {
@@ -46,7 +47,7 @@ func TestReportJSONShape(t *testing.T) {
 	wantKeys := []string{
 		"checked_at", "status", "reason", "has_server", "findings", "pages", "forms",
 		"failed_requests", "console_errors", "probe_kept", "budget_reached",
-		"duration_ms", "screenshot",
+		"duration_ms", "screenshot", "design",
 	}
 	if keys := sortedKeys(got); !reflect.DeepEqual(keys, sorted(wantKeys)) {
 		t.Fatalf("report keys = %v, want %v", keys, wantKeys)
@@ -60,8 +61,9 @@ func TestReportJSONShape(t *testing.T) {
 	if sev := got["findings"].([]any)[0].(map[string]any)["severity"]; sev != SeverityProblem {
 		t.Errorf("severity = %v, want %q", sev, SeverityProblem)
 	}
-	assertKeys(t, "page", got["pages"].([]any)[0].(map[string]any), []string{"route", "status", "text", "screenshot"})
-	assertKeys(t, "form", got["forms"].([]any)[0].(map[string]any), []string{"route", "form", "steps", "submit_button", "sent", "blocked"})
+	assertKeys(t, "page", got["pages"].([]any)[0].(map[string]any), []string{"route", "status", "text", "screenshot", "phone"})
+	assertKeys(t, "form", got["forms"].([]any)[0].(map[string]any), []string{"route", "form", "steps", "submit_button", "sent", "blocked", "screenshot"})
+	assertKeys(t, "design", got["design"].(map[string]any), []string{"desktop", "phone"})
 
 	if _, ok := got["pages"].([]any)[0].(map[string]any)["status"].(float64); !ok {
 		t.Errorf("page status is not a number")

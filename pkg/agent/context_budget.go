@@ -19,11 +19,25 @@ func totalReservedFraction() float64 {
 // compactionBudgetFor is the compaction budget for a window of contextLimit
 // tokens: when to compact, where to settle, and the continuation summary.
 func (a *Agent) compactionBudgetFor(contextLimit int) core.CompactionBudget {
-	return core.CompactionBudgetWith(contextLimit, core.CompactionBudgetOptions{
-		ProfileTrigger:    a.contextProfile.CompactionTriggerFraction,
-		Ceiling:           a.compactionCeilingFor(),
-		ContinuationShare: a.compactionContinuationShare(),
-	})
+	opts := core.CompactionBudgetOptions{
+		ProfileTrigger: a.contextProfile.CompactionTriggerFraction,
+		Ceiling:        a.compactionCeilingFor(),
+	}
+	base := core.CompactionBudgetWith(contextLimit, opts)
+	share := a.compactionContinuationShare()
+	if share <= 0 {
+		return base
+	}
+	opts.ContinuationShare = share
+	withShare := core.CompactionBudgetWith(contextLimit, opts)
+	// The setting keeps MORE recent work than the built-in target. A share
+	// below that target's share keeps less (and on small windows seed drops
+	// the continuation budget altogether), so keep the larger of the two.
+	if withShare.Continuation == nil ||
+		(base.Continuation != nil && withShare.Continuation.TargetTokens < base.Continuation.TargetTokens) {
+		return base
+	}
+	return withShare
 }
 
 // compactionContinuationShare is the configured share of the trigger a

@@ -52,10 +52,17 @@
   function start(){
   document.body.classList.add('screens-ready');
   // Screens: one [data-screen] shown at a time; anything with data-go="id" shows that screen.
+  // A shown screen is visible even when the page's own CSS hides its screens.
+  function reveal(s,on){
+    if(s.getAttribute('data-kit-shown')){s.style.removeProperty('display');s.removeAttribute('data-kit-shown');}
+    s.classList.toggle('is-shown',on);if(!on)return;
+    s.hidden=false;
+    if(getComputedStyle(s).display==='none'){s.style.display='block';s.setAttribute('data-kit-shown','1');}
+  }
   function show(id){
     var screens=document.querySelectorAll('[data-screen]');if(!screens.length)return;
-    var found=false;screens.forEach(function(s){var on=s.getAttribute('data-screen')===id;s.classList.toggle('is-shown',on);if(on)s.hidden=false;if(on)found=true;});
-    if(!found){screens[0].classList.add('is-shown');screens[0].hidden=false;}
+    var found=false;screens.forEach(function(s){var on=s.getAttribute('data-screen')===id;reveal(s,on);if(on)found=true;});
+    if(!found)reveal(screens[0],true);
     document.querySelectorAll('[data-go]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-go')===id);});
     window.scrollTo(0,0);
   }

@@ -27,6 +27,16 @@ import (
 // counts as settled.
 const stableWait = 500 * time.Millisecond
 
+// viewport is a browser window size.
+type viewport struct{ width, height int }
+
+// The sizes pages are used and photographed at: the platform check's
+// desktop, and a phone.
+var (
+	desktopViewport = viewport{1280, 900}
+	phoneViewport   = viewport{390, 844}
+)
+
 // probeBrowser is the browser during one probe.
 type probeBrowser struct {
 	session RodSession
@@ -37,7 +47,7 @@ type probeBrowser struct {
 }
 
 // openProbeBrowser opens an incognito page and starts recording its events.
-// The viewport is the platform check's (1280x900).
+// The viewport is the desktop one.
 func openProbeBrowser(ctx context.Context, browser RodBrowser, baseURL string) (*probeBrowser, error) {
 	session, err := browser.OpenSession(ctx)
 	if err != nil {
@@ -46,7 +56,7 @@ func openProbeBrowser(ctx context.Context, browser RodBrowser, baseURL string) (
 	page := session.Page()
 	origin := strings.TrimSuffix(baseURL, "/")
 	b := &probeBrowser{session: session, page: page, base: origin, origin: origin, rec: newRecorder(origin)}
-	if err := page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: 1280, Height: 900}); err != nil {
+	if err := b.setViewport(desktopViewport); err != nil {
 		session.Close()
 		return nil, fmt.Errorf("set viewport: %w", err)
 	}
@@ -178,7 +188,9 @@ func (b *probeBrowser) evalValue(script string) (value gson.JSON, err error) {
 			err = fmt.Errorf("evaluate script: %v", r)
 		}
 	}()
-	res, evalErr := b.page.Eval(webcontent.EvalStatement(script))
+	page, cancel := b.bounded()
+	defer cancel()
+	res, evalErr := page.Eval(webcontent.EvalStatement(script))
 	if evalErr != nil {
 		return gson.JSON{}, fmt.Errorf("evaluate script: %w", evalErr)
 	}
@@ -196,12 +208,51 @@ func (b *probeBrowser) evalString(script string, args any) (string, error) {
 
 // pressEnter presses Enter on the focused element.
 func (b *probeBrowser) pressEnter() error {
-	return b.page.Keyboard.Press(input.Enter)
+	page, cancel := b.bounded()
+	defer cancel()
+	return page.Keyboard.Press(input.Enter)
 }
 
-// screenshot writes a full-page screenshot to path.
-func (b *probeBrowser) screenshot(path string) error {
-	data, err := b.page.Context(context.Background()).Screenshot(true, &proto.PageCaptureScreenshot{
+// bounded is the page with a deadline: a page stuck behind a dialog or a
+// hung renderer would otherwise hold the check forever.
+func (b *probeBrowser) bounded() (*rod.Page, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	return b.page.Context(ctx), cancel
+}
+
+// setViewport implements pageOps.
+func (b *probeBrowser) setViewport(size viewport) error {
+	page, cancel := b.bounded()
+	defer cancel()
+	err := page.SetViewport(&proto.EmulationSetDeviceMetricsOverride{Width: size.width, Height: size.height})
+	if err != nil {
+		return fmt.Errorf("set viewport: %w", err)
+	}
+	return nil
+}
+
+// showDocument implements pageOps.
+func (b *probeBrowser) showDocument(html string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	defer cancel()
+	p := b.page.Context(ctx)
+	if err := p.Navigate("about:blank"); err != nil {
+		return fmt.Errorf("open a blank page: %w", err)
+	}
+	if err := p.SetDocumentContent(html); err != nil {
+		return fmt.Errorf("show the document: %w", err)
+	}
+	_ = p.WaitLoad()
+	_ = p.WaitStable(stableWait)
+	return nil
+}
+
+// screenshot writes a screenshot to path: the whole page when full is set,
+// else the viewport.
+func (b *probeBrowser) screenshot(path string, full bool) error {
+	ctx, cancel := context.WithTimeout(context.Background(), navigationTimeout)
+	defer cancel()
+	data, err := b.page.Context(ctx).Screenshot(full, &proto.PageCaptureScreenshot{
 		Format: proto.PageCaptureScreenshotFormatPng,
 	})
 	if err != nil {
@@ -333,6 +384,12 @@ func (r *recorder) statusOf(target string, mark int) int {
 		if r.responses[i].url == target {
 			return r.responses[i].status
 		}
+	}
+	// A redirect (to the route's trailing-slash page, say) records no
+	// response for target itself; the first document after mark is where it
+	// landed.
+	if mark < len(r.responses) {
+		return r.responses[mark].status
 	}
 	return -1
 }

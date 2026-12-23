@@ -13,6 +13,7 @@ package console
 import (
 	"context"
 	"sync/atomic"
+	"time"
 )
 
 var (
@@ -55,4 +56,20 @@ func AcquireTerminalQuestion(ctx context.Context) (release func(), err error) {
 			<-questionSlot
 		}
 	}, nil
+}
+
+// WaitTerminalQuestionIdle waits up to d for an open question to be
+// released. A turn can end while its question is still unwinding: the tool
+// runner returns on cancel or timeout without waiting for the handler, whose
+// deferred cleanup restores termios, the picker's rows and the steer reader.
+// The idle prompt taking stdin before then splits keystrokes between two
+// readers and has its raw mode overwritten by the picker's restore.
+func WaitTerminalQuestionIdle(d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case questionSlot <- struct{}{}:
+		<-questionSlot
+	case <-t.C:
+	}
 }

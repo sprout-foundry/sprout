@@ -33,6 +33,9 @@ type LoginOptions struct {
 	// MachineName, when set, names this machine on the platform instead of
 	// the hostname.
 	MachineName string
+	// Git also signs git in for the platform's git host: a git-scoped token
+	// is minted and kept for `sprout git-credential-helper` to answer with.
+	Git bool
 }
 
 // Flow runs sign-in, sign-out and status for one surface.
@@ -142,7 +145,25 @@ func (f *Flow) Login(ctx context.Context, opts LoginOptions) error {
 	}
 	_, _ = fmt.Fprintf(f.Out, "Signed in to %s%s (kept in the %s). `sprout runner link` and `sprout gpu link` now link this machine to this account.\n", platform, as, store)
 	f.connectMCP(ctx, platform, granted.AccessToken)
+	if opts.Git {
+		f.signInGit(ctx, platform, granted.AccessToken)
+	}
 	return nil
+}
+
+// signInGit mints the git-scoped token the credential helper answers with. A
+// failure leaves the sign-in in place: the account can still use sprout, it
+// just has no git access from this machine.
+func (f *Flow) signInGit(ctx context.Context, platform, token string) {
+	cred, err := GitToken(ctx, platform, token)
+	switch {
+	case errors.Is(err, ErrGitNotEnabled):
+		_, _ = fmt.Fprintln(f.Out, "This platform does not serve a git host; git sign-in skipped.")
+	case err != nil:
+		_, _ = fmt.Fprintf(f.Out, "Could not sign git in (%v); run `sprout login --git` again to retry.\n", err)
+	default:
+		_, _ = fmt.Fprintf(f.Out, "git is signed in for %s as %s; `sprout git-credential-helper install` points git at it.\n", cred.Host, cred.Username)
+	}
 }
 
 // minPollInterval is the wait between approval checks when the platform
@@ -217,6 +238,7 @@ func (f *Flow) SignOut(ctx context.Context) error {
 	if err := Remove(); err != nil {
 		return err
 	}
+	ForgetGitCredential()
 	removedMCP, mcpErr := RemoveMCP()
 	if mcpErr != nil {
 		_, _ = fmt.Fprintf(f.Out, "Could not remove the %q MCP server: %v\n", MCPServerName, mcpErr)

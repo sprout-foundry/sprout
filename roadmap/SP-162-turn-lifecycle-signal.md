@@ -151,6 +151,17 @@ marker is the contract: *if you see it, the turn is over.*
 This is deliberately unconditional. A marker that appears only sometimes is
 the bug being fixed.
 
+**Revised:** the stats line, the short marker and 162c's outcome line are
+now one line (`FormatTurnOutcomeLine`): outcome glyph and words, changed
+files relative to the project folder, duration, tokens, cost when priced,
+ttft and the local finish time, each said once. It is fitted to the
+terminal width by dropping whole segments (ttft, then the clock, then the
+file list collapses to a count, then tokens, cost, files, duration); only an
+outcome that cannot fit on its own is cut, with an ellipsis. Every LLM turn
+ends with it, including one that failed before any token. Slash commands
+and shell fast paths run no LLM turn and print no summary or marker —
+their own output is the conclusion.
+
 ### 162c. An explicit outcome line
 
 Where 162b says "the turn ended," 162c says "and here is how it went." Three
@@ -191,16 +202,17 @@ text currently changes or stops.
       and zero-token turns printed no closing marker at all, and an
       error-after-tokens turn printed a stats line indistinguishable from
       a successful turn's.
-- [x] 162b: every path in 162a ends with a visible closing marker; a test
-      drives each path and asserts the marker (no path is exempt).
-      → `PrintPerTurnSummary`'s zero-delta early return now emits the
-      marker instead of returning silently, the slash-command branch emits
-      it explicitly, and `PrintTurnEndMarker` is the single unconditional
-      emitter.
-      Tests: `TestPrintTurnEndMarker_PrintsClosingMarker`,
-      `TestPrintPerTurnSummary_ZeroDelta_PrintsMarkerInsteadOfStats`,
-      `TestPrintPerTurnSummary_TokenDelta_PrintsStatsLine`,
-      `TestPrintPerTurnSummary_SinkBypassesTTYGate`.
+- [x] 162b: every LLM turn in 162a ends with a visible closing line; slash
+      commands and fast paths print none (162b, revised).
+      → `PrintTurnOutcome` prints the single summary line for every LLM
+      turn, whatever its token count or error.
+      Tests: `TestFormatTurnOutcomeLine_OneLineAtFullWidth`,
+      `TestFormatTurnOutcomeLine_SixtyColumnsDropsWholeSegments`,
+      `TestFormatTurnOutcomeLine_DropOrder`,
+      `TestPrintTurnOutcome_SinkBypassesTTYGate`, and the pty tests
+      `TestREPL_TurnSummaryIsOneLine`,
+      `TestREPL_TurnSummaryFitsNarrowTerminal`,
+      `TestREPL_SlashCommandsPrintNoTurnSummary` (test/clie2e).
 - [x] 162c: a turn that fails with a classified error prints a plain-language
       outcome sentence; a turn that succeeds prints what it did; a turn that
       stops partway says so. Tests over injected errors.
@@ -235,8 +247,8 @@ text currently changes or stops.
 
 ## Open questions
 
-- Whether the closing marker and the outcome line are one line or two. Two is
-  clearer; one is quieter. Leaning two, with the outcome line dim.
+- ~~Whether the closing marker and the outcome line are one line or two.~~
+  Resolved: one line (see 162b, revised).
 - Whether 162c's success line is derived from the turn's tool/file changes
   (deterministic) or from the model's own summary (richer, less reliable).
   Deterministic is the safer default; the model's text is already on screen.

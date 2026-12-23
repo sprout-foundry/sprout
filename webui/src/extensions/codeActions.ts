@@ -13,7 +13,7 @@ import {
   GutterMarker,
 } from '@codemirror/view';
 import { ApiService } from '../services/api';
-import { uriToFilePath, getFileURI } from '../services/lspClientService';
+import { uriToFilePath, getFileURI } from '../services/editorFilePaths';
 import { debugLog } from '../utils/log';
 import { resolveLanguageId } from './languageRegistry';
 import { getClientForLanguageSync } from './lspExtensions';

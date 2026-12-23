@@ -715,8 +715,7 @@ func TestHelpCommand_Execute_Output(t *testing.T) {
 	output := buf.String()
 
 	assert.NoError(t, err)
-	assert.Contains(t, output, "Sprout")
-	assert.Contains(t, output, "AVAILABLE SLASH COMMANDS")
+	assert.Contains(t, output, "Slash commands")
 	assert.Contains(t, output, "/help")
 }
 

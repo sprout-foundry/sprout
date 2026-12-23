@@ -67,6 +67,15 @@ type Report struct {
 	DurationMS int64 `json:"duration_ms"`
 	// Screenshot is the screenshot of the first page ("" when none).
 	Screenshot string `json:"screenshot"`
+	// Design is the agreed design (design/mockup.html) photographed like the
+	// pages, when the project has one.
+	Design *DesignShots `json:"design,omitempty"`
+}
+
+// DesignShots are the design's screenshots, at desktop and phone width.
+type DesignShots struct {
+	Desktop string `json:"desktop"`
+	Phone   string `json:"phone,omitempty"`
 }
 
 // Finding is one plain-language observation for the person's agent and the
@@ -82,6 +91,8 @@ type Page struct {
 	Status     int    `json:"status"`
 	Text       string `json:"text"`
 	Screenshot string `json:"screenshot,omitempty"`
+	// Phone is the same page at phone width.
+	Phone string `json:"phone,omitempty"`
 }
 
 // FormOutcome is what happened when the probe used one form (or pressed one
@@ -101,6 +112,8 @@ type FormOutcome struct {
 	Sent []string `json:"sent"`
 	// Blocked are the browser's refusals ("field: message").
 	Blocked []string `json:"blocked"`
+	// Screenshot is what showed just after the submit.
+	Screenshot string `json:"screenshot,omitempty"`
 }
 
 // NotRun returns a report for a check that could not run.

@@ -253,3 +253,29 @@ func (f *StatusFooter) clearScreenLocked() {
 	f.drawFullLocked()
 	_, _ = fmt.Fprint(f.w, "\033[1;1H")
 }
+
+// joinRegionBottomLocked moves what is already on screen so the cursor's
+// next row becomes the scroll region's last row, where every transcript
+// write is parked. Without it a session started high on the screen writes
+// its first line many rows below the shell's, and that band of blank rows
+// stays in scrollback between them. Rows below the cursor are blank, so the
+// content is pulled down over them; a cursor already inside the rows the
+// footer pins has its content pushed up out of the way instead. Caller must
+// hold outputMu.
+func (f *StatusFooter) joinRegionBottomLocked(cursor screenCell) {
+	_, rows := f.terminalSize()
+	bottom := rows - f.reservedRows()
+	if bottom < 2 || cursor.row < 1 || cursor.row > rows {
+		return
+	}
+	next := cursor.row
+	if cursor.col > 1 {
+		next++
+	}
+	switch {
+	case next < bottom:
+		_, _ = fmt.Fprintf(f.w, "\033[1;%dr\033[1;1H%s\033[r", bottom, strings.Repeat("\033M", bottom-next))
+	case next > bottom:
+		_, _ = fmt.Fprintf(f.w, "\033[r\033[%d;1H%s", rows, strings.Repeat("\n", next-bottom))
+	}
+}

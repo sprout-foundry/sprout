@@ -22,8 +22,6 @@ import (
 	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/credentials"
 	"github.com/sprout-foundry/sprout/pkg/events"
-
-	"golang.org/x/term"
 )
 
 // AskUserOption is a single selectable choice in a structured ask_user
@@ -347,7 +345,11 @@ func AskUser(ctx context.Context, req AskUserRequest) (string, error) {
 	// "nothing stored".
 	if req.Sensitive {
 		fmt.Println("(input hidden — paste the value and press Enter)")
-		secret, readErr := term.ReadPassword(int(os.Stdin.Fd()))
+		secret, readErr := readHidden(ctx)
+		if ctx.Err() != nil {
+			console.AbandonPrompt(os.Stdout, ctx.Err())
+			return "", ctx.Err()
+		}
 		fmt.Println()
 		if readErr != nil {
 			if errors.Is(readErr, io.EOF) {
@@ -355,7 +357,7 @@ func AskUser(ctx context.Context, req AskUserRequest) (string, error) {
 			}
 			return "", fmt.Errorf("read credential: %w", readErr)
 		}
-		return string(secret), nil
+		return secret, nil
 	}
 
 	// A bounded request gets a bounded read on every path below, not just the

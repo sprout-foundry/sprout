@@ -13,6 +13,7 @@ package git
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/sprout-foundry/sprout/pkg/utils"
@@ -67,6 +68,13 @@ func prepareBudgetedDiff(fileChanges []CommitFileChange, rawDiff string, maxByte
 	}
 
 	sections := splitDiffSections(rawDiff)
+	if len(sections) == 0 {
+		// Unparsable format (e.g. diff.mnemonicPrefix / diff.noprefix output
+		// slipped through an unpinned call site, or a non-git diff). Fall back
+		// to the raw diff, truncated to budget, rather than sending an empty
+		// prompt to the model.
+		return truncateDiffSection(rawDiff, maxBytes), nil
+	}
 
 	// Walk files in the caller's order first (git's own ordering), then any
 	// sectioned file the caller didn't list, so nothing in the diff is lost.
@@ -283,7 +291,7 @@ func splitDiffSections(rawDiff string) map[string]string {
 	}
 
 	for _, line := range strings.Split(rawDiff, "\n") {
-		if strings.HasPrefix(line, "diff --git a/") {
+		if strings.HasPrefix(line, "diff --git ") {
 			flush()
 			currentFile = ""
 			currentSection.Reset()
@@ -293,12 +301,12 @@ func splitDiffSections(rawDiff string) map[string]string {
 		if currentSection.Len() == 0 {
 			continue // content before the first file header
 		}
-		if strings.HasPrefix(line, "+++ b/") {
-			if newFile := strings.TrimPrefix(line, "+++ b/"); newFile != "/dev/null" {
+		if strings.HasPrefix(line, "+++ ") {
+			if newFile := diffHeaderPath(line[4:]); newFile != "" {
 				currentFile = newFile
 			}
-		} else if currentFile == "" && strings.HasPrefix(line, "--- a/") {
-			currentFile = strings.TrimPrefix(line, "--- a/")
+		} else if currentFile == "" && strings.HasPrefix(line, "--- ") {
+			currentFile = diffHeaderPath(line[4:])
 		}
 		currentSection.WriteString("\n")
 		currentSection.WriteString(line)
@@ -306,4 +314,27 @@ func splitDiffSections(rawDiff string) map[string]string {
 	flush()
 
 	return sections
+}
+
+// diffHeaderPath extracts the path from a ---/+++ header, stripping any
+// single-component prefix (a/, b/, c/, i/, or custom src/dst prefixes)
+// and returning "" for /dev/null.
+func diffHeaderPath(s string) string {
+	if i := strings.IndexByte(s, '\t'); i >= 0 {
+		s = s[:i]
+	}
+	if strings.HasPrefix(s, `"`) {
+		if p, err := strconv.Unquote(s); err == nil {
+			s = p
+		} else {
+			s = strings.Trim(s, `"`)
+		}
+	}
+	if s == "" || s == "/dev/null" {
+		return ""
+	}
+	if i := strings.IndexByte(s, '/'); i >= 0 {
+		return s[i+1:]
+	}
+	return s
 }

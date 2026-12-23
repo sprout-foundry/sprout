@@ -315,8 +315,8 @@ func (r *rodRenderer) launchAndProbe(ctx context.Context, disableGPU bool) (*rod
 	if err != nil {
 		return nil, false, enrichLaunchError(fmt.Errorf("browser launch: %w", err), resolvedSystemBin)
 	}
-	browser := rod.New().ControlURL(u)
-	if err := browser.Connect(); err != nil {
+	browser, err := connectBrowserBounded(ctx, u, l.Kill)
+	if err != nil {
 		return nil, false, fmt.Errorf("browser connect: %w", err)
 	}
 

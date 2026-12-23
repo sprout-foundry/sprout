@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	gitops "github.com/sprout-foundry/sprout/pkg/git"
 	"github.com/sprout-foundry/sprout/pkg/utils"
 )
 
@@ -100,6 +101,7 @@ func gitTopLevel(ctx context.Context, dir string) string {
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	cmdCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	args = gitops.StableDiffArgs(args)
 	cmd := exec.CommandContext(cmdCtx, "git", append([]string{"-C", dir, "--no-pager", "-c", "color.ui=false"}, args...)...) //nolint:gosec // G204: fixed git subcommands against the reviewed repository
 	out, err := cmd.Output()
 	return string(out), err

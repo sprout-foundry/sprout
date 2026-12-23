@@ -73,6 +73,10 @@ func SafeGitCmd(dir string, args ...string) *exec.Cmd {
 		blocked.Env = append(os.Environ(), "SPROUT_BLOCKED_GIT="+strings.Join(args, " "))
 		return blocked
 	}
+	// StableDiffArgs is idempotent: skip re-inserting when flags are present.
+	if IsDiffCommand(args) && !hasStableFlag(args, "--src-prefix") {
+		args = StableDiffArgs(args)
+	}
 	cmd := exec.Command("git", args...)
 	if dir != "" {
 		cmd.Dir = dir

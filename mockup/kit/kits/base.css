@@ -262,7 +262,7 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 :root[data-surface="awning"],.tex-awning{--tex:repeating-linear-gradient(90deg,#000 0 44px,transparent 44px 88px);--tex-size:auto;--tex-alpha:6%}
 :root[data-surface]:not([data-surface="mesh"]) body::before,:is(.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-ruled,.tex-scanlines,.tex-sunburst,.tex-awning)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,currentColor var(--tex-alpha),transparent);-webkit-mask:var(--tex) 0 0/var(--tex-size);mask:var(--tex) 0 0/var(--tex-size)}
 :root[data-surface]:not([data-surface="mesh"]) body::before{position:fixed}
-:is(.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-mesh){position:relative;isolation:isolate}
+:is(.tex-grain,.tex-paper,.tex-dots,.tex-grid,.tex-pinstripe,.tex-linen,.tex-contour,.tex-halftone,.tex-checker,.tex-ruled,.tex-scanlines,.tex-sunburst,.tex-awning,.tex-mesh){position:relative;isolation:isolate}
 :root[data-surface="mesh"] body,.tex-mesh{background:radial-gradient(60% 50% at 10% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(55% 45% at 95% 15%,color-mix(in srgb,var(--primary) 20%,transparent),transparent 70%),radial-gradient(70% 60% at 50% 110%,color-mix(in srgb,var(--primary) 14%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
 .tex-mesh{background-attachment:scroll}
 /* A section over a photo: the section is the picture slot (data-img), under

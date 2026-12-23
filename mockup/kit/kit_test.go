@@ -354,3 +354,22 @@ func TestMenuComposition(t *testing.T) {
 		t.Errorf("the catalogue does not offer the menu composition to craft:\n%s", cat)
 	}
 }
+
+// Every surface a page names gets its texture, and a section using it as a
+// class is isolated so the texture stays behind its content.
+func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
+	isolated := ""
+	for _, line := range strings.Split(baseCSS, "\n") {
+		if strings.HasPrefix(line, ":is(.tex-") && strings.HasSuffix(line, "{position:relative;isolation:isolate}") {
+			isolated = line
+		}
+	}
+	for _, id := range SurfaceIDs() {
+		if id != "mesh" && !strings.Contains(baseCSS, `:root[data-surface="`+id+`"]`) {
+			t.Errorf("surface %q has no texture", id)
+		}
+		if !strings.Contains(isolated, ".tex-"+id+",") && !strings.Contains(isolated, ".tex-"+id+")") {
+			t.Errorf("surface %q is not isolated as a section class", id)
+		}
+	}
+}

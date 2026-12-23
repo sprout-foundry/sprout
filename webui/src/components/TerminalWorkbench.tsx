@@ -7,6 +7,7 @@ import type { TerminalWorkbench as TerminalWorkbenchState } from '../hooks/useTe
 import BackgroundTasks from './BackgroundTasks';
 import { FONT_SIZE_DEFAULT, COPY_ON_SELECT_DEFAULT } from './terminalConstants';
 import TerminalPane, { type TerminalPaneHandle } from './TerminalPane';
+import { copy } from '../config/copy';
 import {
   FONT_SIZE_MIN,
   FONT_SIZE_MAX,
@@ -200,10 +201,7 @@ export function TerminalWorkbench({
   return (
     <div className="terminal-body">
       {!isConnected && isExpanded && (
-        <div
-          className="terminal-cloud-notice"
-          title="The browser terminal runs commands in a WASM sandbox. Process-spawning commands may not work."
-        >
+        <div className="terminal-cloud-notice" title={copy('the.browser.terminal.runs.commands.in.a.wasm')}>
           Browser terminal — limited command support
         </div>
       )}
@@ -248,9 +246,9 @@ export function TerminalWorkbench({
                             setShowShellMenu((prev) => !prev);
                           }
                         }}
-                        title="New terminal session"
+                        title={copy('new.terminal.session')}
                         type="button"
-                        aria-label="New terminal session"
+                        aria-label={copy('new.terminal.session')}
                         aria-haspopup={availableShells.length > 1}
                         aria-expanded={showShellMenu && focusedPaneId === pane.id}
                       >
@@ -259,7 +257,7 @@ export function TerminalWorkbench({
                       </button>
                       {showShellMenu && shellsLoaded && availableShells.length > 1 && focusedPaneId === pane.id && (
                         <div className="shell-picker-menu" role="menu">
-                          <div className="shell-picker-header">New Terminal</div>
+                          <div className="shell-picker-header">{copy('new.terminal')}</div>
                           {availableShells.map((shell) => (
                             <button
                               key={shell.name}
@@ -286,8 +284,8 @@ export function TerminalWorkbench({
                       <button
                         className="terminal-btn pane-close-btn"
                         onClick={() => removePane(pane.id)}
-                        title="Close pane"
-                        aria-label="Close pane"
+                        title={copy('close.pane')}
+                        aria-label={copy('close.pane')}
                         type="button"
                       >
                         <X size={14} />
@@ -302,8 +300,8 @@ export function TerminalWorkbench({
                             className="terminal-btn split-btn"
                             onClick={() => addSplitPane('vertical')}
                             disabled={!canAddPaneForDirection('vertical')}
-                            title="Split terminal vertically"
-                            aria-label="Split terminal vertically"
+                            title={copy('split.terminal.vertically')}
+                            aria-label={copy('split.terminal.vertically')}
                             type="button"
                           >
                             <Columns2 size={16} />
@@ -312,8 +310,8 @@ export function TerminalWorkbench({
                             className="terminal-btn split-btn"
                             onClick={() => addSplitPane('horizontal')}
                             disabled={!canAddPaneForDirection('horizontal')}
-                            title="Split terminal horizontally"
-                            aria-label="Split terminal horizontally"
+                            title={copy('split.terminal.horizontally')}
+                            aria-label={copy('split.terminal.horizontally')}
                             type="button"
                           >
                             <Rows2 size={16} />
@@ -327,8 +325,8 @@ export function TerminalWorkbench({
                                 handle?.clear();
                               }
                             }}
-                            title="Clear terminal"
-                            aria-label="Clear terminal"
+                            title={copy('clear.terminal')}
+                            aria-label={copy('clear.terminal')}
                             type="button"
                           >
                             <Trash2 size={16} />
@@ -337,8 +335,8 @@ export function TerminalWorkbench({
                             <button
                               className="terminal-btn overflow-btn"
                               onClick={() => setShowOverflowMenu((prev) => !prev)}
-                              title="More options"
-                              aria-label="More options"
+                              title={copy('more.options')}
+                              aria-label={copy('more.options')}
                               aria-haspopup="menu"
                               aria-expanded={showOverflowMenu}
                               type="button"
@@ -347,7 +345,7 @@ export function TerminalWorkbench({
                             </button>
                             {showOverflowMenu && (
                               <div className="terminal-overflow-menu" role="menu">
-                                <div className="terminal-overflow-header">Font size</div>
+                                <div className="terminal-overflow-header">{copy('font.size')}</div>
                                 <button
                                   className="terminal-overflow-item"
                                   onClick={() => {
@@ -357,7 +355,7 @@ export function TerminalWorkbench({
                                   role="menuitem"
                                 >
                                   <ZoomOut size={14} aria-hidden="true" />
-                                  <span className="terminal-overflow-label">Zoom out</span>
+                                  <span className="terminal-overflow-label">{copy('zoom.out')}</span>
                                 </button>
                                 <button
                                   className="terminal-overflow-item"
@@ -368,7 +366,7 @@ export function TerminalWorkbench({
                                   role="menuitem"
                                 >
                                   <ZoomIn size={14} aria-hidden="true" />
-                                  <span className="terminal-overflow-label">Zoom in</span>
+                                  <span className="terminal-overflow-label">{copy('zoom.in')}</span>
                                 </button>
                                 <button
                                   className="terminal-overflow-item"
@@ -380,7 +378,7 @@ export function TerminalWorkbench({
                                   role="menuitem"
                                 >
                                   <Type size={14} aria-hidden="true" />
-                                  <span className="terminal-overflow-label">Reset to default</span>
+                                  <span className="terminal-overflow-label">{copy('reset.to.default')}</span>
                                   <span className="terminal-overflow-meta">{fontSize}px</span>
                                 </button>
                                 <div className="terminal-overflow-divider" role="separator" />
@@ -394,7 +392,7 @@ export function TerminalWorkbench({
                                   aria-checked={copyOnSelect}
                                 >
                                   <Copy size={14} aria-hidden="true" />
-                                  <span className="terminal-overflow-label">Copy on select</span>
+                                  <span className="terminal-overflow-label">{copy('copy.on.select')}</span>
                                   <span className="terminal-overflow-meta">{copyOnSelect ? 'On' : 'Off'}</span>
                                 </button>
                               </div>

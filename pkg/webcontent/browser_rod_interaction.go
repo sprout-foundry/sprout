@@ -30,7 +30,7 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 		return nil, err
 	}
 	defer cleanup()
-	result, err := r.collectResult(page, opts)
+	result, err := r.collectResult(ctx, page, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 
 // collectResult runs the steps on the navigated page and assembles the
 // structured result Run returns.
-func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
+func (r *rodRenderer) collectResult(ctx context.Context, page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
 	result := &BrowseResult{}
 
 	profileScoped := strings.TrimSpace(opts.Profile) != ""
@@ -145,6 +145,12 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 		}
 	}
 
+	// The capture is bounded by the call's deadline: with the profile page
+	// continued between calls, a native JS dialog left open blocks page
+	// scripts, and an unbounded eval would hang the call instead of timing
+	// out.
+	page = page.Context(ctx)
+
 	// Let the render settle before capturing: a click can leave the app
 	// animating or fetching, and capturing mid-transition records a frame
 	// that never matches the steady state the next call will see.
@@ -160,6 +166,9 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 	result.Title = info.Title
 	if readyState, err := evalToJSONString(page, `() => document.readyState`); err == nil {
 		result.ReadyState = strings.Trim(readyState, "\"")
+	}
+	if urls := collectNewTabURLs(page); len(urls) > 0 {
+		result.NewTabURLs = urls
 	}
 
 	if opts.ScreenshotPath != "" {
@@ -467,4 +476,18 @@ func injectCookiesAndHeaders(page *rod.Page, targetURL string, opts BrowseOption
 	}
 
 	return nil
+}
+
+// collectNewTabURLs returns the URLs of popup windows the main page opened
+// during the run. It is best-effort: a failure to enumerate targets is not
+// worth failing the run — the agent can still work with the final page.
+func collectNewTabURLs(page *rod.Page) []string {
+	if page == nil || page.Browser() == nil {
+		return nil
+	}
+	res, err := proto.TargetGetTargets{}.Call(page.Browser())
+	if err != nil {
+		return nil
+	}
+	return newTabURLsFromTargetInfos(res.TargetInfos, page.TargetID)
 }

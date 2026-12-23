@@ -83,7 +83,7 @@ func (a *Agent) ImportState(data []byte) error {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return agenterrors.NewAgent("state", "failed to import state", err)
 	}
-	a.state.SetMessages(state.Messages)
+	a.state.SetMessages(retagCompactionSummaries(state.Messages))
 	a.state.SetMessageTimestamps(state.MessageTimestamps)
 	a.restoreQueryDisplays(state.QueryDisplays)
 	a.ReplaceTurnCheckpoints(state.TurnCheckpoints)

@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
-	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,9 +66,8 @@ func resizeImageForVisionEmbed(data []byte, maxEdgePx int) ([]byte, error) {
 	resample := draw.BiLinear
 	resample.Scale(dst, dst.Rect, img, img.Bounds(), draw.Over, nil)
 
-	// Re-encode as JPEG at quality 85.
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 85}); err != nil {
+	if err := tools.EncodeJPEG(&buf, dst, 85); err != nil {
 		return data, agenterrors.NewAgent("conversation", "jpeg encode after resize", err)
 	}
 	return buf.Bytes(), nil
@@ -399,7 +397,7 @@ func readImageAsImageData(filePath string, maxEdgePx int) (api.ImageData, int, e
 
 	_, mimeType := console.DetectImageMagic(data)
 	if mimeType == "" {
-		return api.ImageData{}, 0, agenterrors.NewInvalidInputError("unrecognised image format", nil)
+		return api.ImageData{}, 0, agenterrors.NewInvalidInputError("unrecognized image format", nil)
 	}
 
 	optimized, optMime, optErr := tools.OptimizeImageData(filePath, data)

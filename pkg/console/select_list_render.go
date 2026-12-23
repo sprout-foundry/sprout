@@ -118,8 +118,12 @@ func (s *SelectList) frameLines(termWidth int) []string {
 		emit(GlyphDim.Prefix() + "(no matches)")
 	}
 
+	labelCol := 0
 	for _, r := range rows {
-		emit(renderSelectRow(r.label, r.detail, r.active, min(termWidth, maxSelectRowWidth)))
+		labelCol = max(labelCol, displayWidth(r.label))
+	}
+	for _, r := range rows {
+		emit(renderSelectRow(r.label, r.detail, r.active, min(termWidth, maxSelectRowWidth), labelCol))
 	}
 
 	if hintOnFooter {
@@ -142,25 +146,24 @@ func (s *SelectList) frameLines(termWidth int) []string {
 	return lines
 }
 
-// renderSelectRow formats a single row with optional right-aligned
-// Detail.  The active row gets a heavier visual treatment than before
-// (filled-arrow prefix + bold label) so selection is obvious at a glance:
+// renderSelectRow formats one row: the label, then its detail starting at
+// labelCol so details line up down the list. The active row gets a filled
+// arrow and a bold label (the arrow alone in NO_COLOR mode):
 //
-//	  Inactive label                                detail
-//	❯ Active label (bold)                          detail
+//	  Inactive label   detail
+//	❯ Active label     detail
 //
-// The prefix occupies 2 visible cells in both states so the label column
-// stays aligned.  In NO_COLOR mode the bold escape is dropped but the
-// filled arrow still differentiates the active row.
-func renderSelectRow(label, detail string, active bool, termWidth int) string {
+// When the row is too narrow the detail gives way first; the label is cut
+// only when it alone is wider than the row. Rows with a detail are padded
+// to termWidth.
+func renderSelectRow(label, detail string, active bool, termWidth, labelCol int) string {
 	useColor := envutil.ResolveColorPreference(true)
 
 	var prefix, labelOpen, labelClose string
 	if active {
 		if useColor {
-			// Bold bright-cyan filled arrow + bold label.  Matches the
-			// GlyphAction color so picker selection looks consistent
-			// with action-in-flight indicators elsewhere in the CLI.
+			// Bold bright-cyan filled arrow + bold label, the GlyphAction
+			// colour.
 			prefix = "\033[1;96m❯\033[0m "
 			labelOpen = "\033[1m"
 			labelClose = "\033[0m"
@@ -171,27 +174,21 @@ func renderSelectRow(label, detail string, active bool, termWidth int) string {
 		prefix = "  "
 	}
 
-	if detail == "" {
-		return prefix + labelOpen + label + labelClose
-	}
-	// Pad label so detail right-aligns. Account for prefix (2 cells) and a
-	// 2-cell gutter between label and detail. Measure in display columns so
-	// wide/CJK labels and details align correctly and aren't split mid-rune.
-	const gutter = 2
-	available := termWidth - 2 - gutter - displayWidth(detail)
-	if available < 8 {
-		// Not enough room for detail; just append it inline.
-		return prefix + labelOpen + label + labelClose + "  " + dimString(detail)
-	}
+	const gutter, minDetail = 2, 8
+	avail := termWidth - 2
 	labelStr := label
-	if displayWidth(labelStr) > available {
-		labelStr = truncateToWidth(label, available, "…")
+	if displayWidth(labelStr) > avail {
+		labelStr = truncateToWidth(label, avail, "…")
 	}
-	pad := available - displayWidth(labelStr)
-	if pad < 0 {
-		pad = 0
+	labelCol = min(max(labelCol, displayWidth(labelStr)), avail)
+	detailRoom := avail - labelCol - gutter
+	if detail == "" || detailRoom < minDetail {
+		return prefix + labelOpen + labelStr + labelClose
 	}
-	return prefix + labelOpen + labelStr + labelClose + strings.Repeat(" ", pad+gutter) + dimString(detail)
+	detailStr := truncateToWidth(detail, detailRoom, "…")
+	pad := strings.Repeat(" ", labelCol-displayWidth(labelStr)+gutter)
+	tail := strings.Repeat(" ", detailRoom-displayWidth(detailStr))
+	return prefix + labelOpen + labelStr + labelClose + pad + dimString(detailStr) + tail
 }
 
 // dimString wraps text in the GlyphDim color escape (or returns it

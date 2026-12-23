@@ -199,7 +199,10 @@ class WebSocketService {
     }
   }
 
-  async connect() {
+  /** Open the socket. `retry` is the backoff's own reconnect: it keeps the
+   *  attempt count, so a host that keeps refusing is asked less and less
+   *  often. Any other call starts a fresh cycle. */
+  async connect(retry = false) {
     // Guard against concurrent connect() calls — if we're already in the
     // middle of connecting, skip to avoid creating a second WebSocket.
     if (this.connecting) {
@@ -208,14 +211,11 @@ class WebSocketService {
     }
     this.connecting = true;
 
-    // Reset reconnect attempts to allow fresh reconnection cycle.
-    // This ensures that calling connect() after a prior disconnect()
-    // (which sets reconnectAttempts to maxReconnectAttempts to prevent
-    // auto-reconnect) will allow auto-reconnect to work again.
-    this.reconnectAttempts = 0;
-    // Explicitly reset intentional close flag when the application
-    // requests a new connection, so auto-reconnect works after connect().
-    this.intentionalClose = false;
+    // A fresh cycle also undoes disconnect(), which stops auto-reconnect.
+    if (!retry) {
+      this.reconnectAttempts = 0;
+      this.intentionalClose = false;
+    }
     // Reset pong timestamp so the watchdog doesn't immediately trigger
     // during the brief window between connect() and onopen.
     this.lastPongTime = Date.now();
@@ -309,7 +309,7 @@ class WebSocketService {
         );
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;
-          this.connect();
+          this.connect(true);
         }, backoffDelay);
       }
       return;
@@ -385,7 +385,7 @@ class WebSocketService {
         this.reconnectTimeout = setTimeout(() => {
           debugLog(`Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
           this.reconnectTimeout = null;
-          this.connect();
+          this.connect(true);
         }, backoffDelay);
       }
     };

@@ -11,7 +11,6 @@
  * their respective hooks and are supplied here as callbacks or stable refs.
  */
 
-import type { HighlightStyle } from '@codemirror/language';
 import { searchKeymap } from '@codemirror/search';
 import type { Compartment, Extension, TransactionSpec } from '@codemirror/state';
 import { EditorState } from '@codemirror/state';
@@ -100,7 +99,11 @@ export interface UseCMViewOptions {
   /** Theme. Changing this will recreate the view (necessary for syntax
    *  highlight style swap). */
   themePack: ThemePack;
-  customHighlightStyle: HighlightStyle | null;
+  // The custom highlight style, built by ThemeContext from the active
+  // theme's tokenColors, or null. A plain `unknown` here: the value is
+  // produced lazily in ThemeContext (which keeps CodeMirror out of its
+  // static graph), so this layer only needs to forward it.
+  customHighlightStyle: unknown | null;
   /** LSP bootstrap. Called once on view mount when languageId is supported.
    *  Returns the LSP extensions to install in the LSP compartment.
    *  Implementations should be idempotent and handle their own cancellation. */

@@ -12,14 +12,15 @@ import { searchForRepo } from '../services/homeView';
 import { gitCorsProxy } from '../services/gitCorsProxy';
 import { cloneIntoProjectFolder } from '../services/projectFolderClone';
 import { useProjectFolderCwd, setProjectFolderCwd } from '../services/projectFolderCwd';
-import { getProjectFolderFs, listProjectFolderRepos } from '../services/projectFolderFs/backendsExport';
+import { getProjectFolderFs } from '../services/projectFolderFs/backendsExport';
 import type { FsEntry } from '../services/projectFolderFs/types';
-import { parseRepoRef, repoDir } from '../services/projectFolderFs/projectFolderGit';
+import { parseRepoRef, repoDir } from '../services/projectFolderFs/repoRef';
 import { repoSlug } from '../host/repoName';
 import { useProjectFolderFileTree } from '../views/useProjectFolderFileTree';
 import GitHubRepoPicker from './GitHubRepoPicker';
 import { showThemedAlert, showThemedPrompt } from './ThemedDialog';
 import ProjectFolderCwdBar from './ProjectFolderCwdBar';
+import { copy } from '../config/copy';
 
 export interface FileTreeHandle {
   refresh: (options?: FileTreeRefreshOptions) => void;
@@ -93,7 +94,8 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
     // remount.
     const [repos, setRepos] = useState<string[]>([]);
     const refreshRepos = useCallback(() => {
-      listProjectFolderRepos()
+      import('../services/projectFolderFs/projectFolderGit')
+        .then(({ listRepos }) => listRepos())
         .then((list) => setRepos(list))
         .catch(() => {
           // No repos/ yet (or the backend is unreachable): keep [].
@@ -288,7 +290,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                 <span className="repo-import-spinner" />
                 <div className="repo-import-text">
                   <strong>Loading {importRepoName}…</strong>
-                  <span>Cloning repo and preparing shell</span>
+                  <span>{copy('cloning.repo.and.preparing.shell')}</span>
                 </div>
               </>
             )}
@@ -299,7 +301,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                 </span>
                 <div className="repo-import-text">
                   <strong>{importRepoName} ready</strong>
-                  <span>Files loaded into the browser</span>
+                  <span>{copy('files.loaded.into.the.browser')}</span>
                 </div>
               </>
             )}
@@ -309,7 +311,7 @@ const SidebarFilesSection = forwardRef<FileTreeHandle, SidebarFilesSectionProps>
                   <TriangleAlert size={16} />
                 </span>
                 <div className="repo-import-text">
-                  <strong>Import failed</strong>
+                  <strong>{copy('import.failed')}</strong>
                   <span>{importError}</span>
                 </div>
                 <button className="repo-import-dismiss" onClick={() => setImportStatus('idle')}>

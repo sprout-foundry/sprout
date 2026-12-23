@@ -156,7 +156,7 @@ func (sp *sproutProvider) ChatStream(ctx context.Context, req *core.ChatRequest,
 	sp.recordContinuationNudges(messages)
 	// Body budget: keep the inline image parts whose base64 mass fits the
 	// budget (older images withheld with a note), below the server body limit.
-	messages = api.TrimImageBudget(messages, bodyBudgetImageBytes)
+	messages = api.TrimImageBudget(messages, sp.imageBodyBudget())
 
 	sp.computeMaxTokensHint(req)
 
@@ -205,6 +205,7 @@ func (sp *sproutProvider) ChatStream(ctx context.Context, req *core.ChatRequest,
 	// observes; reasoning chunks are delivered unchanged.
 	reasoningGuard := NewRepetitionGuard(sp.reasoningGuardConfigFromAgent(), nil)
 	callback := func(content string, contentType string) {
+		sp.agent.noteModelOutput()
 		if contentType == "reasoning" {
 			reasoningGuard.Write(content)
 			if reasoningGuard.Looping() {
@@ -253,6 +254,7 @@ func (sp *sproutProvider) ChatStream(ctx context.Context, req *core.ChatRequest,
 		handler.OnError(err)
 		return err
 	}
+	sp.agent.noteModelOutput()
 	// Finalize the hold-back for this streamed response —
 	// release a below-threshold stream, and (when held) regenerate the reply
 	// and deliver the corrected text (or the language notice) instead of the
@@ -330,22 +332,10 @@ func (sp *sproutProvider) doChatStreamingRetrying(ctx context.Context, clock pro
 			return ctx.Err(), false
 		}
 
-		// HTTP 413 (body too large): the payload, not the endpoint, is the
-		// problem. Shed text first — the oldest non-system history, a tail
-		// that halves each retry — leaving the current turn's attached
-		// images alone, since in a long session the text is the overflow and
-		// the images are the user's explicit intent for this turn. Only when
-		// the text is at its floor is the image mass the overflow: shed
-		// image bytes (most recent kept).
+		// HTTP 413 (body too large): shrink the payload and retry in place
+		// (see api.ShrinkForBodyBudget).
 		if isBodyTooLargeError(err) {
-			before := len(messages)
-			keep := max(bodyBudgetKeepTail>>uint(n), 1)
-			messages = api.TrimMessagesForBodyBudget(messages, keep)
-			if len(messages) == before {
-				if imgBytes := api.MessagesBodyImageBytes(messages); imgBytes > 0 {
-					messages = api.TrimImageBudget(messages, imgBytes/2)
-				}
-			}
+			messages, _ = sp.shrinkFor413(messages, n)
 			if n >= maxInPlaceRetries {
 				return err, false
 			}

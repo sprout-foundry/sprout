@@ -14,6 +14,7 @@ import {
 import type { ContextSubagentRun, ToolExecution } from '../contextPanel/types';
 import { SubagentRunBody } from './SubagentRunBody';
 import { describeToolCall } from './toolCallView';
+import { copy } from '../../config/copy';
 
 function truncationLength(details: unknown): number | null {
   if (!details || typeof details !== 'object') return null;
@@ -118,7 +119,7 @@ export function ToolDetailInline({
         <button
           type="button"
           className="tool-detail-close"
-          aria-label="Close tool details"
+          aria-label={copy('close.tool.details')}
           onClick={() => onToggle(tool.id)}
         >
           <X size={13} />

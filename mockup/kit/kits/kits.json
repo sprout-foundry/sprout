@@ -12,7 +12,7 @@
    "--shadow-btn": "0 1px 2px rgba(0,0,0,.08)",
    "--head-weight": "750"
   },
-  "brief": "Below the first screen: a `logo-row` or three `stat`s, features as a `grid-3` of `card`s with `icon-badge`s, a `steps` row for how it works, and a closing call to action in `section-soft`. Neutral surfaces with the primary colour only on actions and small highlights; consistent card heights; generous gaps. Avoid: more than one coloured section per screen, centred text in long paragraphs.",
+  "brief": "Below the first screen: a `logo-row` or three `stat`s, features as a `grid-3` of `card`s with `icon-badge`s, a `steps` row for how it works, and a closing call to action in `section-soft`. Neutral surfaces with the primary color only on actions and small highlights; consistent card heights; generous gaps. Avoid: more than one colored section per screen, centered text in long paragraphs.",
   "css": ".eyebrow{color:var(--muted)}",
   "compositions": [
    "product",
@@ -89,7 +89,7 @@
    "--h1": "3.8rem",
    "--section": "6.5rem"
   },
-  "brief": "Content runs in `grid-2` columns with numbered `kicker`s (01, 02…), `menu-item` lists with leaders for menus or price lists, and one large `quote` or a `story`. Thin rules between sections, small uppercase labels, restrained colour (ink and one accent). Avoid: icon badges in grids, shadows, pill buttons.",
+  "brief": "Content runs in `grid-2` columns with numbered `kicker`s (01, 02…), `menu-item` lists with leaders for menus or price lists, and one large `quote` or a `story`. Thin rules between sections, small uppercase labels, restrained color (ink and one accent). Avoid: icon badges in grids, shadows, pill buttons.",
   "css": ".eyebrow,.kicker{color:var(--muted)}h2{padding-top:1rem;border-top:1px solid var(--text)}.card{box-shadow:none}.quote{font-size:1.7rem;font-style:italic}",
   "compositions": [
    "poster",
@@ -113,7 +113,7 @@
   ]
  },
  "bold": {
-  "about": "Confident and high-contrast: oversized type and colour blocks, for launches, fitness, events and creative brands.",
+  "about": "Confident and high-contrast: oversized type and color blocks, for launches, fitness, events and creative brands.",
   "vars": {
    "--font-head": "ui-sans-serif,'Helvetica Neue','Arial Black',system-ui,sans-serif",
    "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
@@ -128,7 +128,7 @@
    "--h1": "4.4rem",
    "--h2": "2.8rem"
   },
-  "brief": "A `section section-primary` band with a short statement or huge `stat`s, a `bento` of features (one `tall`, one `span-4`), a `timetable` or list in plain form, and a `section-dark` closing call to action. Choose a palette whose primary colour is itself vivid (red, orange, electric blue, magenta), never one whose primary is a grey or brown with the colour only in the accent. Tight tracking, heavy weights, strong contrast between sections, short punchy copy. Avoid: large gradient art panels, many small cards, muted pastels, long paragraphs.",
+  "brief": "A `section section-primary` band with a short statement or huge `stat`s, a `bento` of features (one `tall`, one `span-4`), a `timetable` or list in plain form, and a `section-dark` closing call to action. Choose a palette whose primary color is itself vivid (red, orange, electric blue, magenta), never one whose primary is a gray or brown with the color only in the accent. Tight tracking, heavy weights, strong contrast between sections, short punchy copy. Avoid: large gradient art panels, many small cards, muted pastels, long paragraphs.",
   "css": ".eyebrow{background:var(--primary);color:var(--on-primary);padding:.2rem .55rem;border-radius:4px}.stat{font-size:3.4rem}",
   "compositions": [
    "band",
@@ -161,7 +161,7 @@
    "--section": "7rem",
    "--hero": "8rem"
   },
-  "brief": "Content is `grid-3` without cards, separated by `rule`s, `kicker` numbers and short lines of text. Monochrome first; the primary colour appears once or twice per screen; hairline borders. Avoid: icon badges, gradients, shadows, more than one button per section.",
+  "brief": "Content is `grid-3` without cards, separated by `rule`s, `kicker` numbers and short lines of text. Monochrome first; the primary color appears once or twice per screen; hairline borders. Avoid: icon badges, gradients, shadows, more than one button per section.",
   "css": ".eyebrow{color:var(--muted);letter-spacing:.2em}.btn-primary{box-shadow:none}.card{border-color:var(--border);box-shadow:none}",
   "compositions": [
    "type",
@@ -260,8 +260,8 @@
   ]
  },
  "playful": {
-  "about": "Bright and playful: chunky shapes, thick outlines and bouncy colour, for kids' parties, games, family apps, toy shops and clubs.",
-  "brief": "Cards and buttons carry a thick outline and a solid offset shadow; `chip`s and `badge`s in the accent; numbered `steps` with big numerals; sections can switch background colours boldly. Short, warm, exclamation-free copy. Avoid: hairlines, muted greys, long paragraphs.",
+  "about": "Bright and playful: chunky shapes, thick outlines and bouncy color, for kids' parties, games, family apps, toy shops and clubs.",
+  "brief": "Cards and buttons carry a thick outline and a solid offset shadow; `chip`s and `badge`s in the accent; numbered `steps` with big numerals; sections can switch background colors boldly. Short, warm, exclamation-free copy. Avoid: hairlines, muted grays, long paragraphs.",
   "compositions": [
    "tiles",
    "band",
@@ -297,8 +297,8 @@
   "css": ".card,.btn{border-color:var(--text)}.btn-secondary{background:var(--accent);color:var(--on-accent)}.icon-badge{border:2px solid var(--text);border-radius:50%}.chip{border:2px solid var(--text)}"
  },
  "luxe": {
-  "about": "Luxurious and still: high-contrast serif headings, generous space and fine lines, for salons, weddings, fine dining, jewellery, hotels and bespoke services.",
-  "brief": "Wide letter-spaced small labels, hairline `rule`s, `menu-item` price lists, a single `quote`, and an appointment form with few fields. Dark palettes or cream with one deep colour; the primary colour as a fine accent only. Avoid: icon badges, bright colours, chunky buttons, more than one call to action per screen.",
+  "about": "Luxurious and still: high-contrast serif headings, generous space and fine lines, for salons, weddings, fine dining, jewelry, hotels and bespoke services.",
+  "brief": "Wide letter-spaced small labels, hairline `rule`s, `menu-item` price lists, a single `quote`, and an appointment form with few fields. Dark palettes or cream with one deep color; the primary color as a fine accent only. Avoid: icon badges, bright colors, chunky buttons, more than one call to action per screen.",
   "compositions": [
    "poster",
    "type",
@@ -337,7 +337,7 @@
   "css": ".eyebrow{letter-spacing:.32em;color:var(--muted);font-weight:500}.btn{text-transform:uppercase;letter-spacing:.18em;font-size:.8rem}.card{border-color:var(--border);box-shadow:none}"
  },
  "organic": {
-  "about": "Natural and calm: soft organic shapes and earthy colour, for wellness, yoga, gardening, farms, florists, flowers, therapists and eco products.",
+  "about": "Natural and calm: soft organic shapes and earthy color, for wellness, yoga, gardening, farms, florists, flowers, therapists and eco products.",
   "brief": "Blob-shaped panels (`media-blob`), leafy greens, sand and clay tones, `check-list`s, a `story` section about the person, an `area-list` for where they work, gentle `faq`. Copy speaks plainly and kindly. Avoid: hard edges, neon, dense grids, dark sections.",
   "compositions": [
    "content",
@@ -377,7 +377,7 @@
  },
  "retro": {
   "about": "Retro print: thick borders, offset shadows and poster type, for record shops, barbers, diners, vintage stores and gigs.",
-  "brief": "Everything has a solid 2–3px outline and a hard offset shadow; `badge`s look like stickers; prices in big type; a `timetable` for gigs or opening hours; colour-blocked `section-primary` bands. Copy with personality. Avoid: gradients, glass, soft shadows, hairlines.",
+  "brief": "Everything has a solid 2–3px outline and a hard offset shadow; `badge`s look like stickers; prices in big type; a `timetable` for gigs or opening hours; color-blocked `section-primary` bands. Copy with personality. Avoid: gradients, glass, soft shadows, hairlines.",
   "compositions": [
    "band",
    "poster",
@@ -414,7 +414,7 @@
   "css": ".card,.btn,.badge{border-color:var(--text)}.badge{border:2px solid var(--text);background:var(--accent);color:var(--on-accent);transform:rotate(-2deg)}.eyebrow{background:var(--text);color:var(--bg);padding:.2rem .55rem}"
  },
  "sport": {
-  "about": "Athletic and fast: tall condensed capitals, slanted energy and strong colour, for gyms, coaches, sports clubs, races and outdoor adventures.",
+  "about": "Athletic and fast: tall condensed capitals, slanted energy and strong color, for gyms, coaches, sports clubs, races and outdoor adventures.",
   "brief": "Headlines in uppercase condensed type; a `timetable` of sessions; big `stat`s (distances, times, sessions a week); `section-dark` and `section-primary` bands; a sign-up form with few fields. Copy is short and direct. Avoid: serif type, pastel palettes, rounded pill shapes, art panels.",
   "compositions": [
    "band",
@@ -487,7 +487,7 @@
   "css": ".text-accent{text-shadow:0 0 18px color-mix(in srgb,var(--primary) 55%,transparent)}.card{background:color-mix(in srgb,var(--surface) 80%,transparent)}"
  },
  "academic": {
-  "about": "Scholarly and organised: serif headings, clear structure and quiet colour, for tutors, music teachers, lessons, schools, courses, research groups and libraries.",
+  "about": "Scholarly and organized: serif headings, clear structure and quiet color, for tutors, music teachers, lessons, schools, courses, research groups and libraries.",
   "brief": "A clear `timetable` or course list, `steps` for how it works, `faq`, a `story` about the teacher, small `badge`s for levels, tables where things compare. Navy, forest, burgundy or ink palettes with cream. Copy is precise and reassuring. Avoid: neon, playful shapes, heavy shadows.",
   "compositions": [
    "content",

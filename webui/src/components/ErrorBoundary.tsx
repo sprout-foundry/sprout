@@ -8,6 +8,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { ApiService } from '../services/api';
+import { copy, formatCopy } from '../config/copy';
 import { error as logError } from '../utils/log';
 
 interface ErrorBoundaryProps {
@@ -84,7 +85,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       // Default error UI
-      const heading = this.props.panelName ? `Error in ${this.props.panelName}` : 'Something went wrong';
+      const heading = this.props.panelName
+        ? formatCopy('error.in.name', { name: this.props.panelName })
+        : copy('something.went.wrong');
       return (
         <div className="error-boundary" data-testid="app-error-banner">
           <div className="error-boundary-content">
@@ -93,15 +96,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </h2>
             <p className="error-message">{this.state.error && this.state.error.toString()}</p>
             <details className="error-details">
-              <summary>Error Details</summary>
+              <summary>{copy('error.details')}</summary>
               <pre className="error-stack">{this.state.errorInfo && this.state.errorInfo.componentStack}</pre>
             </details>
             <div className="error-actions">
               <button className="error-reset-button" onClick={this.handleReset}>
-                Try Again
+                {copy('try.again')}
               </button>
               <button className="error-reload-button" onClick={this.handleReload}>
-                Reload Page
+                {copy('reload.page')}
               </button>
               <button
                 className="error-reload-button"
@@ -113,12 +116,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     });
                 }}
               >
-                Export Diagnostics
+                {copy('export.diagnostics')}
               </button>
             </div>
             <p className="error-log-hint">
-              Logs are written to <code>~/.config/sprout/logs/</code> (desktop: <code>userData/logs/</code> in the app
-              data folder).
+              {copy('logs.are.written.to')} <code>~/.config/sprout/logs/</code> (desktop: <code>userData/logs/</code> in
+              the app data folder).
             </p>
           </div>
         </div>

@@ -48,7 +48,7 @@ func (s *TerminalSubscriberState) HandleQueryStartedEvent(indicator *console.Act
 }
 
 // replOwnsTurnSummary is set while the interactive REPL runs: it prints its
-// own per-turn line (PrintPerTurnSummary) from REPL-measured deltas, so the
+// own per-turn line (PrintTurnOutcome) from REPL-measured deltas, so the
 // event-driven line would duplicate it — and the event's cost is the session
 // total, not the turn's.
 var replOwnsTurnSummary atomic.Bool
@@ -390,7 +390,10 @@ func (s *TerminalSubscriberState) runEventLoop(ctx context.Context, ch <-chan ev
 			case events.EventTypeTodoUpdate:
 				s.HandleTodoUpdateEvent(data, indicator, footer)
 			case events.EventTypeAgentMessage:
-				s.HandleAgentMessageEvent(data, indicator, footer)
+				// The failed call's end line carries the reason.
+				if category, _ := data["category"].(string); category != "tool_error" {
+					s.HandleAgentMessageEvent(data, indicator, footer)
+				}
 			case events.EventTypeLanguageGuardReplacement:
 				s.HandleLanguageGuardReplacementEvent(data, indicator, footer)
 			case events.EventTypeProgressMilestone,

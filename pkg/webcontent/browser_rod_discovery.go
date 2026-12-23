@@ -87,14 +87,21 @@ func probeGPUSupport(ctx context.Context, browser *rod.Browser) bool {
 }
 
 // systemBrowserPaths returns candidate paths for system-installed browsers.
-// Playwright cache paths are checked first because they are always native
-// binaries that work in containers, snaps, and restricted environments.
+// On Termux the pkg-installed Chromium is probed first: it is built for the
+// host's musl libc, while Playwright cache binaries are glibc builds and fail
+// to exec there. Elsewhere Playwright cache paths are checked first because
+// they are always native binaries that work in containers, snaps, and
+// restricted environments.
 func systemBrowserPaths() []string {
 	homeDir := os.Getenv("HOME")
 	playwrightCache := filepath.Join(homeDir, ".cache", "ms-playwright")
 
 	// Discover Playwright chromium versions (prefer newest first)
 	playwrightBins := findPlaywrightChromium(playwrightCache)
+
+	if isTermux() {
+		return append(termuxBrowserBins(), playwrightBins...)
+	}
 
 	return append(playwrightBins,
 		"/usr/bin/chromium",

@@ -11,6 +11,7 @@ import { OPEN_NOTIFICATIONS_EVENT } from '../../config/layout';
 import { useUnreadNotificationCount } from '../../hooks/useUnreadNotificationCount';
 import { useHost } from '../../host/useHost';
 import { UserMenu } from '../UserMenu';
+import { copy, formatCopy } from '../../config/copy';
 
 export interface RailProject {
   id: string;
@@ -102,13 +103,13 @@ export default function ProjectRail({
   const host = useHost();
   const hasHome = (host.navigation.workItems?.length ?? 0) > 0;
   return (
-    <nav className="project-rail" aria-label="Projects" data-testid="project-rail">
+    <nav className="project-rail" aria-label={copy('projects')} data-testid="project-rail">
       {collapsed && onToggleCollapsed && (
         <button
           type="button"
           className="project-rail-btn"
-          title="Show project sidebar"
-          aria-label="Show project sidebar"
+          title={copy('show.project.sidebar')}
+          aria-label={copy('show.project.sidebar')}
           onClick={onToggleCollapsed}
         >
           <PanelLeftOpen size={18} />
@@ -118,8 +119,8 @@ export default function ProjectRail({
         <button
           type="button"
           className={`project-rail-btn${homeActive ? ' active' : ''}`}
-          title="Home — dashboard, tasks, account"
-          aria-label="Home"
+          title={copy('home.dashboard.tasks.account')}
+          aria-label={copy('home')}
           aria-current={homeActive ? 'page' : undefined}
           onClick={onOpenHome}
         >
@@ -161,8 +162,8 @@ export default function ProjectRail({
         <button
           type="button"
           className="project-rail-btn"
-          title="Add a project"
-          aria-label="Add a project"
+          title={copy('add.a.project')}
+          aria-label={copy('add.a.project')}
           aria-haspopup={addActions.length > 1 ? 'menu' : undefined}
           aria-expanded={addActions.length > 1 ? addMenu !== null : undefined}
           onClick={(e) => {
@@ -179,7 +180,7 @@ export default function ProjectRail({
           <div
             className="user-menu-list"
             role="menu"
-            aria-label="Add a project"
+            aria-label={copy('add.a.project')}
             style={{ position: 'fixed', left: addMenu.right + 8, top: addMenu.top, right: 'auto' }}
             onKeyDown={(e) => e.key === 'Escape' && setAddMenu(null)}
           >
@@ -205,8 +206,8 @@ export default function ProjectRail({
       <button
         type="button"
         className="project-rail-btn"
-        title="Activity"
-        aria-label={unread > 0 ? `Activity (${unread} unread)` : 'Activity'}
+        title={copy('activity')}
+        aria-label={unread > 0 ? formatCopy('activity.unread.unread', { unread }) : copy('activity')}
         onClick={(e) => {
           window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT, { detail: { anchor: e.currentTarget } }));
           onOpenActivity?.();
@@ -223,8 +224,8 @@ export default function ProjectRail({
         <button
           type="button"
           className="project-rail-btn"
-          title="Settings"
-          aria-label="Settings"
+          title={copy('settings')}
+          aria-label={copy('settings')}
           onClick={onOpenSettings}
         >
           <Settings size={18} />

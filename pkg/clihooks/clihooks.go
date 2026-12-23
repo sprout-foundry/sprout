@@ -20,6 +20,7 @@ var (
 	resumeFunc     func()
 	steerPause     func()
 	steerResume    func()
+	suspendStream  func()
 	streamingDepth atomic.Int32
 	steerDepth     atomic.Int32
 )
@@ -231,7 +232,25 @@ func WithCookedStdin(fn func() error) error {
 // screen. Callers MUST pair each SuspendStreaming with a deferred
 // ResumeStreaming.
 func SuspendStreaming() {
-	streamingDepth.Add(1)
+	if streamingDepth.Add(1) != 1 {
+		return
+	}
+	mu.RLock()
+	fn := suspendStream
+	mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// SetStreamingSuspendHook installs (or clears, with nil) the function run
+// when streaming becomes suspended. The streamer uses it to print the
+// partial line it is holding, which would otherwise be glued onto the
+// first line streamed after the prompt.
+func SetStreamingSuspendHook(fn func()) {
+	mu.Lock()
+	defer mu.Unlock()
+	suspendStream = fn
 }
 
 // ResumeStreaming decrements the streaming-suspension depth. Clamped at

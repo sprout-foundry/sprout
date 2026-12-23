@@ -70,3 +70,29 @@ func TestReadCustomAnswer_InterruptPropagates(t *testing.T) {
 	_, err := readCustomAnswer(ctx, AskUserRequest{Default: "later"}, "")
 	require.ErrorIs(t, err, context.Canceled)
 }
+
+func TestEchoPickedAnswer_ShowsTheLabel(t *testing.T) {
+	var b strings.Builder
+	req := AskUserRequest{Options: []AskUserOption{{Label: "PostgreSQL", Value: "pg"}, {Label: "Redis"}}}
+	echoPickedAnswer(&b, req, "pg")
+	echoPickedAnswer(&b, req, "Redis")
+	require.Equal(t, "> PostgreSQL\n> Redis\n", b.String())
+}
+
+// A narrow terminal wraps the question at word boundaries under the indent,
+// and the rules span the terminal instead of a fixed width.
+func TestRenderCLIFraming_WrapsToTerminalWidth(t *testing.T) {
+	prev := askUserWidth
+	askUserWidth = func() int { return 40 }
+	t.Cleanup(func() { askUserWidth = prev })
+
+	var b strings.Builder
+	renderCLIFraming(&b, AskUserRequest{Question: "Which database should the new service use for persistent storage of user sessions?"})
+	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
+	require.Equal(t, strings.Repeat("─", 40), lines[1])
+	for _, line := range lines[2 : len(lines)-1] {
+		require.True(t, strings.HasPrefix(line, "  "), "question rows keep the indent: %q", line)
+		require.LessOrEqual(t, len([]rune(line)), 40, line)
+	}
+	require.Contains(t, b.String(), "service\n  use for", "breaks between words")
+}

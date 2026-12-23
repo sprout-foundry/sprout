@@ -1,6 +1,7 @@
 import { Collapsible } from '@sprout/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { SproutSettings } from '../../services/api';
+import { copy } from '../../config/copy';
 
 // Built-in role names. Mirrors configuration.BuiltInRoles() in
 // pkg/configuration/config_roles.go. The role set is fixed — keep this
@@ -118,7 +119,7 @@ export default function RoleModelsSection({ settings, updateSetting }: RoleModel
   };
 
   return (
-    <Collapsible title="Role Models" className="settings-block-spaced" data-testid="role-models-section">
+    <Collapsible title={copy('role.models')} className="settings-block-spaced" data-testid="role-models-section">
       <div className="config-help settings-help-spaced">
         Pin a provider or model to a built-in role. Leave a field empty to fall back to the conversation&#39;s
         provider/model.

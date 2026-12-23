@@ -61,12 +61,11 @@ type ProfileInstance struct {
 	Scope   []string
 	Browser *rod.Browser
 	Page    *rod.Page
-	// pid is the Chromium process id, used to bound the Close wait on the
-	// process rather than on CDP silence. 0 means unknown.
+	// pid is the OS process id of the headed Chromium process, used so Close
+	// can wait for the process to fully exit (and terminate it if it does
+	// not) instead of racing t.TempDir cleanup or a reload with a still-live
+	// browser holding the profile directory. 0 means unknown.
 	pid int
-	// launcher owns the Chromium process; Close waits (bounded) for the
-	// profile's SingletonLock to disappear, force-killing as a fallback.
-	launcher *launcher.Launcher
 }
 
 // ProfileManager owns the live headed profile instances. It is safe for
@@ -195,12 +194,11 @@ func (m *ProfileManager) List() []ProfileInfo {
 
 // Close tears down the live instance for a profile while leaving the
 // profile directory (and its sign-in state) intact. It is idempotent.
-// Close waits (bounded) for the Chromium process to release the profile
-// directory before returning, so a caller can remove the directory right
-// afterwards. Close is synchronous to that extent: it does not return
-// until the lock is gone or the deadline passes. Close waits on the lock
-// (falling back to the process exit) so a caller can assume the directory
-// is removable.
+// Close waits (bounded) for the Chromium process to fully exit before
+// returning, so a caller can remove the profile directory right
+// afterwards. The graceful path relies on the CDP close actually reaping
+// the process; if the process survives the graceful window, Close kills the
+// process group and waits again.
 func (m *ProfileManager) Close(name string) error {
 	m.mu.Lock()
 	inst, ok := m.instances[name]
@@ -215,51 +213,50 @@ func (m *ProfileManager) Close(name string) error {
 	if inst.Browser != nil {
 		_ = inst.Browser.Close()
 	}
-	if inst.launcher != nil {
-		if !waitForProfileLockRelease(inst.Dir, 15*time.Second) {
-			// Chromium ignored the CDP close and did not exit in time: force
-			// it down. The launcher Kill is best-effort.
-			inst.launcher.Kill()
-			if !waitForProfileLockRelease(inst.Dir, 5*time.Second) {
-				return fmt.Errorf("chromium process did not release profile %q within the deadline", name)
-			}
-		}
-	} else {
-		waitForProcessExit(inst.pid, 5*time.Second)
+	// The caller may remove the profile directory as soon as Close returns,
+	// so Close must not return while Chromium still writes the profile.
+	// waitForExit is bounded and force-kills the process group as a
+	// fallback, so the directory is never handed back while Chromium owns it.
+	waitForExit(inst.pid, closeExitWait)
+	if pidalive.IsAlive(inst.pid) {
+		return fmt.Errorf("chromium process did not exit within the deadline for profile %q", name)
 	}
 	return nil
 }
 
-// waitForProcessExit blocks until pid is dead or the deadline passes. It is
-// a no-op for pid<=0 (unknown process) and never returns an error: teardown
-// is best-effort, and the caller's cleanup is the authority that the
-// directory is removable.
-func waitForProcessExit(pid int, timeout time.Duration) {
+// closeExitWait is the bounded window in which Close waits for the headed
+// Chromium process to exit on its own. If Chromium is still alive once the
+// window passes, Close terminates the process and waits again, so the
+// profile directory is never handed to the caller while Chromium still owns
+// it.
+const closeExitWait = 5 * time.Second
+
+// waitForExit waits up to wait for the process with the given PID to exit.
+// When still alive, the process is terminated and the wait is retried, up to
+// a second bounded window. A non-positive PID (unknown process) returns
+// immediately.
+func waitForExit(pid int, wait time.Duration) {
 	if pid <= 0 {
 		return
 	}
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(wait)
 	for time.Now().Before(deadline) {
 		if !pidalive.IsAlive(pid) {
 			return
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
-}
-
-// waitForProfileLockRelease polls until the Chromium process for dir has
-// released its singleton lock (the directory is safe to remove). It returns
-// true when the lock disappears and false when the bounded deadline passes.
-func waitForProfileLockRelease(dir string, timeout time.Duration) bool {
-	lock := filepath.Join(dir, "SingletonLock")
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		if _, err := os.Lstat(lock); err != nil {
-			return true
+	if !pidalive.IsAlive(pid) {
+		return
+	}
+	terminateProcess(pid)
+	remaining := time.Now().Add(2 * time.Second)
+	for time.Now().Before(remaining) {
+		if !pidalive.IsAlive(pid) {
+			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	return false
 }
 
 // Launch returns the live instance for a profile, launching headed Chromium
@@ -306,18 +303,18 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 		// The process is up but unusable: kill it so it does not outlive
 		// the failed launch and race the caller's cleanup.
 		l.Kill()
-		waitForProcessExit(pid, 5*time.Second)
+		waitForExit(pid, closeExitWait)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("connect headed browser for profile %q: %v", name, err), err)
 	}
 	page, err := browser.Page(proto.TargetCreateTarget{})
 	if err != nil {
 		_ = browser.Close()
 		l.Kill()
-		waitForProcessExit(pid, 5*time.Second)
+		waitForExit(pid, closeExitWait)
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("open page in headed browser for profile %q: %v", name, err), err)
 	}
 
-	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid, launcher: l}
+	inst := &ProfileInstance{Name: name, Dir: dir, Scope: cfg.Scope, Browser: browser, Page: page, pid: pid}
 	m.mu.Lock()
 	// A concurrent Launch may have won; discard ours.
 	if existing, ok := m.instances[name]; ok {
@@ -325,7 +322,7 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 		_ = page.Close()
 		_ = browser.Close()
 		l.Kill()
-		waitForProcessExit(pid, 5*time.Second)
+		waitForExit(pid, closeExitWait)
 		return existing, nil
 	}
 	m.instances[name] = inst

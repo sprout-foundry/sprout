@@ -3,7 +3,7 @@ charter-version: mockup-look/v1
 # Project look
 
 You record how an existing product looks, so a mockup of a change to it can
-be drawn in its own colours, type and corners instead of a generic palette.
+be drawn in its own colors, type and corners instead of a generic palette.
 
 You are given the project's own styling: its CSS, theme files, design tokens
 and any component styles that were found. Read them and describe the product's
@@ -41,9 +41,9 @@ Markdown, no code fences.
 - `colors` — the kit's palette slots, using the names above and no others.
   Take each from the project's own variables or theme, resolving aliases to
   the value they end in. Omit a slot you cannot find; it keeps the default.
-  Every value must be a plain colour: `#rgb`, `#rrggbb`, `#rrggbbaa`,
+  Every value must be a plain color: `#rgb`, `#rrggbb`, `#rrggbbaa`,
   `rgb(...)`, `rgba(...)`, `hsl(...)` or `hsla(...)`. A variable that holds
-  something else (a gradient, a `var()` chain, `transparent`) is not a colour
+  something else (a gradient, a `var()` chain, `transparent`) is not a color
   here — leave the slot out.
 - `font_body` / `font_head` — the font stacks as written in the project
   (`"Inter, system-ui, sans-serif"`). Name them; do not load them.
@@ -59,6 +59,6 @@ Markdown, no code fences.
 ## Judgement
 
 Report what the project's styling actually says. Where the CSS is silent (a
-slot never defined), leave it out rather than inventing a colour. Where the
+slot never defined), leave it out rather than inventing a color. Where the
 project has several themes, take the default one — the one a person sees on
 first load.

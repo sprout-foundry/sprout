@@ -111,7 +111,7 @@ func writeKeyboardHelp(w io.Writer) {
 		{"  Ctrl+]", "cycle /command completions"},
 		{"  Ctrl+L", "repaint the box"},
 		{"  Esc", "clear the input (Ctrl+_ brings it back)"},
-		{"  Ctrl+C", "interrupt the current turn"},
+		{"  Ctrl+C", "stop the current turn"},
 	}
 	fmt.Fprintln(w)
 	console.GlyphInfo.Fprintf(w, "Keyboard help")

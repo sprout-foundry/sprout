@@ -1,6 +1,6 @@
 ---
 name: Browse Profile
-description: Signed-in, persistent headed browser sessions via named profiles — sign in once, drive the live account, then close. Use for authentication flows and any site that requires a live human session.
+description: Signed-in, persistent headed browser sessions via named profiles — sign in once, drive the live account, then close. Use this proactively — whenever a task needs a live, authenticated browser, do not wait for the user to ask for it.
 ---
 
 # Browse Profile
@@ -58,6 +58,10 @@ browse_url url="https://github.com/pulls" profile=work action=inspect capture_te
 ```
 
    Every query runs in the same live browser and profile — the sign-in persists across calls. Steps/screenshots work the same as in the incognito path.
+
+   A call for the URL the page is already on continues the live page (an open in-page dialog, a half-filled form) instead of reloading it; pass a `reload` step (or another URL) for a fresh load. A native browser dialog (alert/confirm/prompt) is not handled and blocks page scripts.
+
+   If the run opens a new window/tab (a link with `target="_blank"`, a "Open in a new tab" button — by a step or by the page itself), that tab keeps its own window — it stays visible in the headed browser next to the page you are driving — and the run surfaces its URL in `new_tab_urls`. Tell the user what opened; when the new tab is the actual target, make a `browse_url` call with the **same profile** pointed at that URL (the profile owns the session — do not create a new profile). The popup tab stays visible in the headed browser for the user to close when they are done.
 
 5. **close** — close the headed browser instance. The profile directory and stored sign-in state remain on disk (reopening reuses them):
 

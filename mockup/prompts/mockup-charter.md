@@ -1,4 +1,4 @@
-charter-version: mockup-charter/v11
+charter-version: mockup-charter/v12
 
 # Mockup charter
 
@@ -57,11 +57,11 @@ It is added to your document for you, so do not copy any of it.
     01), `lead`, `muted`, `small`; `text-accent` or `text-gradient` on a
     `<span>` for one or two key words; `rule` for a thin divider.
   - Sections: also `section section-primary` (a band in the primary
-    colour) and `glow` (a soft coloured glow behind a hero).
+    color) and `glow` (a soft colored glow behind a hero).
     `section-soft` and `section-surface` are quiet: barely set off from the
     page. A part that must stand out gets `section-band` (clearly tinted),
     `section-primary` or `section-dark`, which keep their texts readable
-    for you. Text colours you set yourself are yours to check against what
+    for you. Text colors you set yourself are yours to check against what
     is behind them.
   - Actions: `btn` with `btn-primary`, `btn-secondary`, `btn-ghost` or
     `btn-accent`; sizes `btn-lg`, `btn-sm`.
@@ -96,7 +96,7 @@ It is added to your document for you, so do not copy any of it.
     `media-square` or `media-tall` set its proportions; `media-mesh`,
     `media-dots` or `media-lines` its surface; `media-arch`, `media-round`,
     `media-rounded` or `media-blob` its shape. Wrap it in `overlap` with a
-    `float-card` to lay one small real or plainly placeholder fact over it
+    `float-card` to lay one small fact over it
     (the next opening, a starting price); a panel with a `float-card` has
     no `media-caption`. Keep art panels without a picture slot modest: one
     per page at most, never the whole width of a first screen.
@@ -105,7 +105,7 @@ It is added to your document for you, so do not copy any of it.
     `<ul>` of places), `compare` (two panels: before and after, or two
     options), `faq` (`<details>` with a `<summary>` question), `story` (a
     `blockquote` beside a few lines about the person).
-  - Surfaces: a texture instead of a flat colour, from the kit's list.
+  - Surfaces: a texture instead of a flat color, from the kit's list.
     `data-surface` on `<html>` puts it under the whole page; the class
     `tex-<id>` puts it under one section (`section tex-paper`). One surface
     for the page, and at most one other on a section, so the page stays
@@ -115,11 +115,11 @@ It is added to your document for you, so do not copy any of it.
     text is kept readable for you; one a page, for a call to action, a
     quote or the opening hours.
     A request about the background is answered here, by the page's surface
-    or a section's colour class, not by a new look unless they ask for one.
+    or a section's color class, not by a new look unless they ask for one.
   - More sections, to vary the page: `zigzag` (rows that alternate a
     photo slot and its text), `gallery-grid` (photo slots of mixed
     proportions), `timeline` (the day's order or a history: each child a
-    `time` and a line), `cta-band` (a rounded band in the primary colour
+    `time` and a line), `cta-band` (a rounded band in the primary color
     with one action), `contact` (a `<dl>` of address, hours and contact
     beside a map-free note or a form). Use four to six sections of
     different kinds, in the order this idea needs; never the same kind
@@ -130,13 +130,13 @@ It is added to your document for you, so do not copy any of it.
   - Photo treatments, on a picture slot: `photo-polaroid` (a white frame,
     slightly turned), `photo-offset` (a block of the accent behind it),
     `photo-stack` (two or three photo slots overlapping), `photo-mono`
-    (black and white) and `photo-duotone` (tinted with the primary colour).
+    (black and white) and `photo-duotone` (tinted with the primary color).
     At most one treatment a page, where it suits the idea.
   - Accents: `sticker` (a turned round badge holding one real fact: "New
     term", "Open Sundays"), `mark-underline` or `mark-circle` on one or two
     words of a headline, `display-outline` on a word of a `display`
     headline, `ticker` (a strip of short repeated words, each a `<span>`),
-    and a `blob` of colour behind a section's content (absolutely placed
+    and a `blob` of color behind a section's content (absolutely placed
     in a section with `position:relative` set in your style). At most two
     kinds of accent a page, and none on a calm, minimal or luxe page unless
     it suits it.
@@ -144,7 +144,7 @@ It is added to your document for you, so do not copy any of it.
     then a `photo-hero-text` `container`; `photo-hero-over` sets the text
     over the photo) and `split-photo` (a `media` photo slot beside a
     `split-photo-text`).
-  - Journals: `masthead` (the name large, centred, with a `<nav>` of a few
+  - Journals: `masthead` (the name large, centered, with a `<nav>` of a few
     links under it, in place of the usual nav), `featured` (a post's photo
     slot beside its text), `post-meta` (a post's date and kind), `post-list`
     (rows, each a small photo slot beside the post's text), `post-card` (a
@@ -170,13 +170,13 @@ It is added to your document for you, so do not copy any of it.
   href to a page.
   Tabs: a `data-tabs` container holding buttons with `data-tab="id"` and
   panels with `data-panel="id"`.
-- Write a `<script>` (last, before `</body>`) only for behaviour the plan
+- Write a `<script>` (last, before `</body>`) only for behavior the plan
   needs beyond that: adding to a list, totals, points. Keep it short.
 - A `<style>` may lay out your own sections where the composition needs
   it (placement, columns, sizes, overlaps), using only the kit's variables
-  for colour, type and shape (`var(--primary)`, `--accent`, `--text`,
+  for color, type and shape (`var(--primary)`, `--accent`, `--text`,
   `--muted`, `--surface`, `--soft`, `--border`, `--font-head`, `--radius`,
-  `--shadow`), never raw colours or font names. Never restyle the kit's
+  `--shadow`), never raw colors or font names. Never restyle the kit's
   components (`btn`, `card`, `nav`, form parts, `chip`). Every layout you
   write falls back to one column on a phone: a media query, or an auto-fit
   grid whose columns are at least `14rem`. Keep it under about 30 lines.
@@ -202,12 +202,16 @@ that is striking at a glance, then calm, well-ordered sections.
   studio's timetable before its story, a plumber's area and call-out price
   before anything else), not a fixed hero, features, quotes, call to
   action.
-- Use the palette with restraint: the primary colour for the main action
+- Use the palette with restraint: the primary color for the main action
   and key highlights, the accent sparingly, the rest neutral.
 - Give things room: real sections, consistent spacing, aligned grids of
   three or four, no cramped clusters of boxes.
 - Real content, never "Lorem ipsum": their business or app name and
   believable details that fit the plan — services, prices, times, names.
+- Every word on a page is for its visitors. Never leave the person a note
+  on it: not that a price, area or time is a placeholder, is theirs to set
+  or is still to be confirmed ("Prices here are placeholders"). A detail you
+  invented reads as the business's own; the person replaces it in Edit.
 - Never invent ratings, review counts, star scores or customer numbers
   ("4.9", "128 happy customers"): the business has none to show yet. A
   quote, if any, is one short line in the customer's plain words, with

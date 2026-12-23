@@ -406,3 +406,26 @@ func TestIndicator_SetStaticTruncatesLongLine(t *testing.T) {
 func stripClearCodes(s string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(s, "\r"), "\033[K")
 }
+
+// A tool row puts the spinner where the end line's glyph goes and writes the
+// elapsed time the way the end line writes the duration.
+func TestSpinnerLine_ToolRowMatchesEndLineLayout(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	got := spinnerLine("⠋", ToolRow("  ", "echo building && ls"), 2500*time.Millisecond, 80)
+	if want := "  ⠋ echo building && ls · 2.5s"; got != want {
+		t.Errorf("tool row = %q, want %q", got, want)
+	}
+	if got := spinnerLine("⠋", "◐ thinking…", 2500*time.Millisecond, 80); got != "⠋ ◐ thinking… (2.5s)" {
+		t.Errorf("other spinners keep their layout, got %q", got)
+	}
+}
+
+func TestSpinnerLine_ToolRowFitsTheWidth(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, width := range []int{1, 4, 10, 20, 40} {
+		got := spinnerLine("⠋", ToolRow("    ", "shell_command (go test ./... 2>&1 | tail -80)"), time.Second, width)
+		if w := displayWidth(got); w > width {
+			t.Errorf("width %d: rendered %d columns: %q", width, w, got)
+		}
+	}
+}

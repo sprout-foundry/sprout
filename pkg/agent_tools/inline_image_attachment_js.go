@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	inlineImagePassthroughBytes = 1 << 20
+	inlineImagePassthroughBytes = 256 << 10
 	inlineImageMaxReadBytes     = 100 << 20
 	inlineImagePayloadCapBytes  = 2 << 20
 )

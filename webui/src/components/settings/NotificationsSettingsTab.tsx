@@ -1,6 +1,7 @@
 import { Bell, BellOff, CheckCircle, XCircle } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import * as desktopNotify from '../../services/desktopNotify';
+import { copy } from '../../config/copy';
 
 interface NotificationsSettingsTabProps {
   renderLocalToggle?: (
@@ -90,7 +91,7 @@ export default function NotificationsSettingsTab({ renderLocalToggle }: Notifica
 
   return (
     <div className="section">
-      <h4>Desktop Notifications</h4>
+      <h4>{copy('desktop.notifications')}</h4>
       <p className="config-help" style={{ marginBottom: '12px' }}>
         Get notified when tasks complete or input is required while the Sprout tab is backgrounded.
       </p>
@@ -104,7 +105,7 @@ export default function NotificationsSettingsTab({ renderLocalToggle }: Notifica
 
       <div className="config-item">
         <div className="config-label-row">
-          <span>Permission status</span>
+          <span>{copy('permission.status')}</span>
           <span
             className={
               permission === 'granted' ? 'status-granted' : permission === 'denied' ? 'status-denied' : 'status-default'

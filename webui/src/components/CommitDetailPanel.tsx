@@ -15,6 +15,7 @@ import { formatRelativeDate, formatAbsoluteDate, firstLine } from '../utils/form
 import { getStatusInfo } from '../utils/git';
 import { useLog } from '../utils/log';
 import './CommitDetailPanel.css';
+import { copy } from '../config/copy';
 
 interface CommitDetailPanelProps {
   onLoadCommitDetail: (hash: string) => Promise<GitCommitDetail>;
@@ -198,7 +199,7 @@ function CommitDetailPanel({
       <div className="commit-detail-panel">
         <div className="commit-detail-loading">
           <Loader2 size={18} className="spinner" />
-          <span>Loading commit details…</span>
+          <span>{copy('loading.commit.details')}</span>
         </div>
       </div>
     );
@@ -210,7 +211,7 @@ function CommitDetailPanel({
       <div className="commit-detail-panel">
         <button type="button" className="commit-detail-back-btn" onClick={onBack}>
           <ArrowLeft size={14} />
-          <span>Back to history</span>
+          <span>{copy('back.to.history')}</span>
         </button>
         <div className="commit-detail-empty commit-detail-error-state">
           <span>{error}</span>
@@ -244,7 +245,7 @@ function CommitDetailPanel({
         <div className="commit-detail-nav-row">
           <button type="button" className="commit-detail-back-btn" onClick={onBack}>
             <ArrowLeft size={14} />
-            <span>Back to history</span>
+            <span>{copy('back.to.history')}</span>
           </button>
           {(prevCommit || nextCommit) && onSelectCommit && (
             <div className="commit-detail-prev-next">
@@ -311,7 +312,7 @@ function CommitDetailPanel({
       {fileList.length === 0 ? (
         <div className="commit-detail-empty">
           <FolderOpen size={18} />
-          <span>No files changed in this commit</span>
+          <span>{copy('no.files.changed.in.this.commit')}</span>
         </div>
       ) : (
         <div className="commit-detail-file-list thin-scrollbar">

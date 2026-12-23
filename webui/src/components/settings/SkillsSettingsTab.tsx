@@ -3,6 +3,7 @@ import type { SproutSettings } from '../../services/api';
 import { ApiService } from '../../services/api';
 import type { SkillInstallResult, SkillRegistryEntry } from '../../services/api/types/settings';
 import ListFilter from './ListFilter';
+import { copy } from '../../config/copy';
 
 const SKILL_FILTER_THRESHOLD = 6;
 
@@ -126,7 +127,7 @@ export default function SkillsSettingsTab({ settings, toggleSkill }: SkillsSetti
 
       {/* ── Install new skill panel ─────────────────────── */}
       <div className="skills-install-panel">
-        <h5>Install new skill</h5>
+        <h5>{copy('install.new.skill')}</h5>
         {error && (
           <div className="settings-error" role="alert">
             {error}
@@ -176,7 +177,7 @@ export default function SkillsSettingsTab({ settings, toggleSkill }: SkillsSetti
                 data-testid="skills-registry-dropdown"
                 disabled={busy}
               >
-                <option value="">— pick a starter skill —</option>
+                <option value="">{copy('pick.a.starter.skill')}</option>
                 {registry.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} ({r.id})
@@ -197,7 +198,7 @@ export default function SkillsSettingsTab({ settings, toggleSkill }: SkillsSetti
         {loading ? (
           <div className="settings-empty">Loading…</div>
         ) : installed.length === 0 ? (
-          <div className="settings-empty">No skills installed yet.</div>
+          <div className="settings-empty">{copy('no.skills.installed.yet')}</div>
         ) : (
           installed.map((s) => {
             const origin = s.origin;
@@ -253,7 +254,7 @@ export default function SkillsSettingsTab({ settings, toggleSkill }: SkillsSetti
         />
       )}
       {skillEntries.length === 0 ? (
-        <div className="settings-empty">No skills configured</div>
+        <div className="settings-empty">{copy('no.skills.configured')}</div>
       ) : normalizedSkillFilter && filteredEntries.length === 0 ? (
         <div className="settings-empty">No skills match &quot;{skillFilter}&quot;</div>
       ) : (

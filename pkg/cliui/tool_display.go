@@ -36,18 +36,18 @@ func ShellCommandLabel(toolName, preview string) (string, bool) {
 	return cmd, true
 }
 
-// FormatToolStartLine builds the activity-indicator line for a ToolStart
-// event. At depth 0 it's byte-identical to the pre-SP-051 format
-// ("  tool_name(preview)") so primary-agent tool calls render unchanged.
-// At depth >= 1 it adds a depth indent and a colored "[persona]" badge.
-// Shell commands render the literal command in place of the tool name.
+// FormatToolStartLine builds the spinner message for a ToolStart event. It
+// is laid out like FormatToolEndLine's line, with the spinner in the glyph
+// column, so completion swaps only the glyph and the duration. At depth >= 1
+// it adds a depth indent and a colored "[persona]" badge. Shell commands
+// show the literal command; their end glyph is the "$" prompt.
 func FormatToolStartLine(depth int, persona, toolName, preview string) string {
-	indent := console.PersonaIndent(depth)
+	lead := console.PersonaIndent(depth) + "  "
 	badge := console.PersonaBadge(depth, persona)
 	if cmd, ok := ShellCommandLabel(toolName, preview); ok {
-		return fmt.Sprintf("%s  %s%s %s", indent, badge, console.GlyphShell.Prefix(), cmd)
+		return console.ToolRow(lead, badge+cmd)
 	}
-	return fmt.Sprintf("%s  %s%s%s", indent, badge, toolName, preview)
+	return console.ToolRow(lead, badge+toolName+preview)
 }
 
 // FormatToolEndLine builds the activity-indicator replacement line for a
@@ -104,7 +104,7 @@ func ToolEndGlyph(toolName, status string) console.Glyph {
 	return console.GlyphAction
 }
 
-// ComputeDiffStat produces a dim "+N -M" diffstat suffix for file-editing
+// ComputeDiffStat produces a green "+N" / red "-M" diffstat suffix for file-editing
 // tools. For edit_file it counts lines in old_str vs new_str; for write_file
 // it counts all lines as added (new file or full overwrite). Returns "" for
 // non-file tools or when no useful diff can be computed. CLI-UX-3.
@@ -125,7 +125,9 @@ func ComputeDiffStat(toolName, arguments string) string {
 		if added == 0 && removed == 0 {
 			return ""
 		}
-		return fmt.Sprintf("%s+%d -%d%s", console.Esc(console.ColorGreen), added, removed, console.Esc(console.ColorReset))
+		return fmt.Sprintf("%s+%d%s %s-%d%s",
+			console.Esc(console.ColorGreen), added, console.Esc(console.ColorReset),
+			console.Esc(console.ColorRed), removed, console.Esc(console.ColorReset))
 	case "write_file":
 		content, _ := args["content"].(string)
 		added := countLines(content)

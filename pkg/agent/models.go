@@ -388,13 +388,21 @@ func (a *Agent) SetModelPersisted(model string) error {
 	// Connection is validated on the first real request — skip the blocking check for instant CLI switches.
 
 	// Store in session fields so GetModel() returns the new value immediately.
+	prevSessionModel := a.state.GetSessionModel()
 	a.state.SetSessionModel(model)
 
-	// Save the selection to config (persisted for CLI use)
+	// Save the selection to config (persisted for CLI use). A failed save
+	// undoes the switch: the caller reports failure, so nothing may change.
+	undo := func() {
+		a.state.SetSessionModel(prevSessionModel)
+		_ = a.client.SetModel(prevModel)
+	}
 	if err := a.configManager.SetProvider(a.clientType); err != nil {
+		undo()
 		return agenterrors.NewConfig("failed to save provider", err)
 	}
 	if err := a.configManager.SetModelForProvider(a.clientType, model); err != nil {
+		undo()
 		return agenterrors.NewConfig("failed to save model", err)
 	}
 

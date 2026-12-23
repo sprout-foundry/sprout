@@ -108,6 +108,24 @@ func TestBuildSummarizerTranscript_IgnoresNonAssistantReasoning(t *testing.T) {
 	}
 }
 
+// A checkpoint summary carried on a user message (seed's checkpoint
+// compaction and manual /compact use that role) must be tagged as a
+// checkpoint in the transcript, not shown as a user instruction.
+func TestBuildSummarizerTranscript_TagsUserRoleCheckpointSummary(t *testing.T) {
+	msgs := []core.Message{
+		{Role: "user", Content: "Compacted earlier conversation state:\n- summarized"},
+		{Role: "user", Content: "next question"},
+	}
+
+	got := buildSummarizerTranscript(msgs, llmSummarizerMaxInputChars)
+	if !strings.Contains(got, "[checkpoint summary] Compacted earlier conversation state:") {
+		t.Errorf("user-role summary not tagged as checkpoint:\n%s", got)
+	}
+	if !strings.Contains(got, "[user] next question") {
+		t.Errorf("plain user message lost its tag:\n%s", got)
+	}
+}
+
 // The summarizer call's prompt/cached token counts must reach the callback —
 // the summary prompt is the largest in a session, so its cache-hit rate is
 // the number worth recording.
@@ -682,4 +700,19 @@ func readRunlogEvents(t *testing.T) []map[string]any {
 		}
 	}
 	return events
+}
+
+func TestIsCheckpointMessage_RecognizesLayeredHeaders(t *testing.T) {
+	for _, content := range []string{
+		"Compacted earlier conversation state (layered summary):\n### Earlier activities (brief)\n- x",
+		"  \nCompacted earlier conversation state (brief):\n- x",
+		"[Context compaction — layered summary]\n\n### Earlier activities (brief)\n- x",
+	} {
+		if !isCheckpointMessage(core.Message{Role: "assistant", Content: content}) {
+			t.Errorf("expected checkpoint classification for %q", content)
+		}
+	}
+	if isCheckpointMessage(core.Message{Role: "assistant", Content: "Compacted earlier conversation state is what happened."}) {
+		t.Error("prose mentioning the header must not be classified as a summary")
+	}
 }

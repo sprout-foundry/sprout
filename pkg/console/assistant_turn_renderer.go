@@ -39,7 +39,7 @@ type AssistantTurnRenderer struct {
 	lineBuf strings.Builder
 
 	// streamFmt applies per-line markdown formatting with cross-line state.
-	// nil when the formatter is nil or colors are disabled (raw emit fallback).
+	// nil when the formatter is nil (raw emit fallback).
 	streamFmt *StreamingMarkdownFormatter
 
 	// Streaming state — tracked across chunks.
@@ -80,8 +80,8 @@ func (r *AssistantTurnRenderer) SetFooter(f *StatusFooter) {
 }
 
 // NewAssistantTurnRenderer constructs a renderer with the given terminal
-// width snapshot and markdown formatter. When the formatter has colors
-// enabled, a StreamingMarkdownFormatter is created for per-line formatting.
+// width snapshot and markdown formatter. With colors disabled the markdown
+// is still laid out; only the styling escapes are dropped.
 // width <= 0 disables soft-wrap accounting; the indent still works.
 func NewAssistantTurnRenderer(width int, formatter *MarkdownFormatter) *AssistantTurnRenderer {
 	r := &AssistantTurnRenderer{
@@ -92,8 +92,6 @@ func NewAssistantTurnRenderer(width int, formatter *MarkdownFormatter) *Assistan
 	}
 	if formatter != nil {
 		formatter.SetWidth(r.contentWidth(width))
-	}
-	if formatter != nil && formatter.enableColors {
 		r.streamFmt = NewStreamingMarkdownFormatter(formatter)
 	}
 	return r
@@ -103,9 +101,6 @@ func NewAssistantTurnRenderer(width int, formatter *MarkdownFormatter) *Assistan
 // complete line with markdown before it reaches the terminal. Text is
 // buffered until a newline arrives, then passed through the
 // StreamingMarkdownFormatter and emitted with the configured indent.
-//
-// When colors are disabled (streamFmt == nil), falls back to raw emit:
-// each line gets the indent but no formatting.
 func (r *AssistantTurnRenderer) WriteChunk(chunk string) {
 	if chunk == "" {
 		return
@@ -216,8 +211,8 @@ func (r *AssistantTurnRenderer) flushCompleteLines() {
 }
 
 // emitFormattedLine formats a single line and writes it to stdout with the
-// indent. When colors are enabled, the line passes through the
-// StreamingMarkdownFormatter. Otherwise it's emitted raw with indent.
+// indent, passing it through the StreamingMarkdownFormatter when there is
+// one and emitting it raw otherwise.
 // The formatter output may span multiple lines (table flush); each output
 // line gets the indent. Returns the number of physical output lines emitted.
 func (r *AssistantTurnRenderer) emitFormattedLine(line string) int {

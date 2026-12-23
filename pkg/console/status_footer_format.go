@@ -15,24 +15,32 @@ import (
 // formatting helpers
 // ---------------------------------------------------------------------------
 
+// formatCtx is the context gauge: used/limit whenever the limit is known,
+// so the badge reads the same before, during and after a turn.
 func formatCtx(used, limit int) string {
 	if limit <= 0 {
 		return formatTokens(used)
 	}
-	if used <= 0 {
-		return formatTokens(limit)
-	}
-	return fmt.Sprintf("%s/%s", formatTokens(used), formatTokens(limit))
+	return formatTokens(used) + "/" + formatTokens(limit)
 }
 
+// formatTokens follows the per-turn stats line (cliui.CompactTokens): the
+// plain count below 1k, one decimal below 100k, whole units above.
 func formatTokens(n int) string {
-	if n >= 1_000_000 {
-		return fmt.Sprintf("%dM", n/1_000_000)
-	}
-	if n >= 1000 {
+	switch {
+	case n <= 0:
+		return "0"
+	case n < 1000:
+		return fmt.Sprintf("%d", n)
+	case n < 100_000:
+		return fmt.Sprintf("%d.%dk", n/1000, n%1000/100)
+	case n < 1_000_000:
 		return fmt.Sprintf("%dk", n/1000)
+	case n%1_000_000 < 100_000:
+		return fmt.Sprintf("%dM", n/1_000_000)
+	default:
+		return fmt.Sprintf("%d.%dM", n/1_000_000, n%1_000_000/100_000)
 	}
-	return fmt.Sprintf("%d", n)
 }
 
 func formatCost(c float64) string {

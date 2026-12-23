@@ -1,6 +1,7 @@
 import { SkeletonText } from '@sprout/ui';
 import { useState } from 'react';
 import type { ProviderOption } from '../../services/api';
+import { copy } from '../../config/copy';
 
 export type SettingsScope = 'session' | 'project_folder' | 'global';
 
@@ -79,14 +80,14 @@ export default function ProviderModelSubsection({
       <h4>{label}</h4>
 
       {loading ? (
-        <div className="settings-skeleton" role="status" aria-label="Loading provider options">
+        <div className="settings-skeleton" role="status" aria-label={copy('loading.provider.options')}>
           <SkeletonText lines={3} gap="12px" lineHeight="20px" />
-          <span className="sr-only">Loading provider options...</span>
+          <span className="sr-only">{copy('loading.provider.options.2')}</span>
         </div>
       ) : showInheritedDisplay ? (
         /* --- Inherited display mode --- */
         <div className="inherited-display">
-          <span className="inherited-label" title="Value inherited from a higher scope">
+          <span className="inherited-label" title={copy('value.inherited.from.a.higher.scope')}>
             Inherited:
           </span>
           <span className="inherited-value" title={inheritedValue}>
@@ -97,7 +98,7 @@ export default function ProviderModelSubsection({
             className="crud-btn"
             onClick={handleOverrideClick}
             disabled={disabled}
-            title="Override inherited value with a custom selection"
+            title={copy('override.inherited.value.with.a.custom.selec')}
           >
             Override
           </button>
@@ -143,7 +144,7 @@ export default function ProviderModelSubsection({
               title={`Select ${scope} model`}
             >
               {model && !models.includes(model) && <option value={model}>{model}</option>}
-              {models.length === 0 && <option value="">No models available</option>}
+              {models.length === 0 && <option value="">{copy('no.models.available')}</option>}
               {models.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -158,7 +159,7 @@ export default function ProviderModelSubsection({
               className="form-btn cancel"
               onClick={handleClearOverride}
               disabled={disabled}
-              title="Clear override and revert to inherited value"
+              title={copy('clear.override.and.revert.to.inherited.value')}
             >
               Clear override
             </button>

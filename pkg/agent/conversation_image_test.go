@@ -119,7 +119,7 @@ func TestReadImageAsImageData(t *testing.T) {
 		}
 	})
 
-	t.Run("non-image file returns unrecognised image format error", func(t *testing.T) {
+	t.Run("non-image file returns unrecognized image format error", func(t *testing.T) {
 		dir := t.TempDir()
 		p := filepath.Join(dir, "not-an-image.txt")
 		if err := os.WriteFile(p, []byte("this is plain text, not an image"), 0o644); err != nil {
@@ -130,8 +130,8 @@ func TestReadImageAsImageData(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error for non-image file, got nil")
 		}
-		if !strings.Contains(err.Error(), "unrecognised image format") {
-			t.Errorf("expected 'unrecognised image format' error, got %q", err.Error())
+		if !strings.Contains(err.Error(), "unrecognized image format") {
+			t.Errorf("expected 'unrecognized image format' error, got %q", err.Error())
 		}
 	})
 
@@ -145,7 +145,7 @@ func TestReadImageAsImageData(t *testing.T) {
 		}
 	})
 
-	t.Run("empty file returns unrecognised image format error", func(t *testing.T) {
+	t.Run("empty file returns unrecognized image format error", func(t *testing.T) {
 		dir := t.TempDir()
 		p := filepath.Join(dir, "empty.png")
 		if err := os.WriteFile(p, []byte{}, 0o644); err != nil {
@@ -156,12 +156,12 @@ func TestReadImageAsImageData(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error for empty file, got nil")
 		}
-		if !strings.Contains(err.Error(), "unrecognised image format") {
-			t.Errorf("expected 'unrecognised image format' error, got %q", err.Error())
+		if !strings.Contains(err.Error(), "unrecognized image format") {
+			t.Errorf("expected 'unrecognized image format' error, got %q", err.Error())
 		}
 	})
 
-	t.Run("file too short for any magic bytes returns unrecognised image format", func(t *testing.T) {
+	t.Run("file too short for any magic bytes returns unrecognized image format", func(t *testing.T) {
 		dir := t.TempDir()
 		p := filepath.Join(dir, "short.bin")
 		if err := os.WriteFile(p, []byte{0x89, 0x50}, 0o644); err != nil {
@@ -172,8 +172,8 @@ func TestReadImageAsImageData(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error for short file, got nil")
 		}
-		if !strings.Contains(err.Error(), "unrecognised image format") {
-			t.Errorf("expected 'unrecognised image format' error, got %q", err.Error())
+		if !strings.Contains(err.Error(), "unrecognized image format") {
+			t.Errorf("expected 'unrecognized image format' error, got %q", err.Error())
 		}
 	})
 }

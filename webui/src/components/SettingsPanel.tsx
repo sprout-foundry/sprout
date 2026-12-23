@@ -27,6 +27,7 @@ import type {
   SettingsPanelProps,
 } from './settings/types';
 import { SECTION_GROUPS, getSectionForSubsection, scopeToLayer } from './settings/types';
+import { copy, formatCopy } from '../config/copy';
 import { useHostCapabilities } from '../host';
 import { useSettingsFieldRenderers } from './settings/useSettingsFieldRenderers';
 import { useSettingsMutation } from './settings/useSettingsMutation';
@@ -171,11 +172,15 @@ function SettingsPanel({
     if (!normalizedQuery) return groups;
     return groups
       .map((section) => {
+        const sectionLabel = copy(section.labelKey).toLowerCase();
+        const sectionDescription = copy(section.descriptionKey).toLowerCase();
         const sectionMatches =
-          section.label.toLowerCase().includes(normalizedQuery) ||
-          section.description.toLowerCase().includes(normalizedQuery) ||
+          sectionLabel.includes(normalizedQuery) ||
+          sectionDescription.includes(normalizedQuery) ||
           section.scope.toLowerCase().includes(normalizedQuery);
-        const matchingSubs = section.subsections.filter((sub) => sub.label.toLowerCase().includes(normalizedQuery));
+        const matchingSubs = section.subsections.filter((sub) =>
+          copy(sub.labelKey).toLowerCase().includes(normalizedQuery),
+        );
         if (sectionMatches || matchingSubs.length > 0) {
           return {
             ...section,
@@ -323,7 +328,7 @@ function SettingsPanel({
   const renderSubsectionContent = (subsectionId: SettingsSubsection) => {
     if (!settings) {
       return (
-        <div className="settings-skeleton" role="status" aria-label="Loading settings">
+        <div className="settings-skeleton" role="status" aria-label={copy('loading.settings')}>
           <div className="settings-skeleton-rows">
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="settings-skeleton-row">
@@ -336,7 +341,7 @@ function SettingsPanel({
               </div>
             ))}
           </div>
-          <span className="sr-only">Loading settings...</span>
+          <span className="sr-only">{copy('loading.settings.2.2')}</span>
         </div>
       );
     }
@@ -524,10 +529,10 @@ function SettingsPanel({
   /* ─── Main render ─────────────────────────────────────── */
 
   const scopeTitle: Record<SectionDef['scope'], string> = {
-    session: 'Session-scoped — applies to this chat session only.',
-    project_folder: 'Project-folder-scoped — saved in this project folder.',
-    global: 'Global — saved in ~/.config/sprout, applies everywhere.',
-    runtime: 'Runtime — this browser session only, not persisted to disk.',
+    session: copy('session.scoped.applies.to.this.chat.session.only'),
+    project_folder: copy('project.folder.scoped.saved.in.this.project.fold'),
+    global: copy('global.saved.in.config.sprout.applies.everyw'),
+    runtime: copy('runtime.this.browser.session.only.not.persisted'),
   };
 
   return (
@@ -541,16 +546,16 @@ function SettingsPanel({
           className="settings-filter-input"
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
-          placeholder="Filter settings… (⌘/Ctrl+K)"
-          aria-label="Filter settings"
+          placeholder={copy('filter.settings.ctrl.k')}
+          aria-label={copy('filter.settings')}
         />
         {filterQuery && (
           <button
             type="button"
             className="settings-filter-clear"
             onClick={() => setFilterQuery('')}
-            title="Clear filter (Esc)"
-            aria-label="Clear filter"
+            title={copy('clear.filter.esc')}
+            aria-label={copy('clear.filter')}
           >
             <X size={12} />
           </button>
@@ -561,9 +566,9 @@ function SettingsPanel({
         <div className="settings-no-match">
           <Search size={16} />
           <div>
-            <div>No settings match “{filterQuery}”</div>
+            <div>{formatCopy('no.settings.match', { query: filterQuery })}</div>
             <button type="button" className="settings-no-match-action" onClick={() => setFilterQuery('')}>
-              Clear filter
+              {copy('clear.filter')}
             </button>
           </div>
         </div>
@@ -582,12 +587,20 @@ function SettingsPanel({
             onClick={() => toggleSection(section.id)}
             aria-expanded={expandedSections.has(section.id)}
           >
-            <span className="settings-section-label">{section.label}</span>
+            <span className="settings-section-label">{copy(section.labelKey)}</span>
             <span
               className={`settings-scope-badge scope-${section.scope.replace('_', '-')}`}
               title={scopeTitle[section.scope]}
             >
-              {section.scope.replace('_', ' ')}
+              {copy(
+                section.scope === 'project_folder'
+                  ? 'scope.project.folder'
+                  : section.scope === 'session'
+                    ? 'scope.session'
+                    : section.scope === 'runtime'
+                      ? 'scope.runtime'
+                      : 'scope.global',
+              )}
             </span>
             <ChevronRight className="settings-section-chevron" size={14} />
           </button>
@@ -595,13 +608,13 @@ function SettingsPanel({
           {/* Expanded body */}
           {expandedSections.has(section.id) && (
             <div className="settings-section-body">
-              <p className="settings-section-desc">{section.description}</p>
+              <p className="settings-section-desc">{copy(section.descriptionKey)}</p>
 
               {/* Agent config selectors (Provider, Model, Persona) */}
               {section.id === 'agent' && agentConfig && (
                 <div className="agent-config-body">
                   <div className="config-item">
-                    <label htmlFor="provider-select">Provider:</label>
+                    <label htmlFor="provider-select">{copy('provider')}</label>
                     <select
                       id="provider-select"
                       value={agentConfig.selectedProvider}
@@ -611,7 +624,7 @@ function SettingsPanel({
                     >
                       {agentConfig.providers.length === 0 && (
                         <option value="">
-                          {agentConfig.isLoadingProviders ? 'Loading providers...' : 'No providers available'}
+                          {agentConfig.isLoadingProviders ? copy('loading.providers') : copy('no.providers.available')}
                         </option>
                       )}
                       {agentConfig.providers.map((p) => (
@@ -622,7 +635,7 @@ function SettingsPanel({
                     </select>
                   </div>
                   <div className="config-item">
-                    <label htmlFor="model-select">Model:</label>
+                    <label htmlFor="model-select">{copy('model')}</label>
                     <select
                       id="model-select"
                       value={agentConfig.selectedModel}
@@ -641,7 +654,11 @@ function SettingsPanel({
               )}
 
               {/* Subsection buttons */}
-              <div className="settings-subsection-list" role="tablist" aria-label={`${section.label} sub-sections`}>
+              <div
+                className="settings-subsection-list"
+                role="tablist"
+                aria-label={formatCopy('sub.sections', { label: copy(section.labelKey) })}
+              >
                 {section.subsections.map((sub) => {
                   const isActive = activeSubsection === sub.id;
                   return (
@@ -656,7 +673,7 @@ function SettingsPanel({
                       onClick={() => setActiveSubsection(sub.id)}
                       data-testid={`settings-${sub.id}-tab`}
                     >
-                      {sub.label}
+                      {copy(sub.labelKey)}
                     </button>
                   );
                 })}
@@ -686,9 +703,9 @@ function SettingsPanel({
             onClick={() => setShowCredentials(!showCredentials)}
             aria-expanded={showCredentials}
           >
-            <span className="settings-section-label">Credentials</span>
+            <span className="settings-section-label">{copy('credentials')}</span>
             <span className="settings-scope-badge scope-global" title={scopeTitle.global}>
-              global
+              {copy('scope.global')}
             </span>
             <ChevronRight className="settings-section-chevron" size={14} />
           </button>

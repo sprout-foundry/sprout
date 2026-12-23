@@ -51,7 +51,7 @@ func splitSteerLines(text string, cap int) []string {
 }
 
 // steerColor is the ANSI prefix for the active steer input row —
-// brighter than the cyan footer chrome so the user can tell at a
+// brighter than the dim footer chrome so the user can tell at a
 // glance that this row is interactive.
 const steerColor = "\033[1;96m" // bold bright-cyan
 

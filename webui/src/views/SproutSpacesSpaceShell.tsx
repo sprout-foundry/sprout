@@ -43,6 +43,7 @@ import type { ProjectFolderGitState } from './useProjectFolderGitState';
 import { useSpacesChat, useSpacesChatProps } from './SpacesChatContext';
 import { SpacesDockedTerminal, useToggleTerminalCommand } from './SpacesDockedTerminal';
 import { useSpacesEditor } from './SpacesEditorContext';
+import { copy, formatCopy } from '../config/copy';
 import { SpacesSidebar } from './SpacesSidebar';
 import { resolveSpacesTerminalBackend } from './SpacesTerminalView';
 import './SpacesSpaceShell.css';
@@ -180,15 +181,15 @@ function SpaceShellLayout({
       openProjectFolderBuffer({
         kind: 'diff',
         path: `__workspace/changes/${path}`,
-        title: `Agent change: ${path.split('/').pop() || path}`,
+        title: formatCopy('agent.change.name', { name: path.split('/').pop() || path }),
         ext: '.diff',
         metadata: {
           sourcePath: path,
           defaultView: 'text',
           modeOptions: ['combined'],
-          title: 'Agent Change',
+          title: copy('agent.change'),
           diff: {
-            message: 'Agent session change',
+            message: copy('agent.session.change'),
             path,
             has_staged: false,
             has_unstaged: true,
@@ -209,7 +210,7 @@ function SpaceShellLayout({
     openProjectFolderBuffer({
       kind: 'file',
       path: `__workspace/untitled-${Date.now()}`,
-      title: 'Untitled',
+      title: copy('untitled'),
       ext: '',
       isClosable: true,
     });

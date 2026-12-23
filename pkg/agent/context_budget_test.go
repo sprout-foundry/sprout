@@ -544,3 +544,33 @@ func TestCompactionContinuationShareHonorsConfig(t *testing.T) {
 		t.Fatalf("a 0.4 share settles above the fixed %d target, got %d", fixed.Continuation.TargetTokens, got.Continuation.TargetTokens)
 	}
 }
+
+// A configured share below the built-in target's share must not keep less
+// recent work than the built-in target, nor disable continuation outright.
+func TestCompactionContinuationShareNeverShrinksDefault(t *testing.T) {
+	for _, window := range []int{32_000, 128 * 1024, 262_144, 1_000_000} {
+		mgr, cleanup := configuration.NewTestManager(t)
+		if err := mgr.UpdateConfigNoSave(func(cfg *configuration.Config) error {
+			cfg.CompactionContinuationShare = 0.05
+			return nil
+		}); err != nil {
+			cleanup()
+			t.Fatalf("UpdateConfigNoSave failed: %v", err)
+		}
+		agent, err := NewAgentWithClient(NewMockLLMProviderWithLimit(window), api.TestClientType, mgr)
+		if err != nil {
+			cleanup()
+			t.Fatalf("window %d: NewAgentWithClient failed: %v", window, err)
+		}
+		got := agent.compactionBudgetFor(window)
+		base := core.CompactionBudgetFor(window, agent.contextProfile.CompactionTriggerFraction, agent.compactionCeilingFor())
+		if (base.Continuation == nil) != (got.Continuation == nil) {
+			t.Errorf("window %d: continuation %v, want default presence %v", window, got.Continuation, base.Continuation)
+		} else if base.Continuation != nil && got.Continuation.TargetTokens < base.Continuation.TargetTokens {
+			t.Errorf("window %d: a 0.05 share keeps %d tokens, less than the built-in %d",
+				window, got.Continuation.TargetTokens, base.Continuation.TargetTokens)
+		}
+		agent.Shutdown()
+		cleanup()
+	}
+}

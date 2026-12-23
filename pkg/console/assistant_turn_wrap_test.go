@@ -72,11 +72,14 @@ func TestHangingIndent(t *testing.T) {
 		"- item":                   "  ",
 		"  * nested":               "    ",
 		"12. numbered":             "    ",
-		"│ code":                   "  ",
+		"│ code":                   "│ ",
+		"│     indented code":      "│     ",
+		"\x1b[2m│ \x1b[0m- quoted": "│   ",
 		"\x1b[32m-\x1b[0m colored": "  ",
 	}
 	for in, want := range cases {
-		require.Equal(t, want, hangingIndent(in), "hangingIndent(%q)", in)
+		hang, _ := hangingIndent(in)
+		require.Equal(t, want, hang, "hangingIndent(%q)", in)
 	}
 }
 

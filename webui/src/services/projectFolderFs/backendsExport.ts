@@ -5,10 +5,11 @@
 export { createMemoryFs } from './memoryFs';
 export { createNativeBridgeFs, detectBridgeCall } from './nativeBridgeFs';
 export { createRestFs } from './restFs';
-export { cloneRepo, listRepos as listProjectFolderRepos, removeRepo, repoDir, parseRepoRef } from './projectFolderGit';
-export type { CloneProgress, CloneOpts, CloneResult } from './projectFolderGit';
 export { getProjectFolderFs } from './index';
 export { isProjectFolderFs, normalizeFsPath, WRITE_BATCH_CAP } from './types';
+export type { CloneResult } from './cloneResult';
+export { parseRepoRef, repoDir } from './repoRef';
+export type { CloneProgress, CloneOpts } from './projectFolderGit';
 export type {
   BatchResult,
   FsEntry,

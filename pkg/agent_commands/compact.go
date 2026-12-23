@@ -19,6 +19,34 @@ import (
 // readers (and the next /transcript snapshot) classify it correctly.
 const compactSummaryHeader = "Compacted earlier conversation state:"
 
+// compactionSummaryHeaders are the content prefixes a compaction summary can
+// open with: the canonical header, the graduated "(brief)/(summary)/(detailed)"
+// and "(layered summary)" headers, and the legacy layered marker.
+var compactionSummaryHeaders = []string{
+	compactSummaryHeader,
+	"Compacted earlier conversation state (",
+	"[Context compaction — layered summary]",
+}
+
+// isSyntheticSummary reports whether m is a compaction artifact — tagged
+// in-process, or recognized by its content header after a reload lost the
+// unserialized Meta marker.
+func isSyntheticSummary(m api.Message) bool {
+	if m.Role != "user" && m.Role != "assistant" {
+		return false
+	}
+	if m.Meta != nil && m.Meta[core.MetaKeyCheckpoint] == "true" {
+		return true
+	}
+	trimmed := strings.TrimLeft(m.Content, " \t\r\n")
+	for _, header := range compactionSummaryHeaders {
+		if strings.HasPrefix(trimmed, header) {
+			return true
+		}
+	}
+	return false
+}
+
 // Manual /compact tuning constants.
 const (
 	compactMinMessagesToCompact = 30
@@ -144,7 +172,7 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	}
 
 	summaryMsg := api.Message{
-		Role:    "assistant",
+		Role:    compactSummaryRole(anchor, tail),
 		Content: summaryContent,
 	}
 	// Tag the summary the way seed's own structural summaries are tagged, so
@@ -153,10 +181,7 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	// span and append a second file-change record on top of the one above.
 	summaryMsg.SetMeta(core.MetaKeyCheckpoint, "true")
 	// Anchor and recent preserved verbatim; middle replaced by summary.
-	newMessages := make([]api.Message, 0, len(anchor)+1+len(tail))
-	newMessages = append(newMessages, anchor...)
-	newMessages = append(newMessages, summaryMsg)
-	newMessages = append(newMessages, tail...)
+	newMessages := assembleCompactedMessages(anchor, summaryMsg, tail)
 	chatAgent.SetMessages(newMessages)
 
 	// Drop turn checkpoints — their stored indices are no longer meaningful.
@@ -180,6 +205,39 @@ func (c *CompactCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	return nil
 }
 
+// compactSummaryRole picks the role for the summary spliced between the
+// anchor and the recent tail.
+//
+// A "user" summary avoids two problems. If the anchor ends with an assistant
+// message, an assistant summary would sit next to it (two consecutive
+// assistants, which strict chat templates reject). If the anchor ends with a
+// user message, an assistant summary sits immediately after the first user
+// message, and seed's compactionAnchorEnd treats that as the anchor assistant
+// and demotes it to an "[Acknowledged...]" stub on the next pass — losing the
+// summary. Seed's checkpoint compaction uses user-role summaries for the same
+// reason.
+func compactSummaryRole(anchor, tail []api.Message) string {
+	if len(anchor) > 0 {
+		switch anchor[len(anchor)-1].Role {
+		case "assistant", "user":
+			return "user"
+		}
+	}
+	if len(tail) > 0 && tail[0].Role == "assistant" {
+		return "user"
+	}
+	return "assistant"
+}
+
+// assembleCompactedMessages builds anchor + summary + tail.
+func assembleCompactedMessages(anchor []api.Message, summaryMsg api.Message, tail []api.Message) []api.Message {
+	out := make([]api.Message, 0, len(anchor)+1+len(tail))
+	out = append(out, anchor...)
+	out = append(out, summaryMsg)
+	out = append(out, tail...)
+	return out
+}
+
 // compactAnchorEnd returns the index past the opening task anchor —
 // the system message (if any) plus the first user message and any
 // immediately-following non-tool-calling assistant response.
@@ -194,11 +252,14 @@ func compactAnchorEnd(messages []api.Message) int {
 	}
 
 	for i := anchorEnd; i < len(messages); i++ {
-		if messages[i].Role != "user" {
+		if messages[i].Role != "user" || isSyntheticSummary(messages[i]) {
 			continue
 		}
 		anchorEnd = i + 1
-		if i+1 < len(messages) && messages[i+1].Role == "assistant" && len(messages[i+1].ToolCalls) == 0 {
+		if i+1 < len(messages) &&
+			messages[i+1].Role == "assistant" &&
+			len(messages[i+1].ToolCalls) == 0 &&
+			!isSyntheticSummary(messages[i+1]) {
 			anchorEnd = i + 2
 		}
 		break

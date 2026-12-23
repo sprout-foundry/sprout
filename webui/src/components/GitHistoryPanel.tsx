@@ -9,6 +9,7 @@ import CommitDetailPanel from './CommitDetailPanel';
 import { transportUsesBrowserGit } from './git/browserGitHost';
 import GitHistoryContextMenu from './GitHistoryContextMenu';
 import './GitHistoryPanel.css';
+import { copy } from '../config/copy';
 
 // Tooltip shown on disabled buttons that browser git can't perform.
 const BROWSER_UNSUPPORTED_TOOLTIP = 'Not available in browser mode';
@@ -154,7 +155,7 @@ function GitHistoryPanel({
       <div className="git-history-panel">
         <div className="git-history-loading">
           <Loader2 size={16} className="spinner" />
-          <span>Loading commit history…</span>
+          <span>{copy('loading.commit.history')}</span>
         </div>
       </div>
     );
@@ -183,7 +184,7 @@ function GitHistoryPanel({
       <div className="git-history-panel">
         <div className="git-history-empty">
           <GitCommitHorizontal size={16} />
-          <span>No commits found</span>
+          <span>{copy('no.commits.found')}</span>
         </div>
       </div>
     );
@@ -236,15 +237,15 @@ function GitHistoryPanel({
           value={commitFilter}
           onChange={(e) => setCommitFilter(e.target.value)}
           placeholder="Filter commits (subject, SHA, author)…"
-          aria-label="Filter commits"
+          aria-label={copy('filter.commits')}
         />
         {commitFilter && (
           <button
             type="button"
             className="git-history-filter-clear"
             onClick={() => setCommitFilter('')}
-            title="Clear filter"
-            aria-label="Clear filter"
+            title={copy('clear.filter')}
+            aria-label={copy('clear.filter')}
           >
             <X size={12} />
           </button>
@@ -253,7 +254,10 @@ function GitHistoryPanel({
       {commitFilter.trim() && filteredCommits.length === 0 ? (
         <div className="git-history-empty">
           <Search size={16} />
-          <span>No commits match “{commitFilter}”</span>
+          <span>
+            {copy('no.commits.match')}
+            {commitFilter}”
+          </span>
         </div>
       ) : null}
       <div className="git-history-commit-list thin-scrollbar">
@@ -297,7 +301,7 @@ function GitHistoryPanel({
           ) : (
             <>
               <ChevronRight size={14} />
-              <span>Load more commits</span>
+              <span>{copy('load.more.commits')}</span>
             </>
           )}
         </button>

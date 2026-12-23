@@ -5,6 +5,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import { debugLog } from '../utils/log';
 import { showThemedConfirm } from './ThemedDialog';
 import './GitHistoryPanel.css';
+import { copy } from '../config/copy';
 
 interface GitHistoryMenuState {
   visible: boolean;
@@ -209,7 +210,9 @@ function GitHistoryContextMenu({
         disabled={copiedAction === 'message'}
       >
         <Copy size={13} />
-        <span className="menu-item-label">{copiedAction === 'message' ? 'Copied!' : 'Copy commit message'}</span>
+        <span className="menu-item-label">
+          {copiedAction === 'message' ? copy('copied') : copy('copy.commit.message')}
+        </span>
       </button>
 
       <div className="context-menu-divider" />

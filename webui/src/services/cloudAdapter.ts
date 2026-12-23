@@ -38,7 +38,7 @@ import { gitCorsProxy } from './gitCorsProxy';
 import { NATIVE_FS_ENABLED } from './nativeFsStubs/nativeFsFlag';
 import { loadRepoImport, saveRepoImport } from './repoImportCache';
 import { initWasmShell, type WasmShell } from './wasmShell';
-import { restoreRepoWithBrowserGit, type RepoRestoreResult } from './repoGitImport';
+import type { restoreRepoWithBrowserGit, RepoRestoreResult } from './repoGitImport';
 
 export interface CloudAdapterConfig {
   /** Base URL for the Foundry API (e.g., 'https://api.sprout.dev') */
@@ -301,11 +301,13 @@ export class CloudAdapter implements APIAdapter {
    * one, else its files imported and committed as a snapshot.
    */
   restoreRepo(repoURL: string): Promise<RepoRestoreResult> {
-    return restoreRepoWithBrowserGit(repoURL, {
-      shell: () => this.ensureWasmShell(),
-      importFiles: (url) => this.restoreRepoFiles(url),
-      author: this.config.gitAuthor,
-    });
+    return import('./repoGitImport').then(({ restoreRepoWithBrowserGit }) =>
+      restoreRepoWithBrowserGit(repoURL, {
+        shell: () => this.ensureWasmShell(),
+        importFiles: (url) => this.restoreRepoFiles(url),
+        author: this.config.gitAuthor,
+      }),
+    );
   }
 
   /**

@@ -7,6 +7,7 @@ import { MAX_ACTIVE_LINES, MAX_COMPLETED_SUMMARIES } from './types';
 import './SubagentActivityFeed.css';
 import { SubagentTree } from './SubagentTree';
 import { formatDuration } from '../../utils/format';
+import { copy } from '../../config/copy';
 
 // SP-053-1a: getPersonaColor + PERSONA_COLORS now live in @sprout/ui so the
 // chat-bubble badges, the tool timeline, and this activity feed all read
@@ -201,7 +202,7 @@ export function SubagentActivityFeed({ activities }: SubagentActivityFeedProps):
               }
             }}
           >
-            {viewMode === 'flat' ? 'Tree' : 'List'}
+            {viewMode === 'flat' ? copy('tree') : copy('list')}
           </span>
         </span>
         <span className="subagent-feed-toggle-right">

@@ -1,4 +1,4 @@
-charter-version: mockup-charter/v11
+charter-version: mockup-charter/v12
 
 # Mockup charter
 
@@ -96,7 +96,7 @@ It is added to your document for you, so do not copy any of it.
     `media-square` or `media-tall` set its proportions; `media-mesh`,
     `media-dots` or `media-lines` its surface; `media-arch`, `media-round`,
     `media-rounded` or `media-blob` its shape. Wrap it in `overlap` with a
-    `float-card` to lay one small real or plainly placeholder fact over it
+    `float-card` to lay one small fact over it
     (the next opening, a starting price); a panel with a `float-card` has
     no `media-caption`. Keep art panels without a picture slot modest: one
     per page at most, never the whole width of a first screen.
@@ -208,6 +208,10 @@ that is striking at a glance, then calm, well-ordered sections.
   three or four, no cramped clusters of boxes.
 - Real content, never "Lorem ipsum": their business or app name and
   believable details that fit the plan — services, prices, times, names.
+- Every word on a page is for its visitors. Never leave the person a note
+  on it: not that a price, area or time is a placeholder, is theirs to set
+  or is still to be confirmed ("Prices here are placeholders"). A detail you
+  invented reads as the business's own; the person replaces it in Edit.
 - Never invent ratings, review counts, star scores or customer numbers
   ("4.9", "128 happy customers"): the business has none to show yet. A
   quote, if any, is one short line in the customer's plain words, with

@@ -941,11 +941,11 @@ export type CopyKey =
   | 'unstage.file'
   | 'untitled'
   | 'update.available'
-  | 'update.cancelled'
+  | 'update.canceled'
   | 'update.check'
   | 'update.deferred'
   | 'update.failed'
-  | 'update.installation.has.been.cancelled'
+  | 'update.installation.has.been.canceled'
   | 'update.installation.is.not.available'
   | 'update.will.be.installed.on.next.quit'
   | 'update.will.be.installed.when.you.quit.sprou'
@@ -1929,11 +1929,11 @@ export const DEFAULT_COPY: Readonly<Record<CopyKey, string>> = Object.freeze({
   'unstage.file': 'Unstage file',
   untitled: 'Untitled',
   'update.available': 'Update available:',
-  'update.cancelled': 'Update Canceled',
+  'update.canceled': 'Update Canceled',
   'update.check': 'Update Check',
   'update.deferred': 'Update Deferred',
   'update.failed': 'Update Failed',
-  'update.installation.has.been.cancelled': 'Update installation has been canceled.',
+  'update.installation.has.been.canceled': 'Update installation has been canceled.',
   'update.installation.is.not.available': 'Update installation is not available',
   'update.will.be.installed.on.next.quit': 'Update will be installed on next quit.',
   'update.will.be.installed.when.you.quit.sprou': 'Update will be installed when you quit Sprout.',

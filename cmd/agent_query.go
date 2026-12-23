@@ -306,7 +306,7 @@ func ProcessQuery(ctx context.Context, chatAgent *agent.Agent, _ *events.EventBu
 			return nil
 
 		case <-ctx.Done():
-			// Context was cancelled - agent processing was interrupted
+			// Context was canceled - agent processing was interrupted
 			chatAgent.TriggerInterrupt()
 			duration := time.Since(startTime)
 			console.GlyphStopped.Fprintf(os.Stdout, "Query interrupted after %s", FormatDuration(duration))

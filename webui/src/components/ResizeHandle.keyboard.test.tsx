@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import ResizeHandle from './ResizeHandle';
 
 describe('ResizeHandle keyboard', () => {
-  it('is a focusable, labelled separator', () => {
+  it('is a focusable, labeled separator', () => {
     render(<ResizeHandle direction="horizontal" onResize={vi.fn()} ariaLabel="Resize sidebar" />);
     const handle = screen.getByRole('separator', { name: 'Resize sidebar' });
     expect(handle.getAttribute('tabindex')).toBe('0');

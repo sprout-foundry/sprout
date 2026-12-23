@@ -269,7 +269,7 @@ type keyScope int
 const (
 	// keyScopeDefault uses whatever root the process resolved (repo-local
 	// inside a git repo, user-level otherwise). This is the historical
-	// behaviour and stays the default.
+	// behavior and stays the default.
 	keyScopeDefault keyScope = iota
 	// keyScopeGlobal forces the user-level config root.
 	keyScopeGlobal
@@ -314,7 +314,7 @@ func (k *KeysCommand) setKey(configManager *configuration.Manager, provider stri
 	return k.setKeyScoped(configManager, provider, apiKey, keyScopeDefault, "")
 }
 
-// setKeyScoped stores a credential for a provider, honouring an explicit
+// setKeyScoped stores a credential for a provider, honoring an explicit
 // scope choice. --global and --local bypass the resolved backend and write
 // straight to the file store under the chosen config root, because the
 // keyring backend is process-wide and has no per-project-folder notion.
@@ -467,7 +467,7 @@ func scopeLabel(scope keyScope) string {
 // resolvedScopeLabel describes where the process's active config root points,
 // so the user can tell a repo-local store from the user-level one. It
 // compares the resolved root against the user-level default rather than
-// guessing from the path shape, so a custom SPROUT_CONFIG is labelled
+// guessing from the path shape, so a custom SPROUT_CONFIG is labeled
 // correctly. The "Stored in" line that follows is authoritative regardless.
 func resolvedScopeLabel() string {
 	active, err := envutil.ConfigDir()

@@ -27,7 +27,7 @@ const linePollInterval = 50 * time.Millisecond
 // stripped.
 //
 // The read is cancellable without leaking: it waits for stdin to become
-// readable before every Read and checks ctx between waits, so a cancelled
+// readable before every Read and checks ctx between waits, so a canceled
 // prompt leaves no goroutine parked in Read to swallow the next keystrokes
 // meant for the steer box or the REPL. Returns io.EOF when stdin closes
 // before any input.

@@ -391,7 +391,7 @@ function ImageViewer({ filePath, fileName, fileSize }: ImageViewerProps): JSX.El
       setPickedColor(result.sRGBHex);
       await navigator.clipboard.writeText(result.sRGBHex);
     } catch {
-      // User cancelled (Escape) — ignore silently
+      // User canceled (Escape) — ignore silently
     }
   }, [log]);
   const handleCopyPickedColor = useCallback(async () => {

@@ -604,7 +604,7 @@ describe('UpdateNotification - Pending Install State', () => {
     expect(getByLabelText('Cancel update installation')).toBeTruthy();
   });
 
-  test('hides pending install banner after cancelling', async () => {
+  test('hides pending install banner after canceling', async () => {
     // Arrange: Setup API to return pending install
     mockDesktopApi.isUpdatePending.mockResolvedValue({ pending: true });
     mockDesktopApi.cancelPendingInstall.mockResolvedValue({
@@ -640,7 +640,7 @@ describe('UpdateNotification - Pending Install State', () => {
     expect(getByText(/queued and will be installed/i)).toBeFalsy();
   });
 
-  test('sends notification when cancelling pending install', async () => {
+  test('sends notification when canceling pending install', async () => {
     // Arrange: Setup API
     mockDesktopApi.isUpdatePending.mockResolvedValue({ pending: true });
     mockDesktopApi.cancelPendingInstall.mockResolvedValue({

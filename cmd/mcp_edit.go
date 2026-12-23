@@ -66,7 +66,7 @@ func runMCPEdit(serverName string, trust bool, trustSet bool) error {
 			return err
 		}
 		if serverName == "" {
-			return nil // cancelled
+			return nil // canceled
 		}
 	}
 

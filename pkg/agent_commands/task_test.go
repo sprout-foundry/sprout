@@ -107,12 +107,12 @@ func TestTaskCommand_OneWordDescriptionStartsTask(t *testing.T) {
 	}
 	for _, id := range []string{"bg-task-1", "bg-task-42"} {
 		if !taskIDPattern.MatchString(id) {
-			t.Errorf("%q should be recognised as a task ID", id)
+			t.Errorf("%q should be recognized as a task ID", id)
 		}
 	}
 	for _, notID := range []string{"bg-task-", "bg-task-x", "task-1", "bg-subagent-1"} {
 		if taskIDPattern.MatchString(notID) {
-			t.Errorf("%q should not be recognised as a task ID", notID)
+			t.Errorf("%q should not be recognized as a task ID", notID)
 		}
 	}
 }

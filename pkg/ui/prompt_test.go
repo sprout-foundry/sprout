@@ -516,7 +516,7 @@ func TestPromptForSelection(t *testing.T) {
 		}
 	})
 
-	t.Run("zero selection prints cancelled message", func(t *testing.T) {
+	t.Run("zero selection prints canceled message", func(t *testing.T) {
 		var idx int
 		var ok bool
 		captured := testutil.CaptureStdout(t, func() {

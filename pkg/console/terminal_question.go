@@ -26,7 +26,7 @@ var (
 // AcquireTerminalQuestion waits until no other question is on the terminal
 // and returns the release to defer. It is re-entrant for the goroutine that
 // holds it (a prompt raised from inside another cannot deadlock on itself).
-// A cancelled ctx abandons the wait and returns its error.
+// A canceled ctx abandons the wait and returns its error.
 func AcquireTerminalQuestion(ctx context.Context) (release func(), err error) {
 	id := currentGoroutineID()
 	if questionHolder.Load() == id {

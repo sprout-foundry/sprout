@@ -34,7 +34,7 @@ export function useBufferPersistence({ buffersRef, setBuffers }: UseBufferPersis
         });
 
         if (!filePath || !filePath.trim()) {
-          return; // User cancelled
+          return; // User canceled
         }
 
         const trimmedPath = filePath.trim();

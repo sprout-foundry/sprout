@@ -48,7 +48,7 @@ func TestSelectList_ArmDelayHoldsBackConfirmingKeys(t *testing.T) {
 	require.False(t, done, "a typed-ahead Enter must not approve")
 	done, _, ok := press(s, 0x03)
 	require.True(t, done)
-	require.False(t, ok, "cancelling is never held back")
+	require.False(t, ok, "canceling is never held back")
 
 	s.armedAt = time.Now()
 	done, val, _ := press(s, 'y')

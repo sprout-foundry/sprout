@@ -198,7 +198,7 @@ func runWebMode(ctx context.Context, repoDir string) error {
 //
 // Intentionally fire-and-forget: it uses exec.Command(...).Start() without
 // exec.CommandContext.  This is a UX best-effort helper — by the time it runs
-// the PR is already created, so a cancelled context would leave the user with
+// the PR is already created, so a canceled context would leave the user with
 // a working PR but no browser window.  Documenting the trade-off rather than
 // threading context through for marginal gain.
 func openURL(url string) error {

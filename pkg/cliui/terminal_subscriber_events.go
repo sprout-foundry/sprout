@@ -135,7 +135,7 @@ func (s *TerminalSubscriberState) HandleStreamChunkEvent(data map[string]interfa
 //
 // "progress" status: cache the snapshot keyed by persona and refresh the
 // footer so fleet-cost stays current.
-// "completed"/"cancelled": emit a done summary line, clear progress cache,
+// "completed"/"canceled": emit a done summary line, clear progress cache,
 // break the collapse run, and refresh the footer.
 func (s *TerminalSubscriberState) HandleSubagentActivityEvent(data map[string]interface{}, indicator *console.ActivityIndicator, footer *console.StatusFooter) {
 	// SP-051-2d: render a one-line completion summary for
@@ -407,7 +407,7 @@ func (s *TerminalSubscriberState) runEventLoop(ctx context.Context, ch <-chan ev
 
 // StartTerminalToolSubscriber subscribes a goroutine to the event bus that
 // translates PublishToolStart / PublishToolEnd events into terminal spinner
-// updates and ✓/✗ result lines. Runs until ctx is cancelled.
+// updates and ✓/✗ result lines. Runs until ctx is canceled.
 //
 // Tools whose ToolConfig declares Interactive=true (e.g. ask_user) bypass
 // the spinner entirely so their own prompt rendering isn't clobbered.

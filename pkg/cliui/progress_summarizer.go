@@ -84,7 +84,7 @@ func summarizeProgress(ctx context.Context, client ModelClient, eventTypeName st
 	}
 	// A hung summarizer cannot stall the turn: the call is bounded, and
 	// the template takes over when the bound elapses (the derived
-	// context is cancelled then, so the client's in-flight call is
+	// context is canceled then, so the client's in-flight call is
 	// interrupted too).
 	callCtx, cancel := context.WithTimeout(ctx, progressSummaryTimeout)
 	defer cancel()

@@ -391,8 +391,8 @@ describe('GitHistoryContextMenu', () => {
     expect(updatedTexts).toEqual(expect.arrayContaining([expect.stringContaining('Reverted')]));
   });
 
-  // 15. Checkout cancelled (user clicks Cancel) closes menu without calling API
-  test('checkout cancelled closes menu without calling API', async () => {
+  // 15. Checkout canceled (user clicks Cancel) closes menu without calling API
+  test('checkout canceled closes menu without calling API', async () => {
     mountContextMenu();
     vi.spyOn(window, 'confirm').mockReturnValue(false);
 
@@ -408,8 +408,8 @@ describe('GitHistoryContextMenu', () => {
     expect(mockApiService.checkoutGitCommit).not.toHaveBeenCalled();
   });
 
-  // 16. Revert cancelled (user clicks Cancel) closes menu without calling API
-  test('revert cancelled closes menu without calling API', async () => {
+  // 16. Revert canceled (user clicks Cancel) closes menu without calling API
+  test('revert canceled closes menu without calling API', async () => {
     mountContextMenu();
     vi.spyOn(window, 'confirm').mockReturnValue(false);
 

@@ -48,7 +48,7 @@ func TestTerminalQuestion_CancelledWaitGivesUp(t *testing.T) {
 	case err := <-done:
 		require.ErrorIs(t, err, context.Canceled)
 	case <-time.After(2 * time.Second):
-		t.Fatal("a cancelled wait did not return")
+		t.Fatal("a canceled wait did not return")
 	}
 }
 

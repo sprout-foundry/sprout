@@ -712,7 +712,7 @@ describe('handleWasmLocal — /api/search', () => {
     expect(ran).toContain("-e '-a.b'");
   });
 
-  it('honours case_sensitive, regex and whole_word', () => {
+  it('honors case_sensitive, regex and whole_word', () => {
     expect(runSearch('query=x&case_sensitive=true').flags).toEqual(['-F', '-rn']);
     expect(runSearch('query=x&regex=true').flags).toEqual(['-i', '-E', '-rn']);
     expect(runSearch('query=x&whole_word=true').flags).toEqual(['-i', '-F', '-w', '-rn']);
@@ -994,7 +994,7 @@ describe('handleWasmLocal — /api/search/replace', () => {
     ).toBe('Foo x FOO');
   });
 
-  it('honours whole_word', () => {
+  it('honors whole_word', () => {
     const { files } = replaceIn(
       { [FILE]: 'cat concat cat_x cat.' },
       { search: 'cat', replace: 'dog', files: ['src/a.ts'], whole_word: true },

@@ -235,7 +235,7 @@ function flushSnapshot(state: LayoutSnapshot): void {
     let orderArr = [...dedupedOrder];
 
     if (buffersArr.length > MAX_BUFFERS) {
-      // Prioritise keeping the active buffer and the active buffer in each pane
+      // Prioritize keeping the active buffer and the active buffer in each pane
       const keepPaths = new Set<string>();
       if (state.activeBufferFilePath && isRealFilePath(state.activeBufferFilePath)) {
         keepPaths.add(state.activeBufferFilePath);

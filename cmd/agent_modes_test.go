@@ -164,7 +164,7 @@ func TestFormatToolArgPreview(t *testing.T) {
 			// Path-aware abbreviation: when the full path is too long we
 			// drop the directory prefix and keep the filename, which is
 			// almost always the more useful half. The previous
-			// behaviour (tail-truncate) chopped the filename off and
+			// behavior (tail-truncate) chopped the filename off and
 			// left only directory crumbs.
 			name: "long path keeps the filename via abbreviation",
 			tool: "read_file",
@@ -263,7 +263,7 @@ func TestFormatRunSubagentPreview_NilAgent(t *testing.T) {
 	}
 }
 
-// TestAbbreviatePath pins the path-abbreviation behaviour the activity
+// TestAbbreviatePath pins the path-abbreviation behavior the activity
 // indicator relies on. The filename must always survive when the
 // directory prefix is dropped — that's what makes the abbreviated
 // preview readable.

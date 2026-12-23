@@ -61,7 +61,7 @@ func TestReadLineCtx_LaterTypingIsNotConsumed(t *testing.T) {
 	require.Equal(t, "next", got)
 }
 
-// Cancelling must return promptly and leave nothing reading the stream: the
+// Canceling must return promptly and leave nothing reading the stream: the
 // input written afterwards is all there for the next reader.
 func TestReadLineCtx_CancelLeavesNoReader(t *testing.T) {
 	r, w := newLinePipe(t)
@@ -76,7 +76,7 @@ func TestReadLineCtx_CancelLeavesNoReader(t *testing.T) {
 	case err := <-done:
 		require.ErrorIs(t, err, context.Canceled)
 	case <-time.After(2 * time.Second):
-		t.Fatal("cancelled read did not return")
+		t.Fatal("canceled read did not return")
 	}
 
 	_, err := w.WriteString("for the next reader\n")

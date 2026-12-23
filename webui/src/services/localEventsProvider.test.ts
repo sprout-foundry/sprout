@@ -5,7 +5,7 @@ import { WebSocketService } from './websocket';
 
 // ---------------------------------------------------------------------------
 // Mocks — the mock factory must be self-contained (no references to
-// outer-scope variables that haven't been initialised when the factory
+// outer-scope variables that haven't been initialized when the factory
 // is hoisted by vi.mock).
 // ---------------------------------------------------------------------------
 

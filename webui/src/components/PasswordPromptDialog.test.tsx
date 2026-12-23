@@ -127,7 +127,7 @@ describe('PasswordPromptDialog — non-secret input', () => {
     const submitBtn = screen.getByRole('button', { name: /submit/i }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(false);
     fireEvent.click(submitBtn);
-    // An empty submission is an answer, not a cancel: cancelled stays falsy so
+    // An empty submission is an answer, not a cancel: canceled stays falsy so
     // the backend writes the blank line the prompt expects.
     expect(onRespond).toHaveBeenCalledWith('req-empty', '');
   });

@@ -27,7 +27,7 @@ import { jsonError, jsonOk } from './cloudWasmHandlers';
 export function handleCloudSessionList(_urlPath: string, fullUrl: string): Response {
   const { sessions, current_session_id } = listSessions();
   // The webui requests `?scope=current` on mount to decide whether to
-  // restore. We honour the scope filter by returning the full list in
+  // restore. We honor the scope filter by returning the full list in
   // both cases — `current` is a backend-specific optimisation that the
   // client-side store doesn't need, and returning everything keeps the
   // restore-on-mount logic simple.

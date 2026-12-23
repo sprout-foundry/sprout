@@ -199,7 +199,7 @@ func TestKeysCommand_SetGlobalWritesUserLevelStore(t *testing.T) {
 }
 
 // --local must write to <projectFolder>/.sprout regardless of the resolved
-// root, and must honour an explicit project folder over the raw cwd.
+// root, and must honor an explicit project folder over the raw cwd.
 func TestKeysCommand_SetLocalWritesProjectFolderStore(t *testing.T) {
 	mgr, cleanup := configuration.NewTestManager(t)
 	if cleanup != nil {

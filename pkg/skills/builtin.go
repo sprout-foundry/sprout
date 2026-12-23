@@ -1,4 +1,4 @@
-// Package skills owns the catalogue of skills shipped with sprout. The
+// Package skills owns the catalog of skills shipped with sprout. The
 // library/ subdirectory is embedded into the binary at compile time; the
 // discovery functions in this file are the single source of truth that
 // every higher-level consumer routes through:
@@ -106,7 +106,7 @@ func IDs() []string {
 // ReadContent returns the full SKILL.md body for a built-in skill,
 // including frontmatter. Callers responsible for activation (pkg/agent)
 // pass this directly into the system prompt; the frontmatter is part of
-// the message the LLM sees, matching the prior pkg/agent behaviour.
+// the message the LLM sees, matching the prior pkg/agent behavior.
 func ReadContent(id string) (string, error) {
 	if !validSkillID(id) {
 		return "", fmt.Errorf("invalid skill id: %q", id)
@@ -152,7 +152,7 @@ func loadBuiltin(id string) (Builtin, error) {
 // `---` lines at the top of a SKILL.md. Returns the key/value pairs as
 // a flat map; values are trimmed but otherwise raw (no nested-YAML
 // support, which the SKILL format doesn't use). Mirrors the simple
-// parser previously inlined in pkg/agent/skills.go so the behaviour is
+// parser previously inlined in pkg/agent/skills.go so the behavior is
 // the same — only the location changed.
 func parseFrontmatter(content string) (map[string]string, error) {
 	lines := strings.Split(content, "\n")

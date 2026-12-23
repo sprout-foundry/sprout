@@ -66,7 +66,7 @@ func ExecuteCommand(cmd string) (string, error) {
 	}
 
 	// Attach the terminal to the child's stdin when there is one. Without
-	// this the child inherits /dev/null (Go's behaviour for a nil Stdin), so
+	// this the child inherits /dev/null (Go's behavior for a nil Stdin), so
 	// any command that reads input — sudo asking for a password, ssh asking
 	// for a passphrase, an interactive tool asking a question — gets EOF
 	// immediately and fails instead of prompting. Only a terminal is

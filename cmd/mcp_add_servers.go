@@ -447,7 +447,7 @@ func promptHTTPHeaders(reader *bufio.Reader) (map[string]string, error) {
 // is otherwise configured: should this server's tool output be framed as
 // untrusted data?
 //
-// Default yes. The question is asked because the answer is a judgement about a
+// Default yes. The question is asked because the answer is a judgment about a
 // third party, and the explanatory text matters as much as the toggle — a
 // setting whose consequence is opaque gets turned off, so it says plainly that
 // framing is a label and not a restriction.

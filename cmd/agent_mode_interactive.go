@@ -204,7 +204,7 @@ func runInteractiveMode(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 
 	// SP-048-1c + 3: Subscribe to tool start/end events so the activity
 	// indicator can render a per-tool timeline AND the footer can refresh
-	// cost/context after each tool. Runs until ctx is cancelled.
+	// cost/context after each tool. Runs until ctx is canceled.
 	subCtx, cancelSub := context.WithCancel(ctx)
 	defer cancelSub()
 	resetSpawnTracking := cliui.StartTerminalToolSubscriber(subCtx, chatAgent, eventBus, indicator, footer)

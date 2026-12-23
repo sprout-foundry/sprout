@@ -34,7 +34,7 @@ func (FFmpegExtractor) Duration(ctx context.Context, path string) (float64, erro
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		return 0, ErrFFmpegUnavailable
 	}
-	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "error",
+	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", // #nosec G204 -- fixed "ffprobe" binary, LookPath-verified above; path is an argument, not the executable
 		"-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path).Output()
 	if err != nil {
 		return 0, fmt.Errorf("ffprobe duration: %w", err)
@@ -64,9 +64,9 @@ func (f FFmpegExtractor) ExtractFrames(ctx context.Context, path string, count i
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir for frames: %w", err)
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	pattern := filepath.Join(dir, "frame-%03d.jpg")
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error",
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", // #nosec G204 -- fixed "ffmpeg" binary, LookPath-verified above; path/pattern are arguments, not the executable
 		"-i", path, "-vf", vf, "-frames:v", strconv.Itoa(count), "-q:v", "3", pattern)
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("ffmpeg frame extraction: %w", err)

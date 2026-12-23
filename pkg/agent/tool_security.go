@@ -303,6 +303,10 @@ func ExecuteTool(ctx context.Context, toolName string, args map[string]interface
 			c := agent.getClient()
 			return c != nil && api.ResolveVisionCapability(c).AcceptsImages
 		}
+		env.PrimaryAcceptsVideo = func() bool {
+			c := agent.getClient()
+			return c != nil && api.SupportsVideo(c)
+		}
 		env.ProviderType = func() api.ClientType { return agent.getClientType() }
 	} else {
 		env.OutputWriter = os.Stdout

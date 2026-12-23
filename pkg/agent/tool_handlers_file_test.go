@@ -9,6 +9,20 @@ import (
 	"testing"
 )
 
+func isImageExtension(filePath string) bool {
+	ext := strings.ToLower(filepath.Ext(filePath))
+	switch ext {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif":
+		return true
+	default:
+		return false
+	}
+}
+
+func isPDFExtension(filePath string) bool {
+	return strings.HasSuffix(strings.ToLower(filePath), ".pdf")
+}
+
 func TestIsImageExtension(t *testing.T) {
 	tests := []struct {
 		name  string

@@ -126,9 +126,7 @@ The changes primarily %s the following files.
 %s
 
 Staged changes:
-\"\"\"
 %s
-\"\"\"
 
 Return ONLY the commit title. No markdown, no code blocks, no explanation.`, primaryAction, diffGuide, multiFileRules, promptContent)
 
@@ -158,9 +156,7 @@ RULES:
 %s
 
 Staged changes:
-\"\"\"
 %s
-\"\"\"
 
 Return ONLY the description paragraph. No title, no markdown, no code blocks, no explanation.`, diffGuide, multiFileRules, promptContent)
 

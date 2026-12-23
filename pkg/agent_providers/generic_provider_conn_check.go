@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -158,9 +160,27 @@ func (p *GenericProvider) checkViaBoundedChat() error {
 
 	_, err := p.SendChatRequest(context.Background(), testMessages, nil, "", true)
 	if err != nil {
-		return agenterrors.NewNetwork("check connection: test request failed", err)
+		checkErr := agenterrors.NewNetwork("check connection: test request failed", err)
+		if requestRejected(err) {
+			checkErr.Retryable = false
+		}
+		return checkErr
 	}
 	return nil
+}
+
+var httpStatusPattern = regexp.MustCompile(`\bHTTP (\d{3})\b`)
+
+// requestRejected reports whether err carries a 4xx status that a retry
+// cannot fix: the server understood the request and refused it (unknown
+// model, unsupported parameter, bad key). 408 and 429 are excluded.
+func requestRejected(err error) bool {
+	m := httpStatusPattern.FindStringSubmatch(err.Error())
+	if m == nil {
+		return false
+	}
+	code, _ := strconv.Atoi(m[1])
+	return code >= 400 && code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests
 }
 
 // CheckConnection tests provider connection with current model. It prefers a

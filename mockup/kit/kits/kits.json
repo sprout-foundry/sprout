@@ -520,5 +520,43 @@
    "--head-weight": "600"
   },
   "css": ".eyebrow{font-variant:small-caps;text-transform:none;letter-spacing:.06em;font-size:.95rem}h2{border-bottom:1px solid var(--border);padding-bottom:.4rem}.card{box-shadow:none}"
+ },
+ "pixel": {
+  "about": "8-bit pixel: blocky pixel type, square corners and hard stepped shadows, for arcades, retro video games, chiptune, game jams and pixel art.",
+  "brief": "Square everything: no rounded corners; cards and buttons with a solid 3px outline and a hard offset shadow, like a game's menu; headings in the pixel font, short, with body text in a plain readable face; a `grid` or `checker` surface like a game screen; `stat`s like a scoreboard; `badge`s like level tags. A \"-dark\" palette for an arcade at night, a bright one for a handheld. Avoid: gradients, glass, soft or blurred shadows, serif type, long paragraphs in the pixel font.",
+  "compositions": [
+   "band",
+   "tiles",
+   "centered",
+   "poster",
+   "gallery",
+   "links",
+   "product"
+  ],
+  "surfaces": [
+   "grid",
+   "checker",
+   "dots"
+  ],
+  "fonts": [
+   "pixelify-sans",
+   "silkscreen",
+   "vt323"
+  ],
+  "vars": {
+   "--font-head": "ui-monospace,'Courier New',monospace",
+   "--font-body": "ui-sans-serif,system-ui,sans-serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "4px 4px 0 var(--text)",
+   "--shadow-lg": "6px 6px 0 var(--text)",
+   "--shadow-btn": "3px 3px 0 var(--text)",
+   "--card-border": "3px",
+   "--btn-border": "3px",
+   "--head-weight": "400",
+   "--head-tracking": "0"
+  },
+  "css": ".card,.btn,.badge{border-color:var(--text)}.badge,.chip,.media-arch{border-radius:0}.btn{text-transform:uppercase;letter-spacing:.04em}.btn:active{transform:translate(3px,3px);box-shadow:none}"
  }
 }

@@ -110,5 +110,26 @@
   "about": "condensed all-caps headline type, for sport and signage",
   "fallback": "Impact,'Arial Narrow',sans-serif",
   "file": "bebas-neue.woff2"
+ },
+ {
+  "id": "pixelify-sans",
+  "family": "Pixelify Sans",
+  "about": "readable pixel type, 8-bit games and arcades",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "pixelify-sans.woff2"
+ },
+ {
+  "id": "silkscreen",
+  "family": "Silkscreen",
+  "about": "small blocky pixel capitals, arcade scoreboards",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "silkscreen.woff2"
+ },
+ {
+  "id": "vt323",
+  "family": "VT323",
+  "about": "old terminal pixel type, retro computers and consoles",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "vt323.woff2"
  }
 ]

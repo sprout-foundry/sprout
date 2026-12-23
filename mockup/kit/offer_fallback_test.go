@@ -58,6 +58,7 @@ func TestKitKindsForOffer(t *testing.T) {
 		"sport":     "gyms",
 		"organic":   "wellness",
 		"academic":  "tutors",
+		"pixel":     "arcades",
 	}
 	for kitName, want := range cases {
 		got := KitKinds(kitName)
@@ -90,6 +91,15 @@ func TestLookOptions_AllCompositionsRecent(t *testing.T) {
 			if l.Font == "" {
 				t.Errorf("kit %q: font is empty", k)
 			}
+		}
+	}
+}
+
+func TestKitShortlistOffersPixelForAnEightBitArcade(t *testing.T) {
+	for seed := uint64(0); seed < 20; seed++ {
+		got := KitShortlist([]string{"arcade", "games"}, []string{"retro", "pixel", "vibe", "8-bit", "feel"}, nil, rand.New(rand.NewPCG(seed, 1)), 3)
+		if got[0] != "pixel" {
+			t.Fatalf("seed %d: shortlist %v, want the pixel kit first", seed, got)
 		}
 	}
 }

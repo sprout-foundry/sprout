@@ -8,5 +8,9 @@
  {"id": "contour", "about": "Map contour lines: outdoors, walks, gardens, travel."},
  {"id": "halftone", "about": "Large print dots: retro, comics, posters and zines."},
  {"id": "checker", "about": "A soft checkerboard: diners, picnics, playful and retro."},
- {"id": "mesh", "about": "A soft blend of the palette's colors: glowing, modern, launches."}
+ {"id": "mesh", "about": "A soft blend of the palette's colors: glowing, modern, launches."},
+ {"id": "ruled", "about": "Notebook lines: school, notes, recipes and handwritten pages."},
+ {"id": "scanlines", "about": "Fine screen scanlines: terminals, arcades, sci-fi and gaming."},
+ {"id": "sunburst", "about": "Rays fanning from the top of the page: art deco, theatres, vintage signs and western posters."},
+ {"id": "awning", "about": "Wide stripes like a beach awning: summer, ice cream, the seaside and markets."}
 ]

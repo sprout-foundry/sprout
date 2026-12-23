@@ -110,3 +110,52 @@ func TestPixelKitSquaresEveryCorner(t *testing.T) {
 		t.Fatal("the pixel kit leaves rounded corners on components that set their own")
 	}
 }
+
+// The kit a draw leads with follows what the business is and the look the
+// person asked for.
+func TestKitShortlistLeadsWithTheKitForTheAsk(t *testing.T) {
+	cases := []struct {
+		brief, look, want string
+	}{
+		{"a tattoo studio with flash days and booking", "", "gothic"},
+		{"a law firm for family law consultations", "", "professional"},
+		{"an accountant and bookkeeper for small businesses", "serious and trustworthy", "professional"},
+		{"a cocktail bar speakeasy with live jazz nights", "", "deco"},
+		{"a roofer and builder covering the county", "", "workshop"},
+		{"auto repair garage with mot and servicing", "", "workshop"},
+		{"a command line tool for developers with docs", "", "terminal"},
+		{"our wedding day with rsvp and schedule", "", "romantic"},
+		{"a florist with bouquets for delivery", "soft and romantic", "romantic"},
+		{"a smokehouse bbq joint with the menu", "", "western"},
+		{"a surf school with lessons and board hire", "", "sunny"},
+		{"an ice cream stand with flavors", "bright summer beach", "sunny"},
+		{"a community newsletter with local news", "", "newsprint"},
+		{"an architecture practice portfolio", "swiss grid typographic", "swiss"},
+		{"a comic shop with new releases and events", "", "comic"},
+		{"an esports team with match schedule", "", "future"},
+		{"a streetwear drop with the new collection", "y2k chrome", "y2k"},
+		{"a teacher's class page with homework notes", "hand-drawn notebook", "sketch"},
+		{"an artist portfolio", "brutalist raw", "brutalist"},
+		{"a retro arcade game maker", "retro pixel 8-bit", "pixel"},
+		{"a home bakery with cakes to order", "", "craft"},
+		{"a piano teacher's lessons and booking", "", "academic"},
+		{"an emergency plumber covering the town", "", "soft"},
+		{"a kids' party entertainer", "", "playful"},
+		{"a gym with coaches and classes", "", "sport"},
+		{"a nail and hair salon", "", "luxe"},
+		{"a record shop with vintage vinyl", "", "retro"},
+		{"a yoga studio timetable", "", "organic"},
+		{"a dj and club night line-up", "", "night"},
+	}
+	for _, c := range cases {
+		for seed := uint64(0); seed < 10; seed++ {
+			got := KitShortlist(briefWords(c.brief), briefWords(c.look), nil, rand.New(rand.NewPCG(seed, 7)), 4)
+			if got[0] != c.want {
+				t.Errorf("%q (look %q): leads with %q, want %q", c.brief, c.look, got[0], c.want)
+				break
+			}
+		}
+	}
+}
+
+func briefWords(s string) []string { return strings.Fields(strings.ToLower(s)) }

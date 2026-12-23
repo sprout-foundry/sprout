@@ -337,7 +337,7 @@
   "css": ".eyebrow{letter-spacing:.32em;color:var(--muted);font-weight:500}.btn{text-transform:uppercase;letter-spacing:.18em;font-size:.8rem}.card{border-color:var(--border);box-shadow:none}"
  },
  "organic": {
-  "about": "Natural and calm: soft organic shapes and earthy color, for wellness, yoga, gardening, farms, florists, flowers, therapists and eco products.",
+  "about": "Natural and calm: soft organic shapes and earthy color, for wellness, yoga studios, gardening, farms, florists, flowers, therapists and eco products.",
   "brief": "Blob-shaped panels (`media-blob`), leafy greens, sand and clay tones, `check-list`s, a `story` section about the person, an `area-list` for where they work, gentle `faq`. Copy speaks plainly and kindly. Avoid: hard edges, neon, dense grids, dark sections.",
   "compositions": [
    "content",
@@ -558,5 +558,534 @@
    "--head-tracking": "0"
   },
   "css": "*,*::before,*::after{border-radius:0!important}.card,.btn,.badge{border-color:var(--text)}.btn{text-transform:uppercase;letter-spacing:.04em}.btn:active{transform:translate(3px,3px);box-shadow:none}"
+ },
+ "terminal": {
+  "about": "Terminal and code: monospace type, a dark screen, prompts and a blinking cursor, for developer tools, open-source projects, APIs, command-line apps, hackathons, coding clubs and tech blogs.",
+  "brief": "Monospace throughout. The main headline reads like a prompt (`$` or `>` before it); the first screen a `product` showing the tool's real output in a `frame-browser`, or a `centered` headline with the one command to copy in a `card`; `kicker`s written as `// comments` in the primary; `check-list`s for what it does; plain `rule`s between sections. A \"-dark\" palette with a bright terminal primary (green, amber, cyan). Avoid: photos of people, script or serif type, pill buttons, gradients.",
+  "compositions": [
+   "product",
+   "centered",
+   "type",
+   "content",
+   "links",
+   "journal"
+  ],
+  "surfaces": [
+   "scanlines",
+   "grid",
+   "dots"
+  ],
+  "fonts": [
+   "jetbrains-mono",
+   "space-mono",
+   "dm-mono"
+  ],
+  "vars": {
+   "--font-head": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+   "--font-body": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+   "--radius": "4px",
+   "--radius-sm": "3px",
+   "--radius-btn": "4px",
+   "--shadow": "0 0 0 1px var(--border)",
+   "--shadow-lg": "0 0 0 1px var(--border),0 18px 40px rgba(0,0,0,.25)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.01em"
+  },
+  "css": ".card{border:1px solid var(--border)}.kicker{color:var(--primary)}@media (prefers-reduced-motion:no-preference){.display::after{content:\"_\";color:var(--primary);animation:kit-blink 1.1s steps(1) infinite}}@keyframes kit-blink{50%{opacity:0}}"
+ },
+ "professional": {
+  "about": "Professional and trusted: a serious serif, a measured layout and quiet color, for law firms and legal consultations, solicitors, accountants, bookkeepers, financial advisers, insurance brokers, consultants, estate agents and private clinics.",
+  "brief": "Serif headings over a plain sans body. The first screen a `split-photo` or `type` with the practice's promise and one action to book a consultation; credentials as a row of `facts` (years in practice, areas of work, memberships); services as a `grid-3` of `card`s without icons; a `timeline` of how working together goes; the people as `avatar`s with names and roles. Navy, forest green, burgundy or charcoal palettes, the accent only on the main action. Avoid: stickers, playful shapes, bright color blocks, exclamation marks.",
+  "compositions": [
+   "split-photo",
+   "type",
+   "content",
+   "photo",
+   "centered"
+  ],
+  "surfaces": [
+   "linen",
+   "pinstripe",
+   "paper"
+  ],
+  "fonts": [
+   "eb-garamond",
+   "crimson-pro",
+   "spectral"
+  ],
+  "vars": {
+   "--font-head": "Georgia,'Times New Roman',serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "6px",
+   "--radius-sm": "4px",
+   "--radius-btn": "6px",
+   "--shadow": "0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05)",
+   "--shadow-lg": "0 12px 32px rgba(0,0,0,.08)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.005em"
+  },
+  "css": ".eyebrow{letter-spacing:.12em;text-transform:uppercase;font-size:.75rem}.card{border:1px solid var(--border)}"
+ },
+ "deco": {
+  "about": "Art deco: gold lines, sunburst ornament, tall geometric capitals and symmetry, for cocktail bars, speakeasies, theatres, cinemas, jazz nights, 1920s parties, grand hotels and gatsby galas.",
+  "brief": "Symmetrical and centered. Headings in tall or wide capitals with generous tracking, framed by thin double `rule`s in the accent (gold or brass); the first screen `centered`, `invite` or `poster` on the `sunburst` surface; drinks and shows as `menu-item` lists with leaders; `card`s with a thin inset line in the accent. A dark palette with a metallic accent, or cream with black and gold. Avoid: pill buttons, playful shapes, handwriting, soft pastels.",
+  "compositions": [
+   "centered",
+   "invite",
+   "poster",
+   "menu",
+   "photo",
+   "timetable"
+  ],
+  "surfaces": [
+   "sunburst",
+   "pinstripe",
+   "linen"
+  ],
+  "fonts": [
+   "poiret-one",
+   "gruppo",
+   "big-shoulders-display"
+  ],
+  "vars": {
+   "--font-head": "'Futura','Century Gothic',sans-serif",
+   "--font-body": "Georgia,'Times New Roman',serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "none",
+   "--shadow-lg": "0 20px 50px rgba(0,0,0,.25)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": ".14em",
+   "--display-tracking": ".06em"
+  },
+  "css": "h1,h2,h3,.display,.btn,.eyebrow{text-transform:uppercase}.card{outline:1px solid var(--accent);outline-offset:-7px}.btn{border:1px solid var(--accent);letter-spacing:.16em}.rule{border-top:3px double var(--accent)}"
+ },
+ "sketch": {
+  "about": "Hand-drawn notebook: handwriting, wobbly outlines, tape and doodles on lined paper, for teachers, tutoring notes, kids' crafts, recipe cards, school fairs, scout groups, personal blogs, journals and scrapbooks.",
+  "brief": "Headings in handwriting, body in a plain face. `card`s and buttons get uneven hand-drawn outlines; put a `sticker` or a strip of tape at a corner; the `ruled` surface like a notebook page; `check-list`s ticked by hand; `photo-polaroid` and `photo-stack` for pictures; `mark-underline` and `mark-circle` as pen marks. Bright but soft palettes. Avoid: glass, gradients, perfect geometry, whole paragraphs in handwriting.",
+  "compositions": [
+   "content",
+   "centered",
+   "gallery",
+   "journal",
+   "tiles",
+   "invite"
+  ],
+  "surfaces": [
+   "ruled",
+   "paper",
+   "dots"
+  ],
+  "fonts": [
+   "caveat",
+   "patrick-hand",
+   "amatic-sc"
+  ],
+  "vars": {
+   "--font-head": "'Marker Felt','Comic Sans MS',cursive",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "255px 15px 225px 15px/15px 225px 15px 255px",
+   "--radius-sm": "15px 255px 15px 225px/225px 15px 255px 15px",
+   "--radius-btn": "255px 25px 225px 25px/25px 225px 25px 255px",
+   "--shadow": "3px 4px 0 color-mix(in srgb,var(--text) 18%,transparent)",
+   "--shadow-lg": "5px 6px 0 color-mix(in srgb,var(--text) 18%,transparent)",
+   "--shadow-btn": "2px 3px 0 color-mix(in srgb,var(--text) 22%,transparent)",
+   "--head-weight": "400",
+   "--head-tracking": "0",
+   "--card-border": "2px",
+   "--btn-border": "2px"
+  },
+  "css": ":root[data-case] :is(h1,h2,h3,h4,.display,.nav-brand){text-transform:none;font-variant-caps:normal;letter-spacing:0}.card,.btn{border-color:var(--text)}.card{rotate:-.4deg}.card:nth-child(2n){rotate:.5deg}h1,h2,.display{line-height:1.05}"
+ },
+ "gothic": {
+  "about": "Dark and gothic: blackletter, deep black, ornament and candlelight color, for tattoo studios, piercing parlours, metal and rock bands, horror nights, Halloween events, tarot readers, fantasy games and dark fiction.",
+  "brief": "Always a \"-dark\" palette with a blood red, bone or old gold accent. Headings in the blackletter or textura face, never the body; the first screen a `poster`, `photo` or `centered` headline between ornamental `rule`s; tour dates or flash days as a `timetable`, artwork as a `gallery`; `card`s as sharp panels with a thin pale border. Short, dramatic copy. Avoid: pastels, pill buttons, cute shapes, handwriting.",
+  "compositions": [
+   "poster",
+   "photo",
+   "centered",
+   "gallery",
+   "timetable",
+   "band"
+  ],
+  "surfaces": [
+   "grain",
+   "halftone",
+   "paper"
+  ],
+  "fonts": [
+   "grenze-gotisch",
+   "texturina",
+   "jacquard-24"
+  ],
+  "vars": {
+   "--font-head": "'Old English Text MT',Georgia,serif",
+   "--font-body": "Georgia,'Times New Roman',serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "0 0 0 1px color-mix(in srgb,var(--text) 18%,transparent)",
+   "--shadow-lg": "0 24px 60px rgba(0,0,0,.5)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": ".01em"
+  },
+  "css": ":root[data-case] :is(h1,h2,h3,h4,.display,.nav-brand){text-transform:none;font-variant-caps:normal;letter-spacing:0}.card{border:1px solid color-mix(in srgb,var(--text) 20%,transparent)}.eyebrow,.btn{text-transform:uppercase;letter-spacing:.16em}"
+ },
+ "y2k": {
+  "about": "Y2K and chrome: glossy gradients, bubbly type, stars and sparkles, for streetwear drops, pop music, fashion and beauty brands, teen clubs and online boutiques.",
+  "brief": "Big bubbly or wide headings, often in `text-gradient`; pill buttons with a glossy highlight; `sticker`s and stars at corners; `glass` cards over the `mesh` surface; a `ticker` of the drop or the news; products as a `gallery` or `tiles`. Pink, lilac, aqua and silver palettes, or a dark one with neon. Avoid: serif type, muted earthy palettes, hairline layouts.",
+  "compositions": [
+   "tiles",
+   "gallery",
+   "centered",
+   "band",
+   "product",
+   "links"
+  ],
+  "surfaces": [
+   "mesh",
+   "halftone",
+   "checker"
+  ],
+  "fonts": [
+   "bagel-fat-one",
+   "bungee",
+   "rubik-mono-one"
+  ],
+  "vars": {
+   "--font-head": "'Arial Rounded MT Bold',system-ui,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "22px",
+   "--radius-sm": "16px",
+   "--radius-btn": "999px",
+   "--shadow": "0 10px 30px color-mix(in srgb,var(--primary) 22%,transparent)",
+   "--shadow-lg": "0 24px 60px color-mix(in srgb,var(--primary) 30%,transparent)",
+   "--shadow-btn": "inset 0 2px 0 rgba(255,255,255,.55),0 6px 18px color-mix(in srgb,var(--primary) 35%,transparent)",
+   "--head-weight": "400",
+   "--head-tracking": "-.01em"
+  },
+  "css": ".btn{background-image:linear-gradient(180deg,rgba(255,255,255,.35),transparent 55%)}.card{border:1px solid color-mix(in srgb,#fff 45%,transparent)}"
+ },
+ "western": {
+  "about": "Western and rustic: wood-type slab capitals, stars, handbill frames and warm leather color, for BBQ joints, smokehouses, ranches, rodeos, country music, saloons, farm stays, horse riding and feed stores.",
+  "brief": "Headings in wood-type or slab capitals, often in a framed `poster`; star icons as dividers; prices big on a `menu-board` or a `menu-item` list; a `timetable` for rides or gigs; `card`s with a thick border and a thin inner line like a printed handbill; the `paper` or `grain` surface. Leather, rust, denim and cream palettes. Avoid: glass, gradients, thin sans headings, candy pastels.",
+  "compositions": [
+   "poster",
+   "menu",
+   "band",
+   "photo",
+   "timetable",
+   "tiles"
+  ],
+  "surfaces": [
+   "paper",
+   "grain",
+   "sunburst"
+  ],
+  "fonts": [
+   "holtwood-one-sc",
+   "sancreek",
+   "zilla-slab"
+  ],
+  "vars": {
+   "--font-head": "'Rockwell','Courier New',serif",
+   "--font-body": "Georgia,'Times New Roman',serif",
+   "--radius": "2px",
+   "--radius-sm": "2px",
+   "--radius-btn": "2px",
+   "--shadow": "4px 4px 0 color-mix(in srgb,var(--text) 85%,transparent)",
+   "--shadow-lg": "6px 6px 0 color-mix(in srgb,var(--text) 85%,transparent)",
+   "--shadow-btn": "3px 3px 0 var(--text)",
+   "--head-weight": "400",
+   "--head-tracking": ".02em",
+   "--card-border": "3px",
+   "--btn-border": "3px"
+  },
+  "css": "h1,h2,h3,.display,.btn,.eyebrow{text-transform:uppercase}.card,.btn{border-color:var(--text)}.card{outline:1px solid var(--text);outline-offset:-8px}"
+ },
+ "sunny": {
+  "about": "Sunny and tropical: bouncy script and rounded type, awning stripes, waves and bright summer color, for beach bars, surf schools and surf lessons, ice cream and shave ice stands, smoothie bars, island tours, pool parties and summer camps.",
+  "brief": "A cheerful script or chunky rounded headline; the `awning` surface, or a `wave` edge between sections; flavors, boards or tours as `card`s with an `icon-badge`, or a `menu-board`; `sticker`s like price tags; photos with rounded corners. Turquoise, coral, sunshine yellow, lime and mango palettes. Avoid: dark moody palettes, serif type, hairline layouts.",
+  "compositions": [
+   "centered",
+   "photo",
+   "menu",
+   "tiles",
+   "split-photo",
+   "gallery"
+  ],
+  "surfaces": [
+   "awning",
+   "dots",
+   "checker"
+  ],
+  "fonts": [
+   "pacifico",
+   "shrikhand",
+   "fredoka"
+  ],
+  "vars": {
+   "--font-head": "'Arial Rounded MT Bold',system-ui,sans-serif",
+   "--font-body": "ui-rounded,'SF Pro Rounded',system-ui,sans-serif",
+   "--radius": "20px",
+   "--radius-sm": "14px",
+   "--radius-btn": "999px",
+   "--shadow": "0 8px 24px color-mix(in srgb,var(--primary) 18%,transparent)",
+   "--shadow-lg": "0 20px 48px color-mix(in srgb,var(--primary) 24%,transparent)",
+   "--shadow-btn": "0 4px 0 color-mix(in srgb,var(--primary) 60%,#000)",
+   "--head-weight": "400",
+   "--head-tracking": "0"
+  },
+  "css": ":root[data-case] :is(h1,h2,h3,h4,.display,.nav-brand){text-transform:none;font-variant-caps:normal;letter-spacing:0}.display{rotate:-1.5deg}.badge{rotate:-3deg}"
+ },
+ "workshop": {
+  "about": "Workshop and industrial: condensed and stencil capitals, safety stripes, steel and hazard color, for builders, contractors, roofers, electricians, garages, auto repair, welders, joiners, breweries and hardware stores.",
+  "brief": "Tall condensed or stencil headings in capitals; a `band` or `split-photo` first screen with the job and a call-back action; services as a `grid-3` of `card`s with square `icon-badge`s and a thick top border in the accent; a `steps` row for how a job runs; the area covered as an `area-list`; the closing `cta-band` is edged with safety stripes. Charcoal, steel blue, hazard yellow and orange palettes. Avoid: script or handwriting, pastels, pill buttons, delicate serif type.",
+  "compositions": [
+   "band",
+   "split-photo",
+   "photo",
+   "tiles",
+   "type",
+   "content"
+  ],
+  "surfaces": [
+   "grid",
+   "linen",
+   "grain"
+  ],
+  "fonts": [
+   "oswald",
+   "saira-stencil-one",
+   "black-ops-one"
+  ],
+  "vars": {
+   "--font-head": "Impact,'Arial Narrow',sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "2px",
+   "--radius-sm": "2px",
+   "--radius-btn": "2px",
+   "--shadow": "0 1px 0 rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.08)",
+   "--shadow-lg": "0 16px 40px rgba(0,0,0,.14)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": ".01em"
+  },
+  "css": "h1,h2,h3,.display,.btn,.eyebrow{text-transform:uppercase}.card{border-top:4px solid var(--accent)}.icon-badge{border-radius:2px}.cta-band{border-top:12px solid;border-image:repeating-linear-gradient(-45deg,var(--accent) 0 14px,var(--text) 14px 28px) 12}"
+ },
+ "newsprint": {
+  "about": "Newspaper: a masthead, ruled columns, bold headlines and datelines in ink on newsprint, for local news, community newsletters, school papers, campaign updates, parish bulletins, magazines and announcements.",
+  "brief": "A `masthead` with the name large in the headline face and the date in a `post-meta` line under it; the first screen a `journal` or `type` lead story with a big headline and its first paragraphs; stories in `grid-2` or `grid-3` columns under thin `rule`s; `kicker`s as section labels (LOCAL, EVENTS, SPORT); pictures with `media-caption`s. Ink-and-paper palettes with one accent. Avoid: rounded cards, shadows, gradients, icon badges.",
+  "compositions": [
+   "journal",
+   "type",
+   "content",
+   "poster",
+   "photo"
+  ],
+  "surfaces": [
+   "paper",
+   "grain",
+   "linen"
+  ],
+  "fonts": [
+   "old-standard-tt",
+   "newsreader",
+   "libre-franklin"
+  ],
+  "vars": {
+   "--font-head": "'Times New Roman',Georgia,serif",
+   "--font-body": "Georgia,'Times New Roman',serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "none",
+   "--shadow-lg": "none",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.01em"
+  },
+  "css": ".card{box-shadow:none;border:0;border-top:2px solid var(--text);background:transparent;padding-left:0;padding-right:0}.masthead{border-bottom:3px double var(--text)}.kicker{text-transform:uppercase;letter-spacing:.1em}"
+ },
+ "swiss": {
+  "about": "Swiss and typographic: a strict grid, huge sans headlines, flush-left text and one strong color, for architects, design studios, galleries, exhibitions, museums, photographers' studios, typographers and agencies.",
+  "brief": "Everything on a strict grid, flush left, never centered. One oversized `display` headline set tight; numbers and `kicker`s as structure (01, 02); generous white space with thin `rule`s; pictures in a `gallery` or `media-wide`, square; one strong color (red, blue or black) for a single large shape or the main action. Avoid: shadows, rounded corners, icon badges, decorative textures, centered layouts.",
+  "compositions": [
+   "type",
+   "poster",
+   "gallery",
+   "split-photo",
+   "journal"
+  ],
+  "surfaces": [
+   "grid",
+   "dots",
+   "pinstripe"
+  ],
+  "fonts": [
+   "inter",
+   "archivo",
+   "manrope"
+  ],
+  "vars": {
+   "--font-head": "'Helvetica Neue',Helvetica,Arial,sans-serif",
+   "--font-body": "'Helvetica Neue',Helvetica,Arial,sans-serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "none",
+   "--shadow-lg": "none",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.03em",
+   "--display-tracking": "-.05em"
+  },
+  "css": ".card{box-shadow:none;border:0;border-top:1px solid var(--text);background:transparent;padding-left:0;padding-right:0}"
+ },
+ "romantic": {
+  "about": "Romantic: flowing script, soft serif and blush color, for weddings and wedding RSVPs, engagements, bridal shops, florists, wedding planners, baby showers, anniversaries and love letters.",
+  "brief": "A flowing script for the names or the main headline only, a soft serif for the rest; centered layouts; the first screen an `invite` or a `centered` headline over a photo; the day as a `timeline`; RSVP as a short form in a `card`; delicate `rule`s with a small leaf or heart icon between sections; photos in soft rounded or arched (`media-arch`) frames. Blush, sage, champagne and dusty blue palettes. Avoid: bold sans headings, heavy shadows, saturated blocks, long lines of script.",
+  "compositions": [
+   "invite",
+   "centered",
+   "photo",
+   "gallery",
+   "split-photo"
+  ],
+  "surfaces": [
+   "paper",
+   "linen",
+   "dots"
+  ],
+  "fonts": [
+   "great-vibes",
+   "pinyon-script",
+   "cormorant-garamond"
+  ],
+  "vars": {
+   "--font-head": "'Snell Roundhand','Apple Chancery',cursive",
+   "--font-body": "Georgia,'Times New Roman',serif",
+   "--radius": "10px",
+   "--radius-sm": "8px",
+   "--radius-btn": "999px",
+   "--shadow": "0 8px 30px rgba(0,0,0,.05)",
+   "--shadow-lg": "0 18px 50px rgba(0,0,0,.08)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "0"
+  },
+  "css": ":root[data-case] :is(h1,h2,h3,h4,.display,.nav-brand){text-transform:none;font-variant-caps:normal;letter-spacing:0}h3,h4,.price,.stat,.kicker,.logo-row,.timetable .day,.steps>li::before{font-family:var(--font-body)}.eyebrow{letter-spacing:.18em;text-transform:uppercase;font-family:var(--font-body)}"
+ },
+ "comic": {
+  "about": "Comic and pop art: action lettering, ink outlines, speech bubbles and halftone dots, for comic shops, cosplay events, kids' clubs, board game cafes, toy launches and fan conventions.",
+  "brief": "Headings in action lettering, slightly tilted; `card`s outlined in thick ink like comic panels, with a hard shadow; the `halftone` surface; `sticker`s as starbursts (NEW, POW); a `quote` becomes a speech bubble; a `tiles` first screen laid out like a comic page. Bright primary colors. Avoid: thin serif type, glass, soft shadows, muted palettes.",
+  "compositions": [
+   "tiles",
+   "poster",
+   "band",
+   "centered",
+   "gallery"
+  ],
+  "surfaces": [
+   "halftone",
+   "dots",
+   "checker"
+  ],
+  "fonts": [
+   "bangers",
+   "grandstander",
+   "comic-neue"
+  ],
+  "vars": {
+   "--font-head": "Impact,'Comic Sans MS',sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "4px",
+   "--radius-sm": "4px",
+   "--radius-btn": "6px",
+   "--shadow": "5px 5px 0 var(--text)",
+   "--shadow-lg": "8px 8px 0 var(--text)",
+   "--shadow-btn": "4px 4px 0 var(--text)",
+   "--head-weight": "400",
+   "--head-tracking": ".02em",
+   "--card-border": "3px",
+   "--btn-border": "3px"
+  },
+  "css": ".card,.btn,.badge{border-color:var(--text)}.display,h1{rotate:-1.5deg}.badge{border:2px solid var(--text)}.quote{background:var(--surface);border:3px solid var(--text);border-radius:18px;padding:1rem 1.25rem}"
+ },
+ "future": {
+  "about": "Futuristic and sci-fi: angular techno capitals, cut corners, glowing lines and HUD details, for esports teams, gaming tournaments, VR arcades, robotics clubs, drone and space startups, sci-fi events and laser tag.",
+  "brief": "Always a \"-dark\" palette with a neon accent. Headings in angular capitals with wide tracking; `card`s and buttons with a cut corner and a thin glowing edge; `stat`s like a HUD readout; a `timetable` of matches or sessions; `kicker`s in brackets ([ 01 ]); the `scanlines` or `grid` surface. Avoid: serif or script type, soft pastels, pill buttons, paper textures.",
+  "compositions": [
+   "band",
+   "product",
+   "centered",
+   "tiles",
+   "timetable",
+   "poster"
+  ],
+  "surfaces": [
+   "scanlines",
+   "grid",
+   "mesh"
+  ],
+  "fonts": [
+   "oxanium",
+   "chakra-petch",
+   "exo-2"
+  ],
+  "vars": {
+   "--font-head": "'Eurostile','Bank Gothic',system-ui,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "0 0 0 1px color-mix(in srgb,var(--primary) 40%,transparent)",
+   "--shadow-lg": "0 0 40px color-mix(in srgb,var(--primary) 25%,transparent)",
+   "--shadow-btn": "0 0 18px color-mix(in srgb,var(--primary) 45%,transparent)",
+   "--head-weight": "400",
+   "--head-tracking": ".06em"
+  },
+  "css": "h1,h2,h3,.display,.btn,.eyebrow{text-transform:uppercase}.card{border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)}.card,.btn{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}"
+ },
+ "brutalist": {
+  "about": "Brutalist and raw: hard black borders, visible structure and clashing color, for artists, indie designers, experimental music, zines, art collectives, student shows and personal portfolios.",
+  "brief": "Raw and deliberate: thick black borders on every box, no shadows or softness, plain underlined links, a huge `display` headline that may break mid-word; `kicker`s and `post-meta` in monospace; the page as a `bento` of hard boxes or one long `type` page; one clashing color for the main action or a whole section. Avoid: gradients, glass, rounded corners, soft icon badges, polish for its own sake.",
+  "compositions": [
+   "type",
+   "tiles",
+   "poster",
+   "links",
+   "journal"
+  ],
+  "surfaces": [
+   "grid",
+   "checker",
+   "halftone"
+  ],
+  "fonts": [
+   "archivo-black",
+   "rubik-mono-one",
+   "space-mono"
+  ],
+  "vars": {
+   "--font-head": "'Arial Black',system-ui,sans-serif",
+   "--font-body": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+   "--radius": "0",
+   "--radius-sm": "0",
+   "--radius-btn": "0",
+   "--shadow": "none",
+   "--shadow-lg": "none",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.03em",
+   "--card-border": "3px",
+   "--btn-border": "3px"
+  },
+  "css": "*,*::before,*::after{border-radius:0!important;box-shadow:none!important}.card,.btn,.badge{border-color:var(--text)}a:not(.btn){text-decoration:underline;text-underline-offset:.15em}"
  }
 }

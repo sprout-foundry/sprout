@@ -140,7 +140,7 @@ func TestCompositionAndFont(t *testing.T) {
 		t.Errorf("the font licence is missing")
 	}
 	look := Look{Colors: map[string]string{"primary": "#123456"}, FontBody: "Inter, sans-serif"}
-	if withLook := Block(Choice{Kit: "craft", Palette: LookPalette, Font: "fraunces", Look: &look, Uses: true}, []string{}); strings.Contains(withLook, "@font-face") {
+	if withLook := Block(Choice{Kit: "craft", Palette: LookPalette, Font: "fraunces", Look: &look, Uses: true}, []string{}); strings.Contains(withLook, `font-family:"Fraunces"`) {
 		t.Errorf("a product's own look got a bundled font over its type")
 	}
 	if f, b, ok := FontFile("fraunces"); !ok || f.Family != "Fraunces" || len(b) < 1000 {

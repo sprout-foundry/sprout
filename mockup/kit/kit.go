@@ -102,6 +102,9 @@ type Font struct {
 	About    string `json:"about"`
 	Fallback string `json:"fallback"`
 	File     string `json:"file"`
+	// Weights is the weight range the file stands for ("100 900"), so a
+	// face cut at its display weight is never thickened by the browser.
+	Weights string `json:"weights,omitempty"`
 }
 
 var (

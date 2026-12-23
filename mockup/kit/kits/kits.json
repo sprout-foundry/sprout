@@ -557,6 +557,6 @@
    "--head-weight": "400",
    "--head-tracking": "0"
   },
-  "css": ".card,.btn,.badge{border-color:var(--text)}.badge,.chip,.media-arch{border-radius:0}.btn{text-transform:uppercase;letter-spacing:.04em}.btn:active{transform:translate(3px,3px);box-shadow:none}"
+  "css": "*,*::before,*::after{border-radius:0!important}.card,.btn,.badge{border-color:var(--text)}.btn{text-transform:uppercase;letter-spacing:.04em}.btn:active{transform:translate(3px,3px);box-shadow:none}"
  }
 }

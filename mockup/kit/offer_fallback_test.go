@@ -103,3 +103,10 @@ func TestKitShortlistOffersPixelForAnEightBitArcade(t *testing.T) {
 		}
 	}
 }
+
+func TestPixelKitSquaresEveryCorner(t *testing.T) {
+	block := Block(Choice{Kit: "pixel", Palette: DefaultPalette, Font: "pixelify-sans", Uses: true}, nil)
+	if !strings.Contains(block, "*,*::before,*::after{border-radius:0!important}") {
+		t.Fatal("the pixel kit leaves rounded corners on components that set their own")
+	}
+}

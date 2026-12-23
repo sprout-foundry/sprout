@@ -98,6 +98,13 @@ func start(t *testing.T, cols, rows int, replies ...string) *session {
 // afterwards would test the wrong path at random.
 func startWithResizeMode(t *testing.T, cols, rows int, mode vtscreen.ResizeMode, replies ...string) *session {
 	t.Helper()
+	return startAfter(t, cols, rows, mode, "", replies...)
+}
+
+// startAfter is startWithResizeMode on a terminal already showing shell, the
+// lines a shell left before sprout was launched.
+func startAfter(t *testing.T, cols, rows int, mode vtscreen.ResizeMode, shell string, replies ...string) *session {
+	t.Helper()
 	bin := sproutBinary(t)
 	home := t.TempDir()
 	work := t.TempDir()
@@ -108,6 +115,9 @@ func startWithResizeMode(t *testing.T, cols, rows int, mode vtscreen.ResizeMode,
 		"XDG_CONFIG_HOME="+filepath.Join(home, ".config"),
 		"XDG_STATE_HOME="+filepath.Join(home, ".local", "state"),
 		"XDG_CACHE_HOME="+filepath.Join(home, ".cache"),
+		// The OS keychain under a temp HOME has no login keychain; macOS
+		// answers a lookup with a "Keychain Not Found" dialog.
+		"SPROUT_CREDENTIAL_BACKEND=file",
 		"SPROUT_CONFIG="+filepath.Join(home, ".sprout"),
 		"SPROUT_NO_UPDATE_CHECK=1",
 		"SPROUT_DAEMON_AGENT=0",
@@ -123,6 +133,7 @@ func startWithResizeMode(t *testing.T, cols, rows int, mode vtscreen.ResizeMode,
 		resizeMode: mode, done: make(chan struct{})}
 	s.scr.TranslateNewlines(false) // the pty already applied ONLCR
 	s.scr.SetResizeMode(mode)
+	_, _ = s.scr.WriteString(shell)
 	go s.pump()
 	t.Cleanup(func() {
 		if t.Failed() {

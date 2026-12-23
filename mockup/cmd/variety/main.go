@@ -28,8 +28,8 @@ import (
 // ideas are builder ideas of the kinds people bring: local services,
 // makers, events, small apps.
 var ideas = []struct{ id, goal string }{
-	{"cakes", "Rosa's Cakes: a website for a home bakery where people see the cakes and order one, choosing size, flavour and collection day."},
-	{"walks", "Paws on Pine: a dog-walking business site with services and prices, the neighbourhoods covered, and a form to request a walk."},
+	{"cakes", "Rosa's Cakes: a website for a home bakery where people see the cakes and order one, choosing size, flavor and collection day."},
+	{"walks", "Paws on Pine: a dog-walking business site with services and prices, the neighborhoods covered, and a form to request a walk."},
 	{"pottery", "Clay & Ember: a pottery studio's page with the class times, what to bring, and a way to book a seat."},
 	{"party", "Maya's 30th: an invitation for a birthday dinner with the date, place, and an RSVP form saying who is coming and any food needs."},
 	{"piano", "Keys with Kate: a piano teacher's booking page where a student picks a lesson time from the week and sees their next lesson."},
@@ -37,7 +37,7 @@ var ideas = []struct{ id, goal string }{
 	{"chores", "Chore Chart: a family app where each person sees their chores for the week and ticks them off, with points."},
 	{"plumber", "Hartley Plumbing: an emergency plumber's site with services, the area covered, prices to call out, and a call-back request."},
 	{"yoga", "Still Point Yoga: a yoga studio's timetable, teachers, first-class offer and a sign-up form."},
-	{"books", "Neighbourhood Book Swap: a small app where neighbours list books to lend and ask to borrow one."},
+	{"books", "Neighborhood Book Swap: a small app where neighbors list books to lend and ask to borrow one."},
 	{"blog", "Rise & Crumb: a bakery blog of weekly recipes and kitchen stories, each post with a photo; clean and simple, with a big photo across the top."},
 	{"photographer", "Ana Ruiz Photography: a wedding and portrait photographer's site with her work, packages and a way to ask about a date."},
 	{"florist", "Petal & Pail: a farmers-market flower stall with this week's bouquets, prices and pickup orders for Saturday."},

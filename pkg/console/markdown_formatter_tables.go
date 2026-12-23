@@ -3,6 +3,8 @@ package console
 
 import (
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 type tableAlignment int
@@ -248,18 +250,25 @@ func (f *MarkdownFormatter) renderStackedTable(allCells [][]string, sepIndex, co
 			}
 			label := headers[i]
 			pad := strings.Repeat(" ", max(labelWidth-displayWidth(label), 0))
-			sb.WriteString("  ")
-			sb.WriteString(ColorDim)
-			sb.WriteString(label)
-			sb.WriteString(pad)
-			sb.WriteString(ColorReset)
-			sb.WriteString("  ")
-			sb.WriteString(f.formatInlineElements(cell))
+			prefix := "  " + ColorDim + label + pad + ColorReset + "  "
+			sb.WriteString(f.wrapHanging(prefix, f.formatInlineElements(cell)))
 			sb.WriteString("\n")
 		}
 	}
 
 	return sb.String()
+}
+
+// wrapHanging wraps text to the formatter's width behind prefix, lining the
+// continuation rows up under the text.
+func (f *MarkdownFormatter) wrapHanging(prefix, text string) string {
+	width := displayWidth(stripANSIEscapeCodes(prefix))
+	limit := f.width - width
+	if f.width <= 0 || limit < minWrapColumns {
+		return prefix + text
+	}
+	rows := hangRows(strings.Split(ansi.Wrap(text, limit, ""), "\n"), strings.Repeat(" ", width))
+	return prefix + strings.Join(rows, "\n")
 }
 
 // padCell pads (or truncates) a cell string to the given width with the

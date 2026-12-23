@@ -531,6 +531,32 @@ describe('WebSocketService - Exponential Backoff', () => {
     expect(webSocketConstructorCallCount).toBeGreaterThanOrEqual(initialConstructorCount + 5);
   });
 
+  it('keeps growing the delay while reconnects keep failing', () => {
+    const ws = WebSocketService.getInstance();
+    ws.connect();
+    mockReadyState = MockWebSocket.OPEN;
+    triggerWebSocketOpen();
+
+    mockReadyState = MockWebSocket.CLOSED;
+    triggerWebSocketClose();
+    vi.advanceTimersByTime(2500); // first retry: 2000 + jitter
+    const afterFirst = webSocketConstructorCallCount;
+
+    // The retry is refused (closes without opening): the next waits twice as long.
+    triggerWebSocketClose();
+    vi.advanceTimersByTime(2500);
+    expect(webSocketConstructorCallCount).toBe(afterFirst);
+    vi.advanceTimersByTime(2000); // 4000 + jitter
+    expect(webSocketConstructorCallCount).toBe(afterFirst + 1);
+
+    // And again: 8000 + jitter.
+    triggerWebSocketClose();
+    vi.advanceTimersByTime(4500);
+    expect(webSocketConstructorCallCount).toBe(afterFirst + 1);
+    vi.advanceTimersByTime(4000);
+    expect(webSocketConstructorCallCount).toBe(afterFirst + 2);
+  });
+
   it('verifies reconnect timer fires and calls connect()', () => {
     const ws = WebSocketService.getInstance();
 

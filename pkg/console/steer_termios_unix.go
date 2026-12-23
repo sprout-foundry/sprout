@@ -62,3 +62,20 @@ func exitSteerMode(fd int, st *steerTermiosState) error {
 	saved := st.saved
 	return unix.IoctlSetTermios(fd, unix.TCSETS, &saved)
 }
+
+// enterNoEchoMode turns off echo and leaves the rest of cooked mode alone:
+// the kernel still edits the line and reports stdin readable only once
+// Enter completes it. Restore with exitSteerMode.
+func enterNoEchoMode(fd int) (*steerTermiosState, error) {
+	termios, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	if err != nil {
+		return nil, err
+	}
+	st := &steerTermiosState{saved: *termios}
+	t := *termios
+	t.Lflag &^= unix.ECHO
+	if err := unix.IoctlSetTermios(fd, unix.TCSETS, &t); err != nil {
+		return nil, err
+	}
+	return st, nil
+}

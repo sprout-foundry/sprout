@@ -348,7 +348,7 @@ func (d *draw) fail(reason string) error {
 }
 
 // freshNote is the change a different look on purpose asks for.
-const freshNote = "Draw this in a different look: another kit, palette, first-screen composition, heading font, surface and page options than it has now. Keep every text and its data-c attribute, the same screens and the same behaviour."
+const freshNote = "Draw this in a different look: another kit, palette, first-screen composition, heading font, surface and page options than it has now. Keep every text and its data-c attribute, the same screens and the same behavior."
 
 // steerRequest tells the draw what to steer away from: the person's recent
 // looks, and, for a different look on purpose, the current one. It names the

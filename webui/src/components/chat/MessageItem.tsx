@@ -6,6 +6,7 @@ import { ToolDetailInline } from './ToolDetailInline';
 import './MessageItem.css';
 import type { ContextSubagentRun } from '../contextPanel/types';
 import type { Message, ToolExecution } from './types';
+import { copy } from '../../config/copy';
 
 interface MessageItemProps {
   message: Message;
@@ -241,7 +242,7 @@ export const MessageItem = memo(function MessageItem({
             // mismatched text for "view original". Native <details> via the
             // shared Collapsible: keyboard and ARIA semantics come free.
             <Collapsible
-              title="Original reply"
+              title={copy('original.reply')}
               icon={<History size={13} />}
               ariaLabel="Original reply"
               className="language-guard-original"

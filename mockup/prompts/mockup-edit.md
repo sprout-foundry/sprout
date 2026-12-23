@@ -32,7 +32,7 @@ the text that replaces it
   named on `<html>` unless the change is to them, and load nothing from
   anywhere. Keep the change in the mockup's own style.
 - A layout change may edit or add to the page's `<style>`: the kit's
-  variables for colour, type and shape, never raw colours or font names,
+  variables for color, type and shape, never raw colors or font names,
   never restyling the kit's components, and one column on a phone.
 - The mockup's screens are its `<section data-screen="id">`; anything with
   `data-go="id"` opens that screen (the kit does the switching). A page the

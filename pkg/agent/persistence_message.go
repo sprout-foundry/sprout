@@ -251,6 +251,7 @@ func LoadStateWithoutAgentScoped(sessionID, workingDir string) (*ConversationSta
 	// can leave dangling tool_calls at the tail — repair so resume doesn't
 	// send a malformed history to the provider.
 	state.Messages, _ = RepairMessageTail(state.Messages)
+	retagConversationStateCompactionSummaries(&state)
 
 	return &state, nil
 }
@@ -264,6 +265,7 @@ func loadBackupState(stateFile string) (*ConversationState, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return nil, agenterrors.Wrap(err, "failed to unmarshal state backup")
 	}
+	retagConversationStateCompactionSummaries(&state)
 	return &state, nil
 }
 

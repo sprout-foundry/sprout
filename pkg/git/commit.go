@@ -38,7 +38,12 @@ func CheckStagedChanges(dir string) error {
 // GetStagedDiff returns the diff of staged changes in the given directory.
 // If dir is empty, it runs in the process CWD.
 func GetStagedDiff(dir string) (string, error) {
-	cmd := exec.Command("git", "diff", "--cached")
+	return GetDiff(dir, "diff", "--cached")
+}
+
+// GetDiff runs a git diff subcommand with stable prefix/colour flags.
+func GetDiff(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", StableDiffArgs(args)...) // #nosec G204 -- fixed git binary; args are caller-supplied subcommand/flags, StableDiffArgs only inserts fixed flags
 	if dir != "" {
 		cmd.Dir = dir
 	}

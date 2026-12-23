@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -94,29 +95,41 @@ func ExecuteShellCommandWithSafety(ctx context.Context, command string, interact
 	return runShellCommand(ctx, command, streamOutput)
 }
 
-// buildShellOutputWithStatus enhances shell output with status information
+// buildShellOutputWithStatus adds the command's status to its output. A
+// non-zero exit leads the result as "[exit code N]" whether or not the
+// command printed anything: output alone reads as success, and the line
+// must survive head-truncation of long results (ShellExitCodeFromResult).
 func buildShellOutputWithStatus(output, command string, exitCode int, err error) string {
-	// If there's substantial output, just return the output as-is
-	// This preserves the original behavior for most cases
+	if exitCode != 0 {
+		if strings.TrimSpace(output) == "" {
+			output = "(no output)"
+		}
+		return fmt.Sprintf("%s%d]\n%s", shellExitPrefix, exitCode, output)
+	}
 	if strings.TrimSpace(output) != "" {
 		return output
 	}
+	return "[OK] Command completed with exit code 0 (SUCCESS)\n(no output)"
+}
 
-	// For commands with no output, add a status header
-	var status string
-	var icon string
-	if exitCode == 0 {
-		status = "SUCCESS"
-		icon = "[OK]"
-	} else {
-		status = "FAILED"
-		icon = "[FAIL]"
+const shellExitPrefix = "[exit code "
+
+// ShellExitCodeFromResult reports the non-zero exit code a shell_command
+// result leads with, and the output after it.
+func ShellExitCodeFromResult(result string) (code int, output string, ok bool) {
+	rest, found := strings.CutPrefix(result, shellExitPrefix)
+	if !found {
+		return 0, "", false
 	}
-
-	// Build status header
-	header := fmt.Sprintf("%s Command completed with exit code %d (%s)\n", icon, exitCode, status)
-
-	return header + "(no output)"
+	num, output, found := strings.Cut(rest, "]")
+	if !found {
+		return 0, "", false
+	}
+	code, err := strconv.Atoi(num)
+	if err != nil || code == 0 {
+		return 0, "", false
+	}
+	return code, strings.TrimPrefix(output, "\n"), true
 }
 
 // ExecuteShellCommandBackground runs a command in a background hidden PTY session

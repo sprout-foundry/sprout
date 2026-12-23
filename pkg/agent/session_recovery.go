@@ -155,6 +155,7 @@ func LoadStateRecoverable(sessionID, workingDir string) (*ConversationState, Rec
 	}
 
 	state.Messages = msgs
+	retagConversationStateCompactionSummaries(state)
 	if len(checkpoints) > 0 {
 		state.TurnCheckpoints = mergeRecoveredCheckpoints(state.TurnCheckpoints, checkpoints)
 	}

@@ -35,13 +35,14 @@ func buildDropdownBlock(prefix, text string, cursorByte, cols int, candidates []
 		}
 	}
 
+	labelW := dropdownLabelWidth(candidates, cols)
 	rows := make([]string, 0, n+1)
 	for i := 0; i < n; i++ {
 		idx := i + offset
 		if idx >= total {
 			break
 		}
-		rows = append(rows, formatDropdownRow(candidates[idx], idx == selected, cols))
+		rows = append(rows, formatDropdownRow(candidates[idx], idx == selected, cols, labelW))
 	}
 
 	inputLine := prefix + text
@@ -80,10 +81,13 @@ func (ir *InputReader) renderPinnedDropdownLocked() {
 	displayLine, displayCursor := ir.renderLineWithCollapsedPastes()
 	var candidates []CompletionCandidate
 	selected := 0
+	menuHint := ""
 	if ir.autocomplete != nil && ir.autocomplete.visible {
 		candidates, selected = ir.autocomplete.candidates, ir.autocomplete.selected
+		menuHint = DropdownHintRow(ir.autocomplete.fileMode, true)
 	}
 	ir.footer.SetComposerMode(ComposerIdle)
+	ir.footer.SetMenuHintLocked(menuHint)
 	full, cursorRow, cursorCol := buildDropdownBlock(ir.prompt, displayLine, displayCursor, cols, candidates, selected)
 	ir.footer.SetSteerLineWrappedLocked(full, cursorRow, cursorCol)
 }

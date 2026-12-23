@@ -270,7 +270,11 @@ func buildSummarizerTranscript(messages []core.Message, maxChars int) string {
 	for _, msg := range messages {
 		switch msg.Role {
 		case "user":
-			b.WriteString("[user] ")
+			if isCheckpointMessage(msg) {
+				b.WriteString("[checkpoint summary] ")
+			} else {
+				b.WriteString("[user] ")
+			}
 			b.WriteString(msg.Content)
 			b.WriteString("\n")
 		case "assistant":
@@ -395,7 +399,7 @@ func isCheckpointMessage(msg core.Message) bool {
 	if msg.Meta != nil && msg.Meta[core.MetaKeyCheckpoint] == "true" {
 		return true
 	}
-	return strings.Contains(msg.Content, CompactedSummaryHeader)
+	return isCompactionSummaryContent(msg.Content)
 }
 
 func firstLine(s string) string {

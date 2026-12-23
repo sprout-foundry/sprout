@@ -34,24 +34,61 @@ func stdinIsTTY() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
 }
 
-// readAnswer reads the user's typed answer: one Enter submits, a multi-line
-// paste arrives whole, and a cancelled read leaves nothing parked on stdin
-// to swallow the keystrokes that follow. A variable so tests can drive the
-// prompt paths without a terminal.
-var readAnswer = console.ReadLineCtx
+// readAnswer reads the user's typed answer and readHidden a credential: one
+// Enter submits, a multi-line paste arrives whole, and a cancelled read
+// leaves nothing parked on stdin to swallow the keystrokes that follow.
+// Variables so tests can drive the prompt paths without a terminal.
+var (
+	readAnswer = readAnswerLine
+	readHidden = console.ReadHiddenLineCtx
+)
+
+// readAnswerLine reads the typed answer and, when the read is cancelled or
+// times out, closes the prompt so a half-typed answer and the open "> " row
+// don't spill into the output and input that follow.
+func readAnswerLine(ctx context.Context) (string, error) {
+	answer, err := console.ReadLineCtx(ctx)
+	if err != nil && ctx.Err() != nil {
+		console.AbandonPrompt(os.Stdout, ctx.Err())
+	}
+	return answer, err
+}
+
+// askUserWidth is the terminal width the question chrome is laid out for. A
+// variable so tests can pin it.
+var askUserWidth = func() int {
+	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 { //nolint:gosec // G115: fd fits in int
+		return w
+	}
+	return 80
+}
+
+// renderQuestionBlock writes the divider, optional header and the question,
+// word-wrapped under a two-space indent so a narrow terminal never breaks a
+// word at column 0.
+func renderQuestionBlock(w io.Writer, req AskUserRequest) string {
+	width := askUserWidth()
+	bar := strings.Repeat("─", max(1, min(width, 100)))
+	writeWrapped := func(text string) {
+		for _, line := range console.WrapWords(text, max(10, width-2)) {
+			_, _ = fmt.Fprintf(w, "  %s\n", line)
+		}
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, bar)
+	if h := strings.TrimSpace(req.Header); h != "" {
+		writeWrapped(h)
+		fmt.Fprintln(w, bar)
+	}
+	writeWrapped(req.Question)
+	return bar
+}
 
 // renderCLIPrompt writes the question and (optionally) the numbered
 // option list to w. Kept on a separate function so the tests can call
 // it against a buffer.
 func renderCLIPrompt(w io.Writer, req AskUserRequest) {
-	const bar = "────────────────────────────────────────────────"
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, bar)
-	if h := strings.TrimSpace(req.Header); h != "" {
-		fmt.Fprintf(w, "  %s\n", h)
-		fmt.Fprintln(w, bar)
-	}
-	fmt.Fprintf(w, "  %s\n", req.Question)
+	bar := renderQuestionBlock(w, req)
 	if len(req.Options) > 0 {
 		fmt.Fprintln(w)
 		for i, opt := range req.Options {
@@ -81,23 +118,10 @@ func renderCLIPrompt(w io.Writer, req AskUserRequest) {
 	}
 }
 
-// renderCLIFraming writes the question chrome (divider / optional header /
-// question / closing divider) to w WITHOUT the option list. The TTY
-// single-select path uses this to print the question before launching
+// renderCLIFraming writes the question chrome without the option list, for
 // the arrow-key picker, which renders its own options pane.
-//
-// Kept visually consistent with renderCLIPrompt so users perceive the
-// two prompts as the same surface — only the input mechanism differs.
 func renderCLIFraming(w io.Writer, req AskUserRequest) {
-	const bar = "────────────────────────────────────────────────"
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, bar)
-	if h := strings.TrimSpace(req.Header); h != "" {
-		fmt.Fprintf(w, "  %s\n", h)
-		fmt.Fprintln(w, bar)
-	}
-	fmt.Fprintf(w, "  %s\n", req.Question)
-	fmt.Fprintln(w, bar)
+	_, _ = fmt.Fprintln(w, renderQuestionBlock(w, req))
 }
 
 // askUserCustomAnswerSentinel is the SelectItem.Value we attach to the
@@ -165,6 +189,9 @@ func runAskUserSelectList(ctx context.Context, req AskUserRequest) (string, erro
 	})
 
 	value, ok, err := sl.Run(ctx)
+	if ctx.Err() != nil {
+		console.AbandonPrompt(os.Stdout, ctx.Err())
+	}
 	if err != nil {
 		// SelectList reports a cancelled context as an error. A deadline is
 		// the caller's own bound, so it resolves to the default rather than
@@ -186,7 +213,22 @@ func runAskUserSelectList(ctx context.Context, req AskUserRequest) (string, erro
 	if value == askUserCustomAnswerSentinel {
 		return readCustomAnswer(ctx, req, "")
 	}
+	echoPickedAnswer(os.Stdout, req, value)
 	return value, nil
+}
+
+// echoPickedAnswer records the picked option under the question, the way a
+// typed answer stays on its "> " row. The picker erases its own rows on
+// exit, so without this the transcript shows a question and no answer.
+func echoPickedAnswer(w io.Writer, req AskUserRequest, value string) {
+	label := value
+	for _, opt := range req.Options {
+		if optionValue(opt) == value {
+			label = opt.Label
+			break
+		}
+	}
+	_, _ = fmt.Fprintf(w, "> %s\n", label)
 }
 
 // readCustomAnswer reads a free-text answer under the picker. typed is what

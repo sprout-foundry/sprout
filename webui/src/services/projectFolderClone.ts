@@ -1,5 +1,4 @@
-import { gitCorsProxy } from './gitCorsProxy';
-import type { CloneResult } from './projectFolderFs/projectFolderGit';
+import type { CloneResult } from './projectFolderFs/cloneResult';
 
 /** Fired on window after a clone replaces or adds a repository. */
 export const GIT_REPO_CHANGED_EVENT = 'sprout:git-repo-changed';
@@ -18,15 +17,20 @@ function announceRepoChanged(): void {
  * clone through the projectFolderFs seam into repos/<owner>/<name>/.
  */
 export async function cloneIntoProjectFolder(url: string, opts: { token?: string } = {}): Promise<CloneResult> {
-  const { cloneRepo, parseRepoRef } = await import('./projectFolderFs/projectFolderGit');
+  const [repoRef, proxy] = await Promise.all([import('./projectFolderFs/repoRef'), import('./gitCorsProxy')]);
+  const { parseRepoRef } = repoRef;
+  const { gitCorsProxy } = proxy;
   if (!gitCorsProxy()) {
+    const { cloneRepo } = await import('./projectFolderFs/projectFolderGit');
     const cloned = await cloneRepo(url, opts);
     announceRepoChanged();
     return cloned;
   }
 
   const { owner, name } = parseRepoRef(url);
-  const { gitClone } = await import('./browserGit');
+  // Via a thin wrapper so the lazy import stays lazy (see
+  // `projectFolderCloneBrowserGit.ts`).
+  const { gitClone } = await import('./projectFolderCloneBrowserGit');
   const result = await gitClone(url, opts);
   announceRepoChanged();
   return { repo: `${owner}/${name}`, dir: '', entries: result.files, defaultBranch: result.branch };

@@ -49,7 +49,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 	cat := kit.CatalogOf(offer)
 	if offer.Palettes != nil {
 		cat += "\n\n## Palette shortlist\n\nPick the palette from the shortlist above — do not name a palette that is not in it. " +
-			"A colour the person named in their words always wins.\n"
+			"A color the person named in their words always wins.\n"
 	}
 	if len(offer.Looks) > 0 {
 		text = withOfferedComposition(text)
@@ -284,9 +284,9 @@ func lookRequest(look *kit.Look, notes string, editing, brand bool) string {
 	var b strings.Builder
 	b.WriteString("\n\nThis is a screen of an existing product, and it must look like that product, not like a new site. ")
 	if editing {
-		b.WriteString("Keep data-palette=\"" + kit.LookPalette + "\" on <html>: it is the product's own colours, type and corners.")
+		b.WriteString("Keep data-palette=\"" + kit.LookPalette + "\" on <html>: it is the product's own colors, type and corners.")
 	} else {
-		b.WriteString("On <html> use data-palette=\"" + kit.LookPalette + "\": it is the product's own colours, type and corners. " +
+		b.WriteString("On <html> use data-palette=\"" + kit.LookPalette + "\": it is the product's own colors, type and corners. " +
 			"Choose the kit whose layout is closest to the product (clean for most apps and dashboards), and build the screen as the product's interface " +
 			"(its navigation, panels, lists and forms), not as a marketing page.")
 	}
@@ -308,7 +308,7 @@ func brandLookRequest(notes string, editing bool) string {
 		b.WriteString("\n\nKeep data-palette=\"" + kit.LookPalette + "\" on <html>: it is the business's brand.")
 	} else {
 		b.WriteString("\n\nDraw this in the business's brand. On <html> use data-palette=\"" + kit.LookPalette + "\": it is the brand's " +
-			"colours, type and corners. Choose the kit, first-screen composition and layout that suit the idea, as for any new idea. " +
+			"colors, type and corners. Choose the kit, first-screen composition and layout that suit the idea, as for any new idea. " +
 			"Name no data-font: the brand's own type applies.")
 	}
 	if notes != "" {

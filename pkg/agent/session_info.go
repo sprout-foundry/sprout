@@ -28,6 +28,7 @@ func LoadSessionInfo(sessionID string) (*ConversationState, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return nil, agenterrors.NewConfig("failed to unmarshal session state", err)
 	}
+	retagConversationStateCompactionSummaries(&state)
 
 	return &state, nil
 }

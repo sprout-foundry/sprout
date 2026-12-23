@@ -16,7 +16,6 @@ import type { EditorView } from '@codemirror/view';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveLanguageId } from '../extensions/languageRegistry';
 import { ApiService } from '../services/api';
-import { setConfigFetcher } from '../services/formatter';
 import { useProjectFolder } from '../services/projectFolderStore';
 import type { EditorBuffer } from '../types/editor';
 import { copyToClipboard } from '../utils/clipboard';
@@ -169,10 +168,17 @@ export function useEditorContextMenu(
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    // Set up Prettier config fetcher for formatter service
-    setConfigFetcher(async (filePath: string) => {
-      return apiService.getPrettierConfig(filePath);
-    });
+    // The formatter module is loaded lazily (Prettier stays out of the
+    // static graph), so register the fetcher when it arrives; a failed
+    // chunk load must not surface as an unhandled rejection, and a format
+    // that ran first may already have cached the empty default config.
+    void import('../services/formatterLazy')
+      .then(({ setConfigFetcher }) =>
+        setConfigFetcher(async (filePath: string) => {
+          return apiService.getPrettierConfig(filePath);
+        }),
+      )
+      .catch((err) => debugLog(`Formatter config fetcher registration failed: ${String(err)}`));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {

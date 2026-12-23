@@ -142,6 +142,13 @@ func TestMessageBodyImageBytes(t *testing.T) {
 	if got := MessagesBodyImageBytes(msgs); got != 12 {
 		t.Errorf("total = %d, want 12", got)
 	}
+
+	// read_file attaches images as data: URLs — the payload is inline.
+	dataURL := "data:image/png;base64,AAAAAAAA"
+	inline := Message{Role: "tool", Images: []ImageData{{URL: dataURL, Type: "image/png"}}}
+	if got := MessageBodyImageBytes(inline); got != len(dataURL) {
+		t.Errorf("data: URL part cost = %d, want %d", got, len(dataURL))
+	}
 }
 
 func TestTrimImageBudgetWithinBudget(t *testing.T) {

@@ -4,6 +4,14 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- fix(mockup): on a phone, the nav's links stay on one row that scrolls sideways, with the last links fading out at the edge, instead of wrapping onto several lines under the brand. A masthead nav keeps its links centred while they fit.
+
+- feat(mockup): each field the drawing labelled itself carries a `part`: `fact` (a name, email or phone), `action` (a button, link, choice, field label or placeholder) or `words` (everything else). A host showing the design's details can place those fields without keeping its own copy of the label names. A field whose label the design gave (`data-label`) has no `part`, as before.
+
+- fix(webui): a web UI whose events socket keeps being refused (its dev space stopped, or a host that answers 503) backs off as it should: each retry waits twice as long as the one before, up to 30 seconds, and it stops after 30 tries until the tab is shown again or the network returns. Each retry used to restart the backoff, so a page left open asked every few seconds for as long as it stayed open.
+
+- fix(browser): `browse_url` with a named profile continues the live page when the URL is the one the page is already on, instead of reloading it — an open in-page confirm dialog or a half-filled form survives across calls. A `reload` step (or another URL) still forces a fresh load.
+
 - feat(browser): a signed-in, persistent, scoped headed browser profile — `browser_profile`. Named profiles keep cookies and sign-in state on disk (user data dir under the sprout state dir, 0700 dirs and 0600 config), so the human signs in once and the agent can then drive the live page with `browse_url` with `profile=<name>`. Profiles carry a domain scope enforced before launch (navigation outside the scope is refused, including `navigate` steps); `fill`/`type` steps targeting a password field are refused; and a confined persona still cannot use `browser_profile`. The sign-in handshake is ask-and-verify — the agent opens the headed window and asks the user to sign in, then `info` re-reads the page state (URL/title) to confirm the landing page before driving, and passwords are never typed by the agent. `close` closes the browser instance; the profile and its sign-in state stay on disk. Browser profiles are torn down on the agent's shutdown path.
 
 - **breaking** ci(packages): `@sprout-foundry/design` and `@sprout-foundry/spaces` are published to npmjs instead of GitHub Packages, so they install with no token and no `.npmrc`. A host that pointed the `@sprout-foundry` scope at `https://npm.pkg.github.com` removes that line. Every release from this one on publishes to npmjs, and the earlier versions hosts pin (spaces 0.47.0 and 0.48.5, design 0.47.0, 0.48.5 and 1.3.0) were copied there. Releases publish through npm's trusted publishing from `release.yml`.

@@ -396,23 +396,13 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 		EventPublisher: seedPublisher,
 	}
 
-	// Context-management wiring: hand seed the optimizer, summarizer, and
-	// pruner so the chat loop's compaction cascade (proactive threshold +
-	// recovery-on-overflow) uses sprout's configuration end-to-end. All three
-	// fields are nil-tolerant on the seed side, so any that aren't configured
-	// here simply fall back to seed's defaults.
-	//
-	// Note the seed side pins the run's opening brief (the first user message)
-	// verbatim through every compaction path — substitution, checkpoint
-	// compaction, the LLM summarizer and continuation compaction — and
-	// preserves it across pruner strategies and the agentic headroom pass.
-	// Do not pass a demoting/stubbing summarizer or a pruner that drops the
-	// first user message here; that is the bug this cascade is pinned against.
+	// Context-management wiring for seed's compaction cascade. Seed pins the
+	// run's opening brief verbatim through every path, so never pass a
+	// demoting summarizer or a pruner that drops the first user message.
+	// The pruner is never wired: seed's cascade prefers it over the LLM
+	// summarizer, and its drop paths discard working state with no recap.
 	if optWrap := a.state.GetOptimizer(); optWrap != nil {
 		opts.Optimizer = optWrap.Inner()
-	}
-	if pruner := a.state.GetConversationPruner(); pruner != nil {
-		opts.Pruner = pruner
 	}
 	opts.LLMSummarizer = wrapLLMSummarizerWithEvents(newLLMSummarizer(clientSnap, a.GetProvider(), logCompactionSummaryUsage), a)
 	// The file-change record renders once per pass (seed merges the summary).
@@ -422,10 +412,8 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	budget := a.compactionBudgetFor(a.getModelContextLimit())
 	opts.CompactionTriggerFraction = budget.TriggerFraction
 	opts.CompactionSettleMargin = budget.SettleMargin
-	// Whole-session summary: cheap only when the provider serves the prefix from cache.
-	if supportsPromptCaching(clientSnap) {
-		opts.ContinuationCompaction = budget.Continuation
-	}
+	// The cache-aware whole-session summary is the default compaction path.
+	opts.ContinuationCompaction = budget.Continuation
 	opts.SubstitutionTargetFraction = 0.50
 
 	// When the project's starter manifest names a starter, its

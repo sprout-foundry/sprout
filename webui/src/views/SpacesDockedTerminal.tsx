@@ -11,6 +11,7 @@ import { usePersistedNumber } from '../hooks/usePersistedPref';
 import { useTerminalWorkbench } from '../hooks/useTerminalWorkbench';
 import { useVerticalDragResize } from '../hooks/useVerticalDragResize';
 import { useCommandHandler } from '../services/commandHandlers';
+import { copy } from '../config/copy';
 import type { SpacesTerminalBackend } from './SpacesTerminalView';
 import '../components/Terminal.css';
 
@@ -94,9 +95,9 @@ export function SpacesDockedTerminal({ backend, expanded, onExpandedChange }: Sp
             tabIndex={0}
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize terminal"
+            aria-label={copy('resize.terminal')}
             aria-valuenow={Math.round(height)}
-            title="Drag to resize terminal"
+            title={copy('drag.to.resize.terminal')}
           />
         )}
         {!expanded && (

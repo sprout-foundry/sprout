@@ -25,7 +25,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require github.com/sprout-foundry/seed v1.12.0
+require github.com/sprout-foundry/seed v1.12.6
 
 require github.com/odvcencio/gotreesitter v0.16.0
 
@@ -40,7 +40,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.24
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
-	github.com/sprout-foundry/sinter v0.10.2
+	github.com/sprout-foundry/sinter v0.12.0
 	github.com/wk8/go-ordered-map/v2 v2.1.8
 	github.com/zricethezav/gitleaks/v8 v8.30.1
 	golang.org/x/image v0.46.0

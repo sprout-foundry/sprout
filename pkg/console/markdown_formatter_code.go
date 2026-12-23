@@ -48,7 +48,7 @@ func (f *MarkdownFormatter) highlightGo(line string) string {
 
 	// Strings
 	stringRegex := regexp.MustCompile(`"(.*?)"`)
-	line = stringRegex.ReplaceAllString(line, ColorGreen+"$1"+ColorReset)
+	line = stringRegex.ReplaceAllString(line, ColorGreen+"$0"+ColorReset)
 
 	return line
 }
@@ -158,7 +158,7 @@ func (f *MarkdownFormatter) highlightJavaScript(line string) string {
 
 	// Strings
 	stringRegex := regexp.MustCompile("(\".*?\")|('.*?')|(`.*?`)")
-	line = stringRegex.ReplaceAllString(line, ColorGreen+"$1"+ColorReset)
+	line = stringRegex.ReplaceAllString(line, ColorGreen+"$0"+ColorReset)
 
 	return line
 }
@@ -185,7 +185,7 @@ func (f *MarkdownFormatter) highlightGeneric(line string) string {
 
 	// Strings
 	stringRegex := regexp.MustCompile(`"(.*?)"|'(.*?)'`)
-	line = stringRegex.ReplaceAllString(line, ColorGreen+"$1"+ColorReset)
+	line = stringRegex.ReplaceAllString(line, ColorGreen+"$0"+ColorReset)
 
 	return line
 }

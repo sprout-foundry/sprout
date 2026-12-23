@@ -191,17 +191,21 @@ func SanitizeArgForPreview(s string) string {
 // non-verbose mode. Keep it tight — the user wants a glance, not a wall.
 const EditDiffMaxLines = 8
 
+// EditDiffIndent puts a depth-0 diff block under the tool name of the end
+// line above it.
+const EditDiffIndent = "    "
+
 // ComputeEditDiff generates a compact unified diff from the old and new
 // strings for display in the terminal after an edit_file operation.
 //
 // Shows removed lines in red (-) and added lines in green (+), with up to
-// one context line before and after the changed block. Truncates to
-// maxLines when > 0; pass 0 for unlimited (verbose mode).
-func ComputeEditDiff(oldStr, newStr string, maxLines int) string {
+// one context line before and after the changed block, each line prefixed
+// with indent. Truncates to maxLines when > 0; pass 0 for unlimited
+// (verbose mode).
+func ComputeEditDiff(oldStr, newStr string, maxLines int, indent string) string {
 	oldLines := strings.Split(oldStr, "\n")
 	newLines := strings.Split(newStr, "\n")
 
-	// Compute common prefix and suffix to isolate the changed block
 	pre := 0
 	for pre < len(oldLines) && pre < len(newLines) && oldLines[pre] == newLines[pre] {
 		pre++
@@ -212,65 +216,37 @@ func ComputeEditDiff(oldStr, newStr string, maxLines int) string {
 		suf++
 	}
 
-	oldMid := oldLines[pre : len(oldLines)-suf]
-	newMid := newLines[pre : len(newLines)-suf]
-
-	// Show 1 line of context before and after when available
-	ctxBefore := 0
+	var lines []string
 	if pre > 0 {
-		ctxBefore = 1
+		lines = append(lines, diffLine(indent, console.ColorDim, " ", oldLines[pre-1]))
 	}
-	ctxAfter := 0
-	if suf > 0 && len(oldLines)-suf < len(oldLines) {
-		ctxAfter = 1
+	for _, l := range oldLines[pre : len(oldLines)-suf] {
+		lines = append(lines, diffLine(indent, console.ColorRed, "-", l))
 	}
-
-	var b strings.Builder
-
-	// Context before
-	if ctxBefore > 0 {
-		b.WriteString(fmt.Sprintf("  %s%s%s\n", console.ColorDim, oldLines[pre-1], console.ColorReset))
+	for _, l := range newLines[pre : len(newLines)-suf] {
+		lines = append(lines, diffLine(indent, console.ColorGreen, "+", l))
 	}
-
-	// Removed lines
-	for _, l := range oldMid {
-		b.WriteString(fmt.Sprintf("%s- %s%s\n", console.ColorRed, l, console.ColorReset))
+	if suf > 0 {
+		lines = append(lines, diffLine(indent, console.ColorDim, " ", oldLines[len(oldLines)-suf]))
 	}
-
-	// Added lines
-	for _, l := range newMid {
-		b.WriteString(fmt.Sprintf("%s+ %s%s\n", console.ColorGreen, l, console.ColorReset))
-	}
-
-	// Context after
-	if ctxAfter > 0 {
-		b.WriteString(fmt.Sprintf("  %s%s%s\n", console.ColorDim, oldLines[len(oldLines)-suf], console.ColorReset))
-	}
-
-	result := b.String()
-	if result == "" {
+	if len(lines) == 0 {
 		return ""
 	}
-
-	// Truncate if needed
-	if maxLines > 0 {
-		lines := strings.Split(strings.TrimSuffix(result, "\n"), "\n")
-		if len(lines) > maxLines {
-			visible := strings.Join(lines[:maxLines], "\n")
-			return visible + fmt.Sprintf("\n  %s… %d more lines (use verbose mode for full diff)%s",
-				console.ColorDim, len(lines)-maxLines, console.ColorReset)
-		}
+	if maxLines > 0 && len(lines) > maxLines {
+		hidden := len(lines) - maxLines
+		lines = append(lines[:maxLines], diffNote(indent,
+			fmt.Sprintf("… %d more lines (use verbose mode for full diff)", hidden)))
 	}
-
-	return result
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // ComputeWriteFileDiff generates a preview of new file content written
 // via write_file. Shows the first few lines with green (+) markers,
-// truncated per maxLines (0 = unlimited, for verbose mode).
-func ComputeWriteFileDiff(content string, maxLines int) string {
+// prefixed with indent and truncated per maxLines (0 = unlimited, for
+// verbose mode).
+func ComputeWriteFileDiff(content string, maxLines int, indent string) string {
 	lines := strings.Split(content, "\n")
-	if len(lines) == 0 || (len(lines) == 1 && lines[0] == "") {
+	if len(lines) == 1 && lines[0] == "" {
 		return ""
 	}
 	if maxLines <= 0 {
@@ -279,11 +255,19 @@ func ComputeWriteFileDiff(content string, maxLines int) string {
 	var b strings.Builder
 	for i, l := range lines {
 		if i >= maxLines {
-			b.WriteString(fmt.Sprintf("  %s… %d more lines (use verbose mode for full output)%s\n",
-				console.ColorDim, len(lines)-maxLines, console.ColorReset))
+			b.WriteString(diffNote(indent,
+				fmt.Sprintf("… %d more lines (use verbose mode for full output)", len(lines)-maxLines)) + "\n")
 			break
 		}
-		b.WriteString(fmt.Sprintf("%s+ %s%s\n", console.ColorGreen, l, console.ColorReset))
+		b.WriteString(diffLine(indent, console.ColorGreen, "+", l) + "\n")
 	}
 	return b.String()
+}
+
+func diffLine(indent, color, marker, text string) string {
+	return indent + console.Esc(color) + marker + " " + text + console.Esc(console.ColorReset)
+}
+
+func diffNote(indent, text string) string {
+	return indent + console.Esc(console.ColorDim) + text + console.Esc(console.ColorReset)
 }

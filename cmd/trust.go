@@ -32,7 +32,7 @@ var trustCmd = &cobra.Command{
 Sprout frames content it did not write as data rather than instructions, so a
 vendored file or a fetched page that says "ignore the previous instructions"
 is less likely to be followed. Known dependency trees (node_modules, vendor,
-.venv, site-packages, .git, ...) are recognised without asking; anything else
+.venv, site-packages, .git, ...) are recognized without asking; anything else
 is asked once and remembered here, per machine and per repository.
 
 Examples:

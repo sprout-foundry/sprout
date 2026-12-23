@@ -10,6 +10,7 @@ import { highlightExcerpt } from './highlightExcerpt';
 import { showThemedConfirm } from '../ThemedDialog';
 import { useLog } from '../../utils/log';
 import './ChatHistorySwitcher.css';
+import { copy } from '../../config/copy';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const LIST_LIMIT = 30;
@@ -179,8 +180,8 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
         // export" with no idea why. Say what's empty and where it looks.
         setExportNotice(
           (resp.sessions ?? []).length === 0
-            ? 'No saved conversations in this project folder yet.'
-            : 'All saved conversations in this project folder are empty — nothing to export.',
+            ? copy('no.saved.conversations.in.this.project.folde')
+            : copy('all.saved.conversations.in.this.project.fold'),
         );
         return;
       }
@@ -253,11 +254,11 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
             <input
               type="text"
               className="chs-search-input"
-              placeholder="Search conversations…"
+              placeholder={copy('search.conversations.2')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
-              aria-label="Search conversations"
+              aria-label={copy('search.conversations')}
               data-testid="chs-search-input"
             />
             {query && (
@@ -270,11 +271,11 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
             {loading ? (
               <div className="chs-loading">
                 <Loader2 size={14} className="chs-spinner" />
-                <span>{results ? 'Searching…' : 'Loading…'}</span>
+                <span>{results ? copy('searching.2') : copy('loading.2')}</span>
               </div>
             ) : rows.length === 0 ? (
               <div className="chs-empty">
-                {query ? 'No matching conversations' : 'No saved conversations in this project folder yet'}
+                {query ? copy('no.matching.conversations') : copy('no.saved.conversations.in.this.project.folde.2')}
               </div>
             ) : (
               rows.map((r) => (
@@ -313,11 +314,11 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
                 className="chs-footer-btn"
                 onClick={() => void handleExportAll()}
                 disabled={exporting}
-                title="Download every saved conversation in this project folder as Markdown"
+                title={copy('download.every.saved.conversation.in.this.pr')}
                 data-testid="chs-export-all"
               >
                 {exporting ? <Loader2 size={12} className="chs-spinner" /> : <Download size={12} />}
-                {exporting ? 'Exporting…' : 'Export all'}
+                {exporting ? copy('exporting') : copy('export.all')}
               </button>
             )}
             {exportNotice && (
@@ -343,7 +344,7 @@ function ChatHistorySwitcherInner({ chatId, onRestoreSession, iconOnly = false }
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={iconOnly ? 'Conversation history' : undefined}
-        title="Conversation history"
+        title={copy('conversation.history')}
         data-testid="chs-trigger"
       >
         <History size={13} />

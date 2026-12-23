@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/sprout-foundry/sprout/pkg/git"
 )
 
 func TestNormalizeNewlines(t *testing.T) {
@@ -298,6 +300,10 @@ func TestGitCommandBasic(t *testing.T) {
 			args: []string{"diff", "--staged"},
 		},
 		{
+			name: "diff command gets stable flags",
+			args: []string{"diff", "--cached", "--name-only"},
+		},
+		{
 			name: "log command with args",
 			args: []string{"log", "--oneline", "-10"},
 		},
@@ -320,9 +326,15 @@ func TestGitCommandBasic(t *testing.T) {
 			assert.Contains(t, cmd.Path, "git", "Path should contain git")
 			assert.NotNil(t, cmd.Args)
 
-			// Args should have "git" as first element
-			expectedArgs := append([]string{"git"}, tt.args...)
-			assert.Equal(t, expectedArgs, cmd.Args)
+			// Args should have "git" as first element. diff gets
+			// StableDiffFlags inserted after the subcommand.
+			if len(tt.args) > 0 && tt.args[0] == "diff" {
+				expectedArgs := append([]string{"git", "diff"}, append(git.StableDiffFlags, tt.args[1:]...)...)
+				assert.Equal(t, expectedArgs, cmd.Args)
+			} else {
+				expectedArgs := append([]string{"git"}, tt.args...)
+				assert.Equal(t, expectedArgs, cmd.Args)
+			}
 
 			// Dir should be empty since we reset currentDir
 			assert.Empty(t, cmd.Dir)

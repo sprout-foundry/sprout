@@ -30,17 +30,30 @@ vi.mock('./EditorSettingsContext', async (importOriginal) => {
   };
 });
 
-vi.mock('../services/formatter', async (importOriginal) => {
+vi.mock('../services/formatterSupport', async (importOriginal) => {
   const actual = await importOriginal();
-  return {
-    ...actual,
-    formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
-      formatted: formatSettings.formatted,
-      error: undefined,
-    })),
-    isFormattable: vi.fn(() => true),
-  };
+  return { ...actual, isFormattable: vi.fn(() => true) };
 });
+
+vi.mock('../services/formatter', () => ({
+  formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
+    formatted: formatSettings.formatted,
+    error: undefined,
+  })),
+  formatCode: vi.fn(async (content: string) => ({ formatted: content })),
+  clearConfigCache: vi.fn(),
+  setConfigFetcher: vi.fn(),
+}));
+
+vi.mock('../services/formatterLazy', () => ({
+  formatCodeWithConfigDiscovery: vi.fn(async (_content: string) => ({
+    formatted: formatSettings.formatted,
+    error: undefined,
+  })),
+  formatCode: vi.fn(async (content: string) => ({ formatted: content })),
+  clearConfigCache: vi.fn(),
+  setConfigFetcher: vi.fn(),
+}));
 
 let container: HTMLDivElement;
 let root: Root;

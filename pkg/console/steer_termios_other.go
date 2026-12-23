@@ -2,7 +2,11 @@
 
 package console
 
-import "golang.org/x/term"
+import (
+	"errors"
+
+	"golang.org/x/term"
+)
 
 // On platforms without a Unix-like termios API (Windows, js/wasm),
 // fall back to term.MakeRaw. The OPOST-staircase issue that motivated
@@ -27,4 +31,8 @@ func exitSteerMode(fd int, st *steerTermiosState) error {
 		return nil
 	}
 	return term.Restore(fd, st.saved)
+}
+
+func enterNoEchoMode(int) (*steerTermiosState, error) {
+	return nil, errors.ErrUnsupported
 }

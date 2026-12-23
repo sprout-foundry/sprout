@@ -25,8 +25,10 @@ import (
 // PDF Processing
 //
 // Two-stage pipeline:
-//   1. Text extraction via Go-native ledongthuc/pdf — fast path for text-based
-//      PDFs (no Python, no remote calls).
+//   1. Embedded text extraction — Go-native ledongthuc/pdf, then pdfium
+//      (via the PDF Python environment) for files the Go reader cannot parse
+//      (encrypted PDFs with an empty user password, for instance). Fast path
+//      for text-based PDFs.
 //   2. Page-rasterization OCR via the configured vision client — for scanned
 //      / image-heavy PDFs that have no extractable text. Renders PNGs locally
 //      via pypdfium2 and sends each page as an image.
@@ -61,13 +63,16 @@ func ProcessPDFForTextOnlyWithProvider(ctx context.Context, pdfPath string, prov
 	}
 	defer cleanup()
 
-	text, hasText, err := extractTextWithGoPDF(resolvedPath, 5000)
-	if err == nil && hasText {
+	text, hasText, extractErr := extractPDFText(ctx, resolvedPath, 5000)
+	if hasText {
 		return text, nil
 	}
 
 	client, err := CreateVisionClientWithProvider(ctx, providerType)
 	if err != nil {
+		if extractErr != nil {
+			return "", fmt.Errorf("PDF text extraction failed (%v) and no vision client available for OCR: %w", extractErr, err)
+		}
 		return "", fmt.Errorf("PDF has no extractable text and no vision client available for OCR: %w", err)
 	}
 	pythonExec, pythonErr := GetPDFPythonExecutable()

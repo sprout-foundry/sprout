@@ -136,3 +136,34 @@ func TestURLHost(t *testing.T) {
 		assert.Equal(t, tc.want, host, "host for %q", tc.raw)
 	}
 }
+
+func TestSameBrowseURL(t *testing.T) {
+	same := [][2]string{
+		{"https://example.com/a", "https://example.com/a"},
+		{"https://example.com", "https://example.com/"},
+		{"https://Example.COM/a", "https://example.com/a"},
+		{"https://example.com:443/a", "https://example.com/a"},
+		{"http://example.com:80/a", "http://example.com/a"},
+		{"https://example.com/a?x=1", "https://example.com/a?x=1"},
+		{"https://example.com/a?b=2&a=1", "https://example.com/a?a=1&b=2"},
+		{"https://example.com/a%20b", "https://example.com/a b"},
+		{"https://example.com/a#top", "https://example.com/a#top"},
+		{" http://localhost:3000/dashboard ", "http://localhost:3000/dashboard"},
+	}
+	for _, pair := range same {
+		assert.True(t, SameBrowseURL(pair[0], pair[1]), "expected %q and %q to match", pair[0], pair[1])
+	}
+	different := [][2]string{
+		{"https://example.com/a", "https://example.com/b"},
+		{"https://example.com/a?x=1", "https://example.com/a?x=2"},
+		{"https://example.com/a#one", "https://example.com/a#two"},
+		{"https://example.com/a", "http://example.com/a"},
+		{"https://example.com/a", "https://other.example.com/a"},
+		{"http://example.com:8080/a", "http://example.com/a"},
+		{"https://example.com/a", "about:blank"},
+		{"not a url", "https://example.com/a"},
+	}
+	for _, pair := range different {
+		assert.False(t, SameBrowseURL(pair[0], pair[1]), "expected %q and %q to differ", pair[0], pair[1])
+	}
+}

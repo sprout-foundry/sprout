@@ -1,5 +1,7 @@
 package console
 
+import "fmt"
+
 // status_footer_hint_state.go — the footer's hint-row and input-box mode
 // state (turn active, working label, composer mode, keymap hint, picker
 // override), split out of status_footer.go. Pure move.
@@ -39,12 +41,15 @@ func (f *StatusFooter) SetWorkingLabel(text string) {
 	}
 }
 
-// workingLabelLocked returns the hint-row text for the current state:
-// the picker override, else the turn's working label, else the keymap
-// hints. Caller must hold f.mu.
+// workingHintLocked returns the hint-row text for the current state:
+// the picker override, else the open completion menu's keys, else the
+// turn's working label, else the keymap hints. Caller must hold f.mu.
 func (f *StatusFooter) workingHintLocked(mode ComposerMode) string {
 	if f.hintOverride != "" {
 		return f.hintOverride
+	}
+	if f.menuHint != "" {
+		return f.menuHint
 	}
 	if f.workingLabel != "" {
 		return f.workingLabel
@@ -117,12 +122,68 @@ func (f *StatusFooter) SetHintOverride(text string) bool {
 	}
 	f.mu.Lock()
 	before := f.hintRowCountLocked()
+	changed := f.hintOverride != text
 	f.hintOverride = text
 	after := f.hintRowCountLocked()
 	shown := after > 0 && f.active
 	f.mu.Unlock()
-	f.applyHintRowChange(before, after, false)
+	if before != after {
+		f.applyHintRowChange(before, after, false)
+	} else if changed {
+		// Mid-turn the row is already up with the working label, so only
+		// its wording changes.
+		LockOutput()
+		f.drawHintRowLocked()
+		UnlockOutput()
+	}
 	return shown
+}
+
+// SetMenuHintLocked shows text on the hint row while a completion menu is
+// open; "" restores the row. Caller must hold outputMu.
+func (f *StatusFooter) SetMenuHintLocked(text string) {
+	if f == nil {
+		return
+	}
+	f.mu.Lock()
+	changed := f.menuHint != text
+	f.menuHint = text
+	f.mu.Unlock()
+	if changed {
+		f.drawHintRowLocked()
+	}
+}
+
+// SetMenuHint is SetMenuHintLocked for callers not holding outputMu.
+func (f *StatusFooter) SetMenuHint(text string) {
+	if f == nil {
+		return
+	}
+	LockOutput()
+	defer UnlockOutput()
+	f.SetMenuHintLocked(text)
+}
+
+// drawHintRowLocked repaints only the hint row. Like the steer rows it sits
+// below the scroll region, so it is safe to paint while prose streams, when
+// full footer draws are suppressed. Caller must hold outputMu.
+func (f *StatusFooter) drawHintRowLocked() {
+	if f == nil || !f.isTTY {
+		return
+	}
+	f.mu.Lock()
+	active := f.active
+	hintRows := f.hintRowCountLocked()
+	reserved := f.reservedRowsLocked()
+	hintLine := f.workingHintLocked(f.composerMode)
+	f.mu.Unlock()
+	cols, rows := f.terminalSize()
+	if !active || hintRows == 0 || rows < reserved+1 {
+		return
+	}
+	rendered := padToWidth(fitHintRow(hintLine, cols), cols)
+	_, _ = fmt.Fprintf(f.w, "\0337\033[%d;1H\033[K%s%s%s\0338",
+		rows-1-hintRows, footerBaseColor, rendered, footerResetAll)
 }
 
 // applyHintRowChange re-applies the scroll region after the hint row's

@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
-	"image/jpeg"
 	"io"
 	"net/http"
 	"os"
@@ -193,7 +192,7 @@ func OptimizeImageData(imagePath string, data []byte) ([]byte, string, error) {
 	if len(data) <= visionOptimizeThresholdBytes {
 		// Re-encode the potentially resized image to JPEG
 		var buf bytes.Buffer
-		if encodeErr := jpeg.Encode(&buf, img, &jpeg.Options{Quality: visionMaxOptimizedJPEGQuality}); encodeErr == nil {
+		if encodeErr := EncodeJPEG(&buf, img, visionMaxOptimizedJPEGQuality); encodeErr == nil {
 			return buf.Bytes(), "image/jpeg", nil
 		}
 		return data, detectImageMimeType(imagePath), nil
@@ -210,7 +209,7 @@ func OptimizeImageData(imagePath string, data []byte) ([]byte, string, error) {
 
 	for quality := visionMaxOptimizedJPEGQuality; quality >= visionMinOptimizedJPEGQuality; quality -= visionOptimizedJPEGQualityStep {
 		var buf bytes.Buffer
-		if encodeErr := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); encodeErr != nil {
+		if encodeErr := EncodeJPEG(&buf, img, quality); encodeErr != nil {
 			continue
 		}
 
@@ -253,7 +252,7 @@ func OptimizeImageData(imagePath string, data []byte) ([]byte, string, error) {
 
 		// Try encoding with best quality first at new size
 		var buf bytes.Buffer
-		if encodeErr := jpeg.Encode(&buf, resized, &jpeg.Options{Quality: visionMaxOptimizedJPEGQuality}); encodeErr != nil {
+		if encodeErr := EncodeJPEG(&buf, resized, visionMaxOptimizedJPEGQuality); encodeErr != nil {
 			currentWidth = newWidth
 			currentHeight = newHeight
 			continue

@@ -261,5 +261,8 @@ func (r *SteerInputReader) readLoop(stopCh, doneCh chan struct{}) {
 				r.handleEvent(pending)
 			}
 		}
+		if parser.state == 1 && !waitForStdinReadable(r.fd, loneEscapeDelay) {
+			r.handleEvent(parser.FlushLoneEscape())
+		}
 	}
 }

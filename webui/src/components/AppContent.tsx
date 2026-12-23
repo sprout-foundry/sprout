@@ -45,6 +45,7 @@ import NotificationCenterHost from './NotificationCenterHost';
 import PlatformHome from './layered/PlatformHome';
 import { closeHome } from '../services/homeView';
 import { startPlatformNotifications } from '../services/platformNotifications';
+import { copy } from '../config/copy';
 
 interface AppContentProps {
   state: AppState;

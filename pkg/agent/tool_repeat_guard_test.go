@@ -123,6 +123,35 @@ func TestStallAtIdenticalThreshold(t *testing.T) {
 	assert.False(t, stalled)
 }
 
+// A call whose result changes each time (a test run between edits, a file
+// read after each change) is making progress and never hits the identical
+// threshold; one returning the same result again counts from where the
+// result last changed.
+func TestStallIdenticalCountsOnlyUnchangedResults(t *testing.T) {
+	a := &Agent{}
+	a.SetStallThresholds(4, 60)
+	for i := 1; i <= 10; i++ {
+		_, stalled, _ := a.recordToolCall("shell_command", "npm test", fmt.Sprintf("1 failing: case %d", i))
+		assert.False(t, stalled, "call %d returned something new", i)
+	}
+	var stalled bool
+	var summary *StallSummary
+	for i := 1; i <= 3; i++ {
+		_, stalled, summary = a.recordToolCall("shell_command", "npm test", "1 failing: case 10")
+	}
+	require.True(t, stalled, "the same result four times in a row stalls")
+	assert.Equal(t, 4, summary.Repeats)
+
+	// Jittering arguments still add up on their near key, whatever they return.
+	b := &Agent{}
+	b.SetStallThresholds(4, 60)
+	for i := 1; i <= 8; i++ {
+		_, stalled, summary = b.recordToolCall("shell_command", fmt.Sprintf("tail -n %d build.log", i*10), fmt.Sprintf("line %d", i))
+	}
+	require.True(t, stalled, "eight jittered tails stall")
+	assert.Equal(t, "near_duplicates", summary.Reason)
+}
+
 func TestStallIdleCallsNeedsNoFileChange(t *testing.T) {
 	// idleCalls counts repeats of already-seen keys (totalCalls -
 	// distinctCalls); the idle path also demands the turn changed no files.

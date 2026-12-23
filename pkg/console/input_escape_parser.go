@@ -1,6 +1,9 @@
 package console
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // EscapeParser handles escape sequences using a simple state machine
 type EscapeParser struct {
@@ -410,6 +413,21 @@ func (ep *EscapeParser) Parse(b byte) *InputEvent {
 	}
 
 	return nil
+}
+
+// loneEscapeDelay is how long a read loop waits after a chunk that ended in
+// ESC before taking it as the Esc key: terminals write a whole escape
+// sequence at once, so nothing following means the key was pressed alone.
+const loneEscapeDelay = 50 * time.Millisecond
+
+// FlushLoneEscape returns the Esc key event when the parser is holding a
+// bare ESC, and nil otherwise.
+func (ep *EscapeParser) FlushLoneEscape() *InputEvent {
+	if ep.state != 1 {
+		return nil
+	}
+	ep.Reset()
+	return &InputEvent{Type: EventEscape}
 }
 
 // Reset the parser state

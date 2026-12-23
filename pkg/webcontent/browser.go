@@ -119,13 +119,19 @@ type NetworkRequest struct {
 
 // BrowseResult contains structured browser inspection output.
 type BrowseResult struct {
-	SessionID      string `json:"session_id,omitempty"`
-	FinalURL       string `json:"final_url"`
-	Title          string `json:"title,omitempty"`
-	ReadyState     string `json:"ready_state,omitempty"`
-	VisibleText    string `json:"visible_text,omitempty"`
-	DOM            string `json:"dom,omitempty"`
-	ScreenshotPath string `json:"screenshot_path,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	// NewTabURLs lists the URLs of popup windows open at the end of the run
+	// (e.g. a link with target="_blank" or window.open, whether opened by a
+	// step or by the page itself). The popup tab keeps its own window; this is
+	// the URL the caller should open in a fresh browse_url session when the
+	// new tab is the actual target.
+	NewTabURLs     []string `json:"new_tab_urls,omitempty"`
+	FinalURL       string   `json:"final_url"`
+	Title          string   `json:"title,omitempty"`
+	ReadyState     string   `json:"ready_state,omitempty"`
+	VisibleText    string   `json:"visible_text,omitempty"`
+	DOM            string   `json:"dom,omitempty"`
+	ScreenshotPath string   `json:"screenshot_path,omitempty"`
 	// ElementScreenshots lists the files written by screenshot_selector
 	// steps, in execution order. The handler attaches them inline.
 	ElementScreenshots []string          `json:"element_screenshots,omitempty"`

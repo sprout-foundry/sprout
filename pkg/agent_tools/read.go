@@ -306,7 +306,7 @@ func isNonTextFileExtension(filePath string) bool {
 		".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", // Documents
 		".zip", ".tar", ".gz", ".rar", ".7z", // Archives
 		".mp3", ".wav", ".ogg", ".flac", ".aac", // Audio
-		".mp4", ".avi", ".mov", ".wmv", ".mkv", // Video
+		".avi", ".wmv", ".mkv", // Video (mp4/mov/webm handled via video input, #368)
 		".exe", ".dll", ".so", ".dylib", ".bin", // Executables
 		".db", ".sqlite", ".mdb", // Databases
 		".ico", ".woff", ".woff2", ".ttf", // Fonts/icons

@@ -54,6 +54,10 @@ type ToolEnv struct {
 	// second vision model. Nil/absent means unknown — tools fall back to
 	// their legacy (analyze/OCR) behavior.
 	PrimaryAcceptsImages func() bool
+	// PrimaryAcceptsVideo reports whether the agent's primary model takes
+	// video input. Nil/absent means unknown — video reads fall back to
+	// frame extraction.
+	PrimaryAcceptsVideo func() bool
 	// ProviderType names the provider the agent is running on, so vision
 	// tools resolve a vision client inside that provider rather than
 	// borrowing an unrelated one. Nil/absent means unknown.

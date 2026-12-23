@@ -117,7 +117,9 @@ func ProcessQuery(ctx context.Context, chatAgent *agent.Agent, _ *events.EventBu
 	if registry.IsSlashCommand(query) {
 		if err := registry.Execute(query, chatAgent); err != nil {
 			console.GlyphError.Fprintln(os.Stderr, err.Error())
-			console.Hintln(os.Stderr, "Type /help to see available commands.")
+			if errors.Is(err, agent_commands.ErrUnknownCommand) {
+				console.Hintln(os.Stderr, "Type /help to see available commands.")
+			}
 			return markReported(fmt.Errorf("slash command failed: %w", err))
 		}
 		return nil

@@ -71,12 +71,9 @@ func TrimImagesBeyondLatest(messages []Message, maxImages int) []Message {
 }
 
 // MessageBodyImageBytes is the request-body cost of one message's image
-// parts, in base64 payload bytes — what actually crosses the wire (the
-// per-image inline cap keeps each part's base64 within a known size;
-// URL-carrying parts cost nothing on the body budget, the URL is short
-// and the fetch is client-side). A bytes estimate, not a part count: the
-// same three-image turn can be 600KB (screenshots) or 8MB (full-res
-// attachments), and a count cap can only guess at the mass.
+// parts, in payload bytes — what actually crosses the wire. A bytes
+// estimate, not a part count: the same three-image turn can be 600KB
+// (screenshots) or 8MB (full-res attachments).
 func MessageBodyImageBytes(m Message) int {
 	n := 0
 	for i := range m.Images {
@@ -85,10 +82,15 @@ func MessageBodyImageBytes(m Message) int {
 	return n
 }
 
-// imagePartBodyBytes is the body cost of a single image part: its base64
-// payload (a URL part costs nothing here — the fetch is client-side).
+// imagePartBodyBytes is the body cost of a single image part. A data: URL
+// (how read_file attaches images) carries its whole payload inline; only a
+// remote URL is cheap, since the provider fetches it.
 func imagePartBodyBytes(part ImageData) int {
-	return len(part.Base64)
+	n := len(part.Base64)
+	if strings.HasPrefix(part.URL, "data:") {
+		n += len(part.URL)
+	}
+	return n
 }
 
 // MessagesBodyImageBytes is the request-body cost of every image part in

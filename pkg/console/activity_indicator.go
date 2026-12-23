@@ -191,7 +191,7 @@ func (a *ActivityIndicator) Replace(line string) {
 		return
 	}
 	if !a.isTTY {
-		fmt.Fprintln(a.w, line)
+		_, _ = fmt.Fprintln(a.w, line)
 		return
 	}
 	a.Stop()

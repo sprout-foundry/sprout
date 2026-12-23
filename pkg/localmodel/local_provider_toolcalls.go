@@ -38,6 +38,16 @@ func parseLocalToolCalls(arch, text string) (string, []api.ToolCall) {
 	}
 }
 
+// usesQwenToolCalls reports whether arch's tool calls go through
+// parseQwenToolCalls (parseLocalToolCalls' default branch).
+func usesQwenToolCalls(arch string) bool {
+	switch arch {
+	case "lfm2", gemmaArch, minicpm5Arch, inklingArch:
+		return false
+	}
+	return true
+}
+
 // parseQwenToolCalls extracts Qwen-style tool calls from model output.
 //
 // The format is XML-ish and models are inconsistent about whitespace: a call

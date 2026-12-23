@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 )
@@ -136,7 +137,9 @@ func parseToolCallBody(body string, idx int) (api.ToolCall, bool) {
 				valEnd = i
 			}
 		}
-		val := strings.TrimSpace(p[:valEnd])
+		// Indentation on the value's first line belongs to code arguments
+		// (edit_file's new_str), so only the tag's line break is trimmed.
+		val := strings.TrimRightFunc(strings.TrimLeft(strings.TrimLeft(p[:valEnd], " \t"), "\r\n"), unicode.IsSpace)
 		if key != "" {
 			var parsed interface{}
 			if json.Unmarshal([]byte(val), &parsed) == nil {

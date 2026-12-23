@@ -8,6 +8,7 @@ import { ProjectFolderInstances } from './ProjectFolderInstances';
 import { ProjectFolderRecentList } from './ProjectFolderRecentList';
 import { ProjectFolderSSHFavorites } from './ProjectFolderSSHFavorites';
 import { ProjectFolderSuggestionList } from './ProjectFolderSuggestionList';
+import { copy } from '../../config/copy';
 
 export interface ProjectFolderPopoverProps {
   projectFolder: string;
@@ -92,7 +93,7 @@ export const ProjectFolderPopover: React.FC<ProjectFolderPopoverProps> = ({
       // their own list semantics. Using role="dialog" with aria-label so
       // assistive tech announces it as a popover.
       role="dialog"
-      aria-label="Location switcher"
+      aria-label={copy('location.switcher')}
       tabIndex={0}
     >
       {/* Error + status */}
@@ -171,7 +172,7 @@ export const ProjectFolderPopover: React.FC<ProjectFolderPopoverProps> = ({
             }}
             placeholder={daemonRoot ? `Path within ${daemonRoot}` : 'Open path...'}
             disabled={!isConnected || switchingState.isSwitching}
-            title="Type a project folder path and press Enter"
+            title={copy('type.a.project.folder.path.and.press.enter')}
             autoComplete="off"
             spellCheck={false}
           />
@@ -180,7 +181,7 @@ export const ProjectFolderPopover: React.FC<ProjectFolderPopoverProps> = ({
             className="location-switcher-path-input-refresh"
             onClick={handleInputSubmit}
             disabled={!isConnected || switchingState.isSwitching || !normalizePath(inputValue)}
-            title="Switch project folder"
+            title={copy('switch.project.folder')}
           >
             {switchingState.isSwitching ? <Loader2 size={12} className="spin" /> : <FolderOpen size={12} />}
           </button>
@@ -245,7 +246,7 @@ export const ProjectFolderPopover: React.FC<ProjectFolderPopoverProps> = ({
           className="location-switcher-footer-refresh"
           onClick={handleRefresh}
           disabled={isLoading || !isConnected}
-          title="Refresh project folder data"
+          title={copy('refresh.project.folder.data')}
         >
           <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
           Refresh

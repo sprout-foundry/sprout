@@ -30,7 +30,7 @@ func (r *rodRenderer) Run(ctx context.Context, url string, opts BrowseOptions) (
 		return nil, err
 	}
 	defer cleanup()
-	result, err := r.collectResult(page, opts)
+	result, err := r.collectResult(ctx, page, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (r *rodRenderer) navigate(ctx context.Context, url string, opts BrowseOptio
 
 // collectResult runs the steps on the navigated page and assembles the
 // structured result Run returns.
-func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
+func (r *rodRenderer) collectResult(ctx context.Context, page *rod.Page, opts BrowseOptions) (*BrowseResult, error) {
 	result := &BrowseResult{}
 
 	profileScoped := strings.TrimSpace(opts.Profile) != ""
@@ -144,6 +144,12 @@ func (r *rodRenderer) collectResult(page *rod.Page, opts BrowseOptions) (*Browse
 			return nil, fmt.Errorf("step[%d] %s: %w", i, step.Action, err)
 		}
 	}
+
+	// The capture is bounded by the call's deadline: with the profile page
+	// continued between calls, a native JS dialog left open blocks page
+	// scripts, and an unbounded eval would hang the call instead of timing
+	// out.
+	page = page.Context(ctx)
 
 	// Let the render settle before capturing: a click can leave the app
 	// animating or fetching, and capturing mid-transition records a frame

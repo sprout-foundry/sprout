@@ -1,79 +1,32 @@
 /**
- * projectFolderGit — clone/list/remove git repos THROUGH the projectFolderFs seam.
+ * Clone/list/remove git repos THROUGH the projectFolderFs seam.
  *
- * One service for every UI and agent path that touches git:
- *   - `cloneRepo(url, opts)`  — shallow clone into repos/<owner>/<name>,
- *     landing natively on device (native fs backend) or in the daemon's
- *     project folder on desktop. No sidecar filesystem, no fan-out sync.
- *   - `listRepos()`           — the repos/ directory from the same seam.
- *   - `removeRepo(repo)`      — recursive delete via the seam.
+ * `cloneRepo(url, opts)` — shallow clone into repos/<owner>/<name>, landing
+ * natively on device (native fs backend) or in the daemon's project folder
+ * on desktop. No sidecar filesystem, no fan-out sync.
+ * `listRepos()` — the repos/ directory from the same seam.
+ * `removeRepo(repo)` — recursive delete via the seam.
  *
  * Auth: optional PAT (GitHub or any git host) attached via isomorphic-git's
  * onAuth. Tokens never leave the app: they come from the native keychain
  * (git-credential conventions) or the login sheet, and are passed straight
  * into the git transport.
+ *
+ * The git transport itself is loaded lazily so a host that never clones or
+ * edits git state through this seam does not pay for isomorphic-git. The
+ * repo listing/removal paths need no transport at all.
  */
 
 import '../bufferGlobal'; // isomorphic-git needs a global Buffer
-import git from 'isomorphic-git';
-import http from 'isomorphic-git/http/web';
 import { gitCorsProxy } from '../gitCorsProxy';
 import { createGitFs } from './gitFs';
 import { normalizeFsPath } from './types';
 import type { ProjectFolderFs } from './types';
+import { parseRepoRef, repoDir } from './repoRef';
+import type { CloneResult } from './cloneResult';
 
-/** Standard repo directory for owner/name. */
-export function repoDir(repo: string): string {
-  const parts = repo.split('/');
-  if (parts.length < 2 || parts.some((p) => !p || p === '.' || p === '..')) {
-    throw new Error('repo must be in owner/name format');
-  }
-  return `repos/${parts.join('/')}`;
-}
-
-/**
- * Hosts whose repositories are always owner/name; anything deeper in their
- * URLs is a view inside the repo (…/tree/main). Other hosts (GitLab,
- * self-managed instances) nest repos under groups and subgroups.
- */
-const TWO_SEGMENT_HOSTS = new Set(['github.com', 'bitbucket.org']);
-
-const SEGMENT = /^[A-Za-z0-9_.-]+$/;
-
-/**
- * Parse a repository from an https URL or `owner/name` shorthand (GitHub).
- * `owner` is everything before the last path segment, so a GitLab subgroup
- * repo gives owner "group/sub". `url` is the canonical clone URL.
- */
-export function parseRepoRef(input: string): { owner: string; name: string; url: string; host: string } {
-  let raw = input.trim();
-  if (!/^https:\/\//.test(raw)) {
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(raw)) {
-      raw = 'https://github.com/' + raw;
-    } else {
-      throw new Error('Repository must be an https URL or owner/name');
-    }
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error('Cannot parse owner/name from URL');
-  }
-  const host = parsed.host.toLowerCase();
-  let path = parsed.pathname.replace(/^\/+|\/+$/g, '');
-  const viewAt = path.indexOf('/-/');
-  if (viewAt >= 0) path = path.slice(0, viewAt);
-  path = path.replace(/\.git$/, '');
-  let segments = path.split('/').filter(Boolean);
-  if (TWO_SEGMENT_HOSTS.has(host)) segments = segments.slice(0, 2);
-  if (segments.length < 2 || !segments.every((seg) => SEGMENT.test(seg) && seg !== '.' && seg !== '..')) {
-    throw new Error('Cannot parse owner/name from URL');
-  }
-  const name = segments[segments.length - 1];
-  const owner = segments.slice(0, -1).join('/');
-  return { owner, name, url: `${parsed.protocol}//${parsed.host}/${segments.join('/')}.git`, host };
-}
+export { parseRepoRef, repoDir } from './repoRef';
+export type { CloneResult } from './cloneResult';
 
 export interface CloneProgress {
   phase: string;
@@ -89,11 +42,26 @@ export interface CloneOpts {
   onProgress?: (p: CloneProgress) => void;
 }
 
-export interface CloneResult {
-  repo: string;
-  dir: string;
-  entries: number;
-  defaultBranch: string | null;
+interface GitModule {
+  clone: (opts: Record<string, unknown>) => Promise<unknown>;
+  currentBranch: (opts: Record<string, unknown>) => Promise<string | null>;
+}
+
+let gitModulePromise: Promise<{ git: GitModule; http: unknown }> | null = null;
+
+async function loadGit(): Promise<{ git: GitModule; http: unknown }> {
+  if (!gitModulePromise) {
+    gitModulePromise = Promise.all([import('isomorphic-git'), import('isomorphic-git/http/web')])
+      .then(([gitMod, httpMod]) => ({ git: gitMod.default as unknown as GitModule, http: httpMod.default }))
+      // A failed chunk load (offline, stale deploy) must not poison the
+      // cache for the life of the page: clear the rejected promise so the
+      // next caller retries the import.
+      .catch((err) => {
+        gitModulePromise = null;
+        throw err;
+      });
+  }
+  return gitModulePromise;
 }
 
 /** Clone `urlOrRef` into repos/<owner>/<name>/ through the seam. */
@@ -109,10 +77,11 @@ export async function cloneRepo(urlOrRef: string, opts: CloneOpts = {}): Promise
   }
 
   const gitFs = createGitFs(fs);
+  const { git, http } = await loadGit();
   try {
     await fs.mkdir(dir);
     await git.clone({
-      fs: gitFs as unknown as Parameters<typeof git.clone>[0]['fs'],
+      fs: gitFs as unknown as Record<string, unknown>,
       http,
       corsProxy: gitCorsProxy(),
       dir,
@@ -123,7 +92,7 @@ export async function cloneRepo(urlOrRef: string, opts: CloneOpts = {}): Promise
       // The token is a GitHub token: never offer it to another host.
       onAuth: opts.token && host === 'github.com' ? () => ({ username: 'git', token: opts.token }) : undefined,
       onProgress: opts.onProgress,
-    });
+    } as Record<string, unknown>);
   } catch (err) {
     // Don't leave a half-written checkout in the project folder: remove the
     // repos/<owner>/<name> directory so a retry starts clean and the
@@ -141,9 +110,9 @@ export async function cloneRepo(urlOrRef: string, opts: CloneOpts = {}): Promise
   let defaultBranch: string | null = null;
   try {
     const currentBranch = await git.currentBranch({
-      fs: gitFs as unknown as Parameters<typeof git.currentBranch>[0]['fs'],
+      fs: gitFs as unknown as Record<string, unknown>,
       dir,
-    });
+    } as Record<string, unknown>);
     defaultBranch = currentBranch ?? null;
   } catch {
     // best-effort: detached or missing HEAD — report no default branch.

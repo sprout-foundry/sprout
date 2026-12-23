@@ -17,6 +17,7 @@ import { AlertTriangle, ArrowUpRight, ChevronRight, Loader2, Rocket, Undo2 } fro
 import React from 'react';
 import type { ShipDeployKind, ShipDeployState, ShipHistoryEntry, ShipPayload } from '../../spaces/ship';
 import './ShipSurface.css';
+import { copy } from '../../config/copy';
 
 export interface ShipSurfaceProps {
   payload: ShipPayload;
@@ -93,7 +94,7 @@ const HistoryRow: React.FC<{
             className="ship-history-link"
             onClick={() => onOpenEntry(entry.id)}
             data-testid={`ship-history-open-${entry.id}`}
-            title="Open this deploy"
+            title={copy('open.this.deploy')}
           >
             {entry.url ? <ArrowUpRight size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
             <span>Open</span>
@@ -106,10 +107,10 @@ const HistoryRow: React.FC<{
             onClick={() => onRollback?.(entry.id)}
             disabled={disabled}
             data-testid={`ship-history-rollback-${entry.id}`}
-            title="Roll back to the deploy before this one"
+            title={copy('roll.back.to.the.deploy.before.this.one')}
           >
             <Undo2 size={14} aria-hidden="true" />
-            <span>Roll back</span>
+            <span>{copy('roll.back')}</span>
           </button>
         ) : null}
       </div>
@@ -130,9 +131,9 @@ const ShipSurface: React.FC<ShipSurfaceProps> = ({ payload }) => {
         </p>
       </header>
 
-      <section className="ship-card ship-status-card" data-testid="ship-status" aria-label="Deploy status">
+      <section className="ship-card ship-status-card" data-testid="ship-status" aria-label={copy('deploy.status')}>
         <div className="ship-status-live">
-          <span className="ship-status-label">Live URL</span>
+          <span className="ship-status-label">{copy('live.url')}</span>
           {live.url ? (
             <a
               className="ship-status-url"
@@ -150,13 +151,13 @@ const ShipSurface: React.FC<ShipSurfaceProps> = ({ payload }) => {
           )}
         </div>
         <div className="ship-status-version">
-          <span className="ship-status-label">Live version</span>
+          <span className="ship-status-label">{copy('live.version')}</span>
           <span className="ship-status-value" data-testid="ship-live-version">
             {live.version || '—'}
           </span>
         </div>
         <div className="ship-status-last">
-          <span className="ship-status-label">Last deploy</span>
+          <span className="ship-status-label">{copy('last.deploy')}</span>
           <span className="ship-status-value" data-testid="ship-live-deployed-at">
             {formatTimestamp(live.deployedAt)}
           </span>
@@ -198,7 +199,7 @@ const ShipSurface: React.FC<ShipSurfaceProps> = ({ payload }) => {
         ) : null}
       </section>
 
-      <section className="ship-card ship-history-card" aria-label="Deploy history">
+      <section className="ship-card ship-history-card" aria-label={copy('deploy.history')}>
         <h2 className="ship-history-title">History</h2>
         {history.length === 0 ? (
           <p className="ship-history-empty" data-testid="ship-history-empty">

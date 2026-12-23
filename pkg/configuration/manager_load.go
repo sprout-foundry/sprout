@@ -239,7 +239,55 @@ func (m *Manager) saveConfigDirectLocked() error {
 			return fmt.Errorf("save config: %w", err)
 		}
 	}
+	m.maybePromoteLastUsedLocked()
 	return nil
+}
+
+// maybePromoteLastUsedLocked mirrors a provider/model switch into the global
+// config layer after a successful save. Only fires when the save landed in a
+// project-scoped layer (a globalDir is known and the save target is not it)
+// and the provider or its model actually changed since the last save — so a
+// settings save that touched nothing provider-related never rewrites the
+// global file. Failure is a warning; the local save above already stands.
+// Caller must hold m.mu.
+func (m *Manager) maybePromoteLastUsedLocked() {
+	globalDir := strings.TrimSpace(m.globalDir)
+	if globalDir == "" {
+		return
+	}
+	globalConfigPath := filepath.Join(globalDir, ConfigFileName)
+	if m.configDir != "" {
+		if sameFilePath(m.configDir, globalDir) {
+			return
+		}
+	} else if ambientPath, err := GetConfigPath(); err == nil &&
+		sameFilePath(ambientPath, globalConfigPath) {
+		// Env-based manager saving straight to the global config — a
+		// promotion would rewrite the file the save just wrote.
+		return
+	}
+
+	provider := m.config.LastUsedProvider
+	model := ""
+	if provider != "" {
+		model = m.config.ProviderModels[provider]
+	}
+
+	prevProvider, prevModel := "", ""
+	if m.lastSaved != nil {
+		prevProvider = m.lastSaved.LastUsedProvider
+		if prevProvider != "" {
+			prevModel = m.lastSaved.ProviderModels[prevProvider]
+		}
+	}
+
+	if provider == prevProvider && (model == prevModel || model == "") {
+		return
+	}
+
+	if err := promoteLastUsedToGlobal(globalDir, provider, model); err != nil {
+		log.Printf("[config] warning: failed to promote provider %q to global config: %v", provider, err)
+	}
 }
 
 // reloadAndMergeLocked reloads the config from disk, then overlays the

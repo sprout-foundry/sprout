@@ -1,8 +1,6 @@
 package console
 
 import (
-	"fmt"
-	"os"
 	"strings"
 )
 
@@ -49,14 +47,13 @@ func (r *SteerInputReader) endPaste() {
 	if ShouldSmartSavePaste(content) {
 		if savedPath, err := SavePastedText(content, ""); err == nil {
 			lineCount := strings.Count(content, "\n") + 1
-			fmt.Fprintln(os.Stderr)
-			GlyphAction.Fprintf(os.Stderr, "%d lines · %d bytes saved to %s",
+			GlyphAction.Printf("%d lines · %d bytes saved to %s",
 				lineCount, len(content), savedPath)
 			placeholder := "@" + savedPath + " "
 			r.insertAtCursor([]byte(placeholder))
 			return
 		} else {
-			GlyphError.Fprintf(os.Stderr, "smart-paste save failed: %v (inserting inline)", err)
+			GlyphError.Printf("smart-paste save failed: %v (inserting inline)", err)
 		}
 	}
 

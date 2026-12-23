@@ -1,5 +1,6 @@
 import type { EditorBuffer } from '../types/editor';
 import { showThemedConfirm } from './ThemedDialog';
+import { copy, formatCopy } from '../config/copy';
 
 /**
  * Close every closable, unpinned buffer that matches `predicate`, asking once
@@ -20,10 +21,10 @@ export async function closeBuffersMatching(
   if (modifiedTargets.length > 0) {
     const names = modifiedTargets.map((b) => b.file.name).join(', ');
     const display = names.length > 60 ? `${names.slice(0, 60)}… and ${modifiedTargets.length - 1} more` : names;
-    const ok = await showThemedConfirm(`You have unsaved changes in:\n${display}\n\nClose all without saving?`, {
-      title: 'Unsaved changes',
+    const ok = await showThemedConfirm(formatCopy('unsaved.changes.in', { display }), {
+      title: copy('unsaved.changes'),
       type: 'danger',
-      confirmLabel: 'Close without saving',
+      confirmLabel: copy('close.without.saving'),
     });
     if (!ok) return;
   }

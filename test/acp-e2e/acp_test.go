@@ -82,6 +82,9 @@ func start(t *testing.T, replies ...string) *acpSession {
 		"XDG_CONFIG_HOME="+filepath.Join(home, ".config"),
 		"XDG_STATE_HOME="+filepath.Join(home, ".local", "state"),
 		"XDG_CACHE_HOME="+filepath.Join(home, ".cache"),
+		// The OS keychain under a temp HOME has no login keychain; macOS
+		// answers a lookup with a "Keychain Not Found" dialog.
+		"SPROUT_CREDENTIAL_BACKEND=file",
 		"SPROUT_CONFIG="+filepath.Join(home, ".sprout"),
 		"SPROUT_NO_UPDATE_CHECK=1",
 		"SPROUT_DAEMON_AGENT=0",

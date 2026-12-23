@@ -117,6 +117,8 @@ type toolRepeatState struct {
 	lastOutput string
 	lastLen    int
 	grewStreak int
+	// lastExact is the exact key of the last call on a near key.
+	lastExact string
 }
 
 // toolRepeatTracker counts identical tool calls within one turn and exposes

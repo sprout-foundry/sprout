@@ -14,6 +14,9 @@ import { resolve } from "path";
  *   - `views` — the views entry point (chat, agent changes, files, preview,
  *     the layout).
  *   - `providers` — the provider wrapper the views need (`SproutProviders`).
+ *   - `builder` — the light builder entry point (chat, agent changes, file
+ *     tree, preview) — no editor, no terminal, so a single-file embed stays
+ *     light.
  *   - `agent` — the headless agent API (`createAgent`): no React, no web UI.
  *
  * Declared as ad-hoc entries rather than a static re-export, because a static
@@ -49,6 +52,7 @@ const libraryConfig: InlineConfig = {
         index: resolve(__dirname, "src/index.ts"),
         views: resolve(__dirname, "src/viewsChunk.ts"),
         providers: resolve(__dirname, "src/providersChunk.ts"),
+        builder: resolve(__dirname, "src/builderChunk.ts"),
         agent: resolve(__dirname, "src/agentChunk.ts"),
       },
       formats: ["es"],

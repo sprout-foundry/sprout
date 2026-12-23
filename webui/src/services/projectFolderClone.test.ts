@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./gitCorsProxy', () => ({ gitCorsProxy: () => mocks.proxy }));
-vi.mock('./browserGit', () => ({ gitClone: mocks.gitClone }));
+vi.mock('./projectFolderCloneBrowserGit', () => ({ gitClone: mocks.gitClone }));
 vi.mock('./projectFolderFs/projectFolderGit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./projectFolderFs/projectFolderGit')>()),
   cloneRepo: mocks.cloneRepo,

@@ -76,9 +76,11 @@ func (r *SteerInputReader) renderLine() {
 	// not read mutable fields concurrently with the read loop.
 	var snapCandidates []CompletionCandidate
 	var snapSelected int
+	var snapFileMode bool
 	if dropdownVisible {
 		snapCandidates = append([]CompletionCandidate(nil), r.autocomplete.candidates...)
 		snapSelected = r.autocomplete.selected
+		snapFileMode = r.autocomplete.fileMode
 	}
 
 	r.mu.Unlock()
@@ -99,10 +101,12 @@ func (r *SteerInputReader) renderLine() {
 	// \n as the row separator; the footer already handles multi-line
 	// steer panels with `maxSteerRows` overflow.
 	if dropdownVisible {
+		r.footer.SetMenuHint(DropdownHintRow(snapFileMode, false))
 		full, cursorRow, cursorCol := r.buildDropdownLine(prefix, text, cursorByte, cols, snapCandidates, snapSelected)
 		r.footer.SetSteerLineWrapped(full, cursorRow, cursorCol)
 		return
 	}
+	r.footer.SetMenuHint("")
 
 	full := prefix + text
 	// prefixWidth accounts for wide-rune prefixes; for ASCII prefixes

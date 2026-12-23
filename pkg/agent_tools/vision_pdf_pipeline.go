@@ -45,13 +45,16 @@ func ProcessPDFForMultimodal(ctx context.Context, pdfPath string) (*PDFPipelineR
 		return nil, fmt.Errorf("PDF file too large (%d MB, max %d MB)", stat.Size()/1024/1024, pdfMaxSizeForProcessing/1024/1024)
 	}
 
-	text, hasText, goErr := extractTextWithGoPDF(pdfPath, pdfMultimodalTextLimit)
-	if goErr == nil && hasText && len(strings.TrimSpace(text)) > 0 {
-		return &PDFPipelineResult{Text: text, Source: "go_pdf"}, nil
+	text, hasText, extractErr := extractPDFText(ctx, pdfPath, pdfMultimodalTextLimit)
+	if hasText && len(strings.TrimSpace(text)) > 0 {
+		return &PDFPipelineResult{Text: text, Source: "extracted_text"}, nil
 	}
 
 	pythonExec, err := GetPDFPythonExecutable()
 	if err != nil {
+		if extractErr != nil {
+			return nil, fmt.Errorf("PDF text extraction failed (%v) and Python is unavailable for page rasterization: %w", extractErr, err)
+		}
 		return nil, fmt.Errorf("PDF has no extractable text and Python is unavailable for page rasterization: %w", err)
 	}
 

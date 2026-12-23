@@ -1,6 +1,7 @@
 import { ChevronUp, ChevronDown, X, Type, Hash } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
+import { copy } from '../config/copy';
 
 export interface TerminalSearchOptions {
   query: string;
@@ -171,11 +172,11 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             ref={inputRef}
             type="search"
             className={`terminal-search-input ${searchError ? 'terminal-search-input-error' : ''}`}
-            placeholder="Search in terminal..."
+            placeholder={copy('search.in.terminal')}
             value={query}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            aria-label="Search in terminal"
+            aria-label={copy('search.in.terminal.2')}
           />
           {searchError && <span className="terminal-search-error">{searchError}</span>}
         </div>
@@ -186,7 +187,7 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             onClick={handlePrevious}
             disabled={!query.trim()}
             title="Previous match (Shift+Enter)"
-            aria-label="Previous match"
+            aria-label={copy('previous.match')}
             type="button"
           >
             <ChevronUp size={14} />
@@ -197,7 +198,7 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             onClick={handleNext}
             disabled={!query.trim()}
             title="Next match (Enter)"
-            aria-label="Next match"
+            aria-label={copy('next.match')}
             type="button"
           >
             <ChevronDown size={14} />
@@ -216,7 +217,7 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             className={`terminal-search-toggle-btn ${caseSensitive ? 'active' : ''}`}
             onClick={toggleCaseSensitive}
             title="Match case (Aa)"
-            aria-label="Match case"
+            aria-label={copy('match.case')}
             aria-pressed={caseSensitive}
             type="button"
           >
@@ -227,7 +228,7 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             className={`terminal-search-toggle-btn ${regex ? 'active' : ''}`}
             onClick={toggleRegex}
             title="Use regular expressions (.*)"
-            aria-label="Use regular expression"
+            aria-label={copy('use.regular.expression')}
             aria-pressed={regex}
             type="button"
           >
@@ -240,7 +241,7 @@ const TerminalSearchBar = forwardRef<TerminalSearchBarHandle, TerminalSearchBarP
             className="terminal-search-close-btn"
             onClick={onClose}
             title="Close (Escape)"
-            aria-label="Close search"
+            aria-label={copy('close.search')}
             type="button"
           >
             <X size={14} />

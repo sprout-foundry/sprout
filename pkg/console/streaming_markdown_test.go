@@ -147,10 +147,9 @@ func TestStreamingMarkdown_BulletList(t *testing.T) {
 	require.Contains(t, out, "\x1b[32m", "bullets should be green")
 }
 
-// TestStreamingMarkdown_NoColorsRawEmit verifies that when colors are
-// disabled (NewMarkdownFormatter(false, false)), text streams raw with
-// only the indent — no formatting, no ANSI codes.
-func TestStreamingMarkdown_NoColorsRawEmit(t *testing.T) {
+// With colors disabled the markdown is still laid out (heading marker
+// dropped) but carries no ANSI codes.
+func TestStreamingMarkdown_NoColorsLaysOutWithoutEscapes(t *testing.T) {
 	r := NewAssistantTurnRenderer(80, NewMarkdownFormatter(false, false))
 	out := captureRendererStdout(t, func() {
 		r.WriteChunk("# Heading\n")
@@ -158,8 +157,7 @@ func TestStreamingMarkdown_NoColorsRawEmit(t *testing.T) {
 		r.WriteChunk("**bold**\n")
 		r.FinalizeAtTurnEnd()
 	})
-	// With colors disabled, text should be raw markdown with indent only.
-	require.Equal(t, "  # Heading\n  - bullet\n  **bold**\n", out)
+	require.Equal(t, "  Heading\n  - bullet\n  **bold**\n", out)
 	require.NotContains(t, out, "\x1b[", "no ANSI codes when colors disabled")
 }
 

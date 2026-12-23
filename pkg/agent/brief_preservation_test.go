@@ -22,7 +22,7 @@ func TestSeedCompactionPreservesOpeningBrief(t *testing.T) {
 	mgr, cleanup := configuration.NewTestManager(t)
 	defer cleanup()
 
-	client := NewScriptedClient(NewScriptedTextResponse("done"))
+	client := NewScriptedClient(scriptedCompactionSummaries(3, NewScriptedTextResponse("done"))...)
 	a, err := NewAgentWithClient(client, api.TestClientType, mgr)
 	if err != nil {
 		t.Fatalf("NewAgentWithClient: %v", err)

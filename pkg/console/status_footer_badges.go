@@ -10,28 +10,19 @@ import (
 // color constants
 // ---------------------------------------------------------------------------
 
-// footerBaseColor is the ANSI escape used to colorize the rule row and
-// the separator characters between badges. Cyan reads as "informational"
-// in most terminal themes and stays legible on both dark and light
-// backgrounds. The "39" code in footerResetFgKeepBase resets just the
-// foreground while preserving the colored context — used between
-// segments so the `·` separators stay cyan even after a colored badge.
-//
-// Per-segment colors (badgeColor*) replace the previous "all cyan"
-// rendering: each piece of footer state carries its own semantic color
-// so a glance tells you *what* is hot, not just *that* something is.
+// The footer is chrome: its rules, hint row, separators and ambient badges
+// are dim so they recede behind the conversation. Badges that carry a signal
+// (the model, context or cost pressure, credits, running work) keep a color;
+// each resets out of the dim base and back into it afterwards.
 const (
-	footerBaseColor       = "\033[36m"                   // cyan — rule + separators
-	footerResetFgKeepBase = "\033[39m" + footerBaseColor // pop fg back to cyan
+	footerBaseColor       = ColorDim
+	footerResetFgKeepBase = ColorReset + footerBaseColor
 
-	// Per-badge palette. Bright variants (9X) read as foreground on
-	// most terminal themes; the cyan/yellow/red threshold colors
-	// already used for cost are preserved unchanged.
 	badgeColorModel    = "\033[1;96m" // bold bright-cyan — brand identity
-	badgeColorCtxOK    = "\033[32m"   // green — context <50%
-	badgeColorCtxWarn  = "\033[33m"   // yellow — context 50–80%
-	badgeColorCtxAlert = "\033[31m"   // red — context >80%
-	badgeColorCwd      = "\033[2;36m" // dim cyan — ambient, low priority
+	badgeColorCtxOK    = footerBaseColor
+	badgeColorCtxWarn  = "\033[33m" // yellow — context 50–80%
+	badgeColorCtxAlert = "\033[31m" // red — context >80%
+	badgeColorCwd      = footerBaseColor
 	badgeColorSubagent = "\033[95m"   // bright magenta — persona-coded
 	badgeColorQueue    = "\033[33m"   // yellow — needs attention soon
 	badgeColorTodo     = "\033[1;96m" // bold bright-cyan — progress tracking
@@ -43,14 +34,8 @@ const (
 // ---------------------------------------------------------------------------
 
 // composeLine builds the content row of the footer, padded/truncated to
-// cols width. Each badge applies its own semantic color and resets back
-// to the footer base (cyan) so the `·` separators stay visually
-// consistent. The pattern is:
-//
-//	<badgeColor> <text> <footerResetFgKeepBase>
-//
-// Any badge can change without affecting its neighbors. Cost thresholds
-// (existing behavior) are preserved.
+// cols width. Each badge is styled by styleSegment, so any badge can change
+// without affecting its neighbors.
 func (f *StatusFooter) composeLine(cols int) string {
 	if f.source == nil {
 		return ""
@@ -88,9 +73,14 @@ func (f *StatusFooter) composeLine(cols int) string {
 	parts := []string{
 		styleSegment(badgeColorModel, model),
 		styleSegment(styleCtxColor(used, limit), formatCtx(used, limit)),
-		f.styleCost(cost, costText),
-		styleSegment(badgeColorCwd, cwdSegment(cwd, branch)),
 	}
+	// A zero cost with no billing note is "no pricing", not news; the
+	// per-turn stats line drops it the same way.
+	if cost > 0 || costText != formatCost(0) {
+		parts = append(parts, f.styleCost(cost, costText))
+	}
+	cwdIdx := len(parts)
+	parts = append(parts, styleSegment(badgeColorCwd, cwdSegment(cwd, branch)))
 	// SP-051-2d: append " · N sub" when subagents are active. Optional
 	// interface — sources that don't implement it (e.g. WebUI) get the
 	// baseline footer with no change.
@@ -135,7 +125,6 @@ func (f *StatusFooter) composeLine(cols int) string {
 	// it gets whatever the others leave — shortened from the left, keeping
 	// the directory name and branch — instead of the tail truncation below
 	// cutting off the branch and every badge after it.
-	const cwdIdx = 3
 	others := slices.Delete(slices.Clone(parts), cwdIdx, cwdIdx+1)
 	budget := cols - 1 - visibleLen(" "+strings.Join(others, " · ")+" ") - len(" · ")
 	parts[cwdIdx] = styleSegment(badgeColorCwd, fitCwdSegment(cwd, branch, budget))
@@ -150,17 +139,19 @@ func (f *StatusFooter) composeLine(cols int) string {
 	return body + strings.Repeat(" ", cols-visibleLen(body))
 }
 
-// styleSegment wraps a badge body with its color prefix and a reset
-// back to the footer base color so the next separator stays cyan.
-// Centralized here so adding new badges is a one-liner at the callsite.
+// styleSegment colors a badge, leaving the line in the footer base color
+// afterwards. A badge in the base color needs no escapes at all.
 func styleSegment(color, text string) string {
-	return color + text + footerResetFgKeepBase
+	if color == footerBaseColor {
+		return text
+	}
+	return ColorReset + color + text + footerResetFgKeepBase
 }
 
 // styleCtxColor picks a threshold color for the context badge based on
-// how full the context window is. Thresholds: <50% green, 50–80%
-// yellow, >80% red. Unknown limits (limit ≤ 0) render in the base
-// footer color so we don't lie about pressure.
+// how full the context window is: <50% the dim base, 50–80% yellow, >80%
+// red. Unknown limits (limit ≤ 0) stay in the base color so we don't lie
+// about pressure.
 func styleCtxColor(used, limit int) string {
 	if limit <= 0 {
 		return footerBaseColor
@@ -176,16 +167,14 @@ func styleCtxColor(used, limit int) string {
 	}
 }
 
-// styleCost colorizes a cost string against the threshold fields. The
-// closing escape pops the foreground back to footerBaseColor (cyan)
-// rather than to the terminal default, so the rest of the footer line
-// stays cyan after the highlighted span. SP-048-3d.
+// styleCost colorizes a cost string against the threshold fields, red past
+// AlertCost and yellow past WarnCost.
 func (f *StatusFooter) styleCost(cost float64, text string) string {
 	switch {
 	case cost >= f.AlertCost:
-		return "\033[31m" + text + footerResetFgKeepBase // red, then back to cyan
+		return styleSegment(badgeColorCtxAlert, text)
 	case cost >= f.WarnCost:
-		return "\033[33m" + text + footerResetFgKeepBase // yellow, then back to cyan
+		return styleSegment(badgeColorCtxWarn, text)
 	default:
 		return text
 	}

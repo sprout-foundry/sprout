@@ -3,8 +3,11 @@ package console
 import (
 	"fmt"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/term"
@@ -30,6 +33,13 @@ var (
 	flavorOnce    sync.Once
 	flavorCached  bool
 	probeOverride func() bool
+
+	// probedCursor is where the cursor stood when the probe ran. The same
+	// round trip asks for it (DSR 6), so knowing it costs no extra wait;
+	// StatusFooter.Start takes it once to place what is already on screen.
+	probedCursor atomic.Pointer[screenCell]
+	// cursorProbeOverride stands in for the probed cursor in tests.
+	cursorProbeOverride func() (screenCell, bool)
 )
 
 // probeDeadline bounds one DA2 request/reply round trip. Generous vs
@@ -48,15 +58,30 @@ func bottomAnchoredResize() bool {
 		return probeOverride()
 	}
 	flavorOnce.Do(func() {
-		flavorCached = probeBottomAnchored(os.Stdin.Fd(), os.Stdout)
+		var cursor *screenCell
+		flavorCached, cursor = probeTerminal(os.Stdin.Fd(), os.Stdout)
+		probedCursor.Store(cursor)
 	})
 	return flavorCached
+}
+
+// takeProbedCursor returns the cursor position the terminal probe read, at
+// most once: after that the cursor has moved and the answer is stale.
+func takeProbedCursor() (screenCell, bool) {
+	if cursorProbeOverride != nil {
+		return cursorProbeOverride()
+	}
+	if c := probedCursor.Swap(nil); c != nil {
+		return *c, true
+	}
+	return screenCell{}, false
 }
 
 // resetFlavorCache exists for tests.
 func resetFlavorCache() {
 	flavorOnce = sync.Once{}
 	flavorCached = false
+	probedCursor.Store(nil)
 }
 
 // probeBottomAnchored writes a DA2 request to w and reads the reply from the
@@ -73,12 +98,20 @@ func resetFlavorCache() {
 // "stdin read error: read /dev/stdin: bad file descriptor" (EBADF) on the
 // next turn. Raw syscalls never close the borrowed fd.
 func probeBottomAnchored(fd uintptr, w *os.File) bool {
+	termux, _ := probeTerminal(fd, w)
+	return termux
+}
+
+// probeTerminal is probeBottomAnchored that also returns the cursor position
+// (nil when the terminal did not report one). The cursor request goes first,
+// so its reply is in the buffer before the DA2 terminator ends the read.
+func probeTerminal(fd uintptr, w *os.File) (termux bool, cursor *screenCell) {
 	if !canReadTTYReply {
-		return false
+		return false, nil
 	}
 	old, err := term.MakeRaw(int(fd))
 	if err != nil {
-		return false
+		return false, nil
 	}
 	// The probe result is best-effort; a failed restore would leave the
 	// user's terminal in raw mode, so surface it rather than swallow it.
@@ -88,16 +121,33 @@ func probeBottomAnchored(fd uintptr, w *os.File) bool {
 		}
 	}()
 
-	if _, err := w.WriteString("\033[>c"); err != nil {
-		return false
+	if _, err := w.WriteString("\033[6n\033[>c"); err != nil {
+		return false, nil
 	}
 	reply := string(readTTYReply(int(fd), probeDeadline))
+	cursor = parseCursorReport(reply)
 	// Match the reply from its escape-sequence start; leading consumed
 	// keystrokes in the buffer must not shift the DA2 parse.
 	if idx := strings.Index(reply, "\033[>"); idx >= 0 {
 		reply = reply[idx:]
 	}
-	return isTermuxDA2(reply)
+	return isTermuxDA2(reply), cursor
+}
+
+var cursorReportPattern = regexp.MustCompile(`\x1b\[(\d+);(\d+)R`)
+
+// parseCursorReport finds a DSR 6 reply ("ESC [ row ; col R") in reply.
+func parseCursorReport(reply string) *screenCell {
+	m := cursorReportPattern.FindStringSubmatch(reply)
+	if m == nil {
+		return nil
+	}
+	row, err1 := strconv.Atoi(m[1])
+	col, err2 := strconv.Atoi(m[2])
+	if err1 != nil || err2 != nil || row < 1 || col < 1 {
+		return nil
+	}
+	return &screenCell{row: row, col: col}
 }
 
 // isTermuxDA2 reports whether a DA2 reply names Termux. Termux answers

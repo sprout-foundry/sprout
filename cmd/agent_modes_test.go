@@ -9,6 +9,7 @@ import (
 
 	"github.com/sprout-foundry/sprout/pkg/agent"
 	"github.com/sprout-foundry/sprout/pkg/cliui"
+	"github.com/sprout-foundry/sprout/pkg/console"
 	"github.com/sprout-foundry/sprout/pkg/events"
 )
 
@@ -413,11 +414,11 @@ func TestReadEventPersona(t *testing.T) {
 	}
 }
 
-// Depth 0 must produce a line byte-identical to the pre-SP-051 format so
-// primary-agent tool calls don't regress visually.
-func TestFormatToolStartLine_Depth0_Unchanged(t *testing.T) {
+// The start line is a spinner row whose lead matches the end line's indent,
+// so the spinner lands in the end line's glyph column.
+func TestFormatToolStartLine_Depth0(t *testing.T) {
 	got := cliui.FormatToolStartLine(0, "", "read_file", " (foo.go)")
-	want := "  read_file (foo.go)"
+	want := console.ToolRow("  ", "read_file (foo.go)")
 	if got != want {
 		t.Errorf("FormatToolStartLine(0, ...) = %q, want %q", got, want)
 	}
@@ -428,8 +429,8 @@ func TestFormatToolStartLine_Depth0_Unchanged(t *testing.T) {
 func TestFormatToolStartLine_Depth1_IndentedAndBadged(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	got := cliui.FormatToolStartLine(1, "coder", "read_file", " (foo.go)")
-	if !strings.HasPrefix(got, "    [coder] read_file") {
-		// 4 spaces = 2 (depth indent) + 2 (existing tool-line prefix)
+	if want := console.ToolRow("    ", "[coder] read_file (foo.go)"); got != want {
+		// 4 spaces = 2 (depth indent) + 2 (tool-line indent)
 		t.Errorf("depth-1 start line should be indented + badged, got %q", got)
 	}
 }
@@ -437,8 +438,8 @@ func TestFormatToolStartLine_Depth1_IndentedAndBadged(t *testing.T) {
 func TestFormatToolStartLine_Depth2_DoubleIndent(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	got := cliui.FormatToolStartLine(2, "coder", "read_file", " (foo.go)")
-	if !strings.HasPrefix(got, "      [coder] read_file") {
-		// 6 spaces = 4 (depth-2 indent) + 2 (existing tool-line prefix)
+	if want := console.ToolRow("      ", "[coder] read_file (foo.go)"); got != want {
+		// 6 spaces = 4 (depth-2 indent) + 2 (tool-line indent)
 		t.Errorf("depth-2 start line should be double-indented, got %q", got)
 	}
 }
@@ -507,7 +508,7 @@ func TestWriteKeyboardHelp_IncludesSteerKeys(t *testing.T) {
 		"↑ / ↓",
 		"pull back un-picked steer; else recall prior steers",
 		"Ctrl+C",
-		"interrupt the current turn",
+		"stop the current turn",
 		"Idle prompt",
 		"slash command",
 		"exit / quit",

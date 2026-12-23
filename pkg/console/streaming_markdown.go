@@ -2,8 +2,13 @@ package console
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// sgrPattern matches SGR (colour/attribute) escapes, the only styling the
+// formatter emits; with colours off they are removed and the layout kept.
+var sgrPattern = regexp.MustCompile("\x1b\\[[0-9;:]*m")
 
 // StreamingMarkdownFormatter applies markdown formatting line-by-line as
 // text arrives, maintaining cross-line state (code blocks, tables) so that
@@ -22,8 +27,9 @@ import (
 type StreamingMarkdownFormatter struct {
 	formatter *MarkdownFormatter
 
-	inCodeBlock   bool
-	codeBlockLang string
+	inCodeBlock     bool
+	codeBlockLang   string
+	codeBlockIndent int
 
 	tableBuffer []string
 }
@@ -40,24 +46,41 @@ func NewStreamingMarkdownFormatter(f *MarkdownFormatter) *StreamingMarkdownForma
 //   - single line + \n — regular markdown line or code-block content
 //   - multiple lines — table flush triggered by a non-table line after buffered rows
 func (s *StreamingMarkdownFormatter) ProcessLine(line string) string {
-	// Code block fence handling.
-	if strings.HasPrefix(line, "```") {
+	return s.styled(s.processLine(line))
+}
+
+func (s *StreamingMarkdownFormatter) styled(out string) string {
+	if s.formatter.enableColors {
+		return out
+	}
+	return sgrPattern.ReplaceAllString(out, "")
+}
+
+func (s *StreamingMarkdownFormatter) processLine(line string) string {
+	trimmed := strings.TrimLeft(line, " \t")
+	if strings.HasPrefix(trimmed, "```") {
+		indent := len(line) - len(trimmed)
 		if !s.inCodeBlock {
 			s.inCodeBlock = true
-			s.codeBlockLang = strings.TrimSpace(line[3:])
+			s.codeBlockIndent = indent
+			s.codeBlockLang = strings.TrimSpace(trimmed[3:])
 			if s.codeBlockLang != "" {
 				return fmt.Sprintf("%s──── %s ────%s\n", ColorDim, s.codeBlockLang, ColorReset)
 			}
 			return ""
 		}
-		s.inCodeBlock = false
-		s.codeBlockLang = ""
-		return ""
+		// CommonMark: a closing fence may be indented up to three spaces.
+		if indent <= 3 || indent <= s.codeBlockIndent {
+			s.inCodeBlock = false
+			s.codeBlockLang = ""
+			s.codeBlockIndent = 0
+			return ""
+		}
 	}
 
-	// Inside a code block — emit with the dim gutter and syntax highlighting.
 	if s.inCodeBlock {
-		return fmt.Sprintf("%s│ %s%s\n", ColorDim, s.formatter.formatCodeLine(line, s.codeBlockLang), ColorReset)
+		code := s.formatter.formatCodeLine(dedentLine(line, s.codeBlockIndent), s.codeBlockLang)
+		return fmt.Sprintf("%s│ %s%s%s\n", ColorDim, ColorReset, code, ColorReset)
 	}
 
 	// Table detection: buffer pipe-delimited lines until the table ends.
@@ -83,7 +106,7 @@ func (s *StreamingMarkdownFormatter) Flush() string {
 	if len(s.tableBuffer) > 0 {
 		out := s.formatter.flushTable(s.tableBuffer)
 		s.tableBuffer = nil
-		return out
+		return s.styled(out)
 	}
 	return ""
 }
@@ -92,6 +115,7 @@ func (s *StreamingMarkdownFormatter) Flush() string {
 func (s *StreamingMarkdownFormatter) Reset() {
 	s.inCodeBlock = false
 	s.codeBlockLang = ""
+	s.codeBlockIndent = 0
 	s.tableBuffer = nil
 }
 

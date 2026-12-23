@@ -1,4 +1,3 @@
-import { type HighlightStyle } from '@codemirror/language';
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { getActiveHost, HOST_UPDATED_EVENT } from '../host/accessor';
 import { notificationBus } from '../services/notificationBus';
@@ -24,7 +23,7 @@ interface ThemeContextValue {
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
   setThemePack: (themePackID: string) => void;
-  customHighlightStyle: HighlightStyle | null;
+  customHighlightStyle: unknown | null;
   importTheme: (jsonString: string) => ImportResult;
   removeTheme: (id: string) => void;
 }
@@ -179,18 +178,37 @@ export function ThemeProvider({ children }: ThemeProviderProps): JSX.Element {
   const themePack = activePack;
   const theme = themePack.mode;
 
-  // Build a custom HighlightStyle if the current theme has tokenColors
-  const customHighlightStyle = useMemo<HighlightStyle | null>(() => {
+  // Build a custom HighlightStyle lazily — only when the active theme
+  // carries tokenColors. The builder imports CodeMirror, which must not
+  // sit in the provider stack's static graph; an editor host loads it once
+  // per theme change, every other host never does.
+  const [customHighlightStyle, setCustomHighlightStyle] = useState<unknown | null>(null);
+  useEffect(() => {
     if (!themePack.tokenColors || themePack.tokenColors.length === 0) {
-      return null;
+      setCustomHighlightStyle(null);
+      return;
     }
-    try {
-      return importer.buildHighlightStyle(themePack.tokenColors);
-    } catch (err) {
-      debugLog('[ThemeContext] Failed to build custom highlight style:', err);
-      notificationBus.notify('warning', 'Theme', 'Failed to build custom highlight style: ' + String(err));
-      return null;
-    }
+    let cancelled = false;
+    void import('../themes/highlightStyle')
+      .then((mod) => {
+        if (cancelled) return;
+        try {
+          setCustomHighlightStyle(
+            mod.buildHighlightStyle(
+              themePack.tokenColors as { scope?: string; settings: { foreground?: string; fontStyle?: string } }[],
+            ),
+          );
+        } catch (err) {
+          debugLog('[ThemeContext] Failed to build custom highlight style:', err);
+          notificationBus.notify('warning', 'Theme', 'Failed to build custom highlight style: ' + String(err));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) debugLog('[ThemeContext] Failed to load highlight builder:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [themePack.tokenColors]);
 
   const toggleTheme = useCallback(() => {

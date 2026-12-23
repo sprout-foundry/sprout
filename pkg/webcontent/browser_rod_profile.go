@@ -33,7 +33,7 @@ func (r *rodRenderer) navigateProfile(ctx context.Context, url string, opts Brow
 	if len(opts.Cookies) > 0 || len(opts.Headers) > 0 {
 		return nil, "", nil, agenterrors.NewInvalidInputError("profile cannot be combined with cookies or headers", nil)
 	}
-	mgr, err := GetGlobalProfileManager()
+	mgr, err := r.profileManager()
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("open browser profile: %w", err)
 	}
@@ -78,9 +78,17 @@ func (r *rodRenderer) navigateProfile(ctx context.Context, url string, opts Brow
 	// Cookie and header injection is rejected in profile mode by the caller:
 	// it would override the sign-in state the profile exists to persist.
 
-	if err := navigateWithRetry(page, url); err != nil {
-		cleanup()
-		return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
+	// A profile page is persistent: a call for the URL the page is already on
+	// continues the live page (an open in-page dialog, a half-filled form)
+	// instead of reloading it. A fresh load takes a reload step or another
+	// URL. A native browser dialog (alert/confirm/prompt) is not handled by
+	// the browse path and blocks page scripts; the capture is bounded by the
+	// call's deadline so such a page times out instead of hanging.
+	if !profilePageIsAt(page, url) {
+		if err := navigateWithRetry(page, url); err != nil {
+			cleanup()
+			return nil, "", nil, fmt.Errorf("navigate to %s: %w", url, err)
+		}
 	}
 	// Best-effort settle: a live page that never goes idle is not fatal.
 	waitStableTolerant(page)
@@ -93,12 +101,33 @@ func (r *rodRenderer) navigateProfile(ctx context.Context, url string, opts Brow
 	return page, inst.Name, cleanup, nil
 }
 
+// profileManager resolves the profile manager for this renderer: a renderer
+// given its own root (tests) uses that, otherwise the process-wide manager
+// shared with the browser_profile tool.
+func (r *rodRenderer) profileManager() (*ProfileManager, error) {
+	if r.profiles != nil {
+		return r.profiles, nil
+	}
+	return GetGlobalProfileManager()
+}
+
+// profilePageIsAt reports whether the live profile page is already on url,
+// so the call can continue the page instead of reloading it. A page whose
+// info cannot be read is treated as not there.
+func profilePageIsAt(page *rod.Page, url string) bool {
+	info, err := page.Info()
+	if err != nil {
+		return false
+	}
+	return SameBrowseURL(info.URL, url)
+}
+
 // profileStepGuard enforces the profile-specific navigation and fill rules:
 // navigate steps must stay inside the profile's scope and fill/type steps
 // must never fill a password input. The element lookup result is reused by
 // the step itself, so a selector that will fail is left to the step.
 func (r *rodRenderer) profileStepGuard(page *rod.Page, opts BrowseOptions, step BrowseStep, timeout time.Duration) error {
-	mgr, err := GetGlobalProfileManager()
+	mgr, err := r.profileManager()
 	if err != nil {
 		return err
 	}

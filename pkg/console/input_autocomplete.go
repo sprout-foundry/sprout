@@ -147,27 +147,20 @@ func plainToCandidates(ss []string) []CompletionCandidate {
 	return out
 }
 
-// formatDropdownRow renders a single autocomplete candidate as a
-// dropdown row. The selected row uses a "▶" marker prefix; unselected
-// rows use two spaces. This deliberately avoids embedding ANSI escape
-// codes (reverse video) in the text because the footer's WrapSteerLayout
-// is not ANSI-aware — ANSI bytes would be counted as visible width and
-// cause incorrect wrapping/truncation.
-func formatDropdownRow(c CompletionCandidate, selected bool, cols int) string {
-	const marker = "▶ "
-	const markerOff = "  "
-	prefix := markerOff
+// formatDropdownRow renders a single autocomplete candidate as a dropdown
+// row, the label padded to labelW so descriptions line up. The selected row
+// carries the picker's "❯" marker rather than reverse video: the footer's
+// WrapSteerLayout is not ANSI-aware and would count escape bytes as width.
+func formatDropdownRow(c CompletionCandidate, selected bool, cols, labelW int) string {
+	prefix := "  "
 	if selected {
-		prefix = marker
+		prefix = "❯ "
 	}
 
-	label := c.Text
-	if c.Display != "" {
-		label = c.Display
-	}
-	body := " " + label
+	label := candidateLabel(c)
+	body := label
 	if c.Description != "" {
-		body = body + "  " + c.Description
+		body = label + strings.Repeat(" ", max(labelW-displayWidth(label), 0)) + "  " + c.Description
 	}
 	budget := cols - displayWidth(prefix)
 	if budget < 1 {
@@ -175,6 +168,25 @@ func formatDropdownRow(c CompletionCandidate, selected bool, cols int) string {
 	}
 	body = truncateLinePreservingANSI(body, budget)
 	return prefix + body
+}
+
+func candidateLabel(c CompletionCandidate) string {
+	if c.Display != "" {
+		return c.Display
+	}
+	return c.Text
+}
+
+// dropdownLabelWidth is the label column width for candidates, measured
+// over the whole list so the column holds still while the window scrolls.
+// It is capped at half the row so a long label cannot push every
+// description off-screen; longer labels just overrun the column.
+func dropdownLabelWidth(candidates []CompletionCandidate, cols int) int {
+	w := 0
+	for _, c := range candidates {
+		w = max(w, displayWidth(candidateLabel(c)))
+	}
+	return min(w, max(cols/2, 1))
 }
 
 // hide marks the dropdown as invisible and clears candidate state.

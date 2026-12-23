@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { AlertTriangle, Check, Info, X } from 'lucide-react';
 import './ThemedDialog.css';
+import { copy } from '../config/copy';
 
 /* ── Type helpers ────────────────────────────────────────────── */
 
@@ -16,12 +17,12 @@ const ICON_BY_TYPE: Record<DialogType, ReactNode> = {
   danger: <X size={16} />,
 };
 
-const DEFAULT_TITLE_BY_TYPE: Record<DialogType, string> = {
-  info: 'Info',
-  warning: 'Warning',
-  error: 'Error',
-  success: 'Success',
-  danger: 'Confirm Action',
+const DEFAULT_TITLE_BY_TYPE: Record<DialogType, () => string> = {
+  info: () => copy('info'),
+  warning: () => copy('warning'),
+  error: () => copy('error'),
+  success: () => copy('success'),
+  danger: () => copy('confirm.action'),
 };
 
 /* ── Scroll lock ─────────────────────────────────────────────── */
@@ -292,7 +293,7 @@ export async function showThemedAlert(
 ): Promise<void> {
   return new Promise<void>((resolve) => {
     const type: DialogType = options?.type || 'info';
-    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type];
+    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type]();
 
     let cleanup: (() => void) | null = null;
 
@@ -326,9 +327,9 @@ export async function showThemedConfirm(
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     const type: DialogType = options?.type || 'info';
-    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type];
-    const confirmLabel = options?.confirmLabel || 'Confirm';
-    const cancelLabel = options?.cancelLabel || 'Cancel';
+    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type]();
+    const confirmLabel = options?.confirmLabel || copy('confirm');
+    const cancelLabel = options?.cancelLabel || copy('cancel');
 
     let cleanup: (() => void) | null = null;
 
@@ -381,7 +382,7 @@ export async function showThemedPrompt(
 ): Promise<string | null> {
   return new Promise<string | null>((resolve) => {
     const type: DialogType = options?.type || 'info';
-    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type];
+    const title = options?.title || DEFAULT_TITLE_BY_TYPE[type]();
     const defaultValue = options?.defaultValue || '';
     const placeholder = options?.placeholder || '';
 

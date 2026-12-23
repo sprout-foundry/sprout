@@ -10,7 +10,7 @@ import App from './App';
 import { NotFound } from './components/NotFound';
 import { checkContractCompat, ContractRefusal } from './config/contractCompat';
 import './config/mode'; // Imported early so it regs the host-capability hook before the host is set
-import { isKnownRoute } from './config/routes';
+import { isKnownRoute, isTerminalViewRoute } from './config/routes';
 import { applyShellAttribute, isStudioShellSync, resolveShellIdentity } from './config/shell';
 import { HostProvider, localHost, productName, setActiveHost, upsertActiveHostCapabilities } from './host';
 import { applyHostCapabilities } from './host/applyHostCapabilities';
@@ -20,6 +20,7 @@ import { cloudHost } from './host/platform';
 import { ADAPTER_INSTALLED_EVENT, getAdapter } from './services/apiAdapter';
 import { resolveClientIdentity } from './services/clientSession';
 import { claimAppShell } from './services/commandHandlers';
+import { TerminalOnlyApp } from './terminal-only';
 
 // External plugins (e.g. the platform IIFE bundle) externalize 'react' and
 // 'react/jsx-runtime' to these window globals so plugin components run in
@@ -138,6 +139,18 @@ function insideAnotherEditor(): boolean {
     root.render(
       <HostProvider host={host}>
         <NotFound pathname={window.location.pathname} homeHref={`${mountBase}/`} />
+      </HostProvider>,
+    );
+    return;
+  }
+
+  // The terminal-only route renders the bare full-viewport terminal — no
+  // editor, sidebar, chat or header — for hosts that want a terminal tab
+  // instead of the IDE (e.g. a dev space's terminal entry).
+  if (isTerminalViewRoute(window.location.pathname, mountBase)) {
+    root.render(
+      <HostProvider host={host}>
+        <TerminalOnlyApp />
       </HostProvider>,
     );
     return;

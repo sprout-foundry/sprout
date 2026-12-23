@@ -1,15 +1,15 @@
 [
  {"attr": "nav", "about": "The navigation; leave it out for a bar with the name left and links right.", "values": [
-  {"id": "masthead", "about": "the name large and centred, the links in a row under it: journals, restaurants, studios"},
+  {"id": "masthead", "about": "the name large and centered, the links in a row under it: journals, restaurants, studios"},
   {"id": "over", "about": "transparent, laid over the first screen, white: only when the first screen is a photo under text (`photo-hero-over`, a `section-photo`) or a dark or primary band"},
   {"id": "pill", "about": "a floating rounded bar set in from the edges: apps, launches, playful pages"}
  ]},
  {"attr": "footer", "about": "The footer (`<footer class=\"footer\">`); leave it out for one quiet line.", "values": [
   {"id": "columns", "about": "three or four columns (`footer-col`s): hours, contact, links, small print"},
   {"id": "big", "about": "the name set huge (`footer-name`) over a line of links: confident, memorable"},
-  {"id": "band", "about": "a band in the primary colour with one last call to action"}
+  {"id": "band", "about": "a band in the primary color with one last call to action"}
  ]},
- {"attr": "edge", "about": "How a coloured, textured or photo section meets the next; leave it out for straight edges.", "values": [
+ {"attr": "edge", "about": "How a colored, textured or photo section meets the next; leave it out for straight edges.", "values": [
   {"id": "slant", "about": "a gentle diagonal: energy, sport, launches"},
   {"id": "wave", "about": "a soft wave: water, wellness, kids, friendly services"},
   {"id": "curve", "about": "one broad curve: calm, premium"},
@@ -19,7 +19,7 @@
  {"attr": "frame", "about": "How the page sits in the window; leave it out for full width.", "values": [
   {"id": "boxed", "about": "the page as a sheet on a soft background, with a margin round it"},
   {"id": "bordered", "about": "a thin frame inset round the window: editorial, luxe, minimal"},
-  {"id": "column", "about": "one narrow centred column: a link page, a letter, an invitation"}
+  {"id": "column", "about": "one narrow centered column: a link page, a letter, an invitation"}
  ]},
  {"attr": "case", "about": "Headings; leave it out for sentence case.", "values": [
   {"id": "caps", "about": "headings in capitals with a little tracking: sport, signage, retro, bold"},

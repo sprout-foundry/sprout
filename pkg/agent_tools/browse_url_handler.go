@@ -78,7 +78,7 @@ func (h *browseURLHandler) Definition() ToolDefinition {
 			{Name: "cookies", Type: "object", Description: "Pre-navigation cookies as name=value pairs"},
 			{Name: "headers", Type: "object", Description: "Custom HTTP headers for every request"},
 			{Name: "allow_file_url", Type: "boolean", Description: "Enable file:// URL navigation (opt-in)"},
-			{Name: "profile", Type: "string", Description: "Name of a named browser profile (created via browser_profile). Use a scoped, login-persistent headed browser instead of an incognito context. The profile's scope (allowed domains) and its human-driven sign-in are enforced — the agent never fills password fields. Not usable with session_id/persist_session/close_session, cookies, headers or allow_file_url."},
+			{Name: "profile", Type: "string", Description: "Name of a named browser profile (created via browser_profile). Use a scoped, login-persistent headed browser instead of an incognito context. The profile's scope (allowed domains) and its human-driven sign-in are enforced — the agent never fills password fields. A call for the URL the page is already on continues the live page (an open in-page dialog, a half-filled form survives) instead of reloading it; add a reload step for a fresh load. Not usable with session_id/persist_session/close_session, cookies, headers or allow_file_url."},
 		},
 	}
 }

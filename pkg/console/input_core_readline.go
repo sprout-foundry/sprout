@@ -391,6 +391,9 @@ func (ir *InputReader) ReadLine() (string, error) {
 				ir.HandleEvent(pending)
 			}
 		}
+		if parser.state == 1 && !waitForStdinReadable(ir.termFd, loneEscapeDelay) {
+			ir.HandleEvent(parser.FlushLoneEscape())
+		}
 	}
 }
 

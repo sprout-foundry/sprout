@@ -243,7 +243,7 @@ Conventions this starter follows:
 - **`<Outlet />` for layout composition**: nested routes render where the
   parent's `Outlet` sits.
 - **Relative child paths** in the route table (`path: 'about'`, not `/about`).
-- **`Link` / `NavLink` for in-app navigation** — they keep the SPA behaviour
+- **`Link` / `NavLink` for in-app navigation** — they keep the SPA behavior
   and history intact.
 - **The `useLocalStorage` hook for persisted state**, and `useState` for
   component-local state.

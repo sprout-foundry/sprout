@@ -247,7 +247,7 @@ func TestAutocomplete_MoreCountCorrect(t *testing.T) {
 // above-input pinned rendering that replaced the old below-line
 // dropdown: the combined block fed to the footer's pinned rows has the
 // candidate rows ABOVE the prompt line, with the selected candidate
-// marked with "▶ " and unselected rows indented.
+// marked with "❯ " and unselected rows indented.
 func TestAutocomplete_DropdownBlockCandidatesAboveInput(t *testing.T) {
 	candidates := []CompletionCandidate{
 		{Text: "/help", Description: "Show help"},
@@ -262,12 +262,12 @@ func TestAutocomplete_DropdownBlockCandidatesAboveInput(t *testing.T) {
 	if len(lines) != 4 {
 		t.Fatalf("expected 4 lines (3 candidates + 1 input), got %d: %q", len(lines), full)
 	}
-	// Selected candidate (index 1) has the ▶ marker.
-	if !strings.Contains(lines[1], "▶ ") {
-		t.Errorf("selected candidate row should have ▶ marker, got %q", lines[1])
+	// Selected candidate (index 1) has the ❯ marker.
+	if !strings.Contains(lines[1], "❯ ") {
+		t.Errorf("selected candidate row should have ❯ marker, got %q", lines[1])
 	}
-	if strings.Contains(lines[0], "▶") || strings.Contains(lines[2], "▶") {
-		t.Errorf("unselected candidate rows must not have ▶ marker")
+	if strings.Contains(lines[0], "❯") || strings.Contains(lines[2], "❯") {
+		t.Errorf("unselected candidate rows must not have ❯ marker")
 	}
 	// Last row is the input line.
 	if lines[3] != "> /he" {

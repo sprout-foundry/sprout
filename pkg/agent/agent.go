@@ -113,7 +113,8 @@ type Agent struct {
 	client     api.ClientInterface
 	clientType api.ClientType
 	// clientMu protects client and clientType from concurrent access.
-	clientMu sync.RWMutex
+	clientMu        sync.RWMutex
+	modelOutputHook atomic.Pointer[func()]
 
 	systemPrompt     string
 	baseSystemPrompt string // Base prompt restored when persona is cleared
@@ -139,10 +140,8 @@ type Agent struct {
 	turnLangMu           sync.RWMutex
 	turnUserLanguage     langguard.Language
 	streamHoldbackActive bool
-	// turnUserQuery is the current turn's user message (the user's last
-	// message), stored so the streaming regeneration prompt can carry it
-	// without a query-run context. Set once per turn in prepareQueryRun
-	// (setTurnLanguageGuard).
+	// turnUserQuery is the current turn's user message, kept for the streaming
+	// regeneration prompt. Set once per turn in prepareQueryRun.
 	turnUserQuery string
 	// reasoningLoopNudge is the steering system message armed when the
 	// reasoning-channel guard confirms a degenerate thinking loop (see

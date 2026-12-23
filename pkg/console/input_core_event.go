@@ -43,7 +43,7 @@ func (ir *InputReader) HandleEvent(event *InputEvent) {
 				return
 			}
 		case EventEscape:
-			ir.autocomplete.hide()
+			ir.autocomplete.dismiss(ir.line)
 			ir.Refresh()
 			return
 		}

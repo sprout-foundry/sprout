@@ -203,10 +203,10 @@ type browserSession struct {
 type rodRenderer struct {
 	browser *rod.Browser
 
-	// directMode keeps every request off any configured proxy. The app
-	// check drives a server on this machine only, and a proxy that happens
-	// to be configured for outbound traffic must not answer for loopback.
+	// directMode keeps every request off any configured proxy (the app check
+	// drives a loopback server).
 	directMode bool
+	profiles   *ProfileManager // test override for the process-wide profile manager
 
 	mu       sync.Mutex
 	closed   bool

@@ -11,7 +11,7 @@ import type {
 import { getWebUIClientId } from '../../services/clientSession';
 import { notifyIfHidden } from '../../services/desktopNotify';
 import { resolveCopy } from '../../copy/resolve';
-import { LSPClientService } from '../../services/lspClientService';
+import { runLspCleanup } from '../../services/lspCleanup';
 import { notificationBus } from '../../services/notificationBus';
 import { debugLog } from '../../utils/log';
 import { appendCappedLog } from '../../utils/logCap';
@@ -90,7 +90,7 @@ export const handleProjectFolderChanged = (ctx: EventHandlerContext): void => {
 
   // Tear down cached LSP clients whose connections reference the old project folder.
   try {
-    LSPClientService.getInstance().cleanup();
+    runLspCleanup();
   } catch (err) {
     debugLog('[projectFolder] LSP cleanup failed:', err);
   }

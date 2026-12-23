@@ -13,6 +13,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/sprout-foundry/sprout/pkg/testutil"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSelectList_NoItems(t *testing.T) {
@@ -108,10 +109,10 @@ func TestSelectList_FilterBackspaceUTF8(t *testing.T) {
 	}
 }
 
-func TestRenderSelectRow_DetailRightAligned(t *testing.T) {
+func TestRenderSelectRow_ActiveRow(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("CLICOLOR_FORCE", "1")
-	row := renderSelectRow("claude-opus-4-7", "anthropic", true, 60)
+	row := renderSelectRow("claude-opus-4-7", "anthropic", true, 60, 15)
 	if !strings.Contains(row, "claude-opus-4-7") {
 		t.Fatalf("row=%q missing label", row)
 	}
@@ -131,7 +132,7 @@ func TestRenderSelectRow_DetailRightAligned(t *testing.T) {
 }
 
 func TestRenderSelectRow_InactiveRow(t *testing.T) {
-	row := renderSelectRow("foo", "", false, 60)
+	row := renderSelectRow("foo", "", false, 60, 3)
 	if !strings.HasPrefix(row, "  ") {
 		t.Fatalf("inactive row should start with 2 spaces, got %q", row)
 	}
@@ -760,7 +761,7 @@ func TestRowsOnScreen_CountsRewrappedRows(t *testing.T) {
 }
 
 func TestRenderSelectRow_CappedWidth(t *testing.T) {
-	row := renderSelectRow("Tell me about this codebase", "3h ago", false, min(200, maxSelectRowWidth))
+	row := renderSelectRow("Tell me about this codebase", "3h ago", false, min(200, maxSelectRowWidth), 27)
 	if w := displayWidth(row); w != maxSelectRowWidth {
 		t.Fatalf("row width = %d, want %d", w, maxSelectRowWidth)
 	}
@@ -795,4 +796,22 @@ func TestSelectList_BackgroundLinePrintsAboveFrame(t *testing.T) {
 	if !strings.Contains(after, "Recent sessions") || !strings.Contains(after, "one") {
 		t.Fatalf("the frame should be redrawn below the background line, got %q", after)
 	}
+}
+
+// Details start in one column after the longest label, and a narrow row
+// truncates the detail, never the label.
+func TestRenderSelectRow_DetailColumnAndNarrowRow(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	a := renderSelectRow("PostgreSQL", "Relational, already used by billing", false, 100, 10)
+	b := renderSelectRow("Redis", "Fast, in-memory", false, 100, 10)
+	require.Equal(t, strings.Index(a, "Relational"), strings.Index(b, "Fast"))
+	require.Equal(t, 14, strings.Index(a, "Relational"), "detail sits two cells after the label column")
+
+	row := renderSelectRow("PostgreSQL", "Relational, already used by the billing service", false, 40, 10)
+	require.Contains(t, row, "PostgreSQL")
+	require.Contains(t, row, "…")
+	require.Equal(t, 40, displayWidth(row))
+
+	require.Equal(t, "  PostgreSQL", renderSelectRow("PostgreSQL", "Relational", false, 18, 10),
+		"no room for a readable detail: drop it rather than squeeze it")
 }

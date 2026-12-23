@@ -27,6 +27,9 @@ type Field struct {
 	// Placeholder), whatever its label says: saved text goes back only onto
 	// the same kind.
 	Kind string `json:"kind,omitempty"`
+	// Part is where a label the drawing did not give belongs: "fact",
+	// "words" or "action" (labelPart). Empty when the design named the text.
+	Part string `json:"part,omitempty"`
 	// List, Item and Col place a field in a list of repeated items
 	// (lists.go): the list's id, the item and the column it is in.
 	List string `json:"list,omitempty"`
@@ -189,18 +192,12 @@ func Keyed(doc string, saved *Content) (string, Content) {
 		}
 		setAttr(&f.token, keyAttr, key)
 		pieces[f.tagPiece] = renderTag(f.token, false)
-		label := f.label
-		if label == "" && !interactiveTag(f.tag, attr(f.token, "class")) {
-			label = textLabel(text, attr(f.token, "class"))
-		}
-		if label == "" {
-			label = elementLabel(f.tag, attr(f.token, "class"))
-		}
+		label, part := fieldLabel(f.label, f.tag, attr(f.token, "class"), text)
 		// A heading starts its own section rather than ending the one before.
 		if f.tag == "h1" || f.tag == "h2" || f.tag == "h3" {
 			heading = text
 		}
-		fields = append(fields, Field{Key: key, Label: label, Section: section(), Text: text, Mine: keep, Kind: kind, pos: f.tagPiece})
+		fields = append(fields, Field{Key: key, Label: label, Section: section(), Text: text, Mine: keep, Kind: kind, Part: part, pos: f.tagPiece})
 	}
 
 	// closeFrame settles an element as it closes, while it is still on the
@@ -254,7 +251,8 @@ func Keyed(doc string, saved *Content) (string, Content) {
 					}
 					setAttr(&tok, "placeholder", text)
 					setAttr(&tok, placeholderAttr, key)
-					fields = append(fields, Field{Key: key, Label: placeholderLabel(tok), Section: section(), Text: text, Mine: keep, Kind: "Placeholder", pos: len(pieces)})
+					label, part := placeholderLabel(tok)
+					fields = append(fields, Field{Key: key, Label: label, Section: section(), Text: text, Mine: keep, Kind: "Placeholder", Part: part, pos: len(pieces)})
 					pieces = append(pieces, renderTag(tok, tt == nethtml.SelfClosingTagToken))
 					continue
 				} // A line break separates words, as a space does.

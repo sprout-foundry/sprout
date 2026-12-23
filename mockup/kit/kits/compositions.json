@@ -13,7 +13,7 @@
  },
  {
   "id": "band",
-  "about": "A full-bleed colour band: the first screen is a `section section-primary` (or `section-dark`) with a large headline and the action; directly under it, on the page background, a `facts` strip of three or four real facts (hours, area, starting price, next date)."
+  "about": "A full-bleed color band: the first screen is a `section section-primary` (or `section-dark`) with a large headline and the action; directly under it, on the page background, a `facts` strip of three or four real facts (hours, area, starting price, next date)."
  },
  {
   "id": "tiles",
@@ -21,7 +21,7 @@
  },
  {
   "id": "centered",
-  "about": "Centred: a centred `display` headline, `lead` and actions, then directly below one row of the real offer: three `card`s, a `menu-item` list or `chip`s."
+  "about": "Centered: a centered `display` headline, `lead` and actions, then directly below one row of the real offer: three `card`s, a `menu-item` list or `chip`s."
  },
  {
   "id": "poster",
@@ -33,7 +33,7 @@
  },
  {
   "id": "photo",
-  "about": "A photo across the page: the first screen is a `photo-hero` holding a full-width `media` photo slot (`data-img`, labelled with what it shows) and a `photo-hero-text` `container` with the headline, `lead` and action, set just below the photo; add `photo-hero-over` to set them over the photo's lower part instead, for a bolder page. Prefer this when people come for a place or a thing they can see: a holiday let, a venue, a café or restaurant, flowers, food, scenery, a shop."
+  "about": "A photo across the page: the first screen is a `photo-hero` holding a full-width `media` photo slot (`data-img`, labeled with what it shows) and a `photo-hero-text` `container` with the headline, `lead` and action, set just below the photo; add `photo-hero-over` to set them over the photo's lower part instead, for a bolder page. Prefer this when people come for a place or a thing they can see: a holiday let, a venue, a café or restaurant, flowers, food, scenery, a shop."
  },
  {
   "id": "split-photo",
@@ -49,7 +49,7 @@
  },
  {
   "id": "invite",
-  "about": "An invitation: an `invite` whose background is a `media` photo slot (or a texture), holding one `invite-card` centred on it: the occasion as the headline, an `invite-date` (the day number large in a `<strong>`, the month and weekday in a `<span>`), the place and time, and the RSVP action. For parties, weddings, launches and other events."
+  "about": "An invitation: an `invite` whose background is a `media` photo slot (or a texture), holding one `invite-card` centered on it: the occasion as the headline, an `invite-date` (the day number large in a `<strong>`, the month and weekday in a `<span>`), the place and time, and the RSVP action. For parties, weddings, launches and other events."
  },
  {
   "id": "menu",

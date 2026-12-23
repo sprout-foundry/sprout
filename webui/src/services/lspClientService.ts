@@ -10,7 +10,8 @@ import { LSPClient as LSPClientClass, languageServerExtensions } from '@codemirr
 import type { EditorView } from '@codemirror/view';
 import { debugLog } from '../utils/log';
 import { clientFetch } from './clientSession';
-import { getProjectFolderCwd, normalizeProjectFolderCwd, resolveProjectFolderPath } from './projectFolderCwd';
+import { getEditorFilePathProjectFolder, setEditorFilePathProjectFolder } from './editorFilePaths';
+import { registerLspCleanup } from './lspCleanup';
 import { ensureProjectFolder, getProjectFolder } from './projectFolderStore';
 
 // Types from @codemirror/lsp-client
@@ -329,9 +330,6 @@ class LSPClientService {
   /** Pending client creation promises to prevent race conditions */
   private pendingClients: Map<string, Promise<LSPClient | null>> = new Map();
 
-  /** Workspace root path */
-  private projectFolderPath: string = '';
-
   /** Connection state for each language */
   private clientStates: Map<string, LSPConnectionState> = new Map();
 
@@ -372,11 +370,11 @@ class LSPClientService {
   async getProjectFolderPath(): Promise<string> {
     try {
       const projectFolder = await ensureProjectFolder();
-      this.projectFolderPath = projectFolder.project_folder;
-      return this.projectFolderPath;
+      setEditorFilePathProjectFolder(projectFolder.project_folder);
+      return getEditorFilePathProjectFolder();
     } catch (err) {
       console.error('[LSPClientService] Failed to get the project folder:', err);
-      return getProjectFolder() || this.projectFolderPath;
+      return getProjectFolder() || getEditorFilePathProjectFolder();
     }
   }
 
@@ -385,7 +383,7 @@ class LSPClientService {
    * Returns empty if not yet fetched.
    */
   getProjectFolderPathSync(): string {
-    return this.projectFolderPath;
+    return getEditorFilePathProjectFolder();
   }
   /**
    * Seed the cached project folder path without a network round-trip.
@@ -393,7 +391,7 @@ class LSPClientService {
    * use this so path resolution works before the first LSP connect.
    */
   setProjectFolder(path: string): void {
-    this.projectFolderPath = path;
+    setEditorFilePathProjectFolder(path);
   }
 
   /**
@@ -812,109 +810,9 @@ class LSPClientService {
 // Public API
 // ---------------------------------------------------------------------------
 
-/**
- * The project folder, from whichever source knows it.
- *
- * The LSP client's cache is the fast path but is only seeded by layout
- * restore and the first LSP connect, so it is empty for a while after boot
- * (and stays empty in a shell that never restores a layout). The project folder
- * store is populated by the app's own project folder fetch, so it covers that
- * window. Callers that resolve or strip a workspace-relative path must use
- * this rather than `getProjectFolderPathSync()` alone: an empty root silently
- * turns a relative path into an absolute one (or leaves an absolute path
- * unstripped), which is how a path comparison against the file tree's
- * relative node paths stops matching.
- */
-export function getProjectFolderPath(): string {
-  return LSPClientService.getInstance().getProjectFolderPathSync() || getProjectFolder();
-}
-
-/**
- * Resolve a path that may be workspace-relative (or session-cwd-relative)
- * to an absolute filesystem path.
- *
- * Buffer paths arrive from many entry points (file tree, chat links,
- * terminal links, deep links, semantic go-to-definition) and not all of
- * them produce absolute paths. The LSP document URI must point at the real
- * on-disk location or the language server cannot resolve node_modules /
- * module paths, so every import shows "Cannot find module …".
- *
- * Passes through absolute paths, file:// URIs, and virtual paths
- * (`__workspace/…`) unchanged; resolves relative paths against the session
- * cwd (when one is set) and then the project folder. When the project folder
- * root is not yet cached the path is returned as-is rather than guessed.
- */
-export function resolveEditorFilePath(path: string): string {
-  if (!path) return path;
-  if (path.startsWith('file://')) return uriToFilePath(path);
-
-  const normalized = path.replace(/\\/g, '/');
-  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) {
-    return normalized;
-  }
-
-  // Virtual buffers (untitled files from Ctrl+N, chat tabs, compare/diff
-  // views) live under the synthetic `__workspace/` prefix and have no
-  // on-disk counterpart. Resolving them against the project folder would
-  // make `<root>/__workspace/untitled-123` look like a real file path: the
-  // save path's virtual-buffer branch and every `startsWith('__workspace/')`
-  // guard downstream would miss, and a save would write the synthetic name
-  // to disk as a literal `__workspace/` directory inside the project folder.
-  if (normalized.startsWith('__workspace/')) return normalized;
-
-  // Resolve cwd-relative paths (terminal links, agent output under a
-  // session cwd) to workspace-relative first.
-  let projectFolderRelative = normalized;
-  const cwdNormalized = normalizeProjectFolderCwd(normalized);
-  if (cwdNormalized !== null && cwdNormalized !== '') {
-    const cwd = getProjectFolderCwd();
-    if (cwd) {
-      projectFolderRelative = resolveProjectFolderPath(normalized, cwd);
-    }
-  }
-
-  const root = getProjectFolderPath();
-  if (!root) return projectFolderRelative;
-  return `${root.replace(/\/+$/, '')}/${projectFolderRelative.replace(/^\//, '')}`;
-}
-
-/**
- * Convert a project folder path to a file:// URI.
- *
- * Relative paths are resolved against the project folder first (see
- * resolveEditorFilePath) so the resulting URI always points at the real
- * on-disk location.
- *
- * @param filePath - The file path (absolute preferred)
- * @returns file:// URI string
- */
-export function getFileURI(filePath: string): string {
-  if (!filePath) return '';
-
-  const resolved = resolveEditorFilePath(filePath);
-
-  // Normalize path: ensure forward slashes, leading slash on Windows
-  let normalized = resolved.replace(/\\/g, '/');
-  if (!normalized.startsWith('/')) {
-    // Windows path - add leading slash
-    normalized = '/' + normalized;
-  }
-
-  return `file://${normalized}`;
-}
-
-/**
- * Convert a file:// URI back to a file path.
- * Exported for use in other modules (e.g., lspExtensions.ts).
- */
-export function uriToFilePath(uri: string): string {
-  if (uri.startsWith('file://')) {
-    const pathPart = uri.replace(/^file:\/?\/+/, '/');
-    return decodeURIComponent(pathPart);
-  }
-  return uri;
-}
-
+// Re-exported from the editor-file-paths module so existing imports keep working;
+// the chat graph imports from there directly to stay free of CodeMirror.
+export { getProjectFolderPath, resolveEditorFilePath, getFileURI, uriToFilePath } from './editorFilePaths';
 /**
  * Get the LSP client service singleton.
  */
@@ -926,3 +824,7 @@ export function getLSPClientService(): LSPClientService {
  * Get LSPClientService class instance.
  */
 export { LSPClientService };
+
+// Register the LSP cleanup through the shared seam so the chat graph can tear
+// cached clients down without statically importing this module.
+registerLspCleanup(() => LSPClientService.getInstance().cleanup());

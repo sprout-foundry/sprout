@@ -27,7 +27,6 @@
 
 import { getActiveHost } from '../host/accessor';
 import { getAdapter } from './apiAdapter';
-import { gitCheckoutDiffers } from './browserGit';
 import type { CloudAdapter } from './cloudAdapter';
 import { isRuntimePath, listVfsFileEntries, resolveProjectFolderPath, projectFolderOf } from './vfsFiles';
 import type { VfsFileEntry } from './vfsFiles';
@@ -105,6 +104,7 @@ export async function listBrowserProjectFolderFiles(): Promise<ProjectFolderFile
   const shell = resolveActiveShell();
   const entries = listVfsFileEntries(shell);
   const paths = entries.map((e) => e.path);
+  const { gitCheckoutDiffers } = await import('./browserGit');
   const differs = await gitCheckoutDiffers(paths);
   return entries.map((e: VfsFileEntry) => ({ ...e, differsFromCheckout: differs.get(e.path) ?? true }));
 }

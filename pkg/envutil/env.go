@@ -115,6 +115,16 @@ func ConfigDir() (string, error) {
 	return ensureDir(filepath.Join(home, ".config", "sprout"), 0700)
 }
 
+// GlobalConfigDir returns the machine-global sprout config directory path,
+// never the ambient one. Resolution: $SPROUT_CONFIG_DIR → $XDG_CONFIG_HOME/
+// sprout → $HOME/.config/sprout. Unlike ConfigDir, the legacy $SPROUT_CONFIG
+// alias is deliberately ignored: root-command isolated-config mode repoints
+// it at <repo>/.sprout, and machine-wide state (central credentials, backend
+// mode) must not follow. The directory is created if missing.
+func GlobalConfigDir() (string, error) {
+	return resolveRoot("SPROUT_CONFIG_DIR", "XDG_CONFIG_HOME", filepath.Join(".config", "sprout"), 0700)
+}
+
 // StateDir returns the sprout state directory path (machine-generated,
 // per-install, not portable).
 //

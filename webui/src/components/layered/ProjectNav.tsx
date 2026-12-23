@@ -23,6 +23,7 @@ import {
 import { ContextMenu } from '@sprout/ui';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { showThemedConfirm, showThemedPrompt } from '../ThemedDialog';
+import { copy, formatCopy } from '../../config/copy';
 import type { ChatSession } from '../../services/chatSessions';
 
 export type ProjectNavTarget = { kind: 'conversation'; id: string } | { kind: 'section'; id: string };
@@ -98,8 +99,8 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
 
   const renameChat = async (id: string, name: string) => {
     setMenu(null);
-    const next = await showThemedPrompt('New name for this conversation:', {
-      title: 'Rename conversation',
+    const next = await showThemedPrompt(copy('new.name.for.this.conversation'), {
+      title: copy('rename.conversation'),
       defaultValue: name,
     });
     const trimmed = next?.trim();
@@ -108,9 +109,9 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
 
   const deleteChat = async (id: string, name: string) => {
     setMenu(null);
-    const ok = await showThemedConfirm(`Delete "${name}" and its messages?`, {
-      title: 'Delete conversation',
-      confirmLabel: 'Delete',
+    const ok = await showThemedConfirm(formatCopy('delete.name.and.its.messages', { name }), {
+      title: copy('delete.conversation'),
+      confirmLabel: copy('delete'),
       type: 'danger',
     });
     if (ok) conversations?.onDelete?.(id);
@@ -118,9 +119,9 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
 
   const clearChat = async (id: string, name: string) => {
     setMenu(null);
-    const ok = await showThemedConfirm(`Clear the messages in "${name}"?`, {
-      title: 'Clear conversation',
-      confirmLabel: 'Clear',
+    const ok = await showThemedConfirm(formatCopy('clear.the.messages.in.name', { name }), {
+      title: copy('clear.conversation'),
+      confirmLabel: copy('clear'),
       type: 'danger',
     });
     if (ok) conversations?.onClear?.(id);
@@ -145,7 +146,12 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
     return (
       <div className="project-nav" data-testid="project-nav">
         <div className="project-nav-drill-header">
-          <button type="button" className="project-nav-back" onClick={drill.onBack} aria-label="Back to project">
+          <button
+            type="button"
+            className="project-nav-back"
+            onClick={drill.onBack}
+            aria-label={copy('back.to.project')}
+          >
             <ChevronLeft size={16} />
           </button>
           {siblings && siblings.length > 1 ? (
@@ -205,13 +211,18 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
         )}
         {hideButton}
         {conversations?.onCreate && (
-          <button type="button" className="project-nav-new" onClick={conversations.onCreate} title="New conversation">
-            <PenSquare size={14} /> New
+          <button
+            type="button"
+            className="project-nav-new"
+            onClick={conversations.onCreate}
+            title={copy('new.conversation')}
+          >
+            <PenSquare size={14} /> {copy('new')}
           </button>
         )}
       </div>
       <div className="project-nav-scroll">
-        <Section title="Conversations" action={conversations?.history}>
+        <Section title={copy('conversations')} action={conversations?.history}>
           {sessions.length === 0 && (
             // Hosts that keep a single implicit conversation list none; it
             // still exists and opens in the main view.
@@ -222,7 +233,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
               onClick={() => onNavigate({ kind: 'conversation', id: conversations?.activeId ?? '' })}
             >
               <MessageSquare size={15} />
-              <span>Conversation</span>
+              <span>{copy('conversation')}</span>
             </button>
           )}
           {sessions.map((s) => (
@@ -235,33 +246,33 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
               onContextMenu={(e) => {
                 if (!conversations?.onRename && !conversations?.onDelete && !conversations?.onClear) return;
                 e.preventDefault();
-                setMenu({ x: e.clientX, y: e.clientY, id: s.id, name: s.name || 'Untitled' });
+                setMenu({ x: e.clientX, y: e.clientY, id: s.id, name: s.name || copy('untitled') });
               }}
               title={s.name}
             >
               <MessageSquare size={15} />
-              <span>{s.name || 'Untitled'}</span>
+              <span>{s.name || copy('untitled')}</span>
               {(conversations?.isWorking ? conversations.isWorking(s.id) : s.active_query) && (
-                <span className="project-nav-running" title="Working" />
+                <span className="project-nav-running" title={copy('working')} />
               )}
             </button>
           ))}
         </Section>
-        <Section title="Code">{props.codeEntries.map(item)}</Section>
+        <Section title={copy('code')}>{props.codeEntries.map(item)}</Section>
         {props.automationEntries.length > 0 && (
-          <Section title="Automations">{props.automationEntries.map(item)}</Section>
+          <Section title={copy('automations')}>{props.automationEntries.map(item)}</Section>
         )}
       </div>
       <div className="project-nav-footer">{props.footerEntries.map(item)}</div>
       <ContextMenu isOpen={menu !== null} x={menu?.x ?? 0} y={menu?.y ?? 0} onClose={() => setMenu(null)} zIndex={1500}>
         {menu && conversations?.onRename && (
           <button type="button" className="context-menu-item" onClick={() => void renameChat(menu.id, menu.name)}>
-            Rename
+            {copy('rename')}
           </button>
         )}
         {menu && canClearMenuChat && (
           <button type="button" className="context-menu-item danger" onClick={() => void clearChat(menu.id, menu.name)}>
-            Clear conversation
+            {copy('clear.conversation')}
           </button>
         )}
         {menu && canDeleteMenuChat && (
@@ -270,7 +281,7 @@ export default function ProjectNav(props: ProjectNavProps): ReactElement {
             className="context-menu-item danger"
             onClick={() => void deleteChat(menu.id, menu.name)}
           >
-            Delete conversation
+            {copy('delete.conversation')}
           </button>
         )}
       </ContextMenu>

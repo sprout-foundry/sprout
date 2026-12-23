@@ -11,33 +11,16 @@ import (
 func (f *MarkdownFormatter) formatMarkdownLine(line string) string {
 	// Headers: weight and color carry the level. Glyph prefixes ("███",
 	// "▪ ▪") read as stray symbols, and "•" collided with list bullets.
-	if strings.HasPrefix(line, "# ") {
-		return fmt.Sprintf("%s%s%s", ColorBold+ColorUnderline+ColorBrightBlue, line[2:], ColorReset)
-	}
-	if strings.HasPrefix(line, "## ") {
-		return fmt.Sprintf("%s%s%s", ColorBold+ColorCyan, line[3:], ColorReset)
-	}
-	if strings.HasPrefix(line, "### ") {
-		return fmt.Sprintf("%s%s%s", ColorBold+ColorBlue, line[4:], ColorReset)
-	}
-	if strings.HasPrefix(line, "#### ") {
-		return fmt.Sprintf("%s%s%s", ColorBold, line[5:], ColorReset)
+	for _, h := range headingStyles {
+		if text, ok := strings.CutPrefix(line, h.marker); ok {
+			return h.style + f.inline(text, h.style) + ColorReset
+		}
 	}
 
-	// If it starts with "- " or "* " or "+ " with optional leading whitespace
-	if strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ") ||
-		regexp.MustCompile(`^\s*[-*+]\s`).MatchString(line) {
-		// Normalize leading whitespace into structured indent levels.
-		// CommonMark allows 2-4 spaces per nesting level; we normalize
-		// to 2 visible spaces per level for compact readability.
-		bulletPattern := `^(\s*)([-*+])(\s+)(.*)$`
-		re := regexp.MustCompile(bulletPattern)
-		if matches := re.FindStringSubmatch(line); len(matches) > 0 {
-			leadingSpaces := len(matches[1])
-			level := leadingSpaces / 2
-			indent := strings.Repeat("  ", level)
-			return fmt.Sprintf("%s%s%s%s%s", indent, ColorGreen+matches[2], ColorReset+matches[3], matches[4], ColorReset)
-		}
+	if m := bulletPattern.FindStringSubmatch(line); m != nil {
+		// CommonMark allows 2-4 spaces per nesting level; normalize to 2.
+		indent := strings.Repeat("  ", len(m[1])/2)
+		return fmt.Sprintf("%s%s%s%s%s", indent, ColorGreen+m[2], ColorReset+m[3], f.inline(m[4], ""), ColorReset)
 	}
 
 	// Horizontal rule
@@ -45,18 +28,36 @@ func (f *MarkdownFormatter) formatMarkdownLine(line string) string {
 		return fmt.Sprintf("%s%s%s", ColorDim, strings.Repeat("─", f.hrWidth()), ColorReset)
 	}
 
-	// Blockquotes
-	if strings.HasPrefix(line, "> ") {
-		quoted := f.formatMarkdownLine(line[2:])
-		return fmt.Sprintf("%s│ %s%s", ColorDim, quoted, ColorReset)
+	if line == ">" || strings.HasPrefix(line, "> ") {
+		quoted := strings.ReplaceAll(f.formatMarkdownLine(strings.TrimPrefix(line[1:], " ")), ColorReset, ColorReset+ColorDim)
+		return strings.TrimRight(fmt.Sprintf("%s│ %s", ColorDim, quoted), " ") + ColorReset
 	}
 
-	// Inline formatting
-	if f.enableInline {
-		line = f.formatInlineElements(line)
-	}
+	return f.inline(line, "")
+}
 
-	return line
+var (
+	bulletPattern = regexp.MustCompile(`^(\s*)([-*+])(\s+)(.*)$`)
+
+	headingStyles = []struct{ marker, style string }{
+		{"# ", ColorBold + ColorUnderline + ColorBrightBlue},
+		{"## ", ColorBold + ColorCyan},
+		{"### ", ColorBold + ColorBlue},
+		{"#### ", ColorBold},
+	}
+)
+
+// inline applies inline formatting to text that sits inside style,
+// re-opening style after each inline element's reset.
+func (f *MarkdownFormatter) inline(text, style string) string {
+	if !f.enableInline {
+		return text
+	}
+	out := f.formatInlineElements(text)
+	if style != "" {
+		out = strings.ReplaceAll(out, ColorReset, ColorReset+style)
+	}
+	return out
 }
 
 // flushTable processes the buffered table lines and returns rendered output.

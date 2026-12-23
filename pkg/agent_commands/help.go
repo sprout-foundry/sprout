@@ -15,6 +15,8 @@ import (
 type HelpCommand struct {
 	registry *CommandRegistry
 	stdout   io.Writer
+	// cols overrides the terminal width the list is laid out for.
+	cols int
 }
 
 func (h *HelpCommand) SetOutput(w io.Writer) { h.stdout = w }
@@ -52,86 +54,17 @@ func (h *HelpCommand) Usage() string {
 	}, "\n")
 }
 
-// Execute runs the help command. With no args, prints the global help and
-// command list. With one arg, prints per-command help (SP-048-2c).
+// Execute prints the grouped command list, or with an argument the help
+// for one command.
 func (h *HelpCommand) Execute(args []string, chatAgent *agent.Agent) error {
 	if len(args) > 0 {
 		return h.printCommandHelp(strings.TrimPrefix(args[0], "/"))
 	}
-	fmt.Fprintln(h.out())
-	console.GlyphInfo.Fprintln(h.out(), "Sprout - AI Coding Agent")
-	fmt.Fprint(h.out(), `
-A command-line coding assistant that uses AI to help you build software.
-
-USAGE:
-  Interactive mode:     ./sprout
-  Non-interactive:      ./sprout "your query here"
-  Custom model:         ./sprout --provider openrouter --model qwen/qwen3-coder-30b "your query"
-  Piped input:         echo "your query" | ./sprout
-
-EXAMPLES:
-  # Interactive mode
-  ./sprout
-  > Create a simple Go HTTP server
-
-  # Non-interactive
-  ./sprout "Create a simple Go HTTP server"
-
-  # Use specific provider/model
-  ./sprout --provider openrouter --model qwen/qwen3-coder-30b "Fix the bug"
-
-  # Piped input
-  echo "Explain this code" | ./sprout
-
-AVAILABLE TOOLS:
-  • shell_command - Execute shell commands
-  • read_file - Read file contents  
-  • write_file - Create new files
-  • edit_file - Modify existing files
-  • todo_write/todo_read - Task management
-  • run_subagent - Delegate to subagent
-  • run_parallel_subagents - Run multiple subagents in parallel
-  • list_skills/activate_skill - Load skill instructions into context
-
-KEY COMMANDS:
-  /help       - Show this help message (aliases: /h, /?)
-  /commit     - Interactive commit workflow (alias: /c)
-  /model      - Switch model (alias: /m)
-  /provider   - Switch provider (alias: /p)
-  /persona    - Configure personas (provider/model/tools/prompt). Aliases: /subagent-persona, /subagent-personas
-  /search     - Semantic code search (alias: /s)
-  /review     - AI code review on staged changes (alias: /r)
-  /skill      - Install, update, remove, and list skills
-  /info       - Quick agent state overview (model, provider, context, cost)
-
-Type 'exit' or 'quit' to end the session.
-
-`)
-
-	// List all registered commands, sorted, with aliases inline.
-	commands := h.registry.ListCommands()
-	sort.Slice(commands, func(i, j int) bool {
-		return commands[i].Name() < commands[j].Name()
-	})
-	fmt.Fprintln(h.out(), "AVAILABLE SLASH COMMANDS:")
-	for _, cmd := range commands {
-		aliases := h.registry.AliasesOf(cmd.Name())
-		sort.Strings(aliases)
-		if len(aliases) > 0 {
-			aliasParts := make([]string, len(aliases))
-			for i, a := range aliases {
-				aliasParts[i] = "/" + a
-			}
-			fmt.Fprintf(h.out(), "  /%s (%s) - %s\n", cmd.Name(), strings.Join(aliasParts, ", "), cmd.Description())
-		} else {
-			fmt.Fprintf(h.out(), "  /%s - %s\n", cmd.Name(), cmd.Description())
-		}
+	cols := h.cols
+	if cols <= 0 {
+		cols = console.StdoutColumns()
 	}
-
-	fmt.Fprintln(h.out())
-	fmt.Fprintln(h.out(), "Tip: type /help <command> for per-command details, or press Tab after / to autocomplete.")
-	fmt.Fprintln(h.out())
-
+	h.writeCommandList(h.out(), cols)
 	return nil
 }
 

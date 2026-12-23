@@ -137,6 +137,8 @@ export async function startSprout(opts: StartSproutOptions = {}): Promise<Sprout
     HOME: configDir,
     XDG_CONFIG_HOME: path.join(configDir, '.config'),
     XDG_DATA_HOME: path.join(configDir, '.local', 'share'),
+    // No OS keychain under a temp HOME (macOS shows a "Keychain Not Found" dialog).
+    SPROUT_CREDENTIAL_BACKEND: 'file',
     // Ensure sprout does not try to open a browser
     BROWSER: 'none',
     // Skip connection check to speed up startup

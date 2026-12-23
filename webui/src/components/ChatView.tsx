@@ -28,6 +28,7 @@ import { showThemedAlert, showThemedConfirm } from './ThemedDialog';
 import { NATIVE_CHAT_ENABLED } from '../services/nativeChatStubs/nativeChatFlag';
 import './Chat.css';
 import { chatErrorText } from './chat/chatError';
+import { copy } from '../config/copy';
 
 const noop = (): void => {};
 
@@ -454,8 +455,8 @@ function Chat(props: ChatProps): JSX.Element {
                   type="button"
                   className="chat-export-btn"
                   onClick={() => setIsExportDialogOpen(true)}
-                  title="Download this conversation as Markdown, HTML, or JSON"
-                  aria-label="Export this conversation"
+                  title={copy('download.this.conversation.as.markdown.html')}
+                  aria-label={copy('export.this.conversation')}
                   data-testid="chat-export-button"
                 >
                   <Download size={14} />
@@ -489,7 +490,7 @@ function Chat(props: ChatProps): JSX.Element {
               <div
                 ref={chatContainerRef}
                 role="log"
-                aria-label="Chat messages"
+                aria-label={copy('chat.messages')}
                 data-testid="chat-message-list"
                 style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}
               >
@@ -512,7 +513,7 @@ function Chat(props: ChatProps): JSX.Element {
                       virtuosoRef.current?.scrollToIndex({ index: 'LAST', behavior: 'smooth', align: 'end' })
                     }
                     type="button"
-                    aria-label="Scroll to bottom"
+                    aria-label={copy('scroll.to.bottom')}
                     data-testid="chat-scroll-bottom"
                   >
                     <ChevronDown size={18} />
@@ -550,7 +551,7 @@ function Chat(props: ChatProps): JSX.Element {
                   <span className="thinking-dot" />
                   <span className="thinking-dot" />
                 </span>
-                <span className="thinking-indicator-text">{isProcessing ? 'Thinking' : 'Sending…'}</span>
+                <span className="thinking-indicator-text">{isProcessing ? copy('thinking') : copy('sending')}</span>
               </div>
             )}
             <CommandInput

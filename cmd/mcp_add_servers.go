@@ -33,7 +33,7 @@ func setupGitMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader) error {
 		fmt.Print("Git MCP server is already configured. Reconfigure? (y/N): ")
 		confirm, _ := reader.ReadString('\n')
 		if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("Setup canceled.")
 			return nil
 		}
 	}
@@ -56,7 +56,7 @@ func setupGitMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader) error {
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return nil
 	}
 
@@ -217,7 +217,7 @@ func setupCustomMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader, regist
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return nil
 	}
 
@@ -238,7 +238,7 @@ func setupCustomMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader, regist
 		fmt.Printf("Server '%s' already exists. Reconfigure? (y/N): ", serverName)
 		confirm, _ := reader.ReadString('\n')
 		if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("Setup canceled.")
 			return nil
 		}
 	}

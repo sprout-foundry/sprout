@@ -173,7 +173,7 @@ func TestRequestClarification_ContextCancellation(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := cm.RequestClarification(ctx, "delegate-1", "Will be cancelled?")
+		_, err := cm.RequestClarification(ctx, "delegate-1", "Will be canceled?")
 		done <- err
 	}()
 
@@ -184,7 +184,7 @@ func TestRequestClarification_ContextCancellation(t *testing.T) {
 	select {
 	case err := <-done:
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "cancelled")
+		assert.Contains(t, err.Error(), "canceled")
 	case <-time.After(2 * time.Second):
 		t.Fatal("expected cancellation error, but never got a response")
 	}

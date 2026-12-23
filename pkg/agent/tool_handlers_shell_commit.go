@@ -144,7 +144,7 @@ func handleCommitTool(_ context.Context, a *Agent, args map[string]interface{}) 
 				return "", agenterrors.NewTransientError("approval prompt failed", err)
 			}
 		} else if choice != "approve" {
-			return "Commit cancelled by user.", nil
+			return "Commit canceled by user.", nil
 		}
 	}
 
@@ -299,7 +299,7 @@ func handleCreatePullRequest(ctx context.Context, a *Agent, args map[string]inte
 				return "", agenterrors.NewTransientError("approval prompt failed", err)
 			}
 		} else if choice != "approve" {
-			return "Pull request creation cancelled by user.", nil
+			return "Pull request creation canceled by user.", nil
 		}
 	}
 

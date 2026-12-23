@@ -170,7 +170,7 @@ func TestRunFailingCheckCapturesExcerpt(t *testing.T) {
 }
 
 // TestRunCancelledContextSkipsChecks pins the cancellation path: a
-// cancelled run executes nothing and reports every check skipped.
+// canceled run executes nothing and reports every check skipped.
 func TestRunCancelledContextSkipsChecks(t *testing.T) {
 	root := t.TempDir()
 	writeManifestFile(t, root, manifestFull)
@@ -185,11 +185,11 @@ func TestRunCancelledContextSkipsChecks(t *testing.T) {
 	res, err := r.Run(ctx, root)
 	require.NoError(t, err)
 
-	assert.Empty(t, exec.executed, "a cancelled run executes nothing")
+	assert.Empty(t, exec.executed, "a canceled run executes nothing")
 	require.Len(t, res.Checks, 2)
 	for _, c := range res.Checks {
 		assert.True(t, c.Skipped)
-		assert.Contains(t, c.Reason, "cancelled")
+		assert.Contains(t, c.Reason, "canceled")
 	}
 }
 

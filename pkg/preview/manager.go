@@ -344,7 +344,7 @@ func (m *Manager) waitReady(ctx context.Context, port int, reaped chan struct{},
 			if m.status == StatusStarting && m.monitorGen == gen {
 				m.status = StatusStopped
 				m.url = ""
-				m.err = "the dev server start was cancelled before readiness"
+				m.err = "the dev server start was canceled before readiness"
 			}
 			m.settleStartLocked()
 			m.mu.Unlock()

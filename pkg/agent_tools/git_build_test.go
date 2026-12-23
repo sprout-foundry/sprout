@@ -189,7 +189,7 @@ func TestExecuteGitOperation_ApprovalGrantedProceedsToExecution(t *testing.T) {
 	// We expect git execution error (not approval error) because approval was granted
 	// This proves the approval was passed and execution was attempted
 	if err != nil {
-		if strings.Contains(err.Error(), "cancelled by user") {
+		if strings.Contains(err.Error(), "canceled by user") {
 			t.Fatal("approval was granted but operation was cancelled")
 		}
 		// Expected: git command execution error (git not available or no repo)
@@ -205,7 +205,7 @@ func TestExecuteGitOperation_RejectedApproval(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when approval is denied, got nil")
 	}
-	expected := "git operation cancelled by user"
+	expected := "git operation canceled by user"
 	if err.Error() != expected {
 		t.Errorf("error = %q; want %q", err.Error(), expected)
 	}
@@ -232,7 +232,7 @@ func TestExecuteGitOperation_NilApprovalPrompterSkipsApproval(t *testing.T) {
 	_, err := ExecuteGitOperation(context.Background(), op, "", nil, nil)
 	// May fail on actual git execution but should NOT fail on approval
 	if err != nil {
-		if err.Error() == "git operation cancelled by user" {
+		if err.Error() == "git operation canceled by user" {
 			t.Fatal("nil approvalPrompter should skip approval but got cancelled error")
 		}
 		// Expected: git command execution error

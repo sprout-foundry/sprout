@@ -131,7 +131,7 @@ func (c *MCPClient) reconnect(ctx context.Context) {
 	case <-time.After(delay):
 	case <-ctx.Done():
 		if c.logger != nil {
-			c.logger.LogProcessStep(fmt.Sprintf("[RECONNECT] Reconnect cancelled for MCP server %s", c.config.Name))
+			c.logger.LogProcessStep(fmt.Sprintf("[RECONNECT] Reconnect canceled for MCP server %s", c.config.Name))
 		}
 		return
 	}

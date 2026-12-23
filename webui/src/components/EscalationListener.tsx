@@ -590,7 +590,7 @@ export function EscalationListener() {
                   </p>
                 ) : null}
                 <p className="escalation-toast-confirm-detail" data-testid="escalation-toast-txn-confirm-cost">
-                  Cloud and runner machines bill per minute while they run. A run that fails or is cancelled is billed
+                  Cloud and runner machines bill per minute while they run. A run that fails or is canceled is billed
                   for the time it used.
                 </p>
                 <div className="escalation-toast-actions">

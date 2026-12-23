@@ -141,7 +141,7 @@ func (c *CommitCommand) promptCommitChoice(message string) (string, string, bool
 		return "", "", false, fmt.Errorf("confirmation failed: %w", perr)
 	}
 	if !ok || choice == "n" {
-		c.println("Commit cancelled")
+		c.println("Commit canceled")
 		return "", "", true, nil
 	}
 	switch choice {

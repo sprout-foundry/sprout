@@ -663,7 +663,7 @@ func TestExecuteGitOperationApprovalDeniedV2(t *testing.T) {
 	if err == nil {
 		t.Error("expected error when user denies approval")
 	}
-	if err != nil && err.Error() != "git operation cancelled by user" {
+	if err != nil && err.Error() != "git operation canceled by user" {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -681,7 +681,7 @@ func TestExecuteGitOperationApprovalApprovedV2(t *testing.T) {
 		return
 	}
 	// The error should be about git command failure, not approval
-	if err.Error() == "git operation cancelled by user" {
+	if err.Error() == "git operation canceled by user" {
 		t.Error("git operation should not be cancelled when approved")
 	}
 }
@@ -1078,7 +1078,7 @@ func TestExecuteGitOperation_cancelled2(t *testing.T) {
 		t.Fatal("expected error when approval is denied, got nil")
 	}
 
-	expectedErrMsg := "git operation cancelled by user"
+	expectedErrMsg := "git operation canceled by user"
 	if err.Error() != expectedErrMsg {
 		t.Errorf("error = %q; want %q", err.Error(), expectedErrMsg)
 	}
@@ -1166,7 +1166,7 @@ func TestExecuteGitOperation_multipleTypesWithCancelledApproval2(t *testing.T) {
 				t.Errorf("expected error for cancelled approval, got nil")
 			}
 
-			expectedErrMsg := "git operation cancelled by user"
+			expectedErrMsg := "git operation canceled by user"
 			if err.Error() != expectedErrMsg {
 				t.Errorf("error = %q; want %q", err.Error(), expectedErrMsg)
 			}
@@ -1353,7 +1353,7 @@ func TestExecuteGitOperation_CancelledApproval(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when approval is denied, got nil")
 	}
-	expected := "git operation cancelled by user"
+	expected := "git operation canceled by user"
 	if err.Error() != expected {
 		t.Errorf("error = %q; want %q", err.Error(), expected)
 	}

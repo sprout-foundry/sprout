@@ -28,7 +28,7 @@ type QuickOption struct {
 // UI errors
 var (
 	ErrUINotAvailable = errors.New("UI not available")
-	ErrCancelled      = errors.New("user cancelled")
+	ErrCancelled      = errors.New("user canceled")
 )
 
 // SessionItem represents a session in dropdown selections

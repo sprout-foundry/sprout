@@ -144,7 +144,7 @@ func (r *Runner) runPageCheck(ctx context.Context, root string, c *Check, manife
 	for i, route := range routes {
 		if ctx.Err() != nil {
 			c.Skipped = true
-			c.Reason = "verification run cancelled before this check"
+			c.Reason = "verification run canceled before this check"
 			return
 		}
 		pageURL := routeURL(manifest.DevPort, route)

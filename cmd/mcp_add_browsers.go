@@ -29,7 +29,7 @@ func setupPlaywrightMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader) er
 		fmt.Print("Playwright MCP server is already configured. Reconfigure? (y/N): ")
 		confirm, _ := reader.ReadString('\n')
 		if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("Setup canceled.")
 			return nil
 		}
 	}
@@ -46,7 +46,7 @@ func setupPlaywrightMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader) er
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return nil
 	}
 
@@ -130,7 +130,7 @@ func setupChromeDevToolsMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader
 		fmt.Print("Chrome DevTools MCP server is already configured. Reconfigure? (y/N): ")
 		confirm, _ := reader.ReadString('\n')
 		if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("Setup canceled.")
 			return nil
 		}
 	}
@@ -157,7 +157,7 @@ func setupChromeDevToolsMCPServer(mcpConfig *mcp.MCPConfig, reader *bufio.Reader
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return nil
 	}
 

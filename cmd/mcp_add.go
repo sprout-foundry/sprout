@@ -67,7 +67,7 @@ func runMCPAdd() error {
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return nil
 	}
 
@@ -112,7 +112,7 @@ func runMCPAdd() error {
 		fmt.Printf("Server '%s' is already configured. Reconfigure? (y/N): ", serverName)
 		confirm, _ := reader.ReadString('\n')
 		if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("Setup canceled.")
 			return nil
 		}
 	}

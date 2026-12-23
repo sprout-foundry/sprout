@@ -260,7 +260,7 @@ func (r *Runner) RunSnapshot(ctx context.Context, root string, snap *Snapshot) (
 	for i := range result.Checks {
 		if ctx.Err() != nil {
 			result.Checks[i].Skipped = true
-			result.Checks[i].Reason = "verification run cancelled before this check"
+			result.Checks[i].Reason = "verification run canceled before this check"
 			continue
 		}
 		switch result.Checks[i].Kind {

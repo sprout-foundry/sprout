@@ -263,7 +263,7 @@ func (tm *TerminalManager) ExecuteCommandAndWait(ctx context.Context, session *T
 				_, _ = session.Pty.Write([]byte{3})
 			}
 			session.mutex.RUnlock()
-			webuiLogger.Info("PTY session cancelled by user; closing for recreation", slog.String("session_id", session.ID))
+			webuiLogger.Info("PTY session canceled by user; closing for recreation", slog.String("session_id", session.ID))
 			sid := session.ID
 			closeSessionAfterGracePeriod(tm, sid, "user cancel")
 			return stripANSI(buf.String()), -1, callerErr

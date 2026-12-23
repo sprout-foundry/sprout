@@ -177,7 +177,7 @@ func sizeFindings(files []SourceStats, maxLines int) []Finding {
 			Message:  fmt.Sprintf("%s has %d lines (exceeds %d)", f.File, f.Lines, maxLines),
 			Fix: &Fix{
 				Summary: fmt.Sprintf("split %s: %d lines, exceeds %d", f.File, f.Lines, maxLines),
-				Detail:  "Divide the file along its natural seams (types vs. behaviour, or per-feature files) and move each part into its own file, keeping the package's exported surface unchanged.",
+				Detail:  "Divide the file along its natural seams (types vs. behavior, or per-feature files) and move each part into its own file, keeping the package's exported surface unchanged.",
 			},
 		})
 	}

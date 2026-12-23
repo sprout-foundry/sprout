@@ -52,7 +52,7 @@ func PromptForSelection(options []string, prompt string) (int, bool) {
 
 	// Check for cancellation
 	if selection == 0 {
-		fmt.Println("Cancelled.")
+		fmt.Println("Canceled.")
 		return 0, true
 	}
 

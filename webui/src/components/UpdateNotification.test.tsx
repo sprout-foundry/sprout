@@ -666,8 +666,8 @@ describe('UpdateNotification - Pending Install State', () => {
     // Assert: Should have sent info notification
     expect(mockAddNotification).toHaveBeenCalledWith(
       'info',
-      'Update Cancelled',
-      'Update installation has been cancelled.',
+      'Update Canceled',
+      'Update installation has been canceled.',
     );
   });
 });

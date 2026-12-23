@@ -103,7 +103,7 @@ class UIService {
     this.pendingPrompts.delete(response.id);
 
     if (response.cancelled) {
-      pending.reject(new Error('User cancelled'));
+      pending.reject(new Error('User canceled'));
     } else {
       switch (pending.type) {
         case 'dropdown':

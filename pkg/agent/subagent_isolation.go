@@ -296,7 +296,7 @@ func finishIsolatedRun(ctx context.Context, ws *isolatedProjectFolder, result *S
 	case result.Cancelled:
 		ws.remove(ctx)
 		result.FileChanges = nil
-		return "The run was cancelled; its changes were discarded."
+		return "The run was canceled; its changes were discarded."
 	case patchErr != nil:
 		result.FileChanges = nil
 		return fmt.Sprintf("Could not collect the changes (%v). The work is kept in %s.", patchErr, ws.path)

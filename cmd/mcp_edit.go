@@ -144,7 +144,7 @@ func pickServerForEdit(mcpConfig mcp.MCPConfig) (string, error) {
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Edit cancelled.")
+		console.GlyphInfo.Print("Edit canceled.")
 		return "", nil
 	}
 	return value, nil

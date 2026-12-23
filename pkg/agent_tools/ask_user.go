@@ -186,9 +186,9 @@ func (m *AskUserManager) RequestAskUser(ctx context.Context, eventBus *events.Ev
 		eventBus.Publish(events.EventTypeAskUserRequest, events.AskUserCancelledEvent(requestID, clientID))
 		return "", fmt.Errorf("user did not respond within %v", timeout)
 	case <-ctx.Done():
-		log.Printf("Ask user request %s cancelled: %v", requestID, ctx.Err())
+		log.Printf("Ask user request %s canceled: %v", requestID, ctx.Err())
 		eventBus.Publish(events.EventTypeAskUserRequest, events.AskUserCancelledEvent(requestID, clientID))
-		return "", fmt.Errorf("ask_user cancelled: %w", ctx.Err())
+		return "", fmt.Errorf("ask_user canceled: %w", ctx.Err())
 	}
 }
 

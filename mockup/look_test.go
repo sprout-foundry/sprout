@@ -133,7 +133,7 @@ func TestGenerateLook_NoStyling(t *testing.T) {
 
 func TestGenerateLook_UnusableReply(t *testing.T) {
 	root := styledProject(t)
-	stream, _ := replies(t, "I could not find any colours.")
+	stream, _ := replies(t, "I could not find any colors.")
 	if _, err := GenerateLook(context.Background(), stream, root, dirFiles{root}); err == nil {
 		t.Fatal("an unusable reply is an error")
 	}

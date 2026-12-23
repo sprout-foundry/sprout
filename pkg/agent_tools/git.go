@@ -92,7 +92,7 @@ func ExecuteGitOperation(ctx context.Context, op GitOperation, sessionID string,
 			return "", fmt.Errorf("get user approval: %w", err)
 		}
 		if !approved {
-			return "", fmt.Errorf("git operation cancelled by user")
+			return "", fmt.Errorf("git operation canceled by user")
 		}
 	}
 

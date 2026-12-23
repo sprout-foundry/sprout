@@ -126,7 +126,7 @@ func formatStatusUpdate(status, title, id string, remaining int) string {
 		}
 		return fmt.Sprintf("[OK] Completed: %s (%d remaining)", formatTodoResponseForID(title, id), remaining)
 	case "cancelled":
-		return fmt.Sprintf("[FAIL] Cancelled: %s", formatTodoResponseForID(title, id))
+		return fmt.Sprintf("[FAIL] Canceled: %s", formatTodoResponseForID(title, id))
 	default:
 		return fmt.Sprintf("[edit] Updated: %s → %s", formatTodoResponseForID(title, id), status)
 	}

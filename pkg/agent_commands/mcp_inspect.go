@@ -76,7 +76,7 @@ func (m *MCPCommand) removeServer(serverName string, chatAgent *agent.Agent) err
 	}
 
 	if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-		fmt.Println("Removal cancelled.")
+		fmt.Println("Removal canceled.")
 		return nil
 	}
 

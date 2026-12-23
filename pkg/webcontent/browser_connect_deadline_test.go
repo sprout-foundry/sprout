@@ -5,6 +5,7 @@ package webcontent
 import (
 	"context"
 	"net"
+	"sync"
 	"testing"
 	"time"
 )
@@ -21,30 +22,32 @@ func TestConnectBrowserHonoursDeadline(t *testing.T) {
 	}
 	defer func() { _ = ln.Close() }()
 	// Accept and hold connections without answering the handshake.
-	var conns []*net.Conn
+	var mu sync.Mutex
+	var conns []net.Conn
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			conns = append(conns, &c)
+			mu.Lock()
+			conns = append(conns, c)
+			mu.Unlock()
 		}
 	}()
-	defer func() {
+	closeAll := func() {
+		mu.Lock()
+		defer mu.Unlock()
 		for _, c := range conns {
-			_ = (*c).Close()
+			_ = c.Close()
 		}
-	}()
+	}
+	defer closeAll()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	browser, err := connectBrowserBounded(ctx, "ws://"+ln.Addr().String()+"/devtools/browser/test", func() {
-		for _, c := range conns {
-			_ = (*c).Close()
-		}
-	})
+	browser, err := connectBrowserBounded(ctx, "ws://"+ln.Addr().String()+"/devtools/browser/test", closeAll)
 	if err == nil || browser != nil {
 		t.Fatalf("expected connect to fail against a silent server, got browser=%v err=%v", browser, err)
 	}

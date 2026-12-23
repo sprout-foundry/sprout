@@ -206,15 +206,13 @@ func runAgentCommand(cmd *cobra.Command, args []string) (err error) {
 		}
 		targetSessionID := strings.TrimSpace(agentSessionID)
 		if agentLastSession {
+			// Already scoped to workingDir (symlinks resolved) and newest first.
 			sessions, err := agent.ListSessionsWithTimestampsScoped(workingDir)
 			if err != nil {
 				return fmt.Errorf("failed to list sessions: %w", err)
 			}
-			for _, session := range sessions {
-				if strings.TrimSpace(session.WorkingDirectory) == workingDir {
-					targetSessionID = strings.TrimSpace(session.SessionID)
-					break
-				}
+			if len(sessions) > 0 {
+				targetSessionID = strings.TrimSpace(sessions[0].SessionID)
 			}
 			if targetSessionID == "" {
 				return fmt.Errorf("no prior session found for current directory: %s", workingDir)

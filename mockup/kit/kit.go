@@ -89,19 +89,6 @@ type OptionValue struct {
 	About string `json:"about"`
 }
 
-// Font is a heading face a page may name (data-font), embedded when used.
-type Font struct {
-	ID       string `json:"id"`
-	Family   string `json:"family"`
-	About    string `json:"about"`
-	Fallback string `json:"fallback"`
-	File     string `json:"file"`
-	// Weights is the font-weight range the face is used for. A display face
-	// has one cut; "100 900" shows that cut at every weight the kit asks for
-	// instead of letting the browser fake a bold from it.
-	Weights string `json:"weights,omitempty"`
-}
-
 var (
 	icons      map[string]string
 	iconSource string
@@ -137,14 +124,7 @@ func init() {
 		panic(fmt.Sprintf("mockupkit: %v", err))
 	}
 	mustJSON(raw, &fonts)
-	fontFiles = map[string][]byte{}
-	for _, f := range fonts {
-		b, err := fontsFS.ReadFile("fonts/" + f.File)
-		if err != nil {
-			panic(fmt.Sprintf("mockupkit: font %s: %v", f.ID, err))
-		}
-		fontFiles[f.ID] = b
-	}
+	fontFiles = loadFontFiles(fonts)
 	reindex()
 }
 
@@ -198,6 +178,9 @@ func Extend(e Extension) error {
 	for _, f := range e.Fonts {
 		if len(e.FontFiles[f.ID]) == 0 && len(fontFiles[f.ID]) == 0 {
 			return fmt.Errorf("mockupkit: font %q has no file", f.ID)
+		}
+		if f.Text != "" && len(e.FontFiles[f.ID+textSuffix]) == 0 && len(fontFiles[f.ID+textSuffix]) == 0 {
+			return fmt.Errorf("mockupkit: font %q has no text file", f.ID)
 		}
 	}
 	known := map[string]bool{}
@@ -471,7 +454,7 @@ func Block(c Choice, iconNames []string) string {
 	body, hasBody := fontBy[c.Options["body-font"]]
 	hasBody = hasBody && c.Look == nil
 	if hasBody {
-		vars["--font-body"] = fmt.Sprintf("%q,%s", body.Family, body.Fallback)
+		vars["--font-body"] = fmt.Sprintf("%q,%s", bodyFamily(body), body.Fallback)
 	}
 	// The project's look goes over both: its colours, type and corners.
 	if c.Look != nil {
@@ -488,7 +471,7 @@ func Block(c Choice, iconNames []string) string {
 		fmt.Fprintf(&b, "%s:%s;", k, vars[k])
 	}
 	b.WriteString("}\n")
-	b.WriteString(fontFaces(blockFonts(c)))
+	b.WriteString(fontFaces(blockFaces(c)))
 	b.WriteString(baseCSS)
 	if strings.HasSuffix(c.Palette, "-dark") || (c.Look != nil && c.Look.Dark) {
 		// The page is already dark: a dark band is a slightly lifted surface

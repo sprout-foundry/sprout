@@ -380,12 +380,15 @@ func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
 // short last row of facts leaves no filled cell.
 func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 	for _, want := range []string{
-		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,:has(>.container,>.narrow,>.links,>.split-photo-text)){padding-inline:",
+		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,.photo-hero,:has(>.container,>.narrow,>.links,>.split-photo-text)){padding-inline:",
 		":is(.split-photo,:has(>.split-photo-text)){display:grid;",
 		".timetable:has(>.day,>.time){display:grid;",
 		".timetable-hero>:only-child{grid-column:1/-1}",
 		".photo-hero-over>.media.has-img~.photo-hero-text",
 		".invite-date span{font-family:var(--font-body);",
+		".has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}",
+		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
+		".container>.split-photo>.media{border-radius:var(--radius)}",
 	} {
 		if !strings.Contains(baseCSS, want) {
 			t.Errorf("base.css lacks %q", want)

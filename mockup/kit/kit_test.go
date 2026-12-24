@@ -380,7 +380,8 @@ func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
 // short last row of facts leaves no filled cell.
 func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 	for _, want := range []string{
-		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,:has(>.container,>.narrow,>.links)){padding-inline:",
+		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,:has(>.container,>.narrow,>.links,>.split-photo-text)){padding-inline:",
+		":is(.split-photo,:has(>.split-photo-text)){display:grid;",
 		".timetable:has(>.day,>.time){display:grid;",
 		".timetable-hero>:only-child{grid-column:1/-1}",
 		".photo-hero-over>.media.has-img~.photo-hero-text",

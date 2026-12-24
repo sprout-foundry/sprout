@@ -133,7 +133,10 @@
   "compositions": [
    "band",
    "type",
-   "tiles"
+   "tiles",
+   "photo",
+   "split-photo",
+   "poster"
   ],
   "surfaces": [
    "halftone",
@@ -205,7 +208,9 @@
   "compositions": [
    "product",
    "centered",
-   "tiles"
+   "tiles",
+   "type",
+   "content"
   ],
   "surfaces": [
    "mesh",

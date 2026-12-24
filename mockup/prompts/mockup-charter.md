@@ -1,4 +1,4 @@
-charter-version: mockup-charter/v12
+charter-version: mockup-charter/v13
 
 # Mockup charter
 
@@ -87,7 +87,8 @@ It is added to your document for you, so do not copy any of it.
     by its subject in plain words ("Photo of a dog on a lead", "Photo of a
     bunch of tulips"), never with a name: not a person's, a place's or one
     the page gives a product. The nav's `logo` is always the
-    slot `logo`. At most six slots a page.
+    slot `logo`. At most six slots a screen, or twelve on a screen
+    whose content is its pictures (a gallery, a portfolio, a shop's products).
   - Imagery: beside its photos, the best picture is the business's
     own content laid out well (the timetable, the menu, the cakes and their
     prices, the app's screen). Where an image is still wanted, use an art
@@ -235,7 +236,8 @@ that is striking at a glance, then calm, well-ordered sections.
 - It must look right on a phone and a laptop; the kit's layouts are fluid,
   so avoid fixed widths.
 - Keep it lean: the screens in the plan, nothing it leaves out. Aim for
-  about 150–200 lines; it is a mockup to try, not the finished thing.
+  about 150–200 lines for the first screen and about 60–80 for each other
+  one; it is a mockup to try, not the finished thing.
 
 ## In the order it is seen
 

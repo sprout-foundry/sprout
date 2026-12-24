@@ -373,3 +373,24 @@ func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
 		}
 	}
 }
+
+// Markup a drawing gets slightly wrong still lays out: a section with no
+// container keeps the page's side margins, timetable rows written as
+// timetables are rows, a lone child fills the timetable first screen, and a
+// short last row of facts leaves no filled cell.
+func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
+	for _, want := range []string{
+		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,:has(>.container,>.narrow,>.links)){padding-inline:",
+		".timetable:has(>.day,>.time){display:grid;",
+		".timetable-hero>:only-child{grid-column:1/-1}",
+		".photo-hero-over>.media.has-img~.photo-hero-text",
+		".invite-date span{font-family:var(--font-body);",
+	} {
+		if !strings.Contains(baseCSS, want) {
+			t.Errorf("base.css lacks %q", want)
+		}
+	}
+	if strings.Contains(baseCSS, ".facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--border)") {
+		t.Error("facts still paint their gaps, which fills an empty last cell")
+	}
+}

@@ -57,7 +57,7 @@
  },
  {
   "id": "timetable",
-  "about": "The week's sessions are the first screen: a `timetable-hero` section whose first child is the business name as an `h1` (not `display`) on one side, and filling the rest a `timetable-next` card for the next session (the day large, the time, what it is, and the booking action as the one primary button); then the rest of the week as `timetable` rows (`day`, a line of what, `time`). No `eyebrow` and no `lead`. Suits classes, lessons, clubs, studios and anything people come to at a set time."
+  "about": "The week's sessions are the first screen: a `timetable-hero` section whose first child is the business name as an `h1` (not `display`) on one side, and filling the rest a `timetable-next` card for the next session (the day large, the time, what it is, and the booking action as the one primary button); then the rest of the week in one `timetable` holding a row per session (each row a `div` with a `day`, a line of what, and a `time`). No `eyebrow` and no `lead`. Suits classes, lessons, clubs, studios and anything people come to at a set time."
  },
  {
   "id": "links",

@@ -146,9 +146,17 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	var trace strings.Builder
 	cfg.ReasoningFn = func(chunk string) {
 		trace.WriteString(chunk)
-		if !hasTools && callback != nil {
+		if callback != nil {
 			callback(chunk, "reasoning")
 		}
+	}
+	// Qwen-format tool calls start with a tag, so the text before the first
+	// '<' can stream while the rest waits for the parse. The other formats
+	// keep buffering the whole output.
+	arch := effectiveArch(p.model.Config(), p.modelDir)
+	var textStream *toolTextStreamer
+	if hasTools && callback != nil && usesQwenToolCalls(arch) {
+		textStream = &toolTextStreamer{emit: func(s string) { callback(s, "content") }}
 	}
 
 	var outputBuf strings.Builder
@@ -165,6 +173,9 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		tok := model.DecodeToken(tokenID)
 		if hasTools {
 			outputBuf.WriteString(tok)
+			if textStream != nil {
+				textStream.write(tok)
+			}
 			return
 		}
 		if callback != nil {
@@ -177,10 +188,12 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	elapsed := time.Since(start).Seconds()
 
 	if hasTools {
-		content, toolCalls := parseLocalToolCalls(effectiveArch(p.model.Config(), p.modelDir), outputBuf.String())
+		content, toolCalls := parseLocalToolCalls(arch, outputBuf.String())
 		promptTokens := len(model.TokenizerEncode(prompt))
 		logLocalExchange("stream", prompt, outputBuf.String(), promptTokens, len(toolCalls))
-		if content != "" && callback != nil {
+		if textStream != nil {
+			textStream.finish(content)
+		} else if content != "" && callback != nil {
 			callback(content, "content")
 		}
 		completionTokens := len(model.TokenizerEncode(outputBuf.String()))

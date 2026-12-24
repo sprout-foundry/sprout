@@ -83,7 +83,7 @@ func buildPrompt(model *llm.Model, modelDir string, messages []api.Message, tool
 			} else if raw, ok := m.Meta[localRawContentMetaKey]; ok {
 				msgs[i].Content = raw
 			} else {
-				msgs[i].Content = formatAssistantToolCalls(arch, m.ToolCalls)
+				msgs[i].Content = restoredToolCallContent(arch, m.Content, m.ToolCalls)
 			}
 		}
 	}
@@ -222,6 +222,21 @@ func convertToolResponse(arch, content string) llm.ChatMessage {
 	default:
 		return llm.ChatMessage{Role: "user", Content: "<tool_response>\n" + content + "\n</tool_response>"}
 	}
+}
+
+// restoredToolCallContent rebuilds an assistant tool-call turn's text when
+// its raw generated text is gone. Qwen models write any prose first, then
+// a blank line and the calls, as the reference template renders it.
+func restoredToolCallContent(arch, content string, toolCalls []api.ToolCall) string {
+	calls := formatAssistantToolCalls(arch, toolCalls)
+	switch arch {
+	case "lfm2", gemmaArch, minicpm5Arch:
+		return calls
+	}
+	if content = strings.TrimSpace(content); content != "" {
+		return content + "\n\n" + calls
+	}
+	return calls
 }
 
 // formatAssistantToolCalls converts prior assistant tool_calls into the

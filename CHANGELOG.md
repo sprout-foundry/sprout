@@ -2,6 +2,15 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.52.0] - 2026-12-24
+
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - fix(mockup): a body font (`data-body-font`) is set in a text face across its weights. Outfit, Nunito, Space Grotesk, Bricolage Grotesque and Fraunces were bundled only as their bold heading cut, so body text chosen in them was drawn bold. Those fonts, and Inter, Manrope and Newsreader, now carry a variable text file (`text`, `text_weights` in `fonts.json`), embedded as "<Family> Text" when the font is the body face; headings keep the cut they were tuned on. `BodyFontFile` gives a build the text face its design used.

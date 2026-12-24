@@ -373,3 +373,32 @@ func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
 		}
 	}
 }
+
+// Markup a drawing gets slightly wrong still lays out: a section with no
+// container keeps the page's side margins, timetable rows written as
+// timetables are rows, a lone child fills the timetable first screen, and a
+// short last row of facts leaves no filled cell.
+func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
+	for _, want := range []string{
+		":is(.section,.timetable-hero,.menu-hero):not(.split-photo,.photo-hero,:has(>.container,>.narrow,>.links,>.split-photo-text)){padding-inline:",
+		":is(.split-photo,:has(>.split-photo-text)){display:grid;",
+		".timetable:has(>.day,>.time){display:grid;",
+		".timetable-hero>:only-child{grid-column:1/-1}",
+		".photo-hero-over>.media.has-img~.photo-hero-text",
+		".invite-date span{font-family:var(--font-body);",
+		".has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}",
+		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
+		".container>.split-photo>.media{border-radius:var(--radius)}",
+		".media{position:relative;max-width:100%;",
+		":where(.gallery-hero){display:grid;",
+		":where(.gallery-hero:not(:has(>.media:nth-child(4 of .media)))){grid-template-columns:2fr 1fr}",
+		":where(.gallery-hero>.media:nth-child(4 of .media):nth-last-child(1 of .media)){grid-column:span 2}",
+	} {
+		if !strings.Contains(baseCSS, want) {
+			t.Errorf("base.css lacks %q", want)
+		}
+	}
+	if strings.Contains(baseCSS, ".facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--border)") {
+		t.Error("facts still paint their gaps, which fills an empty last cell")
+	}
+}

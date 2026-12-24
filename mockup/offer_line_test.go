@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/sprout-foundry/sprout/mockup/kit"
 )
 
 // The offered charter's "Kits by kind of idea" line names exactly the kits
@@ -51,5 +53,20 @@ func TestDraw_OfferedCharterNamesOnlyOfferedKitsByKind(t *testing.T) {
 				t.Errorf("offered line names kit %q which is not on offer:\n%s", kit, line)
 			}
 		}
+	}
+}
+
+// A draw offered no looks (in a product's or brand's own look) has the whole
+// catalogue, so the charter names no kits of its own.
+func TestCharterWithoutOfferedLooksNamesNoKitsOfItsOwn(t *testing.T) {
+	if !strings.Contains(charterFile, staticKitsByKind) {
+		t.Fatal("the charter's kits-by-kind list changed: update staticKitsByKind")
+	}
+	system := charter(kit.Offer{})
+	if strings.Contains(system, "Kits by kind of idea") {
+		t.Errorf("the charter still lists kits by kind:\n%s", system[strings.Index(system, "Kits by kind of idea"):][:200])
+	}
+	if !strings.Contains(system, "Each kit in the catalogue says what kinds of idea it suits.") {
+		t.Error("the charter does not point to the catalogue for what each kit suits")
 	}
 }

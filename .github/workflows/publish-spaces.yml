@@ -113,11 +113,23 @@ jobs:
           sha256sum "$tgz" > spaces-SHA256SUMS
           echo "tgz=$tgz" >> "$GITHUB_OUTPUT"
 
+      - name: Skip a version already on npmjs
+        # A re-run of the Release workflow must not fail on, or replace, what
+        # the first run published.
+        id: published
+        run: |
+          if npm view "@sprout-foundry/spaces@${{ inputs.version }}" version >/dev/null 2>&1; then
+            echo "@sprout-foundry/spaces@${{ inputs.version }} is already published; skipping"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish to npmjs
+        if: steps.published.outputs.done != 'true'
         working-directory: packages/spaces
         run: npm publish "${{ steps.pack.outputs.tgz }}"
 
       - name: Attach the package to the release
+        if: steps.published.outputs.done != 'true'
         # Hosts that choose the runtime version at run time (the Sprout
         # Foundry platform) fetch it from the public release.
         working-directory: packages/spaces

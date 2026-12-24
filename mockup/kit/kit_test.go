@@ -276,10 +276,10 @@ func TestPageOptions(t *testing.T) {
 		t.Fatalf("WithChoice did not set exactly the options: %s", doc)
 	}
 	block := Block(Choice{Kit: "craft", Palette: DefaultPalette, Font: "fraunces", Options: map[string]string{"body-font": "nunito"}}, []string{})
-	if strings.Count(block, "@font-face") != 2 || !strings.Contains(block, `--font-body:"Nunito"`) {
+	if strings.Count(block, "@font-face") != 2 || !strings.Contains(block, `--font-body:"Nunito Text"`) {
 		t.Errorf("the body font is not embedded as the text face")
 	}
-	if same := Block(Choice{Kit: "craft", Palette: DefaultPalette, Font: "fraunces", Options: map[string]string{"body-font": "fraunces"}}, []string{}); strings.Count(same, "@font-face") != 1 {
+	if same := Block(Choice{Kit: "craft", Palette: DefaultPalette, Font: "young-serif", Options: map[string]string{"body-font": "young-serif"}}, []string{}); strings.Count(same, "@font-face") != 1 {
 		t.Errorf("one face used for both was embedded twice")
 	}
 	if !strings.Contains(Catalog(), "data-edge") || len(OptionValues("nav")) == 0 {

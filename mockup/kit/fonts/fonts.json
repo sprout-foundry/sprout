@@ -4,7 +4,9 @@
   "family": "Fraunces",
   "about": "warm soft serif, friendly and characterful",
   "fallback": "Georgia,'Times New Roman',serif",
-  "file": "fraunces.woff2"
+  "file": "fraunces.woff2",
+  "text": "fraunces-text.woff2",
+  "text_weights": "100 900"
  },
  {
   "id": "instrument-serif",
@@ -46,21 +48,27 @@
   "family": "Space Grotesk",
   "about": "technical grotesk with quirks, for software",
   "fallback": "ui-sans-serif,system-ui,sans-serif",
-  "file": "space-grotesk.woff2"
+  "file": "space-grotesk.woff2",
+  "text": "space-grotesk-text.woff2",
+  "text_weights": "300 700"
  },
  {
   "id": "bricolage-grotesque",
   "family": "Bricolage Grotesque",
   "about": "characterful grotesk, contemporary and lively",
   "fallback": "ui-sans-serif,system-ui,sans-serif",
-  "file": "bricolage-grotesque.woff2"
+  "file": "bricolage-grotesque.woff2",
+  "text": "bricolage-grotesque-text.woff2",
+  "text_weights": "200 800"
  },
  {
   "id": "outfit",
   "family": "Outfit",
   "about": "clean geometric sans, modern and even",
   "fallback": "ui-sans-serif,system-ui,sans-serif",
-  "file": "outfit.woff2"
+  "file": "outfit.woff2",
+  "text": "outfit-text.woff2",
+  "text_weights": "100 900"
  },
  {
   "id": "syne",
@@ -88,7 +96,9 @@
   "family": "Nunito",
   "about": "soft rounded sans, gentle and friendly",
   "fallback": "ui-rounded,system-ui,sans-serif",
-  "file": "nunito.woff2"
+  "file": "nunito.woff2",
+  "text": "nunito-text.woff2",
+  "text_weights": "200 1000"
  },
  {
   "id": "archivo-black",
@@ -365,7 +375,9 @@
   "about": "modern news serif, articles and long reads",
   "fallback": "Georgia,'Times New Roman',serif",
   "file": "newsreader.woff2",
-  "weights": "100 900"
+  "weights": "100 900",
+  "text": "newsreader-text.woff2",
+  "text_weights": "200 800"
  },
  {
   "id": "libre-franklin",
@@ -381,7 +393,9 @@
   "about": "neutral Swiss-style grotesque, precise and clean",
   "fallback": "'Helvetica Neue',Helvetica,Arial,sans-serif",
   "file": "inter.woff2",
-  "weights": "100 900"
+  "weights": "100 900",
+  "text": "inter-text.woff2",
+  "text_weights": "100 900"
  },
  {
   "id": "archivo",
@@ -397,7 +411,9 @@
   "about": "geometric grotesque, modern and exact",
   "fallback": "'Helvetica Neue',Arial,sans-serif",
   "file": "manrope.woff2",
-  "weights": "100 900"
+  "weights": "100 900",
+  "text": "manrope-text.woff2",
+  "text_weights": "200 800"
  },
  {
   "id": "great-vibes",
@@ -462,5 +478,149 @@
   "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
   "file": "exo-2.woff2",
   "weights": "100 900"
+ },
+ {
+  "id": "plus-jakarta-sans",
+  "family": "Plus Jakarta Sans",
+  "about": "friendly modern grotesk, polished product sites",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "plus-jakarta-sans.woff2",
+  "weights": "200 800"
+ },
+ {
+  "id": "dm-sans",
+  "family": "DM Sans",
+  "about": "low-contrast geometric sans, plain and readable",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "dm-sans.woff2",
+  "weights": "100 1000"
+ },
+ {
+  "id": "sora",
+  "family": "Sora",
+  "about": "wide geometric sans, technical and futuristic",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "sora.woff2",
+  "weights": "100 800"
+ },
+ {
+  "id": "figtree",
+  "family": "Figtree",
+  "about": "clean friendly sans, open and easy to read",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "figtree.woff2",
+  "weights": "300 900"
+ },
+ {
+  "id": "geist",
+  "family": "Geist",
+  "about": "precise neutral sans for developer and product interfaces",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "geist.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "instrument-sans",
+  "family": "Instrument Sans",
+  "about": "crisp narrow-ish grotesk, balanced and modern",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "instrument-sans.woff2",
+  "weights": "400 700"
+ },
+ {
+  "id": "schibsted-grotesk",
+  "family": "Schibsted Grotesk",
+  "about": "sturdy grotesk with character, confident headlines",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "schibsted-grotesk.woff2",
+  "weights": "400 900"
+ },
+ {
+  "id": "urbanist",
+  "family": "Urbanist",
+  "about": "geometric low-contrast sans, light and contemporary",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "urbanist.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "barlow-condensed",
+  "family": "Barlow Condensed",
+  "about": "narrow modern grotesk, compact and efficient",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "barlow-condensed.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "libre-caslon-text",
+  "family": "Libre Caslon Text",
+  "about": "classic Caslon book serif, literary and trusted",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "libre-caslon-text.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "gelasio",
+  "family": "Gelasio",
+  "about": "sturdy Georgia-like serif, warm and readable",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "gelasio.woff2",
+  "weights": "400 700"
+ },
+ {
+  "id": "besley",
+  "family": "Besley",
+  "about": "robust Clarendon-style serif, bold and old-fashioned",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "besley.woff2",
+  "weights": "400 900"
+ },
+ {
+  "id": "brygada-1918",
+  "family": "Brygada 1918",
+  "about": "gentle humanist serif, cultured and calm",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "brygada-1918.woff2",
+  "weights": "400 700"
+ },
+ {
+  "id": "work-sans",
+  "family": "Work Sans",
+  "about": "plain grotesk, friendly and hardworking",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "work-sans.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "mulish",
+  "family": "Mulish",
+  "about": "minimal humanist sans, light and clear",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "mulish.woff2",
+  "weights": "200 1000"
+ },
+ {
+  "id": "public-sans",
+  "family": "Public Sans",
+  "about": "neutral civic sans, plain and trustworthy",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "public-sans.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "karla",
+  "family": "Karla",
+  "about": "quirky grotesk, warm and informal",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "karla.woff2",
+  "weights": "200 800"
+ },
+ {
+  "id": "rethink-sans",
+  "family": "Rethink Sans",
+  "about": "contemporary grotesk, bright and confident",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "rethink-sans.woff2",
+  "weights": "400 800"
  }
 ]

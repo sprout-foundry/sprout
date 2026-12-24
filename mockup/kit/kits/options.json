@@ -26,11 +26,24 @@
   {"id": "smallcaps", "about": "headings in small capitals: luxe, academic, classic"}
  ]},
  {"attr": "body-font", "about": "The text face (embedded for you); leave it out for the system face.", "values": [
+  {"id": "inter", "about": "neutral precise sans"},
+  {"id": "geist", "about": "exact interface sans, for software"},
+  {"id": "dm-sans", "about": "plain geometric sans"},
+  {"id": "figtree", "about": "open friendly sans"},
+  {"id": "plus-jakarta-sans", "about": "polished modern sans"},
+  {"id": "manrope", "about": "modern geometric sans"},
+  {"id": "work-sans", "about": "plain hardworking grotesk"},
+  {"id": "mulish", "about": "light humanist sans"},
+  {"id": "public-sans", "about": "neutral civic sans, for services and institutions"},
+  {"id": "karla", "about": "warm informal grotesk"},
   {"id": "outfit", "about": "clean geometric sans"},
   {"id": "nunito", "about": "soft rounded sans"},
   {"id": "space-grotesk", "about": "technical grotesk"},
   {"id": "bricolage-grotesque", "about": "lively grotesk"},
   {"id": "young-serif", "about": "bookish serif, for journals and long reads"},
-  {"id": "fraunces", "about": "warm serif, for journals and craft"}
+  {"id": "fraunces", "about": "warm serif, for journals and craft"},
+  {"id": "newsreader", "about": "news serif, for articles and long reads"},
+  {"id": "gelasio", "about": "sturdy readable serif"},
+  {"id": "brygada-1918", "about": "calm humanist serif, for culture and history"}
  ]}
 ]

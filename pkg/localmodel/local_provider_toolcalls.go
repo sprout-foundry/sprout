@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	api "github.com/sprout-foundry/sprout/pkg/agent_api"
 )
@@ -36,6 +37,16 @@ func parseLocalToolCalls(arch, text string) (string, []api.ToolCall) {
 	default:
 		return parseQwenToolCalls(text)
 	}
+}
+
+// usesQwenToolCalls reports whether arch's tool calls go through
+// parseQwenToolCalls (parseLocalToolCalls' default branch).
+func usesQwenToolCalls(arch string) bool {
+	switch arch {
+	case "lfm2", gemmaArch, minicpm5Arch, inklingArch:
+		return false
+	}
+	return true
 }
 
 // parseQwenToolCalls extracts Qwen-style tool calls from model output.
@@ -126,7 +137,9 @@ func parseToolCallBody(body string, idx int) (api.ToolCall, bool) {
 				valEnd = i
 			}
 		}
-		val := strings.TrimSpace(p[:valEnd])
+		// Indentation on the value's first line belongs to code arguments
+		// (edit_file's new_str), so only the tag's line break is trimmed.
+		val := strings.TrimRightFunc(strings.TrimLeft(strings.TrimLeft(p[:valEnd], " \t"), "\r\n"), unicode.IsSpace)
 		if key != "" {
 			var parsed interface{}
 			if json.Unmarshal([]byte(val), &parsed) == nil {

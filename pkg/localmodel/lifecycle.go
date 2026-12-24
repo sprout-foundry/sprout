@@ -179,6 +179,15 @@ func startIdleReaper() {
 	}()
 }
 
+// Shutdown unloads the local model if one is loaded. Unloading lets sinter
+// persist the active conversation's prompt cache, so resuming the session
+// in a new process skips re-prefilling its history.
+func Shutdown() {
+	if globalProvider != nil {
+		_ = globalProvider.Close()
+	}
+}
+
 // IsRunning reports whether the local model is loaded.
 func IsRunning() bool {
 	return globalProvider != nil && globalProvider.isModelLoaded()

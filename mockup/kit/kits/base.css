@@ -325,10 +325,14 @@ body.screens-ready [data-screen]:not(.is-shown){display:none}
 .timetable-next .btn{justify-self:start}
 @media (max-width:820px){.timetable-hero{grid-template-columns:1fr;gap:1.5rem}}
 /* More first screens: a gallery, an invitation, a page of links */
-.gallery-hero{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(9rem,22vh));gap:.6rem}
-.gallery-hero>.media{--ratio:auto;height:100%;border-radius:var(--radius-sm)}
-.gallery-hero>.media:first-child{grid-row:span 2}
-@media (max-width:820px){.gallery-hero{grid-template-columns:1fr 1fr;grid-template-rows:none}.gallery-hero>.media{--ratio:1}.gallery-hero>.media:first-child{grid-column:span 2;grid-row:auto;--ratio:16/10}}
+:where(.gallery-hero){display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(9rem,22vh));gap:.6rem}
+:where(.gallery-hero:not(:has(>.media:nth-child(4 of .media)))){grid-template-columns:2fr 1fr}
+:where(.gallery-hero:has(h1,.display)){grid-template-rows:none}
+.gallery-hero>.media,.gallery-hero>:not(.media)>.media{--ratio:auto;height:100%;min-height:9rem;border-radius:var(--radius-sm)}
+:where(.gallery-hero>.media:nth-child(1 of .media)){grid-row:span 2}
+:where(.gallery-hero>.media:nth-child(4 of .media):nth-last-child(1 of .media)){grid-column:span 2}
+:where(.gallery-hero>:not(.media):has(>.media)){display:grid;grid-auto-rows:1fr;gap:.6rem}
+@media (max-width:820px){:where(.gallery-hero){grid-template-columns:1fr 1fr;grid-template-rows:none}.gallery-hero>.media{--ratio:1}.gallery-hero>.media:nth-child(1 of .media){--ratio:16/10}:where(.gallery-hero>.media:nth-child(1 of .media)){grid-column:span 2;grid-row:auto}}
 .invite{position:relative;isolation:isolate;display:grid;place-items:center;min-height:min(92vh,52rem);padding:3rem 1.25rem}
 .invite>.media{position:absolute;inset:0;z-index:-1;--ratio:auto;border-radius:0}
 .invite-card{width:min(34rem,100%);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:clamp(2rem,5vw,3.5rem);text-align:center}

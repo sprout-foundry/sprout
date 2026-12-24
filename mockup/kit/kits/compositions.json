@@ -45,7 +45,7 @@
  },
  {
   "id": "gallery",
-  "about": "A gallery: a `gallery-hero` of three to five `media` photo slots (the first large, the rest smaller) with the headline, `lead` and action beside or just above it. For makers, florists, photographers, venues and anything people choose by looking."
+  "about": "A gallery: a `gallery-hero` holding only three to five `media` photo slots (the first large, the rest smaller), with the headline, `lead` and action in their own block just above or below it. For makers, florists, photographers, venues and anything people choose by looking."
  },
  {
   "id": "invite",

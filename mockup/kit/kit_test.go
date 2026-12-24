@@ -390,6 +390,9 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
 		".container>.split-photo>.media{border-radius:var(--radius)}",
 		".media{position:relative;max-width:100%;",
+		":where(.gallery-hero){display:grid;",
+		":where(.gallery-hero:not(:has(>.media:nth-child(4 of .media)))){grid-template-columns:2fr 1fr}",
+		":where(.gallery-hero>.media:nth-child(4 of .media):nth-last-child(1 of .media)){grid-column:span 2}",
 	} {
 		if !strings.Contains(baseCSS, want) {
 			t.Errorf("base.css lacks %q", want)

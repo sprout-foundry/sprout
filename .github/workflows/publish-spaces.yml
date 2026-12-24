@@ -128,8 +128,17 @@ jobs:
         working-directory: packages/spaces
         run: npm publish "${{ steps.pack.outputs.tgz }}"
 
+      - name: Attach the published bytes on a re-run
+        # The registry's tarball replaces the rebuilt one, so a release the
+        # first run never attached to still carries what npm serves.
+        if: steps.published.outputs.done == 'true'
+        working-directory: packages/spaces
+        run: |
+          rm -f "${{ steps.pack.outputs.tgz }}"
+          npm pack "@sprout-foundry/spaces@${{ inputs.version }}" --silent
+          sha256sum "${{ steps.pack.outputs.tgz }}" > spaces-SHA256SUMS
+
       - name: Attach the package to the release
-        if: steps.published.outputs.done != 'true'
         # Hosts that choose the runtime version at run time (the Sprout
         # Foundry platform) fetch it from the public release.
         working-directory: packages/spaces

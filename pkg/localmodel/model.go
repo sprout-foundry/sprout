@@ -150,7 +150,7 @@ func ListModels() []ModelStatus {
 func catalogStatus(m *catalog.CatalogModel, dir string, installed bool) ModelStatus {
 	adapterInstalled := false
 	if installed && m.Adapter != nil {
-		adapterInstalled, _ = fileMatchesSHA256(filepath.Join(dir, filepath.Base(m.Adapter.File)), m.Adapter.SHA256)
+		adapterInstalled = adapterFileMatches(filepath.Join(dir, filepath.Base(m.Adapter.File)), m.Adapter.SHA256)
 	}
 	// MinRAM reflects the "can select at all" threshold (MinRAMSelect) —
 	// this field answers "how much RAM do I need to use this model", which
@@ -215,8 +215,10 @@ func quantScore(q string) int {
 // variant of the same size, matching SelectModelForRAM's own preference) or
 // an installed directory's exact basename. Returns an error if unknown.
 func ResolveModelID(id string) (*ModelStatus, error) {
-	statuses := ListModels()
+	return resolveModelIDIn(ListModels(), id)
+}
 
+func resolveModelIDIn(statuses []ModelStatus, id string) (*ModelStatus, error) {
 	for _, cm := range catalog.ModelCatalog {
 		if !strings.EqualFold(cm.Name, id) {
 			continue
@@ -258,8 +260,9 @@ func TieredModelInfos(ram uint64) []api.ModelInfo {
 	infos := make([]api.ModelInfo, 0, len(tiered))
 	ramGB := float64(ram) / (1024 * 1024 * 1024)
 
+	statuses := ListModels()
 	for _, tm := range tiered {
-		status, _ := ResolveModelID(tm.Model.Name)
+		status, _ := resolveModelIDIn(statuses, tm.Model.Name)
 		installed := status != nil && status.Installed
 
 		info := api.ModelInfo{ID: tm.Model.Name, Name: tm.Model.Name}
@@ -318,11 +321,11 @@ func TieredModelInfos(ram uint64) []api.ModelInfo {
 	// duplicate rows for one set of weights.
 	resolved := make(map[string]bool, len(infos))
 	for i := range infos {
-		if status, err := ResolveModelID(infos[i].ID); err == nil {
+		if status, err := resolveModelIDIn(statuses, infos[i].ID); err == nil {
 			resolved[status.Dir] = true
 		}
 	}
-	for _, s := range ListModels() {
+	for _, s := range statuses {
 		if !s.Installed || !s.IsTuned || resolved[s.Dir] {
 			continue
 		}

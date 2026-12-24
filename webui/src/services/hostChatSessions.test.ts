@@ -14,6 +14,7 @@ import { setActiveHost } from '../host/accessor';
 import { fetchChatSessionMessages } from './chatSessions';
 import {
   appendHostTurn,
+  appendTurnToHostStore,
   createHostChatSessionsApi,
   fetchChatSessionMessagesForActiveStore,
   hostApiURL,
@@ -448,5 +449,115 @@ describe('host chat sessions are scoped to the workspace project', () => {
     expect(new Headers(bodyless?.headers).get('Content-Type')).toBe('application/json');
     const init = { method: 'POST', body: '{"id":"c1"}' };
     expect(withChatSessionsProject('/api/chat-sessions/rename', init, '')).toEqual(['/api/chat-sessions/rename', init]);
+  });
+});
+
+describe("a chat's turn calls reach the host store in order", () => {
+  afterEach(() => setActiveHost(headlessHost()));
+
+  it('sends the answer only after the question has landed', async () => {
+    const base = headlessHost();
+    setActiveHost({
+      ...base,
+      transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+      capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+    });
+    const bodies: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/chat-sessions/turn')) {
+        const body = JSON.parse(String(init?.body));
+        bodies.push(body.response === undefined ? 'question' : 'answer');
+        if (body.response === undefined) await held;
+      }
+      return host.fetchFn(input, init);
+    });
+
+    appendTurnToHostStore('ordered-chat', 'add a form');
+    appendTurnToHostStore('ordered-chat', 'add a form', 'done');
+    await vi.waitFor(() => expect(bodies).toEqual(['question']));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(bodies).toEqual(['question']);
+
+    release();
+    await vi.waitFor(() => expect(bodies).toEqual(['question', 'answer']));
+  });
+
+  it('does not hold an answer behind a question that never lands', async () => {
+    vi.useFakeTimers();
+    try {
+      const base = headlessHost();
+      setActiveHost({
+        ...base,
+        transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+        capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+      });
+      const bodies: string[] = [];
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/api/chat-sessions/turn')) {
+          const body = JSON.parse(String(init?.body));
+          bodies.push(body.response === undefined ? 'question' : 'answer');
+          if (body.response === undefined) return new Promise<Response>(() => undefined);
+        }
+        return host.fetchFn(input, init);
+      });
+      appendTurnToHostStore('stuck-chat', 'stuck', undefined);
+      appendTurnToHostStore('stuck-chat', 'stuck', 'done');
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(bodies).toEqual(['question', 'answer']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('holds only the chat whose call is stuck', async () => {
+    const base = headlessHost();
+    setActiveHost({
+      ...base,
+      transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+      capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+    });
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/chat-sessions/turn')) {
+        const body = JSON.parse(String(init?.body));
+        sent.push(`${body.chat_id}:${body.response === undefined ? 'question' : 'answer'}`);
+        if (body.chat_id === 'held-chat') return new Promise<Response>(() => undefined);
+      }
+      return host.fetchFn(input, init);
+    });
+    appendTurnToHostStore('held-chat', 'stuck');
+    appendTurnToHostStore('free-chat', 'other');
+    appendTurnToHostStore('free-chat', 'other', 'done');
+    await vi.waitFor(() => expect(sent).toEqual(['held-chat:question', 'free-chat:question', 'free-chat:answer']));
+  });
+
+  it('sends a held call to the project it was made in', async () => {
+    const base = headlessHost();
+    setActiveHost({
+      ...base,
+      transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+      capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+    });
+    const projects: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/chat-sessions/turn')) {
+        const body = JSON.parse(String(init?.body));
+        projects.push(body.project);
+        if (body.response === undefined) await held;
+      }
+      return host.fetchFn(input, init);
+    });
+    const restore = registerActiveChatSessionsProject('acme/first');
+    appendTurnToHostStore('project-chat', 'add a form');
+    appendTurnToHostStore('project-chat', 'add a form', 'done');
+    restore();
+    const restoreOther = registerActiveChatSessionsProject('acme/second');
+    release();
+    await vi.waitFor(() => expect(projects).toEqual(['acme/first', 'acme/first']));
+    restoreOther();
   });
 });

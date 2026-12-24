@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/sprout-foundry/sinter/llm/catalog"
 )
@@ -162,6 +163,25 @@ func fileMatchesSHA256(path, want string) (bool, string) {
 	}
 	got := hex.EncodeToString(h.Sum(nil))
 	return got == strings.ToLower(want), got
+}
+
+// adapterHashes caches adapterFileMatches by path, size and mtime: model
+// listing runs on every chat request (the vision probe), and re-hashing
+// each installed adapter there costs more than the listing itself.
+var adapterHashes sync.Map
+
+func adapterFileMatches(path, want string) bool {
+	st, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	key := fmt.Sprintf("%s|%d|%d|%s", path, st.Size(), st.ModTime().UnixNano(), want)
+	if ok, cached := adapterHashes.Load(key); cached {
+		return ok.(bool)
+	}
+	ok, _ := fileMatchesSHA256(path, want)
+	adapterHashes.Store(key, ok)
+	return ok
 }
 
 // patchTokenizerConfig patches tokenizer_config.json for models whose chat

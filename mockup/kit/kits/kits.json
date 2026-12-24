@@ -1092,5 +1092,368 @@
    "--btn-border": "3px"
   },
   "css": "*,*::before,*::after{border-radius:0!important;box-shadow:none!important}.card,.btn,.badge{border-color:var(--text)}a:not(.btn){text-decoration:underline;text-underline-offset:.15em}"
+ },
+ "crisp": {
+  "about": "Crisp business software: white space, hairline borders, small type and a black main button, the look of a serious modern product, for B2B software, SaaS products, project management, team workspaces, issue trackers and internal tools.",
+  "brief": "The first screen a `product`: a short headline in two lines, a `lead`, a solid dark main action and a ghost second one, and below it a large `frame-browser` holding the app's real screen (`sidebar`, `topbar`, a `table` or board of real items). Then a `logo-row`, features as a `grid-3` of hairline `card`s with a small `icon-badge` and two lines each, a `compare` or `tabs` showing the product's main views, pricing `card`s with the middle one highlighted, and a plain `cta-band`. Near-white palettes with one cool accent. Avoid: gradients, illustrations, rounded pills, more than one accent color.",
+  "compositions": [
+   "product",
+   "centered",
+   "tiles",
+   "type",
+   "content"
+  ],
+  "surfaces": [
+   "grid",
+   "dots"
+  ],
+  "fonts": [
+   "geist",
+   "inter",
+   "instrument-sans"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "8px",
+   "--radius-sm": "6px",
+   "--radius-btn": "7px",
+   "--shadow": "0 0 0 1px var(--border)",
+   "--shadow-lg": "0 0 0 1px var(--border),0 24px 60px rgba(0,0,0,.10)",
+   "--shadow-btn": "none",
+   "--head-weight": "600",
+   "--head-tracking": "-.03em",
+   "--h1": "3.4rem",
+   "--display": "4.4rem"
+  },
+  "css": ".card{box-shadow:none;border:1px solid var(--border)}.btn-primary{background:var(--text);color:var(--bg);border-color:var(--text)}.eyebrow{font-size:.78rem;color:var(--muted)}.frame-browser{box-shadow:var(--shadow-lg)}"
+ },
+ "midnight": {
+  "about": "Midnight AI: a deep dark page, a soft glow behind the headline, glassy panels and a gradient word, for AI tools, AI assistants, chatbots, machine learning platforms, AI agents and data platforms.",
+  "brief": "Always a \"-dark\" palette with a bright accent. The first screen `centered`: a short headline with one word in `text-gradient`, a `lead`, the main action, and below a `glow` behind a `frame-browser` showing the product at work (a prompt and its real answer, or an agent's steps as a `check-list`). Then a `bento` of `glass` tiles, each one capability with a small screen or `stat`; `steps` for how it works; a `quote` from a team that uses it; pricing `card`s; a closing `section-dark` call to action. Avoid: photos of people, warm or paper textures, serif type, flat bright color blocks.",
+  "compositions": [
+   "centered",
+   "product",
+   "tiles",
+   "type"
+  ],
+  "surfaces": [
+   "mesh",
+   "grid",
+   "dots"
+  ],
+  "fonts": [
+   "sora",
+   "geist",
+   "space-grotesk"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "18px",
+   "--radius-sm": "12px",
+   "--radius-btn": "999px",
+   "--shadow": "0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)",
+   "--shadow-lg": "0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent),0 30px 90px color-mix(in srgb,var(--primary) 22%,transparent)",
+   "--shadow-btn": "0 0 24px color-mix(in srgb,var(--primary) 45%,transparent)",
+   "--head-weight": "600",
+   "--head-tracking": "-.035em",
+   "--h1": "3.8rem",
+   "--display": "5rem"
+  },
+  "css": ".card{background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid color-mix(in srgb,var(--text) 10%,transparent)}.eyebrow,.badge{border:1px solid color-mix(in srgb,var(--primary) 40%,transparent);border-radius:999px;padding:.2em .8em}"
+ },
+ "friendly": {
+  "about": "Friendly consumer app: big rounded corners, warm bright color, a phone in the first screen and cheerful plain words, for consumer apps, habit trackers, to-do apps, budgeting apps, meal planners, family organisers and personal productivity.",
+  "brief": "The first screen a `product` with a `frame-phone` (or two, slightly overlapping) showing the app's main screen with real items, beside a headline that says what life is like with it, a `lead` and app store style actions. Then three `feature` rows in a `zigzag`, each with its own phone screen; a `steps` row; `chip`s for what people use it for; a `quote` from a user; a `faq`; and a `section-primary` call to action. Warm, bright palettes; the `pill` nav. Avoid: dense tables, hairline-only cards, dark corporate color, long paragraphs.",
+  "compositions": [
+   "product",
+   "split-photo",
+   "centered",
+   "tiles"
+  ],
+  "surfaces": [
+   "dots",
+   "mesh"
+  ],
+  "fonts": [
+   "plus-jakarta-sans",
+   "figtree",
+   "urbanist"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "26px",
+   "--radius-sm": "16px",
+   "--radius-btn": "999px",
+   "--shadow": "0 2px 6px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.07)",
+   "--shadow-lg": "0 28px 70px rgba(0,0,0,.14)",
+   "--shadow-btn": "0 8px 20px color-mix(in srgb,var(--primary) 30%,transparent)",
+   "--head-weight": "800",
+   "--head-tracking": "-.025em"
+  },
+  "css": ".icon-badge{border-radius:18px}.frame-phone{box-shadow:var(--shadow-lg)}"
+ },
+ "ledger": {
+  "about": "Money and trust: steady navy or green, exact tabular numbers, clean cards and a product screen with real figures, for fintech, payments, invoicing, payroll, banking apps, accounting software, expense tracking and billing platforms.",
+  "brief": "The first screen a `product` or `content`: a calm, confident headline, a `lead`, one main action, and a `frame-browser` (or a `float-card` stack) showing real figures: a balance, an invoice, a payout `table` with dates and amounts. Numbers in tabular figures everywhere. Then three `stat`s (customers, volume, uptime), features as a `grid-3` of `card`s with `icon-badge`s, a security row as `check-list` (encryption, compliance, support), `price` cards, a `faq`. Navy, deep green or ink palettes with one bright accent for actions. Avoid: playful shapes, stickers, script type, loud gradients.",
+  "compositions": [
+   "product",
+   "content",
+   "type",
+   "tiles"
+  ],
+  "surfaces": [
+   "grid",
+   "pinstripe"
+  ],
+  "fonts": [
+   "dm-sans",
+   "manrope",
+   "schibsted-grotesk"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "12px",
+   "--radius-sm": "8px",
+   "--radius-btn": "8px",
+   "--shadow": "0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.06)",
+   "--shadow-lg": "0 20px 50px rgba(0,0,0,.12)",
+   "--shadow-btn": "none",
+   "--head-weight": "650",
+   "--head-tracking": "-.02em"
+  },
+  "css": ".price,.stat,.table{font-variant-numeric:tabular-nums}.card{border:1px solid var(--border)}"
+ },
+ "metric": {
+  "about": "Data and dashboards: charts as the picture, monospace labels and numbers, a dense but tidy grid, for analytics, monitoring, observability, reporting tools, business intelligence, dashboards and status pages.",
+  "brief": "The first screen a `product` whose `frame-browser` holds a real dashboard built from kit parts: a `topbar`, a row of `stat`s with deltas, a chart drawn with simple bars or a line, and a `table` of recent events. Labels, `kicker`s and small numbers in monospace; headline in the sans. Then a `bento` with one chart or number per tile; `tabs` across the product's main views; integrations as a `logo-row` or `chip`s; a `compare` with the old way; pricing by usage in `price` cards. Light or \"-dark\" palettes with one signal color and a second for alerts. Avoid: photos, decorative textures, rounded pills, big illustrations.",
+  "compositions": [
+   "product",
+   "tiles",
+   "type",
+   "centered"
+  ],
+  "surfaces": [
+   "grid",
+   "dots"
+  ],
+  "fonts": [
+   "geist",
+   "inter",
+   "space-grotesk"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "6px",
+   "--radius-sm": "4px",
+   "--radius-btn": "6px",
+   "--shadow": "0 0 0 1px var(--border)",
+   "--shadow-lg": "0 0 0 1px var(--border),0 18px 44px rgba(0,0,0,.12)",
+   "--shadow-btn": "none",
+   "--head-weight": "600",
+   "--head-tracking": "-.025em"
+  },
+  "css": ".kicker,.eyebrow,.stat-label,.badge,.chip,.table{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.8rem}.stat,.price{font-variant-numeric:tabular-nums}.card{box-shadow:none;border:1px solid var(--border)}"
+ },
+ "pastel": {
+  "about": "Soft and creative: pastel gradients, big friendly type, floating cards and a playful product shot, for creator tools, design tools, whiteboards, collaboration apps, newsletter platforms, website builders and link-in-bio tools.",
+  "brief": "The first screen `centered` or `product`: a big, warm headline with a `mark-underline` or `text-gradient` word, a `lead`, the main action, and below the product as a `frame-browser` with two or three `float-card`s overlapping it (a comment, a cursor with a name, a shared item). Then features as a `bento` of pastel tiles, each a different tint of the palette; `avatar`s for people working together; `steps`; templates or examples as a `gallery`; a `section-soft` call to action. Light pastel palettes; the `pill` nav and the `wave` or `curve` edge. Avoid: dark corporate color, dense tables, hard square corners, serif type.",
+  "compositions": [
+   "centered",
+   "product",
+   "tiles",
+   "gallery"
+  ],
+  "surfaces": [
+   "mesh",
+   "dots"
+  ],
+  "fonts": [
+   "bricolage-grotesque",
+   "plus-jakarta-sans",
+   "urbanist"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "22px",
+   "--radius-sm": "14px",
+   "--radius-btn": "14px",
+   "--shadow": "0 4px 14px rgba(0,0,0,.05),0 16px 40px rgba(0,0,0,.06)",
+   "--shadow-lg": "0 30px 80px rgba(0,0,0,.12)",
+   "--shadow-btn": "0 6px 16px color-mix(in srgb,var(--primary) 25%,transparent)",
+   "--head-weight": "700",
+   "--head-tracking": "-.03em",
+   "--display": "4.8rem"
+  },
+  "css": ".bento>.card:nth-child(3n+1){background:color-mix(in srgb,var(--primary) 12%,var(--surface))}.bento>.card:nth-child(3n+2){background:color-mix(in srgb,var(--accent) 14%,var(--surface))}.float-card{transform:rotate(-2deg)}"
+ },
+ "corporate": {
+  "about": "Enterprise and established: a structured layout, conservative blue, customer logos, security and proof up front, for enterprise software, cybersecurity, compliance, CRM, HR software, ERP, IT services and procurement platforms.",
+  "brief": "The first screen a `content` or `product`: a plain headline naming the outcome, a `lead`, a main action to book a demo and a second to see the product; beside it the product screen in a `frame-browser`. Directly under it a `logo-row` of customers. Then three `stat`s of results, solutions by team as `tabs` or a `grid-3` of `card`s, a security and compliance strip of `badge`s (certifications, data location, single sign-on), a case-study `quote` with name and role, a `compare` table of plans, and `footer` columns. Blue, navy or slate palettes. Avoid: playful shapes, pastel gradients, exclamation marks, handwritten or display type.",
+  "compositions": [
+   "content",
+   "product",
+   "type",
+   "centered"
+  ],
+  "surfaces": [
+   "grid",
+   "pinstripe",
+   "dots"
+  ],
+  "fonts": [
+   "schibsted-grotesk",
+   "libre-franklin",
+   "inter"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "6px",
+   "--radius-sm": "4px",
+   "--radius-btn": "4px",
+   "--shadow": "0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.05)",
+   "--shadow-lg": "0 16px 40px rgba(0,0,0,.12)",
+   "--shadow-btn": "none",
+   "--head-weight": "700",
+   "--head-tracking": "-.015em"
+  },
+  "css": ".eyebrow{text-transform:uppercase;letter-spacing:.1em;font-size:.74rem}.card{border:1px solid var(--border)}.section-soft{border-top:1px solid var(--border);border-bottom:1px solid var(--border)}"
+ },
+ "care": {
+  "about": "Calm and caring software: airy white, soft teal or blue, rounded friendly type and plain reassuring words, for health apps, telehealth, patient portals, mental health apps, carer apps, pharmacy apps and medical scheduling.",
+  "brief": "The first screen a `split-photo` or `product`: a gentle headline about how it helps, a `lead`, one clear action, and either a calm photo slot of care being given or a `frame-phone` with the app's real screen (the next appointment, a message from a nurse). Then `steps` for getting started, features as a `grid-3` of `card`s with soft `icon-badge`s, a privacy row as a `check-list`, a `quote` from a patient or carer, a `faq`, and a soft call to action. Light teal, blue or sage palettes, plenty of white, large readable text. Avoid: dark palettes, loud colors, dense tables, jargon, sharp corners.",
+  "compositions": [
+   "split-photo",
+   "product",
+   "centered",
+   "content"
+  ],
+  "surfaces": [
+   "dots",
+   "linen"
+  ],
+  "fonts": [
+   "figtree",
+   "dm-sans",
+   "plus-jakarta-sans"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "20px",
+   "--radius-sm": "14px",
+   "--radius-btn": "999px",
+   "--shadow": "0 2px 8px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05)",
+   "--shadow-lg": "0 24px 60px rgba(0,0,0,.10)",
+   "--shadow-btn": "none",
+   "--head-weight": "650",
+   "--head-tracking": "-.015em"
+  },
+  "css": "body{font-size:1.05rem}.icon-badge{background:color-mix(in srgb,var(--primary) 12%,var(--surface));color:var(--primary)}"
+ },
+ "campus": {
+  "about": "Bright learning: cheerful color, progress bars and streaks, lesson cards and a friendly mascot-free product screen, for learning platforms, study apps, quiz apps, language learning, edtech, training platforms and coding bootcamps.",
+  "brief": "The first screen a `product` or `tiles`: a motivating headline, a `lead`, a main action to start learning, and a `frame-phone` or `frame-browser` showing a real lesson (a question with its choices, a progress bar, a streak). Then subjects or tracks as `chip`s or a `grid-4` of colorful `card`s, `steps` from first lesson to result, `stat`s of learners and lessons, a `timeline` of a learning path, a `quote` from a learner, pricing for learners and for schools. Bright, saturated palettes with two or three accents. Avoid: serious serif type, dark corporate color, dense legal-looking text.",
+  "compositions": [
+   "product",
+   "tiles",
+   "centered",
+   "split-photo"
+  ],
+  "surfaces": [
+   "dots",
+   "grid",
+   "ruled"
+  ],
+  "fonts": [
+   "urbanist",
+   "plus-jakarta-sans",
+   "sora"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "18px",
+   "--radius-sm": "12px",
+   "--radius-btn": "14px",
+   "--shadow": "0 3px 0 color-mix(in srgb,var(--text) 10%,transparent)",
+   "--shadow-lg": "0 6px 0 color-mix(in srgb,var(--text) 12%,transparent),0 20px 40px rgba(0,0,0,.08)",
+   "--shadow-btn": "0 4px 0 color-mix(in srgb,var(--primary) 60%,#000)",
+   "--head-weight": "800",
+   "--head-tracking": "-.02em"
+  },
+  "css": ".card{border:2px solid var(--border)}.btn{font-weight:700}"
+ },
+ "bazaar": {
+  "about": "A marketplace: a search box in the first screen, photo cards in a tidy grid, clear categories and trust up front, for marketplaces, directories, listings, rental platforms, job boards, booking platforms and two-sided platforms.",
+  "brief": "The first screen `centered` or `photo`: a short headline, a large search field with a `select` and a main action as the first thing to use, and `chip`s of popular categories under it. Then a `grid-4` of listing `card`s, each a `media` photo slot, a title, a place and a `price`; categories as a `grid-3` of photo `card`s; `steps` for each side (finding and listing); a `stat` row; a call to action for people who list. Light palettes with one strong accent; photos carry the color. Avoid: product screenshots in frames, dense text, dark pages, made-up review scores.",
+  "compositions": [
+   "centered",
+   "photo",
+   "gallery",
+   "tiles"
+  ],
+  "surfaces": [
+   "dots",
+   "grid"
+  ],
+  "fonts": [
+   "urbanist",
+   "dm-sans",
+   "outfit"
+  ],
+  "vars": {
+   "--font-head": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "14px",
+   "--radius-sm": "10px",
+   "--radius-btn": "10px",
+   "--shadow": "0 1px 3px rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.06)",
+   "--shadow-lg": "0 18px 44px rgba(0,0,0,.14)",
+   "--shadow-btn": "none",
+   "--head-weight": "700",
+   "--head-tracking": "-.02em"
+  },
+  "css": ".card .media{border-radius:var(--radius-sm)}.card-hover:hover{box-shadow:var(--shadow-lg)}"
+ },
+ "refined": {
+  "about": "Refined and thoughtful: a serif display headline over a plain sans, warm off-white, quiet product screens and lots of room, for writing tools, note-taking, knowledge bases, documentation tools, research tools, wikis and legal tech.",
+  "brief": "Serif headings, sans body and interface. The first screen `type` or `product`: a calm serif headline of a few words, a `lead`, one main action, then a wide `frame-browser` with the product's real document or page in it. Then features as `feature` rows with small screens, a `quote` set large in the serif, `steps`, a `compare` of plans, and a quiet `section-soft` call to action. Warm off-white or ink palettes with one muted accent. Avoid: gradients, glows, neon, pill buttons, icon-heavy grids.",
+  "compositions": [
+   "type",
+   "product",
+   "content",
+   "journal"
+  ],
+  "surfaces": [
+   "paper",
+   "grain",
+   "dots"
+  ],
+  "fonts": [
+   "instrument-serif",
+   "newsreader",
+   "fraunces"
+  ],
+  "vars": {
+   "--font-head": "'Iowan Old Style','Palatino Linotype',Georgia,serif",
+   "--font-body": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+   "--radius": "10px",
+   "--radius-sm": "6px",
+   "--radius-btn": "8px",
+   "--shadow": "0 0 0 1px var(--border)",
+   "--shadow-lg": "0 0 0 1px var(--border),0 20px 50px rgba(0,0,0,.08)",
+   "--shadow-btn": "none",
+   "--head-weight": "400",
+   "--head-tracking": "-.015em",
+   "--display": "4.6rem"
+  },
+  "css": ".card{box-shadow:none;border:1px solid var(--border)}.quote{font-family:var(--font-head);font-size:1.6rem}.stat,.price{font-family:var(--font-body);font-variant-numeric:tabular-nums}"
  }
 }

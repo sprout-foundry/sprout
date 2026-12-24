@@ -462,5 +462,69 @@
   "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
   "file": "exo-2.woff2",
   "weights": "100 900"
+ },
+ {
+  "id": "plus-jakarta-sans",
+  "family": "Plus Jakarta Sans",
+  "about": "friendly modern grotesk, polished product sites",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "plus-jakarta-sans.woff2",
+  "weights": "200 800"
+ },
+ {
+  "id": "dm-sans",
+  "family": "DM Sans",
+  "about": "low-contrast geometric sans, plain and readable",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "dm-sans.woff2",
+  "weights": "100 1000"
+ },
+ {
+  "id": "sora",
+  "family": "Sora",
+  "about": "wide geometric sans, technical and futuristic",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "sora.woff2",
+  "weights": "100 800"
+ },
+ {
+  "id": "figtree",
+  "family": "Figtree",
+  "about": "clean friendly sans, open and easy to read",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "figtree.woff2",
+  "weights": "300 900"
+ },
+ {
+  "id": "geist",
+  "family": "Geist",
+  "about": "precise neutral sans for developer and product interfaces",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "geist.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "instrument-sans",
+  "family": "Instrument Sans",
+  "about": "crisp narrow-ish grotesk, balanced and modern",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "instrument-sans.woff2",
+  "weights": "400 700"
+ },
+ {
+  "id": "schibsted-grotesk",
+  "family": "Schibsted Grotesk",
+  "about": "sturdy grotesk with character, confident headlines",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "schibsted-grotesk.woff2",
+  "weights": "400 900"
+ },
+ {
+  "id": "urbanist",
+  "family": "Urbanist",
+  "about": "geometric low-contrast sans, light and contemporary",
+  "fallback": "ui-sans-serif,system-ui,sans-serif",
+  "file": "urbanist.woff2",
+  "weights": "100 900"
  }
 ]

@@ -169,7 +169,9 @@ func Execute() error {
 	applyCommandGroups(rootCmd)
 	installUsageErrorHooks(rootCmd)
 	registerProviderFlagCompletion(agentCmd, commitCmd, planCmd, reviewStagedCmd, shellCmd)
-	if err := rootCmd.Execute(); err != nil {
+	err := rootCmd.Execute()
+	localmodel.Shutdown()
+	if err != nil {
 		// Render exactly one clean line (already-reported errors render
 		// nothing — the command showed them while running), then exit with
 		// a code scripts can branch on: 2 usage, 130 interrupted, 1 other.

@@ -452,7 +452,7 @@ describe('host chat sessions are scoped to the workspace project', () => {
   });
 });
 
-describe('a chat\'s turn calls reach the host store in order', () => {
+describe("a chat's turn calls reach the host store in order", () => {
   afterEach(() => setActiveHost(headlessHost()));
 
   it('sends the answer only after the question has landed', async () => {
@@ -498,7 +498,7 @@ describe('a chat\'s turn calls reach the host store in order', () => {
         if (String(input).endsWith('/api/chat-sessions/turn')) {
           const body = JSON.parse(String(init?.body));
           bodies.push(body.response === undefined ? 'question' : 'answer');
-          if (body.response === undefined) return new Promise<Response>(() => {});
+          if (body.response === undefined) return new Promise<Response>(() => undefined);
         }
         return host.fetchFn(input, init);
       });

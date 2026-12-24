@@ -158,7 +158,9 @@ export function appendTurnToHostStore(chatId: string | null | undefined, query: 
   // late question from the same question asked again only by order.
   const apiBaseURL = host.transport.apiBaseURL;
   const ahead = hostTurnQueue.get(chatId);
-  const waited = ahead ? Promise.race([ahead, new Promise<void>((r) => setTimeout(r, HOST_TURN_WAIT_MS))]) : Promise.resolve();
+  const waited = ahead
+    ? Promise.race([ahead, new Promise<void>((r) => setTimeout(r, HOST_TURN_WAIT_MS))])
+    : Promise.resolve();
   const sent = waited.then(() => appendHostTurn(apiBaseURL, chatId, query, response));
   hostTurnQueue.set(chatId, sent);
   void sent.then(() => {

@@ -389,6 +389,7 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 		".has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}",
 		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
 		".container>.split-photo>.media{border-radius:var(--radius)}",
+		".media{position:relative;max-width:100%;",
 	} {
 		if !strings.Contains(baseCSS, want) {
 			t.Errorf("base.css lacks %q", want)

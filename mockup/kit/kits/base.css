@@ -76,7 +76,7 @@ p{margin:0 0 1em}
 .price{font-family:var(--font-head);font-weight:800;font-size:1.25rem;color:var(--text)}
 .feature .icon-badge{margin-bottom:1rem}
 /* Media placeholders (no photos are loaded: color, shape and an icon stand in) */
-.media{position:relative;aspect-ratio:var(--ratio,4/3);display:grid;place-items:center;color:var(--primary);background:radial-gradient(120% 90% at 20% 10%,color-mix(in srgb,var(--accent) 35%,var(--soft)) 0%,transparent 55%),radial-gradient(120% 120% at 90% 100%,color-mix(in srgb,var(--primary) 30%,var(--soft)) 0%,var(--soft) 70%)}
+.media{position:relative;max-width:100%;aspect-ratio:var(--ratio,4/3);display:grid;place-items:center;color:var(--primary);background:radial-gradient(120% 90% at 20% 10%,color-mix(in srgb,var(--accent) 35%,var(--soft)) 0%,transparent 55%),radial-gradient(120% 120% at 90% 100%,color-mix(in srgb,var(--primary) 30%,var(--soft)) 0%,var(--soft) 70%)}
 .media .i{width:3.2rem;height:3.2rem;opacity:.85}
 /* A picture slot holding the person's picture (set by whoever shows the page) */
 .has-img{background:var(--img) center/cover no-repeat}

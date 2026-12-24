@@ -260,13 +260,7 @@ func formatQwenAssistantToolCalls(toolCalls []api.ToolCall) string {
 		sb.WriteString("<tool_call>\n<function=")
 		sb.WriteString(tc.Function.Name)
 		sb.WriteString(">\n")
-		var args map[string]interface{}
-		if json.Unmarshal([]byte(tc.Function.Arguments), &args) == nil {
-			keys := make([]string, 0, len(args))
-			for k := range args {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
+		if keys, args, ok := argsInOrder(tc.Function.Arguments); ok {
 			for _, k := range keys {
 				sb.WriteString("<parameter=")
 				sb.WriteString(k)

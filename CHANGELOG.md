@@ -2,6 +2,12 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.51.1] - 2026-12-24
+
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - fix(chat): a host chat store (`capabilities.chatSessions`) gets a turn's calls in order. The question and the answer were sent without waiting, so a fast answer could reach the store first, and the late question was then stored again as a new turn. Each chat's calls now wait for the one ahead of them, for at most 15 seconds.

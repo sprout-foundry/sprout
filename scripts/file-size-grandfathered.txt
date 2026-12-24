@@ -6,7 +6,7 @@
 cmd/deploy.go 576
 cmd/mcp_add_servers.go 521
 cmd/wasm/agent_funcs.go 513
-mockup/kit/kit.go 825
+mockup/kit/kit.go 808
 pkg/acp/serve.go 595
 pkg/agent/agent.go 601
 pkg/agent/agent_change_methods.go 524

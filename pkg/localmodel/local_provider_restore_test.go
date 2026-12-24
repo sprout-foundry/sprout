@@ -13,7 +13,8 @@ import (
 func TestRestoredToolCallContentMatchesGeneratedText(t *testing.T) {
 	reply := "The lower index should be `mid - 1`.\n\n<tool_call>\n<function=edit_file>\n" +
 		"<parameter=new_str>\n\tif len(s)%2 == 0 {\n\t\treturn s[mid-1]\n\t}\n</parameter>\n" +
-		"<parameter=path>\nstats/stats.go\n</parameter>\n</function>\n</tool_call>"
+		"<parameter=path>\nstats/stats.go\n</parameter>\n" +
+		"<parameter=old_str>\n\treturn s[mid]\n</parameter>\n</function>\n</tool_call>"
 	content, calls := parseQwenToolCalls(reply)
 	if len(calls) != 1 {
 		t.Fatalf("parsed %d calls, want 1", len(calls))

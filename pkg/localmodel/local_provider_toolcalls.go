@@ -115,6 +115,7 @@ func parseToolCallBody(body string, idx int) (api.ToolCall, bool) {
 	}
 
 	args := make(map[string]interface{})
+	var order []string
 	p := r[gt+1:]
 	for {
 		ps := strings.Index(p, "<parameter=")
@@ -141,6 +142,9 @@ func parseToolCallBody(body string, idx int) (api.ToolCall, bool) {
 		// (edit_file's new_str), so only the tag's line break is trimmed.
 		val := strings.TrimRightFunc(strings.TrimLeft(strings.TrimLeft(p[:valEnd], " \t"), "\r\n"), unicode.IsSpace)
 		if key != "" {
+			if _, seen := args[key]; !seen {
+				order = append(order, key)
+			}
 			var parsed interface{}
 			if json.Unmarshal([]byte(val), &parsed) == nil {
 				args[key] = parsed
@@ -159,13 +163,13 @@ func parseToolCallBody(body string, idx int) (api.ToolCall, bool) {
 		parseInlineParams(body[fnStart:], args)
 	}
 
-	argsJSON, _ := json.Marshal(args)
+	argsJSON := marshalArgsInOrder(args, order)
 	return api.ToolCall{
 		ID:   fmt.Sprintf("call_%d_%d", time.Now().UnixNano(), idx),
 		Type: "function",
 		Function: api.ToolCallFunction{
 			Name:      name,
-			Arguments: string(argsJSON),
+			Arguments: argsJSON,
 		},
 	}, true
 }

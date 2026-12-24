@@ -532,4 +532,32 @@ describe("a chat's turn calls reach the host store in order", () => {
     appendTurnToHostStore('free-chat', 'other', 'done');
     await vi.waitFor(() => expect(sent).toEqual(['held-chat:question', 'free-chat:question', 'free-chat:answer']));
   });
+
+  it('sends a held call to the project it was made in', async () => {
+    const base = headlessHost();
+    setActiveHost({
+      ...base,
+      transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+      capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+    });
+    const projects: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/chat-sessions/turn')) {
+        const body = JSON.parse(String(init?.body));
+        projects.push(body.project);
+        if (body.response === undefined) await held;
+      }
+      return host.fetchFn(input, init);
+    });
+    const restore = registerActiveChatSessionsProject('acme/first');
+    appendTurnToHostStore('project-chat', 'add a form');
+    appendTurnToHostStore('project-chat', 'add a form', 'done');
+    restore();
+    const restoreOther = registerActiveChatSessionsProject('acme/second');
+    release();
+    await vi.waitFor(() => expect(projects).toEqual(['acme/first', 'acme/first']));
+    restoreOther();
+  });
 });

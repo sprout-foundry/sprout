@@ -510,4 +510,28 @@ describe("a chat's turn calls reach the host store in order", () => {
       vi.useRealTimers();
     }
   });
+
+  it('holds only the chat whose call is stuck', async () => {
+    const base = headlessHost();
+    setActiveHost({
+      ...base,
+      transport: { apiBaseURL: HOST_BASE, wsURL: '', authMode: 'bearer' },
+      capabilities: { ...base.capabilities, chat: true, chatSessions: true },
+    });
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/chat-sessions/turn')) {
+        const body = JSON.parse(String(init?.body));
+        sent.push(`${body.chat_id}:${body.response === undefined ? 'question' : 'answer'}`);
+        if (body.chat_id === 'host-chat-1') return new Promise<Response>(() => undefined);
+      }
+      return host.fetchFn(input, init);
+    });
+    appendTurnToHostStore('host-chat-1', 'stuck');
+    appendTurnToHostStore('host-chat-2', 'other');
+    appendTurnToHostStore('host-chat-2', 'other', 'done');
+    await vi.waitFor(() =>
+      expect(sent).toEqual(['host-chat-1:question', 'host-chat-2:question', 'host-chat-2:answer']),
+    );
+  });
 });

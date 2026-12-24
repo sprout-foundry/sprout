@@ -141,6 +141,12 @@ const hostTurnQueue = new Map<string, Promise<void>>();
 // How long a turn call waits for a stuck one ahead of it.
 const HOST_TURN_WAIT_MS = 15_000;
 
+function waitAtMost(ahead: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
+  return Promise.race([ahead, timeout]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Append a finished turn to the host store when the active host advertises the
  * `chatSessions` capability. This is the single seam both agent backends share:
@@ -158,9 +164,7 @@ export function appendTurnToHostStore(chatId: string | null | undefined, query: 
   // late question from the same question asked again only by order.
   const apiBaseURL = host.transport.apiBaseURL;
   const ahead = hostTurnQueue.get(chatId);
-  const waited = ahead
-    ? Promise.race([ahead, new Promise<void>((r) => setTimeout(r, HOST_TURN_WAIT_MS))])
-    : Promise.resolve();
+  const waited = ahead ? waitAtMost(ahead, HOST_TURN_WAIT_MS) : Promise.resolve();
   const sent = waited.then(() => appendHostTurn(apiBaseURL, chatId, query, response));
   hostTurnQueue.set(chatId, sent);
   void sent.then(() => {

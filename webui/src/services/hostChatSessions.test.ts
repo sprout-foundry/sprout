@@ -474,8 +474,8 @@ describe("a chat's turn calls reach the host store in order", () => {
       return host.fetchFn(input, init);
     });
 
-    appendTurnToHostStore('host-chat-1', 'add a form');
-    appendTurnToHostStore('host-chat-1', 'add a form', 'done');
+    appendTurnToHostStore('ordered-chat', 'add a form');
+    appendTurnToHostStore('ordered-chat', 'add a form', 'done');
     await vi.waitFor(() => expect(bodies).toEqual(['question']));
     await new Promise((r) => setTimeout(r, 20));
     expect(bodies).toEqual(['question']);
@@ -502,8 +502,8 @@ describe("a chat's turn calls reach the host store in order", () => {
         }
         return host.fetchFn(input, init);
       });
-      appendTurnToHostStore('host-chat-1', 'stuck', undefined);
-      appendTurnToHostStore('host-chat-1', 'stuck', 'done');
+      appendTurnToHostStore('stuck-chat', 'stuck', undefined);
+      appendTurnToHostStore('stuck-chat', 'stuck', 'done');
       await vi.advanceTimersByTimeAsync(16_000);
       expect(bodies).toEqual(['question', 'answer']);
     } finally {
@@ -523,15 +523,13 @@ describe("a chat's turn calls reach the host store in order", () => {
       if (String(input).endsWith('/api/chat-sessions/turn')) {
         const body = JSON.parse(String(init?.body));
         sent.push(`${body.chat_id}:${body.response === undefined ? 'question' : 'answer'}`);
-        if (body.chat_id === 'host-chat-1') return new Promise<Response>(() => undefined);
+        if (body.chat_id === 'held-chat') return new Promise<Response>(() => undefined);
       }
       return host.fetchFn(input, init);
     });
-    appendTurnToHostStore('host-chat-1', 'stuck');
-    appendTurnToHostStore('host-chat-2', 'other');
-    appendTurnToHostStore('host-chat-2', 'other', 'done');
-    await vi.waitFor(() =>
-      expect(sent).toEqual(['host-chat-1:question', 'host-chat-2:question', 'host-chat-2:answer']),
-    );
+    appendTurnToHostStore('held-chat', 'stuck');
+    appendTurnToHostStore('free-chat', 'other');
+    appendTurnToHostStore('free-chat', 'other', 'done');
+    await vi.waitFor(() => expect(sent).toEqual(['held-chat:question', 'free-chat:question', 'free-chat:answer']));
   });
 });

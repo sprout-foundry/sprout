@@ -163,12 +163,13 @@ export function appendTurnToHostStore(chatId: string | null | undefined, query: 
   // A fast answer's call must not overtake its question's: the store tells a
   // late question from the same question asked again only by order.
   const apiBaseURL = host.transport.apiBaseURL;
-  const ahead = hostTurnQueue.get(chatId);
+  const key = `${apiBaseURL}\n${chatId}`;
+  const ahead = hostTurnQueue.get(key);
   const waited = ahead ? waitAtMost(ahead, HOST_TURN_WAIT_MS) : Promise.resolve();
   const sent = waited.then(() => appendHostTurn(apiBaseURL, chatId, query, response));
-  hostTurnQueue.set(chatId, sent);
+  hostTurnQueue.set(key, sent);
   void sent.then(() => {
-    if (hostTurnQueue.get(chatId) === sent) hostTurnQueue.delete(chatId);
+    if (hostTurnQueue.get(key) === sent) hostTurnQueue.delete(key);
   });
 }
 

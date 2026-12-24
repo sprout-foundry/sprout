@@ -37,7 +37,18 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install -g npm@^11.5.1
 
+      - name: Skip a version already on npmjs
+        # A re-run of the Release workflow must not fail on, or replace, what
+        # the first run published.
+        id: published
+        run: |
+          if npm view "@sprout-foundry/design@${{ inputs.version }}" version >/dev/null 2>&1; then
+            echo "@sprout-foundry/design@${{ inputs.version }} is already published; skipping"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish to npmjs
+        if: steps.published.outputs.done != 'true'
         run: |
           npm pkg set version="${{ inputs.version }}"
           npm pkg set version="${{ inputs.version }}" -w @sprout-foundry/design

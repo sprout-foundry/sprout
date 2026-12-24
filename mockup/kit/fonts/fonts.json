@@ -110,5 +110,357 @@
   "about": "condensed all-caps headline type, for sport and signage",
   "fallback": "Impact,'Arial Narrow',sans-serif",
   "file": "bebas-neue.woff2"
+ },
+ {
+  "id": "pixelify-sans",
+  "family": "Pixelify Sans",
+  "about": "readable pixel type, 8-bit games and arcades",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "pixelify-sans.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "silkscreen",
+  "family": "Silkscreen",
+  "about": "small blocky pixel capitals, arcade scoreboards",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "silkscreen.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "vt323",
+  "family": "VT323",
+  "about": "old terminal pixel type, retro computers and consoles",
+  "fallback": "ui-monospace,'Courier New',monospace",
+  "file": "vt323.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "jetbrains-mono",
+  "family": "JetBrains Mono",
+  "about": "clear coding monospace, developer tools",
+  "fallback": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+  "file": "jetbrains-mono.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "space-mono",
+  "family": "Space Mono",
+  "about": "quirky geometric monospace, tech with character",
+  "fallback": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+  "file": "space-mono.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "dm-mono",
+  "family": "DM Mono",
+  "about": "soft low-contrast monospace, calm and modern",
+  "fallback": "ui-monospace,'SF Mono',Menlo,Consolas,monospace",
+  "file": "dm-mono.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "eb-garamond",
+  "family": "EB Garamond",
+  "about": "classic book Garamond, trusted and established",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "eb-garamond.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "crimson-pro",
+  "family": "Crimson Pro",
+  "about": "sober contemporary serif, professional and clear",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "crimson-pro.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "spectral",
+  "family": "Spectral",
+  "about": "sharp elegant text serif, considered and serious",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "spectral.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "poiret-one",
+  "family": "Poiret One",
+  "about": "thin art deco geometric capitals, glamorous",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "poiret-one.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "gruppo",
+  "family": "Gruppo",
+  "about": "wide thin deco capitals, stylish and airy",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "gruppo.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "big-shoulders-display",
+  "family": "Big Shoulders Display",
+  "about": "tall condensed geometric capitals, deco and industrial",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "big-shoulders-display.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "caveat",
+  "family": "Caveat",
+  "about": "quick marker handwriting, notes and doodles",
+  "fallback": "'Marker Felt','Comic Sans MS',cursive",
+  "file": "caveat.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "amatic-sc",
+  "family": "Amatic SC",
+  "about": "narrow hand-drawn capitals, chalkboards and crafts",
+  "fallback": "'Marker Felt',cursive",
+  "file": "amatic-sc.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "patrick-hand",
+  "family": "Patrick Hand",
+  "about": "neat friendly handwriting, readable and warm",
+  "fallback": "'Comic Sans MS',cursive",
+  "file": "patrick-hand.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "grenze-gotisch",
+  "family": "Grenze Gotisch",
+  "about": "bold modern blackletter, gothic and readable",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "grenze-gotisch.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "texturina",
+  "family": "Texturina",
+  "about": "medieval textura serif, fantasy and dark fiction",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "texturina.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "jacquard-24",
+  "family": "Jacquard 24",
+  "about": "pixel blackletter, gothic games and metal",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "jacquard-24.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "bungee",
+  "family": "Bungee",
+  "about": "blocky signage capitals, urban and bold",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "bungee.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "rubik-mono-one",
+  "family": "Rubik Mono One",
+  "about": "wide heavy rounded capitals, loud and graphic",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "rubik-mono-one.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "bagel-fat-one",
+  "family": "Bagel Fat One",
+  "about": "fat bubbly letters, Y2K and pop",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "bagel-fat-one.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "sancreek",
+  "family": "Sancreek",
+  "about": "ornate wood-type western capitals, saloons and posters",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "sancreek.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "holtwood-one-sc",
+  "family": "Holtwood One SC",
+  "about": "heavy wood-type slab capitals, wanted posters",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "holtwood-one-sc.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "zilla-slab",
+  "family": "Zilla Slab",
+  "about": "sturdy friendly slab serif, rustic and practical",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "zilla-slab.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "pacifico",
+  "family": "Pacifico",
+  "about": "rounded retro surf script, sunny and casual",
+  "fallback": "'Brush Script MT',cursive",
+  "file": "pacifico.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "shrikhand",
+  "family": "Shrikhand",
+  "about": "fat italic display, ice cream and summer fun",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "shrikhand.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "fredoka",
+  "family": "Fredoka",
+  "about": "soft rounded sans, cheerful and friendly",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "fredoka.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "oswald",
+  "family": "Oswald",
+  "about": "condensed gothic capitals, workshops and signage",
+  "fallback": "Impact,'Arial Narrow',sans-serif",
+  "file": "oswald.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "saira-stencil-one",
+  "family": "Saira Stencil One",
+  "about": "stencil capitals, crates, tools and building sites",
+  "fallback": "Impact,sans-serif",
+  "file": "saira-stencil-one.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "black-ops-one",
+  "family": "Black Ops One",
+  "about": "heavy stencil display, rugged and industrial",
+  "fallback": "Impact,sans-serif",
+  "file": "black-ops-one.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "old-standard-tt",
+  "family": "Old Standard TT",
+  "about": "old newspaper serif, headlines and datelines",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "old-standard-tt.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "newsreader",
+  "family": "Newsreader",
+  "about": "modern news serif, articles and long reads",
+  "fallback": "Georgia,'Times New Roman',serif",
+  "file": "newsreader.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "libre-franklin",
+  "family": "Libre Franklin",
+  "about": "bold Franklin Gothic, newspaper headlines",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "libre-franklin.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "inter",
+  "family": "Inter",
+  "about": "neutral Swiss-style grotesque, precise and clean",
+  "fallback": "'Helvetica Neue',Helvetica,Arial,sans-serif",
+  "file": "inter.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "archivo",
+  "family": "Archivo",
+  "about": "tight bold grotesque, posters and studios",
+  "fallback": "'Helvetica Neue',Arial,sans-serif",
+  "file": "archivo.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "manrope",
+  "family": "Manrope",
+  "about": "geometric grotesque, modern and exact",
+  "fallback": "'Helvetica Neue',Arial,sans-serif",
+  "file": "manrope.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "great-vibes",
+  "family": "Great Vibes",
+  "about": "flowing wedding script, romantic and formal",
+  "fallback": "'Snell Roundhand','Apple Chancery',cursive",
+  "file": "great-vibes.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "pinyon-script",
+  "family": "Pinyon Script",
+  "about": "engraved copperplate script, invitations",
+  "fallback": "'Snell Roundhand',cursive",
+  "file": "pinyon-script.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "bangers",
+  "family": "Bangers",
+  "about": "comic book action lettering, loud and fun",
+  "fallback": "Impact,'Comic Sans MS',sans-serif",
+  "file": "bangers.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "grandstander",
+  "family": "Grandstander",
+  "about": "bouncy chunky display, kids and games",
+  "fallback": "'Comic Sans MS',sans-serif",
+  "file": "grandstander.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "comic-neue",
+  "family": "Comic Neue",
+  "about": "tidy comic lettering, friendly and readable",
+  "fallback": "'Comic Sans MS',sans-serif",
+  "file": "comic-neue.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "oxanium",
+  "family": "Oxanium",
+  "about": "angular techno capitals, games and sci-fi",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "oxanium.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "chakra-petch",
+  "family": "Chakra Petch",
+  "about": "cut-corner tech sans, esports and HUDs",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "chakra-petch.woff2",
+  "weights": "100 900"
+ },
+ {
+  "id": "exo-2",
+  "family": "Exo 2",
+  "about": "sleek futuristic sans, space and robotics",
+  "fallback": "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "file": "exo-2.woff2",
+  "weights": "100 900"
  }
 ]

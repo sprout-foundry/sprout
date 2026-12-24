@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	gitops "github.com/sprout-foundry/sprout/pkg/git"
 )
 
 type gitFixReviewJob struct {
@@ -235,7 +237,7 @@ func getAllGitFiles(status *GitStatus) []GitFile {
 const maxFilesPerSection = 500
 
 func (ws *ReactWebServer) gitCommandForProjectFolder(projectFolder string, args ...string) *exec.Cmd {
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", gitops.StableDiffArgs(args)...) // #nosec G204 G702 -- fixed git binary; args are caller-supplied subcommand/flags, StableDiffArgs only inserts fixed flags
 	if strings.TrimSpace(projectFolder) != "" {
 		cmd.Dir = projectFolder
 	}

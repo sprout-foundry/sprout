@@ -85,6 +85,7 @@ type Pricing struct {
 type Capabilities struct {
 	Tools            *bool `json:"tools,omitempty"`
 	Vision           *bool `json:"vision,omitempty"`
+	Video            *bool `json:"video,omitempty"`
 	Reasoning        *bool `json:"reasoning,omitempty"`
 	StructuredOutput *bool `json:"structured_output,omitempty"`
 	Streaming        *bool `json:"streaming,omitempty"`
@@ -129,6 +130,9 @@ func CapabilityTags(c Capabilities) []string {
 	if IsTrue(c.Vision) {
 		tags = append(tags, "vision")
 	}
+	if IsTrue(c.Video) {
+		tags = append(tags, "video")
+	}
 	if IsTrue(c.Reasoning) {
 		tags = append(tags, "reasoning")
 	}
@@ -154,6 +158,7 @@ func CapabilitiesFromTags(tags []string) Capabilities {
 	return Capabilities{
 		Tools:            has("tools"),
 		Vision:           has("vision"),
+		Video:            has("video"),
 		Reasoning:        has("reasoning"),
 		StructuredOutput: has("structured_output"),
 	}

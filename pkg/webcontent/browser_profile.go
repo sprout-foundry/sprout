@@ -298,8 +298,8 @@ func (m *ProfileManager) Launch(ctx context.Context, name string) (*ProfileInsta
 		return nil, agenterrors.NewPermanentError(fmt.Sprintf("launch headed Chromium for profile %q: %v (profiles require a machine with a display)", name, err), cause)
 	}
 	pid := l.PID()
-	browser := rod.New().ControlURL(u)
-	if err := browser.Connect(); err != nil {
+	browser, err := connectBrowserBounded(ctx, u, l.Kill)
+	if err != nil {
 		// The process is up but unusable: kill it so it does not outlive
 		// the failed launch and race the caller's cleanup.
 		l.Kill()

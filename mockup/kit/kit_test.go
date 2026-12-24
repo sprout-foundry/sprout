@@ -140,7 +140,7 @@ func TestCompositionAndFont(t *testing.T) {
 		t.Errorf("the font licence is missing")
 	}
 	look := Look{Colors: map[string]string{"primary": "#123456"}, FontBody: "Inter, sans-serif"}
-	if withLook := Block(Choice{Kit: "craft", Palette: LookPalette, Font: "fraunces", Look: &look, Uses: true}, []string{}); strings.Contains(withLook, "@font-face") {
+	if withLook := Block(Choice{Kit: "craft", Palette: LookPalette, Font: "fraunces", Look: &look, Uses: true}, []string{}); strings.Contains(withLook, `font-family:"Fraunces"`) {
 		t.Errorf("a product's own look got a bundled font over its type")
 	}
 	if f, b, ok := FontFile("fraunces"); !ok || f.Family != "Fraunces" || len(b) < 1000 {
@@ -352,5 +352,24 @@ func TestMenuComposition(t *testing.T) {
 	cat := CatalogOf(Offer{Looks: []LookOption{{Kit: "craft", Composition: "menu", Font: "fraunces"}}})
 	if !strings.Contains(cat, "Compositions: menu.") || !strings.Contains(cat, "\n- menu: ") {
 		t.Errorf("the catalogue does not offer the menu composition to craft:\n%s", cat)
+	}
+}
+
+// Every surface a page names gets its texture, and a section using it as a
+// class is isolated so the texture stays behind its content.
+func TestEverySurfaceIsStyledAndIsolated(t *testing.T) {
+	isolated := ""
+	for _, line := range strings.Split(baseCSS, "\n") {
+		if strings.HasPrefix(line, ":is(.tex-") && strings.HasSuffix(line, "{position:relative;isolation:isolate}") {
+			isolated = line
+		}
+	}
+	for _, id := range SurfaceIDs() {
+		if id != "mesh" && !strings.Contains(baseCSS, `:root[data-surface="`+id+`"]`) {
+			t.Errorf("surface %q has no texture", id)
+		}
+		if !strings.Contains(isolated, ".tex-"+id+",") && !strings.Contains(isolated, ".tex-"+id+")") {
+			t.Errorf("surface %q is not isolated as a section class", id)
+		}
 	}
 }

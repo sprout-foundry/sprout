@@ -161,6 +161,50 @@ func (p *GenericProvider) SendVisionRequest(ctx context.Context, messages []api.
 // The cache_control key is placed inside the image_url object so
 // providers that don't use the new top-level array form (e.g. OpenAI
 // image_url blocks) still get the right wire format.
+// ModelInfoVideoVerdict reads one model_info entry's video tags. known is
+// false when the entry names no video modality (a "video" grant, or a
+// text-only/no-video restriction).
+func ModelInfoVideoVerdict(modelInfo ModelInfo) (verdict, known bool) {
+	for _, tag := range modelInfo.Tags {
+		switch strings.ToLower(strings.TrimSpace(tag)) {
+		case "text-only", "text_only", "textonly", "no-video", "no_video", "novideo":
+			return false, true
+		}
+	}
+	for _, tag := range modelInfo.Tags {
+		if strings.EqualFold(strings.TrimSpace(tag), "video") {
+			return true, true
+		}
+	}
+	return false, false
+}
+
+// SupportsVideo reports whether the current model can accept video input.
+// Video is opt-in (unlike vision's optimistic default): only an explicit
+// "video" tag grants it, and a "video" tag implies vision. Uncatalogued
+// models are treated as video-incapable so clips fall back to frame
+// extraction rather than failing on the wire.
+func (p *GenericProvider) SupportsVideo() bool {
+	if !p.config.Models.SeesImages() {
+		return false
+	}
+	p.mu.RLock()
+	currentModel := strings.TrimSpace(p.model)
+	p.mu.RUnlock()
+	if currentModel == "" {
+		currentModel = strings.TrimSpace(p.config.Defaults.Model)
+	}
+	if currentModel == "" {
+		return false
+	}
+	if mi := p.config.GetModelInfo(currentModel); mi != nil {
+		if verdict, known := ModelInfoVideoVerdict(*mi); known {
+			return verdict
+		}
+	}
+	return false
+}
+
 func (p *GenericProvider) buildMultiModalContent(text string, images []api.ImageData) interface{} {
 	parts := make([]map[string]interface{}, 0, len(images)+1)
 	cacheImages := visionCacheImagesEnabled()
@@ -169,8 +213,19 @@ func (p *GenericProvider) buildMultiModalContent(text string, images []api.Image
 	// for best cost/quality. We preserve relative order within each type.
 	// (https://docs.anthropic.com/en/docs/build-with-claude/vision)
 
-	// Add image parts first
+	// Add media parts first
 	for _, img := range images {
+		if api.IsVideoMIME(img.Type) {
+			videoURL := p.buildImageURL(img)
+			if videoURL == "" {
+				continue
+			}
+			parts = append(parts, map[string]interface{}{
+				"type":      "video_url",
+				"video_url": map[string]interface{}{"url": videoURL},
+			})
+			continue
+		}
 		imageURL := p.buildImageURL(img)
 		if imageURL == "" {
 			// Skip invalid images - caller should ensure valid image data

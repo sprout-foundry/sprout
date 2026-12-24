@@ -1,13 +1,7 @@
-// Package kit is the design kit planner mockups are built from: style
-// kits (one shared component stylesheet in a few looks, each with a design
-// brief the model composes to and a few rules of its own), contrast-checked
-// colour palettes, an icon set (Lucide, ISC licence) and a small runtime for
-// screens, tabs and forms. The model names a kit and a palette on the
-// document's <html> element and references icons by name; the platform adds
-// the kit itself, so the model writes markup instead of styling and drawing,
-// and every mockup looks designed rather than generated. Strip gives back the
-// model's own document (the source), which is what a change is made to;
-// Assemble adds the kit to it for showing and saving.
+// Package kit is the design kit mockups are built from: style kits (one
+// component stylesheet in many looks, each with a brief the model composes
+// to), contrast-checked palettes, Lucide icons (ISC) and a small runtime.
+// Strip gives back the model's own document; Assemble adds the kit to it.
 package kit
 
 import (
@@ -102,6 +96,10 @@ type Font struct {
 	About    string `json:"about"`
 	Fallback string `json:"fallback"`
 	File     string `json:"file"`
+	// Weights is the font-weight range the face is used for. A display face
+	// has one cut; "100 900" shows that cut at every weight the kit asks for
+	// instead of letting the browser fake a bold from it.
+	Weights string `json:"weights,omitempty"`
 }
 
 var (

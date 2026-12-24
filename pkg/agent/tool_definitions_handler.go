@@ -211,6 +211,10 @@ func buildToolEnvFromAgent(agent *Agent) tools.ToolEnv {
 		c := agent.getClient()
 		return c != nil && api.ResolveVisionCapability(c).AcceptsImages
 	}
+	env.PrimaryAcceptsVideo = func() bool {
+		c := agent.getClient()
+		return c != nil && api.SupportsVideo(c)
+	}
 	env.ProviderType = func() api.ClientType { return agent.getClientType() }
 	wireSkills(&env, agent)
 	env.AllowedSkills = agent.activePersonaSkills()

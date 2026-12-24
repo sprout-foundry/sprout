@@ -56,6 +56,8 @@ func withKitCatalog(text string, offer kit.Offer) string {
 		text = withOfferedKits(text, offer.Looks)
 		cat += "\n## On offer for this design\n\nThis design picks its kit, first-screen composition, heading font and surface from the ones listed above — " +
 			"do not name others. Of those, pick what suits this idea best.\n"
+	} else {
+		text = strings.Replace(text, staticKitsByKind, "Each kit in the catalogue says what kinds of idea it suits.", 1)
 	}
 	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
 }
@@ -74,7 +76,6 @@ func withOfferedComposition(text string) string {
 // what it is for — a list of kits the offer forbids would contradict the
 // catalogue.
 func withOfferedKits(text string, looks []kit.LookOption) string {
-	old := "Kits by kind of idea, as a\n  start: parties, kids and family apps `playful`; bars, gigs and late\n  nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and\n  bespoke services `luxe`; wellness, gardens and therapists `organic`;\n  tutors, lessons and courses `academic`; record shops, barbers and diners\n  `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and\n  local services `bold`, `clean` or `soft`; apps and tools `clean` or\n  `studio`."
 	var b strings.Builder
 	b.WriteString("Kits by kind of idea, as a start:")
 	for i, l := range looks {
@@ -86,8 +87,12 @@ func withOfferedKits(text string, looks []kit.LookOption) string {
 		b.WriteString(l.Kit + " (" + kit.KitKinds(l.Kit) + ")")
 	}
 	b.WriteString(".")
-	return strings.Replace(text, old, b.String(), 1)
+	return strings.Replace(text, staticKitsByKind, b.String(), 1)
 }
+
+// staticKitsByKind is the charter's own "Kits by kind of idea" list, which
+// names only some kits: a draw replaces it with the kits it may use.
+const staticKitsByKind = "Kits by kind of idea, as a\n  start: parties, kids and family apps `playful`; bars, gigs and late\n  nights `night`; gyms, coaches and clubs `sport`; salons, fine dining and\n  bespoke services `luxe`; wellness, gardens and therapists `organic`;\n  tutors, lessons and courses `academic`; record shops, barbers and diners\n  `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and\n  local services `bold`, `clean` or `soft`; apps and tools `clean` or\n  `studio`."
 
 func stripCharterVersion(text string) string {
 	if i := strings.Index(text, "\n"); i >= 0 && strings.HasPrefix(text, "charter-version:") {

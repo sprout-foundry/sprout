@@ -2,6 +2,14 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.51.3] - 2026-12-24
+
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - fix(mockup): a design drawn with no looks offered no longer leans on the charter's own list of fourteen kits; the catalogue's descriptions decide. Screens whose content is their pictures (a gallery, a portfolio, a shop's products) may have twelve picture slots instead of six, and the first screen may run to 200 lines. The `bold` kit gains the photo, split-photo and poster compositions, and `studio` gains type and content.

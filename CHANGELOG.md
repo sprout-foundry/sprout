@@ -2,6 +2,16 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.52.1] - 2026-12-24
+
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - fix(mockup): designs lay out when their markup is slightly off. A section the drawing left without a `container` keeps the page's side margins (it ran to the window edge), a lone child fills the timetable first screen instead of its narrow first column, timetable rows written as one `timetable` each are laid out as rows, and a short last row of `facts` leaves an empty cell instead of a solid block. A nav over the first screen (`data-nav="over"`) turns white only over a dark top (a filled photo, a photo band, a dark or primary band), so it stays readable over an empty photo slot or a light page, and the photo hero's words turn white with their photo even when the nav sits between them. The invitation date's small words are set in the body face, since script heading faces run together in spaced capitals. The timetable composition and the charter say a `timetable` holds one row per entry. A photo hero's words written inside its `media` stay visible once the photo is filled (they were hidden with the placeholder's icon) and sit over the photo like the sibling form; a photo hero that is also a `section` stays full-bleed. A wrapper holding `split-photo-text` gets the split layout under any class name, and a split photo inside a `container` gets a gap and rounded corners instead of a bleed layout squeezed into the column. A `media` is never wider than its column, so a page rule that stretches one to full height no longer pushes the words beside it off the screen. The gallery first screen fills its grid with three or four photos (it left empty cells unless there were five), and its layout rules give way to a page's own gallery CSS instead of overriding it; the composition says the headline goes outside the `gallery-hero`.

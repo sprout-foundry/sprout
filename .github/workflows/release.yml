@@ -659,19 +659,21 @@ jobs:
         fetch-depth: 0
     - name: Tag and push
       # A re-run of the Release workflow (e.g. after a publish failure) must
-      # not fail on a tag that already exists; skip a tag that already points
-      # at the release commit, and refuse to move one that points elsewhere.
+      # not fail on a tag that already exists. The release job moves the
+      # version tag onto its asset commit, so an existing mockup tag may sit on
+      # the commit before it: skip one whose mockup/ tree matches, and refuse
+      # to move one whose module differs.
       run: |
         git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
         git fetch origin "refs/tags/mockup/${GITHUB_REF_NAME}:refs/tags/mockup/${GITHUB_REF_NAME}" 2>/dev/null || true
-        TARGET="${GITHUB_REF_NAME}^{commit}"
+        TARGET="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
         if git rev-parse -q --verify "refs/tags/mockup/${GITHUB_REF_NAME}" >/dev/null; then
           EXISTING="$(git rev-parse "refs/tags/mockup/${GITHUB_REF_NAME}^{commit}")"
-          if [ "$EXISTING" = "$TARGET" ]; then
-            echo "mockup/${GITHUB_REF_NAME} already points at $TARGET; skipping"
+          if [ "$(git rev-parse "$EXISTING:mockup")" = "$(git rev-parse "$TARGET:mockup")" ]; then
+            echo "mockup/${GITHUB_REF_NAME} already tags this mockup module ($EXISTING); skipping"
             exit 0
           fi
-          echo "::error::mockup/${GITHUB_REF_NAME} already points at $EXISTING, expected $TARGET"
+          echo "::error::mockup/${GITHUB_REF_NAME} tags a different mockup module ($EXISTING), expected $TARGET"
           exit 1
         fi
         git tag "mockup/${GITHUB_REF_NAME}" "$TARGET"

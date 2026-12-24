@@ -4,6 +4,8 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- fix(chat): a host chat store (`capabilities.chatSessions`) gets a turn's calls in order. The question and the answer were sent without waiting, so a fast answer could reach the store first, and the late question was then stored again as a new turn. Each chat's calls now wait for the one ahead of them, for at most 15 seconds.
+
 - feat(mockup): sixteen more looks for designs. Before, a request the kit could not draw (an 8-bit arcade, a tattoo studio, a law firm, a wedding) was given an unrelated look. The new kits are `pixel`, `terminal`, `professional`, `deco`, `sketch`, `gothic`, `y2k`, `western`, `sunny`, `workshop`, `newsprint`, `swiss`, `romantic`, `comic`, `future` and `brutalist`, each described by the businesses it suits so the matching kit is offered first. They bring 44 heading fonts (monospace, slab, stencil, blackletter, script, handwriting, deco and pixel faces, latin subsets under the SIL OFL without reserved names; notices in `mockup/kit/fonts/LICENSE`) and four surfaces: `ruled`, `scanlines`, `sunburst` and `awning`. A font can declare the weights its file covers (`weights`), so a face cut at its display weight is never thickened by the browser. Script, handwriting and blackletter headings ignore the caps and small-caps options, since those faces do not work in capitals.
 
 - fix(mockup): on a phone, the nav's links stay on one row that scrolls sideways, with the last links fading out at the edge, instead of wrapping onto several lines under the brand. A masthead nav keeps its links centred while they fit.

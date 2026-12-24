@@ -137,6 +137,16 @@ export function createHostChatSessionsApi(apiBaseURL: string, project?: string):
   return createChatSessionsApi(hostChatSessionsFetch(apiBaseURL, project ?? ''));
 }
 
+const hostTurnQueue = new Map<string, Promise<void>>();
+// How long a turn call waits for a stuck one ahead of it.
+const HOST_TURN_WAIT_MS = 15_000;
+
+function waitAtMost(ahead: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
+  return Promise.race([ahead, timeout]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Append a finished turn to the host store when the active host advertises the
  * `chatSessions` capability. This is the single seam both agent backends share:
@@ -149,8 +159,19 @@ export function createHostChatSessionsApi(apiBaseURL: string, project?: string):
  */
 export function appendTurnToHostStore(chatId: string | null | undefined, query: string, response?: string): void {
   const host = getActiveHost();
-  if (!host || !host.capabilities.chatSessions) return;
-  void appendHostTurn(host.transport.apiBaseURL, chatId, query, response);
+  if (!host || !host.capabilities.chatSessions || !chatId) return;
+  // A fast answer's call must not overtake its question's: the store tells a
+  // late question from the same question asked again only by order.
+  const apiBaseURL = host.transport.apiBaseURL;
+  const project = activeChatSessionsProject;
+  const key = `${apiBaseURL}\n${project}\n${chatId}`;
+  const ahead = hostTurnQueue.get(key);
+  const waited = ahead ? waitAtMost(ahead, HOST_TURN_WAIT_MS) : Promise.resolve();
+  const sent = waited.then(() => appendHostTurn(apiBaseURL, chatId, query, response, project));
+  hostTurnQueue.set(key, sent);
+  void sent.then(() => {
+    if (hostTurnQueue.get(key) === sent) hostTurnQueue.delete(key);
+  });
 }
 
 /**

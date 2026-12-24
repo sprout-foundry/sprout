@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/sprout-foundry/sinter/llm"
 	"github.com/sprout-foundry/sinter/llm/catalog"
@@ -261,6 +262,10 @@ func logLocalExchange(tag, prompt, raw string, promptTokens int, toolCalls int) 
 	log.Printf("local[%s]: PROMPT_TAIL=%q", tag, trunc(prompt[max(0, len(prompt)-1200):], 1200))
 	if os.Getenv("SPROUT_DUMP_PROMPT") != "" {
 		_ = os.WriteFile(os.Getenv("SPROUT_DUMP_PROMPT"), []byte(prompt), 0o600)
+	}
+	if dir := os.Getenv("SPROUT_DUMP_PROMPT_DIR"); dir != "" {
+		name := fmt.Sprintf("prompt-%d.txt", time.Now().UnixNano())
+		_ = os.WriteFile(filepath.Join(dir, name), []byte(prompt), 0o600)
 	}
 	log.Printf("local[%s]: RAW_OUTPUT=%q", tag, trunc(raw, 1200))
 }

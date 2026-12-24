@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	agenterrors "github.com/sprout-foundry/sprout/pkg/errors"
 )
 
 // assistantChatResponse is a minimal valid chat completion body the check can reuse.
@@ -281,5 +283,41 @@ func TestCheckConnectionModelsProbeCanonicalizesAlias(t *testing.T) {
 	}
 	if err := provider.CheckConnection(); err != nil {
 		t.Fatalf("expected connection check to succeed, got %v", err)
+	}
+}
+
+// A 4xx from the bounded chat means the server refused the request; retrying
+// the startup check for 30 s cannot change that.
+func TestCheckConnectionRejectedRequestIsNotRetryable(t *testing.T) {
+	ResetConnCheckCacheForTests()
+	t.Cleanup(ResetConnCheckCacheForTests)
+
+	for _, tc := range []struct {
+		status    int
+		retryable bool
+	}{
+		{http.StatusBadRequest, false},
+		{http.StatusNotFound, false},
+		{http.StatusTooManyRequests, true},
+		{http.StatusServiceUnavailable, true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Path == "/v1/models" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(`{"error":"refused"}`))
+		}))
+		err := newConnCheckTestProvider(t, server).CheckConnection()
+		server.Close()
+		te := agenterrors.AsTypedError(err)
+		if te == nil {
+			t.Fatalf("HTTP %d: expected a typed error, got %v", tc.status, err)
+		}
+		if te.Retryable != tc.retryable {
+			t.Errorf("HTTP %d: Retryable = %v, want %v (%v)", tc.status, te.Retryable, tc.retryable, err)
+		}
 	}
 }

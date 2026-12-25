@@ -458,5 +458,5 @@ func (d *draw) offerLooks(req Request, tokens []string, current string) {
 	for _, v := range d.recentSurfaces {
 		recent[v] = true
 	}
-	d.looks = kit.LookOptions(kits, recent, d.rng)
+	d.looks = kit.LookOptionsFor(kits, tokens, recent, d.rng)
 }

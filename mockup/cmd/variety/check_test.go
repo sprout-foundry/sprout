@@ -29,6 +29,8 @@ func TestChecksFindEachFault(t *testing.T) {
 		{"headline_low", `<div class="box"><div style="height:1400px;background:#ccc"></div><h1>Far down</h1></div>`, "headline_low"},
 		{"masthead", `<header style="display:flex;flex-direction:column;align-items:center;padding:12px"><a href="#">Quick Vote</a>
 			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A centred name</h1></div>`, ""},
+		{"sidebar", `<div style="display:grid;grid-template-columns:200px 1fr"><aside class="sidebar" style="display:flex;flex-direction:column;padding:1rem">
+			<a href="#">Today</a><a href="#">Habits</a><a href="#">Progress</a></aside><main class="box"><h1>Today</h1><p>Three habits left.</p></main></div>`, ""},
 		{"menu_rows", `<header style="display:flex;flex-direction:column;align-items:flex-start;padding:12px 2rem"><a href="#">Quick Vote</a>
 			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A wrapped menu</h1></div>`, "menu_rows"},
 		{"too_wide", `<div class="box"><h1>Narrow</h1><div style="width:450px;height:20px;background:#abc"></div></div>`, "too_wide"},

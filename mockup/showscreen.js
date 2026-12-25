@@ -18,6 +18,10 @@
       s.setAttribute('data-kit-shown', '1');
     }
   });
+  var shown = found.getAttribute('data-screen') || '';
+  [].forEach.call(document.querySelectorAll('[data-go]'), function (a) {
+    a.classList.toggle('active', a.getAttribute('data-go') === shown);
+  });
   window.scrollTo(0, 0);
-  return found.getAttribute('data-screen') || '';
+  return shown;
 })

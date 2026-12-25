@@ -62,10 +62,21 @@
       if (row) row.items.push(el);
       else rows.push({ mid: mid, items: [el] });
     });
-    if (rows.length > 1) {
-      rows.sort(function (a, b) {
-        return a.mid - b.mid;
+    rows.sort(function (a, b) {
+      return a.mid - b.mid;
+    });
+    var bb = bar.getBoundingClientRect();
+    var centred = function (row) {
+      var l = Infinity, r = -Infinity;
+      row.items.forEach(function (el) {
+        var b = el.getBoundingClientRect();
+        l = Math.min(l, b.left);
+        r = Math.max(r, b.right);
       });
+      return Math.abs((l + r) / 2 - (bb.left + bb.right) / 2) < 16;
+    };
+    var masthead = rows.length === 2 && rows[0].items.length === 1 && rows.every(centred);
+    if (rows.length > 1 && !masthead) {
       say('menu_rows',
         'The top menu sits on ' + rows.length + ' rows at laptop width (' +
         rows.map(function (r) {

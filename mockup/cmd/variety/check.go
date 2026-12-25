@@ -76,7 +76,7 @@ func runnerScript(phone bool) string {
       if (s) show(s);
       var id = s ? s.getAttribute('data-screen') : '';
       JSON.parse(layout(` + fmt.Sprint(phone) + `)).forEach(function (f) { add(id, f.kind + pictures, f.text); });
-      if (!pictures) JSON.parse(contrast()).forEach(function (h) { add(id, 'hard_to_read', '“' + h.text + '” ' + h.ratio + ':1 (needs ' + h.need + ':1)'); });
+      if (!pictures) JSON.parse(contrast()).forEach(function (h) { add(id, 'hard_to_read', '“' + h.text + '” ' + h.ratio + ':1 (needs ' + h.need + ':1) in ' + h.where); });
     });
   }
   pass('');

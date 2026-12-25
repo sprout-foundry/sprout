@@ -27,6 +27,10 @@ func TestChecksFindEachFault(t *testing.T) {
 	}{
 		{"clean", `<div class="box"><h1>A quiet page</h1><p>Words with room around them.</p></div>`, ""},
 		{"headline_low", `<div class="box"><div style="height:1400px;background:#ccc"></div><h1>Far down</h1></div>`, "headline_low"},
+		{"masthead", `<header style="display:flex;flex-direction:column;align-items:center;padding:12px"><a href="#">Quick Vote</a>
+			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A centred name</h1></div>`, ""},
+		{"menu_rows", `<header style="display:flex;flex-direction:column;align-items:flex-start;padding:12px 2rem"><a href="#">Quick Vote</a>
+			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A wrapped menu</h1></div>`, "menu_rows"},
 		{"edge", `<p style="margin:0">Words that touch the side of the window</p>`, "edge"},
 		{"covered", `<div class="box" style="position:relative"><h2>A covered heading</h2>
 			<div style="position:absolute;inset:0;background:#345"></div></div>`, "covered"},

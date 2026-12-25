@@ -14,6 +14,13 @@
     }
     return false;
   }
+  // Words meant to be read: a heading, a button or link, or a sentence. A
+  // short label such as “Studio photo” is the slot's placeholder, hidden on
+  // purpose.
+  function meant(el) {
+    if (/^(H[1-6]|A|BUTTON)$/.test(el.tagName) || el.closest('.btn')) return true;
+    return (el.innerText || '').trim().split(/\s+/).length >= 4;
+  }
   var slots = [].slice.call(document.querySelectorAll('[data-img]')).filter(function (el) {
     return el.tagName !== 'IMG' && !el.classList.contains('has-img');
   });
@@ -21,7 +28,7 @@
   var words = [];
   slots.forEach(function (slot) {
     [].forEach.call(slot.querySelectorAll('*'), function (el) {
-      if (ownText(el) && shown(el)) words.push({ el: el, slot: slot, text: (el.innerText || '').replace(/\s+/g, ' ').trim() });
+      if (ownText(el) && shown(el) && meant(el)) words.push({ el: el, slot: slot, text: (el.innerText || '').replace(/\s+/g, ' ').trim() });
     });
   });
   var photo = 'data:image/svg+xml,' + encodeURIComponent(

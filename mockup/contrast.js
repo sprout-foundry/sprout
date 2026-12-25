@@ -44,6 +44,13 @@
     for (var i = layers.length - 1; i >= 0; i--) c = over(layers[i], c);
     return c;
   }
+  function where(el) {
+    var path = [];
+    for (var n = el; n && n !== document.body && path.length < 3; n = n.parentElement) {
+      path.push(n.tagName.toLowerCase() + (n.classList.length ? '.' + [].slice.call(n.classList).join('.') : ''));
+    }
+    return path.join(' < ');
+  }
   var seen = {};
   var out = [];
   var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -67,7 +74,7 @@
     var need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
     if (ratio < need) {
       seen[text] = true;
-      out.push({ text: text.slice(0, 80), ratio: Math.round(ratio * 10) / 10, need: need });
+      out.push({ text: text.slice(0, 80), ratio: Math.round(ratio * 10) / 10, need: need, where: where(el) });
     }
   }
   out.sort(function (a, b) { return a.ratio - b.ratio; });

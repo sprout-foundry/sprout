@@ -27,6 +27,17 @@ func KitShortlist(tokens, look []string, avoid map[string]bool, rng *rand.Rand, 
 	if len(pool) == 0 {
 		pool = append(pool, kitNames...)
 	}
+	if fit := IdeaCompositions(tokens); len(fit) > 0 {
+		var fitting []string
+		for _, k := range pool {
+			if hasAny(kits[k].Compositions, fit) {
+				fitting = append(fitting, k)
+			}
+		}
+		if len(fitting) > 0 {
+			pool = fitting
+		}
+	}
 	rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
 	best, bestScore := -1, 0
 	for i, k := range pool {
@@ -99,6 +110,34 @@ func stem(w string) string {
 	return w
 }
 
+// IdeaCompositions are the compositions with ForIdea words that the brief
+// uses.
+func IdeaCompositions(tokens []string) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range comps {
+		words := map[string]bool{}
+		for _, w := range c.ForIdea {
+			words[stem(w)] = true
+		}
+		for _, t := range tokens {
+			if words[stem(strings.ToLower(t))] {
+				out[c.ID] = true
+				break
+			}
+		}
+	}
+	return out
+}
+
+func hasAny(items []string, set map[string]bool) bool {
+	for _, v := range items {
+		if set[v] {
+			return true
+		}
+	}
+	return false
+}
+
 // noArtFor is the composition skip set: the art panel is never offered,
 // and recent picks are left out when the kit has others.
 func noArtFor(recent map[string]bool) map[string]bool {
@@ -121,6 +160,20 @@ type LookOption struct {
 // only a few have, so the looks do not converge on the same few; recent
 // ones and the art panel are left out while a kit has others.
 func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []LookOption {
+	return LookOptionsFor(kitIDs, nil, recent, rng)
+}
+
+// LookOptionsFor is LookOptions for a brief of these words: a kit with a
+// composition the brief names (IdeaCompositions) is offered with it, and
+// a composition with ForIdea words the brief does not use is never offered.
+func LookOptionsFor(kitIDs, tokens []string, recent map[string]bool, rng *rand.Rand) []LookOption {
+	fit := IdeaCompositions(tokens)
+	never := map[string]bool{"art": true}
+	for _, c := range comps {
+		if len(c.ForIdea) > 0 && !fit[c.ID] {
+			never[c.ID] = true
+		}
+	}
 	shared := map[string]int{}
 	for _, k := range kitNames {
 		for _, v := range kits[k].Compositions {
@@ -134,13 +187,12 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		}
 	}
 	// skip is sticky unless it would empty the pool, in which case the
-	// item is offered anyway. The art panel is the one exception: it is
-	// never offered, even as a fallback, so compositions fall back to the
-	// kit's items minus art rather than an empty composition.
+	// item is offered anyway. The art panel and compositions for other
+	// kinds of idea are never offered, even as a fallback.
 	pick := func(kind string, items []string, skip map[string]bool) string {
 		var pool []string
 		for _, v := range items {
-			if kind == "c:" && v == "art" {
+			if kind == "c:" && never[v] {
 				continue
 			}
 			if !skip[v] {
@@ -149,7 +201,7 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 		}
 		if len(pool) == 0 {
 			for _, v := range items {
-				if kind == "c:" && v == "art" {
+				if kind == "c:" && never[v] {
 					continue
 				}
 				pool = append(pool, v)
@@ -175,9 +227,20 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 	}
 	out := make([]LookOption, 0, len(kitIDs))
 	for _, k := range kitIDs {
+		comps := kits[k].Compositions
+		skip := noArtFor(recent)
+		if hasAny(comps, fit) {
+			var fitting []string
+			for _, v := range comps {
+				if fit[v] {
+					fitting = append(fitting, v)
+				}
+			}
+			comps, skip = fitting, nil
+		}
 		o := LookOption{
 			Kit:         k,
-			Composition: pick("c:", kits[k].Compositions, noArtFor(recent)),
+			Composition: pick("c:", comps, skip),
 			Font:        pick("f:", kits[k].Fonts, recent),
 		}
 		// A kit whose composition cannot be filled is dropped from the

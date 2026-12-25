@@ -391,6 +391,7 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 		".link-list>a:first-child :is(h2,h3,h4,p,span,.muted,.small,small){color:inherit}",
 		".photo-hero>.container>.media{--ratio:21/9;",
 		".masthead nav a:not(.btn){",
+		".nav{position:sticky;top:0;z-index:20;min-width:0;max-width:100%;",
 		".section-primary :is(.muted,.lead,.eyebrow){color:var(--on-primary)}",
 		":is(.section-dark,.section-primary) .card{background-color:var(--surface)}",
 		".app{display:grid;grid-template-columns:var(--sidebar,250px) minmax(0,1fr);",

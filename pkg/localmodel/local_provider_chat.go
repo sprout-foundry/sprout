@@ -62,6 +62,7 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
 	cfg.MaxThinkingTokens = localMaxThinkingTokens
+	cfg.RecoverThinking = true
 
 	logMLXMemory("chat-start")
 	start := time.Now()
@@ -97,7 +98,7 @@ func (p *LocalProvider) SendChatRequest(ctx context.Context, messages []api.Mess
 	}}
 	resp.Choices[0].Message.Role = "assistant"
 	resp.Choices[0].Message.Content = content
-	resp.Choices[0].Message.ReasoningContent = strings.TrimSpace(trace.String())
+	resp.Choices[0].Message.ReasoningContent = reasoningTrace(model, trace.String())
 	resp.Choices[0].Message.ToolCalls = toolCalls
 	if len(toolCalls) > 0 {
 		resp.Choices[0].Message.Meta = map[string]string{localRawContentMetaKey: text}
@@ -136,6 +137,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 	cfg.Temperature = 0
 	cfg.RepetitionPenalty = 0
 	cfg.MaxThinkingTokens = localMaxThinkingTokens
+	cfg.RecoverThinking = true
 
 	// Thinking-trace capture: preserve-thinking families emit a
 	// <think>...</think> block before the answer when thinking is enabled.
@@ -208,7 +210,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 		resp.Choices = []api.Choice{{Index: 0, FinishReason: finishReason}}
 		resp.Choices[0].Message.Role = "assistant"
 		resp.Choices[0].Message.Content = content
-		resp.Choices[0].Message.ReasoningContent = strings.TrimSpace(trace.String())
+		resp.Choices[0].Message.ReasoningContent = reasoningTrace(model, trace.String())
 		resp.Choices[0].Message.ToolCalls = toolCalls
 		if len(toolCalls) > 0 {
 			resp.Choices[0].Message.Meta = map[string]string{localRawContentMetaKey: outputBuf.String()}
@@ -242,7 +244,7 @@ func (p *LocalProvider) SendChatRequestStream(ctx context.Context, messages []ap
 			Message: api.Message{
 				Role:             "assistant",
 				Content:          outputBuf.String(),
-				ReasoningContent: strings.TrimSpace(trace.String()),
+				ReasoningContent: reasoningTrace(model, trace.String()),
 			},
 		}},
 	}, nil

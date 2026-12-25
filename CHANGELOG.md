@@ -2,6 +2,18 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.53.0] - 2026-12-25
+
+- feat(mockup): layout, contrast and stand-in picture checks; kit fixes they found (#386) (d5bcf1fe9)
+- fix(localmodel): answer when the thinking block is cut (#385) (8943498d8)
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - feat(mockup): layout checks a design's renderer runs on every screen. `LayoutCheckScript` reports, with what to change, a blank screen, a two-row menu, a page wider than the window, a headline pushed off the side or below the first screen, a screen drawn below the parts outside the screens, words touching the window's edge, words something is drawn over, empty cells in a grid with larger tiles, and picture slots drawn flat. `StandInScript` fills the empty picture slots with a stand-in photo and reports the words a filled slot hides, so a check sees the design with its pictures in; `ContrastScript` reports text below WCAG AA, and `ShowScreenScript` shows a screen as the kit's runtime does. `cmd/variety -check` renders every drawn page in headless Chrome at a laptop and a phone width, with its slots empty and filled, and reports the faults; `-check-dir` checks pages drawn before.

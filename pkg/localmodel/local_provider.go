@@ -211,12 +211,11 @@ type localBudgetModel interface {
 const localMaxOutputCap = 16384
 
 // localMaxThinkingTokens bounds what a single generation may spend inside
-// its thinking block. A thinking model that degenerates into a repetition
-// loop never emits its close marker, so without a bound it decodes the
-// whole output budget in silence (a 16K-token runaway took 11 minutes on a
-// degenerate prompt). Legitimate traces observed on real agent turns run a
-// few hundred tokens; this leaves them an order of magnitude of headroom.
-const localMaxThinkingTokens = 4096
+// its thinking block. The engine closes a block cut at the bound and goes
+// on to the answer (RecoverThinking), so the bound only needs to clear
+// legitimate traces, which run a few hundred tokens and up to ~1300 on
+// agent turns; circular reasoning that never converges is cut here.
+const localMaxThinkingTokens = 2048
 
 // localMaxOutputTokens computes the MaxTokens budget for a generation.
 //

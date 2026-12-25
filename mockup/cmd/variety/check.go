@@ -56,8 +56,8 @@ func findChrome() (string, error) {
 }
 
 // runnerScript checks every screen of the page it is added to, then fills
-// the pictures with stand-ins and checks every screen again, and writes the
-// faults into a script element for --dump-dom to carry out.
+// the pictures with stand-ins and checks every screen again, and posts the
+// faults to the frame holding the page.
 func runnerScript(phone bool) string {
 	return `<script>addEventListener('load', function () { setTimeout(function () {
   var layout = ` + strings.TrimSpace(mockup.LayoutCheckScript()) + `;
@@ -86,12 +86,23 @@ func runnerScript(phone bool) string {
     filled.forEach(function (f) { add('', f.kind, f.text); });
     pass('+pictures');
   }
+  parent.postMessage(JSON.stringify(out), '*');
+}, 300); });</script>`
+}
+
+// frameHTML holds the page in a frame of the window's exact size, since
+// headless Chrome keeps its own window at least 500px wide, and writes what
+// the page reports into a script element for --dump-dom to carry out.
+func frameHTML(page string, w window) string {
+	return fmt.Sprintf(`<!doctype html><html><body style="margin:0">
+<iframe src="%s" style="border:0;display:block;width:%dpx;height:%dpx"></iframe>
+<script>addEventListener('message', function (e) {
   var el = document.createElement('script');
   el.type = 'application/json';
   el.id = 'variety-check';
-  el.textContent = JSON.stringify(out);
+  el.textContent = e.data;
   document.body.appendChild(el);
-}, 300); });</script>`
+});</script></body></html>`, filepath.Base(page), w.width, w.height)
 }
 
 var checkOutRe = regexp.MustCompile(`(?s)<script type="application/json" id="variety-check">(.*?)</script>`)
@@ -121,12 +132,18 @@ func checkPage(ctx context.Context, chrome, path string) ([]fault, error) {
 		}
 		_, err = runner.WriteString(page)
 		runner.Close()
+		frame := strings.TrimSuffix(runner.Name(), ".html") + "-frame.html"
+		if err == nil {
+			err = os.WriteFile(frame, []byte(frameHTML(runner.Name(), w)), 0o644)
+		}
 		if err != nil {
 			os.Remove(runner.Name())
+			os.Remove(frame)
 			return nil, err
 		}
-		dom, err := chromeOutput(ctx, chrome, runner.Name(), w)
+		dom, err := chromeOutput(ctx, chrome, frame, w)
 		os.Remove(runner.Name())
+		os.Remove(frame)
 		if err != nil {
 			return nil, fmt.Errorf("%s check: %w", w.name, err)
 		}
@@ -148,7 +165,7 @@ func checkPage(ctx context.Context, chrome, path string) ([]fault, error) {
 
 func chromeArgs(dataDir, page string, w window, extra ...string) []string {
 	args := []string{"--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--user-data-dir=" + dataDir,
-		fmt.Sprintf("--window-size=%d,%d", w.width, w.height), "--virtual-time-budget=4000"}
+		fmt.Sprintf("--window-size=%d,%d", max(w.width, 500), w.height), "--virtual-time-budget=4000"}
 	return append(append(args, extra...), "file://"+page)
 }
 

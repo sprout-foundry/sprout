@@ -31,6 +31,9 @@ func TestChecksFindEachFault(t *testing.T) {
 			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A centred name</h1></div>`, ""},
 		{"menu_rows", `<header style="display:flex;flex-direction:column;align-items:flex-start;padding:12px 2rem"><a href="#">Quick Vote</a>
 			<nav style="display:flex;gap:24px"><a href="#">Results</a><a href="#">Vote</a></nav></header><div class="box"><h1>A wrapped menu</h1></div>`, "menu_rows"},
+		{"too_wide", `<div class="box"><h1>Narrow</h1><div style="width:450px;height:20px;background:#abc"></div></div>`, "too_wide"},
+		{"overlap", `<div class="box"><h1>Photos</h1><div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:60px 60px">
+			<div data-img="a" data-label="Photo of a lake" style="grid-column:span 2;height:110px"></div><div data-img="b" data-label="Photo of a hill" style="height:60px"></div></div></div>`, "overlap"},
 		{"edge", `<p style="margin:0">Words that touch the side of the window</p>`, "edge"},
 		{"covered", `<div class="box" style="position:relative"><h2>A covered heading</h2>
 			<div style="position:absolute;inset:0;background:#345"></div></div>`, "covered"},

@@ -30,6 +30,12 @@
     r.selectNodeContents(el);
     return r.getBoundingClientRect();
   }
+  function scrolled(el) {
+    for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (/auto|scroll|hidden|clip/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 1) return true;
+    }
+    return false;
+  }
   function ownText(el) {
     for (var n = el.firstChild; n; n = n.nextSibling) {
       if (n.nodeType === 3 && n.nodeValue.trim().length > 1) return true;
@@ -89,7 +95,7 @@
   if (wide > 2) {
     var culprit = null;
     [].slice.call(document.body.querySelectorAll('*')).forEach(function (el) {
-      if (!shown(el)) return;
+      if (!shown(el) || scrolled(el)) return;
       var r = el.getBoundingClientRect();
       if (r.right > W + 2 && (!culprit || culprit.contains(el))) culprit = el;
     });
@@ -128,7 +134,7 @@
   };
   var edge = texts.filter(function (el) {
     var b = textBox(el);
-    return b.width > 0 && b.right > 0 && b.left < W && (b.left < 6 || b.right > W - 6) && !moving(el);
+    return b.width > 0 && b.right > 0 && b.left < W && (b.left < 6 || b.right > W - 6) && !moving(el) && !scrolled(el);
   });
   if (edge.length) {
     say('edge', lead('words touch the side of the window (' + quoted(edge.slice(0, 3)) +
@@ -202,8 +208,8 @@
     var rowsOf = sizes(s.gridTemplateRows);
     if (!cols || !rowsOf || cols.length < 2 || cols.length * rowsOf.length > 48 || !shown(g)) return;
     var kids = [].slice.call(g.children).filter(function (k) {
-      var p = getComputedStyle(k).position;
-      return shown(k) && p !== 'absolute' && p !== 'fixed';
+      var ks = getComputedStyle(k);
+      return ks.display !== 'none' && ks.position !== 'absolute' && ks.position !== 'fixed';
     });
     if (kids.length < 2 || [].some.call(g.children, function (k) { return getComputedStyle(k).display === 'contents'; })) return;
     var gb = g.getBoundingClientRect();
@@ -213,9 +219,10 @@
     var spanning = false;
     kids.forEach(function (k) {
       var r = k.getBoundingClientRect();
-      var c0 = trackAt(cx, r.left + 2), r0 = trackAt(ry, r.top + 2);
+      var inset = r.width > 4 && r.height > 4 ? 2 : 0;
+      var c0 = trackAt(cx, r.left + inset), r0 = trackAt(ry, r.top + inset);
       if (c0 < 0 || r0 < 0) return;
-      var c1 = Math.max(c0, trackAt(cx, r.right - 2)), r1 = Math.max(r0, trackAt(ry, r.bottom - 2));
+      var c1 = Math.max(c0, trackAt(cx, r.right - inset)), r1 = Math.max(r0, trackAt(ry, r.bottom - inset));
       if (c1 > c0 || r1 > r0) spanning = true;
       for (var i = r0; i <= r1; i++) for (var j = c0; j <= c1; j++) used[i + ',' + j] = true;
     });
@@ -223,7 +230,8 @@
     if (spanning && empty > 0) holes.push({ grid: g, empty: empty });
   });
   holes.forEach(function (h) {
-    var name = h.grid.classList.length ? '`' + h.grid.classList[0] + '`' : 'a grid';
+    var named = h.grid.parentElement && h.grid.parentElement.closest('[class]');
+    var name = h.grid.classList.length ? '`' + h.grid.classList[0] + '`' : named ? 'a grid in `' + named.classList[0] + '`' : 'a grid';
     say('grid_holes', lead(name + ' leaves ' + h.empty + ' empty ' + (h.empty === 1 ? 'cell' : 'cells') +
       ' beside its larger tiles: give it as many tiles as it has cells, or fewer columns.'));
   });
@@ -238,5 +246,33 @@
     say('flat_picture', lead('picture slots are drawn almost flat (' + quoted(flat.slice(0, 3)) +
       '): give each a ratio class or a height, and no `height:100%` inside a box with no height of its own.'));
   }
+  var placed = function (el) {
+    for (var n = el; n && n !== document.body; n = n.parentElement) {
+      var ps = getComputedStyle(n);
+      if (ps.position === 'absolute' || ps.position === 'fixed' || ps.transform !== 'none') return true;
+    }
+    return false;
+  };
+  var slots = [].slice.call(document.querySelectorAll('[data-img]')).filter(function (el) {
+    return shown(el) && !placed(el) && !el.closest('.logo, nav, header');
+  });
+  var overlaps = [];
+  for (var i = 0; i < slots.length && overlaps.length < 1; i++) {
+    for (var j = i + 1; j < slots.length; j++) {
+      var a = slots[i], b = slots[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      var ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      var oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (ox > 8 && oy > 8 && ox * oy > 0.15 * Math.min(ra.width * ra.height, rb.width * rb.height)) {
+        overlaps.push([a, b]);
+        break;
+      }
+    }
+  }
+  overlaps.forEach(function (p) {
+    say('overlap', lead('picture slots are drawn over each other (' + quoted(p) +
+      '): a picture taller than its grid row spills into the next; let the rows size to the pictures, or give the picture its row’s height.'));
+  });
   return JSON.stringify(out);
 })

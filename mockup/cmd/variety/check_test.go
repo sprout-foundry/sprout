@@ -58,8 +58,11 @@ func TestChecksFindEachFault(t *testing.T) {
 				}
 				return
 			}
-			for _, k := range kinds {
+			for i, k := range kinds {
 				if k == c.kind {
+					if c.kind == "hidden_by_picture" && !strings.Contains(faults[i].Text, "Words inside the slot") {
+						t.Fatalf("the hidden words are not named: %s", faults[i].Text)
+					}
 					return
 				}
 			}

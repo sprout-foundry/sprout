@@ -4,7 +4,9 @@
   var out = [];
   var W = window.innerWidth;
   var H = window.innerHeight;
-  var where = phone ? 'On a phone ' : '';
+  function lead(text) {
+    return phone ? 'On a phone ' + text : text.charAt(0).toUpperCase() + text.slice(1);
+  }
   function say(kind, text) {
     out.push({ kind: kind, text: text });
   }
@@ -93,17 +95,17 @@
 
   var low = document.querySelectorAll('[data-screen]').length > 1 && screen.getBoundingClientRect().top + window.scrollY > H;
   if (low) {
-    say('screen_low', where + 'the “' + screen.getAttribute('data-screen') + '” screen starts ' + Math.round(screen.getBoundingClientRect().top + window.scrollY) +
-      'px down: everything outside the screens shows above it on every screen. Put each screen’s content inside its own `data-screen`, and leave only the nav and footer outside.');
+    say('screen_low', lead('the “' + screen.getAttribute('data-screen') + '” screen starts ' + Math.round(screen.getBoundingClientRect().top + window.scrollY) +
+      'px down: everything outside the screens shows above it on every screen. Put each screen’s content inside its own `data-screen`, and leave only the nav and footer outside.'));
   }
   var head = [].slice.call(document.querySelectorAll('h1, .display')).filter(shown)[0];
   if (head && !low) {
     var hb = textBox(head);
     if (hb.left < -2 || hb.right > W + 2) {
-      say('headline_off', where + 'the headline “' + label(head) + '” runs past the side of the window: something beside it is wider than its column, so it pushes the words out.');
+      say('headline_off', lead('the headline “' + label(head) + '” runs past the side of the window: something beside it is wider than its column, so it pushes the words out.'));
     } else if (hb.top + window.scrollY > H) {
-      say('headline_low', where + 'the headline “' + label(head) + '” starts ' + Math.round(hb.top + window.scrollY) +
-        'px down, below the first screen, so the first thing seen is no words at all: keep the headline in the first screen (a picture beside it, or a shorter one above it).');
+      say('headline_low', lead('the headline “' + label(head) + '” starts ' + Math.round(hb.top + window.scrollY) +
+        'px down, below the first screen, so the first thing seen is no words at all: keep the headline in the first screen (a picture beside it, or a shorter one above it).'));
     }
   }
 
@@ -118,8 +120,8 @@
     return b.width > 0 && b.right > 0 && b.left < W && (b.left < 6 || b.right > W - 6) && !moving(el);
   });
   if (edge.length) {
-    say('edge', where + 'words touch the side of the window (' + quoted(edge.slice(0, 3)) +
-      '): put them in a `container` (or give their block side padding) so they keep a margin.');
+    say('edge', lead('words touch the side of the window (' + quoted(edge.slice(0, 3)) +
+      '): put them in a `container` (or give their block side padding) so they keep a margin.'));
   }
 
   function pinned(el) {
@@ -156,8 +158,8 @@
   }
   window.scrollTo(0, keep);
   if (covered.length) {
-    say('covered', where + 'something is drawn over the words ' + quoted(covered) +
-      ': give each its own space, or keep only the photo-hero and section-photo patterns, which are made to sit over a picture.');
+    say('covered', lead('something is drawn over the words ' + quoted(covered) +
+      ': give each its own space, or keep only the photo-hero and section-photo patterns, which are made to sit over a picture.'));
   }
 
   function tracks(list, origin, gap) {
@@ -211,8 +213,8 @@
   });
   holes.forEach(function (h) {
     var name = h.grid.classList.length ? '`' + h.grid.classList[0] + '`' : 'a grid';
-    say('grid_holes', where + name + ' leaves ' + h.empty + ' empty ' + (h.empty === 1 ? 'cell' : 'cells') +
-      ' beside its larger tiles: give it as many tiles as it has cells, or fewer columns.');
+    say('grid_holes', lead(name + ' leaves ' + h.empty + ' empty ' + (h.empty === 1 ? 'cell' : 'cells') +
+      ' beside its larger tiles: give it as many tiles as it has cells, or fewer columns.'));
   });
 
   var flat = [].slice.call(document.querySelectorAll('[data-img]')).filter(function (el) {
@@ -222,8 +224,8 @@
     return r.width < 24 || r.height < 24;
   });
   if (flat.length) {
-    say('flat_picture', where + 'picture slots are drawn almost flat (' + quoted(flat.slice(0, 3)) +
-      '): give each a ratio class or a height, and no `height:100%` inside a box with no height of its own.');
+    say('flat_picture', lead('picture slots are drawn almost flat (' + quoted(flat.slice(0, 3)) +
+      '): give each a ratio class or a height, and no `height:100%` inside a box with no height of its own.'));
   }
   return JSON.stringify(out);
 })

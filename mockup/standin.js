@@ -21,7 +21,7 @@
   var words = [];
   slots.forEach(function (slot) {
     [].forEach.call(slot.querySelectorAll('*'), function (el) {
-      if (ownText(el) && shown(el)) words.push({ el: el, slot: slot });
+      if (ownText(el) && shown(el)) words.push({ el: el, slot: slot, text: (el.innerText || '').replace(/\s+/g, ' ').trim() });
     });
   });
   var photo = 'data:image/svg+xml,' + encodeURIComponent(
@@ -41,7 +41,7 @@
   lost.forEach(function (w) {
     if (seen[w.slot.getAttribute('data-img')] || out.length >= 3) return;
     seen[w.slot.getAttribute('data-img')] = true;
-    var t = (w.el.innerText || '').replace(/\s+/g, ' ').trim();
+    var t = w.text;
     out.push({
       kind: 'hidden_by_picture',
       text: 'Once its picture is in, the picture slot “' + (w.slot.getAttribute('data-label') || w.slot.getAttribute('data-img')) +

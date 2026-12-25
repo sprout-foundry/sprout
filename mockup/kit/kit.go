@@ -49,26 +49,23 @@ type Palette struct {
 }
 
 // Kit is one look of the component stylesheet: what it suits, how its pages
-// are built (the brief), the first-screen compositions it suits, the heading
-// fonts that suit it, its variables and its own rules.
+// are built (the brief), the first-screen compositions, page and section
+// surfaces and heading fonts that suit it, its variables and its own rules.
 type Kit struct {
-	About        string   `json:"about"`
-	Brief        string   `json:"brief"`
-	Compositions []string `json:"compositions"`
-	// Surfaces are the page and section textures that suit the kit.
-	Surfaces []string          `json:"surfaces"`
-	Fonts    []string          `json:"fonts"`
-	Vars     map[string]string `json:"vars"`
-	CSS      string            `json:"css"`
+	About        string            `json:"about"`
+	Brief        string            `json:"brief"`
+	Compositions []string          `json:"compositions"`
+	Surfaces     []string          `json:"surfaces"`
+	Fonts        []string          `json:"fonts"`
+	Vars         map[string]string `json:"vars"`
+	CSS          string            `json:"css"`
 }
 
-// Composition is a way to build a page's first screen.
+// Composition is a way to build a page's first screen. One with ForIdea
+// words is offered only to a brief using one, and then instead of the rest.
 type Composition struct {
-	ID    string `json:"id"`
-	About string `json:"about"`
-	// ForIdea, when set, are the brief words a composition is for: it is
-	// offered only to a brief that uses one of them, and then in place of
-	// the kit's other compositions.
+	ID      string   `json:"id"`
+	About   string   `json:"about"`
 	ForIdea []string `json:"for_idea,omitempty"`
 }
 
@@ -79,8 +76,7 @@ type Surface struct {
 	About string `json:"about"`
 }
 
-// Option is a page-wide choice named on <html> (data-<attr>): the nav, the
-// footer, section edges, the frame, heading case, the body face.
+// Option is a page-wide choice on <html> (data-<attr>), such as the nav.
 type Option struct {
 	Attr   string        `json:"attr"`
 	About  string        `json:"about"`

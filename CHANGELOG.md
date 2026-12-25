@@ -2,6 +2,19 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.54.0] - 2026-12-25
+
+- feat(mockup): open app ideas as the app itself (#387) (be8dc734b)
+- feat(mockup): layout, contrast and stand-in picture checks; kit fixes they found (#386) (d5bcf1fe9)
+- fix(localmodel): answer when the thinking block is cut (#385) (8943498d8)
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - feat(mockup): an idea people use opens as the app itself. The new `app` first screen draws every screen of the app as an `app` with a sidebar of its screens and a `main` that starts with a sticky `topbar` and then the screen's real content, with no hero, marketing sections, site nav or footer. On a phone the sidebar becomes a tab bar at the bottom; around an app screen the kit hides the page's own nav and footer, and `main` written without a class gets the app layout too. A composition can name the brief words it is for (`for_idea` in `compositions.json`): a brief that says app, tracker, planner or dashboard is offered only kits that can draw an app, each look opening as the app (`LookOptionsFor`), and other briefs are never offered it. Before, every app was drawn as a website about the app (`product`, now described as a site that sells software), or with a random website first screen such as a big photo. The checks show a screen with its links marked active as the runtime does, read a vertical sidebar's links as no top menu, take the colour behind a text only from boxes under it (a chart label hung below its bar was read against the bar), and a primary-filled `compare` column, first `link-list` card or `cta-band` sets its muted words in its own text colour.

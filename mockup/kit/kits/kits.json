@@ -16,6 +16,7 @@
   "css": ".eyebrow{color:var(--muted)}",
   "compositions": [
    "product",
+   "app",
    "type",
    "content",
    "centered",
@@ -221,6 +222,7 @@
   "css": "h1,h2,.display{letter-spacing:-.035em}.card{border-color:color-mix(in srgb,var(--border) 70%,transparent)}.badge{background:color-mix(in srgb,var(--primary) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--primary) 30%,transparent)}",
   "compositions": [
    "product",
+   "app",
    "centered",
    "tiles",
    "type",
@@ -294,7 +296,8 @@
    "art",
    "split-photo",
    "invite",
-   "links"
+   "links",
+   "app"
   ],
   "surfaces": [
    "dots",
@@ -496,6 +499,7 @@
    "centered",
    "tiles",
    "product",
+   "app",
    "photo",
    "invite",
    "links",
@@ -575,7 +579,8 @@
    "poster",
    "gallery",
    "links",
-   "product"
+   "product",
+   "app"
   ],
   "surfaces": [
    "grid",
@@ -608,6 +613,7 @@
   "brief": "Monospace throughout. The main headline reads like a prompt (`$` or `>` before it); the first screen a `product` showing the tool's real output in a `frame-browser`, or a `centered` headline with the one command to copy in a `card`; `kicker`s written as `// comments` in the primary; `check-list`s for what it does; plain `rule`s between sections. A \"-dark\" palette with a bright terminal primary (green, amber, cyan). Avoid: photos of people, script or serif type, pill buttons, gradients.",
   "compositions": [
    "product",
+   "app",
    "centered",
    "type",
    "content",
@@ -795,6 +801,7 @@
    "centered",
    "band",
    "product",
+   "app",
    "links"
   ],
   "surfaces": [
@@ -1091,6 +1098,7 @@
   "compositions": [
    "band",
    "product",
+   "app",
    "centered",
    "tiles",
    "timetable",
@@ -1164,6 +1172,7 @@
   "brief": "The first screen a `product`: a short headline in two lines, a `lead`, a solid dark main action and a ghost second one, and below it a large `frame-browser` holding the app's real screen (`sidebar`, `topbar`, a `table` or board of real items). Then a `logo-row`, features as a `grid-3` of hairline `card`s with a small `icon-badge` and two lines each, a `compare` or `tabs` showing the product's main views, pricing `card`s with the middle one highlighted, and a plain `cta-band`. Near-white palettes with one cool accent. Avoid: gradients, illustrations, rounded pills, more than one accent color.",
   "compositions": [
    "product",
+   "app",
    "centered",
    "tiles",
    "type",
@@ -1203,6 +1212,7 @@
   "compositions": [
    "centered",
    "product",
+   "app",
    "tiles",
    "type"
   ],
@@ -1240,6 +1250,7 @@
   "brief": "The first screen a `product` with a `frame-phone` (or two, slightly overlapping) showing the app's main screen with real items, beside a headline that says what life is like with it, a `lead` and app store style actions. Then three `feature` rows in a `zigzag`, each with its own phone screen; a `steps` row; `chip`s for what people use it for; a `quote` from a user; a `faq`; and a `section-primary` call to action. Warm, bright palettes; the `pill` nav. Avoid: dense tables, hairline-only cards, dark corporate color, long paragraphs.",
   "compositions": [
    "product",
+   "app",
    "split-photo",
    "centered",
    "tiles"
@@ -1275,6 +1286,7 @@
   "brief": "The first screen a `product` or `content`: a calm, confident headline, a `lead`, one main action, and a `frame-browser` (or a `float-card` stack) showing real figures: a balance, an invoice, a payout `table` with dates and amounts. Numbers in tabular figures everywhere. Then three `stat`s (customers, volume, uptime), features as a `grid-3` of `card`s with `icon-badge`s, a security row as `check-list` (encryption, compliance, support), `price` cards, a `faq`. Navy, deep green or ink palettes with one bright accent for actions. Avoid: playful shapes, stickers, script type, loud gradients.",
   "compositions": [
    "product",
+   "app",
    "content",
    "type",
    "tiles"
@@ -1310,6 +1322,7 @@
   "brief": "The first screen a `product` whose `frame-browser` holds a real dashboard built from kit parts: a `topbar`, a row of `stat`s with deltas, a chart drawn with simple bars or a line, and a `table` of recent events. Labels, `kicker`s and small numbers in monospace; headline in the sans. Then a `bento` with one chart or number per tile; `tabs` across the product's main views; integrations as a `logo-row` or `chip`s; a `compare` with the old way; pricing by usage in `price` cards. Light or \"-dark\" palettes with one signal color and a second for alerts. Avoid: photos, decorative textures, rounded pills, big illustrations.",
   "compositions": [
    "product",
+   "app",
    "tiles",
    "type",
    "centered"
@@ -1346,6 +1359,7 @@
   "compositions": [
    "centered",
    "product",
+   "app",
    "tiles",
    "gallery"
   ],
@@ -1382,6 +1396,7 @@
   "compositions": [
    "content",
    "product",
+   "app",
    "type",
    "centered"
   ],
@@ -1418,6 +1433,7 @@
   "compositions": [
    "split-photo",
    "product",
+   "app",
    "centered",
    "content"
   ],
@@ -1452,6 +1468,7 @@
   "brief": "The first screen a `product` or `tiles`: a motivating headline, a `lead`, a main action to start learning, and a `frame-phone` or `frame-browser` showing a real lesson (a question with its choices, a progress bar, a streak). Then subjects or tracks as `chip`s or a `grid-4` of colorful `card`s, `steps` from first lesson to result, `stat`s of learners and lessons, a `timeline` of a learning path, a `quote` from a learner, pricing for learners and for schools. Bright, saturated palettes with two or three accents. Avoid: serious serif type, dark corporate color, dense legal-looking text.",
   "compositions": [
    "product",
+   "app",
    "tiles",
    "centered",
    "split-photo"
@@ -1490,7 +1507,8 @@
    "centered",
    "photo",
    "gallery",
-   "tiles"
+   "tiles",
+   "app"
   ],
   "surfaces": [
    "dots",
@@ -1524,6 +1542,7 @@
   "compositions": [
    "type",
    "product",
+   "app",
    "content",
    "journal"
   ],

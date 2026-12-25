@@ -34,8 +34,11 @@ It is added to your document for you, so do not copy any of it.
   `retro`; bakeries, cafés and makers `craft` or `editorial`; trades and
   local services `bold`, `clean` or `soft`; apps and tools `clean` or
   `studio`. The composition is one of the kit's: `content` when the offer
-  itself is the draw (a menu, a timetable, prices), `product` for an app,
-  otherwise whichever of the kit's makes this idea's first screen
+  itself is the draw (a menu, a timetable, prices), `app` when the idea is
+  something people use rather than read about (a tracker, a family or team
+  tool, a booking, lending or inbox app, a dashboard), so it opens as the
+  app itself, `product` for a website that sells software to people who do
+  not use it yet, otherwise whichever of the kit's makes this idea's first screen
   striking. The font is one of the kit's or any other that fits. Add a
   modifier (density, corners, contrast, scale) when it suits the idea. Use a "-soft" palette
   for a warm, gentle feel and a "-dark" one only when dark suits the idea
@@ -51,7 +54,12 @@ It is added to your document for you, so do not copy any of it.
   - Navigation: `<nav class="nav"><div class="container">` with
     `nav-brand` (a `logo` square holding an icon or initial) and
     `nav-links`; app screens use `app` with `sidebar` and `main`, a
-    `topbar`, or a phone `tabbar`.
+    `topbar`, or a phone `tabbar`. Each app screen is its own `data-screen`
+    holding a whole `app` (the same `sidebar` links, `data-go`, on every
+    screen); the kit turns the sidebar into a tab bar on a phone and leaves
+    out the site's nav and footer while an app screen shows. With the `app`
+    composition the kit's brief sets the look (color, corners, type, card
+    style); its first-screen and section plan are for websites.
   - Type: `display` (an oversized headline for a hero), `h1`–`h4`,
     `eyebrow` above a heading, `kicker` (a small label or number such as
     01), `lead`, `muted`, `small`; `text-accent` or `text-gradient` on a

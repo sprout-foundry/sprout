@@ -70,3 +70,25 @@ func TestCharterWithoutOfferedLooksNamesNoKitsOfItsOwn(t *testing.T) {
 		t.Error("the charter does not point to the catalogue for what each kit suits")
 	}
 }
+
+// A plan for an app is offered looks that open as the app itself.
+func TestDraw_AnAppIsOfferedTheAppItself(t *testing.T) {
+	var system, user string
+	stream := func(_ context.Context, s, u string, _ func(string)) (string, error) {
+		system, user = s, u
+		return page, nil
+	}
+	plan := []byte(`{"goal":"a habit tracker app where people tick off daily habits"}`)
+	if _, err := Draw(context.Background(), stream, Request{Plan: plan, Seed: 5}, nil); err != nil {
+		t.Fatal(err)
+	}
+	looks := regexp.MustCompile(`with the ([a-z-]+) first screen`).FindAllStringSubmatch(system+user, -1)
+	if len(looks) == 0 {
+		t.Fatal("no looks offered")
+	}
+	for _, l := range looks {
+		if l[1] != "app" {
+			t.Errorf("an app was offered the %s first screen", l[1])
+		}
+	}
+}

@@ -66,6 +66,10 @@ type Kit struct {
 type Composition struct {
 	ID    string `json:"id"`
 	About string `json:"about"`
+	// ForIdea, when set, are the brief words a composition is for: it is
+	// offered only to a brief that uses one of them, and then in place of
+	// the kit's other compositions.
+	ForIdea []string `json:"for_idea,omitempty"`
 }
 
 // Surface is a texture under the page (data-surface) or a section

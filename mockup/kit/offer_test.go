@@ -127,3 +127,24 @@ func TestCatalogOf_PlainPageLooksOfferAPlainPage(t *testing.T) {
 		t.Error("the kit's line does not say a plain page is the choice")
 	}
 }
+
+// A brief for an app is offered kits that can draw the app itself, each
+// look opening as the app; a brief for a website is never offered it.
+func TestLookOptionsForAnApp(t *testing.T) {
+	app := briefWords("Streaks: a habit tracker app where people tick off daily habits")
+	site := briefWords("Rosa's Cakes: a home bakery where people see the cakes and order one")
+	for seed := uint64(1); seed <= 20; seed++ {
+		rng := rand.New(rand.NewPCG(seed, seed))
+		ks := KitShortlist(app, nil, nil, rng, 4)
+		for _, l := range LookOptionsFor(ks, app, nil, rng) {
+			if l.Composition != "app" {
+				t.Fatalf("seed %d: an app brief got %+v", seed, l)
+			}
+		}
+		for _, l := range LookOptionsFor(KitShortlist(site, nil, nil, rng, 4), site, nil, rng) {
+			if l.Composition == "app" {
+				t.Fatalf("seed %d: a website brief got %+v", seed, l)
+			}
+		}
+	}
+}

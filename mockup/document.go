@@ -66,7 +66,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 // for a draw offered whole looks: the composition and font are the ones
 // the look names, not "any of the kit's".
 func withOfferedComposition(text string) string {
-	old := "The composition is one of the kit's: `content` when the offer\n  itself is the draw (a menu, a timetable, prices), `product` for an app,\n  otherwise whichever of the kit's makes this idea's first screen\n  striking. The font is one of the kit's or any other that fits."
+	old := "The composition is one of the kit's: `content` when the offer\n  itself is the draw (a menu, a timetable, prices), `app` when the idea is\n  something people use rather than read about (a tracker, a family or team\n  tool, a booking, lending or inbox app, a dashboard), so it opens as the\n  app itself, `product` for a website that sells software to people who do\n  not use it yet, otherwise whichever of the kit's makes this idea's first screen\n  striking. The font is one of the kit's or any other that fits."
 	with := "The composition and font are the ones the look on offer names for this kit — do not name another composition or font."
 	return strings.Replace(text, old, with, 1)
 }

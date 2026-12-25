@@ -44,6 +44,14 @@ var ideas = []struct{ id, goal string }{
 	{"wedding", "Sam & Priya's wedding: the day's details, where to stay, and an RSVP with meal choices."},
 	{"links", "Jo Bakes: one page of links for a baker on social media: the shop, the newsletter, the latest recipe and how to order."},
 	{"cottage", "Harbour Cottage: a holiday let by the sea with the rooms, the area, prices by season and a request to book dates."},
+	{"invoices", "Tally: a web app for freelancers to send invoices, chase late payments and see what they are owed."},
+	{"assistant", "Answerly: an AI assistant that drafts replies to a small shop's support emails for the owner to approve."},
+	{"habits", "Streaks: a habit tracker app where people tick off daily habits and see their streaks."},
+	{"dashboard", "Pulse: an analytics dashboard for small online stores showing visitors, sales and top products."},
+	{"foodbank", "Harbor Food Bank: a food bank's site with how to get help, how to give, and volunteer sign-up."},
+	{"conference", "DevNorth: a two-day developer conference with speakers, the agenda and tickets."},
+	{"church", "St. Brigid's: a parish church's site with Sunday service times, groups and a welcome for first-time visitors."},
+	{"realtor", "Larch & Co: a realtor's site with houses for sale, the areas they cover and a request for a valuation."},
 }
 
 func main() {

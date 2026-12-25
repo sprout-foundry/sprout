@@ -1,8 +1,12 @@
 // Command variety draws a fixed set of ideas and reports how alike their
 // designs are: the kit, palette, composition and fonts each chose, the
 // pairwise similarity of their first screens, and any invented ratings.
+// With -check it also renders each page in headless Chrome and reports its
+// layout faults, with its picture slots empty and filled; -check-dir checks
+// pages drawn before without drawing.
 //
-//	VARIETY_API_KEY=... go run ./cmd/variety -base https://api.deepinfra.com/v1/openai -model deepseek-ai/DeepSeek-V4.1-Flash -out /tmp/variety
+//	VARIETY_API_KEY=... go run ./cmd/variety -base https://api.deepinfra.com/v1/openai -model deepseek-ai/DeepSeek-V4.1-Flash -out /tmp/variety -check
+//	go run ./cmd/variety -check-dir /tmp/variety
 package main
 
 import (
@@ -62,7 +66,25 @@ func main() {
 	only := flag.String("only", "", "comma-separated idea ids to draw (default all)")
 	thinking := flag.Bool("thinking", false, "let the model think first (the platform draws with thinking off)")
 	person := flag.Bool("person", false, "draw the ideas one after another as one person's, each steering away from the looks before it")
+	check := flag.Bool("check", false, "render each drawn page in headless Chrome and report its layout faults")
+	checkDir := flag.String("check-dir", "", "check the pages already in this directory, without drawing")
 	flag.Parse()
+	if *checkDir != "" {
+		paths, _ := filepath.Glob(filepath.Join(*checkDir, "*.html"))
+		var pages []string
+		for _, p := range paths {
+			if !strings.HasPrefix(filepath.Base(p), ".") {
+				pages = append(pages, p)
+			}
+		}
+		report, err := checkPages(pages, *parallel)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Print(report)
+		return
+	}
 	key := os.Getenv("VARIETY_API_KEY")
 	if key == "" {
 		fmt.Fprintln(os.Stderr, "set VARIETY_API_KEY")
@@ -202,6 +224,17 @@ func main() {
 	}
 	sort.Strings(common)
 	fmt.Fprintf(&r, "parts in most first screens: %s\n", strings.Join(common, " "))
+	if *check {
+		var pages []string
+		for _, d := range ok {
+			pages = append(pages, filepath.Join(*out, d.id+".html"))
+		}
+		report, err := checkPages(pages, *parallel)
+		if err != nil {
+			report = "\nchecks: " + err.Error() + "\n"
+		}
+		r.WriteString(report)
+	}
 	_ = os.WriteFile(filepath.Join(*out, "report.txt"), []byte(r.String()), 0o644)
 	fmt.Print(r.String())
 }

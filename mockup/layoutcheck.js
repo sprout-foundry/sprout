@@ -52,7 +52,7 @@
   }
 
   var bar = [].slice.call(document.querySelectorAll('header, nav')).filter(function (el) {
-    return shown(el) && el.getBoundingClientRect().top < 200 && !el.parentElement.closest('header, nav');
+    return shown(el) && el.getBoundingClientRect().top < 200 && !el.parentElement.closest('header, nav') && !el.closest('aside, .sidebar');
   })[0];
   if (bar && !phone) {
     var items = [].slice.call(bar.querySelectorAll('a, button')).filter(function (el) {

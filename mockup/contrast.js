@@ -26,11 +26,17 @@
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   }
-  // The colour behind el: the backgrounds up the tree, blended, or null when
-  // a picture or gradient is in the way.
+  // The colour behind el: the backgrounds up the tree that lie under its
+  // middle, blended, or null when a picture or gradient is in the way.
   function behind(el) {
     var layers = [];
+    var r = el.getBoundingClientRect();
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
     for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n !== document.body && n !== document.documentElement) {
+        var b = n.getBoundingClientRect();
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom) continue;
+      }
       var cs = getComputedStyle(n);
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       if (n.tagName === 'IMG' || n.tagName === 'VIDEO') return null;

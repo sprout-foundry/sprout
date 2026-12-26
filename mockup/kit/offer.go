@@ -11,6 +11,9 @@ import (
 type Offer struct {
 	Palettes []Palette
 	Looks    []LookOption
+	// Unfit are compositions for other kinds of idea (UnfitCompositions),
+	// left out of the catalogue.
+	Unfit map[string]bool
 }
 
 // KitShortlist picks n kits for a draw: the kit that best matches the look
@@ -129,6 +132,33 @@ func IdeaCompositions(tokens []string) map[string]bool {
 	return out
 }
 
+// fitting is compositions without the offer's unfit ones.
+func (o Offer) fitting(compositions []string) []string {
+	if len(o.Unfit) == 0 {
+		return compositions
+	}
+	var out []string
+	for _, c := range compositions {
+		if !o.Unfit[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// UnfitCompositions are the compositions with ForIdea words that the brief
+// does not use: a draw never offers them.
+func UnfitCompositions(tokens []string) map[string]bool {
+	fit := IdeaCompositions(tokens)
+	out := map[string]bool{}
+	for _, c := range comps {
+		if len(c.ForIdea) > 0 && !fit[c.ID] {
+			out[c.ID] = true
+		}
+	}
+	return out
+}
+
 func hasAny(items []string, set map[string]bool) bool {
 	for _, v := range items {
 		if set[v] {
@@ -168,12 +198,8 @@ func LookOptions(kitIDs []string, recent map[string]bool, rng *rand.Rand) []Look
 // a composition with ForIdea words the brief does not use is never offered.
 func LookOptionsFor(kitIDs, tokens []string, recent map[string]bool, rng *rand.Rand) []LookOption {
 	fit := IdeaCompositions(tokens)
-	never := map[string]bool{"art": true}
-	for _, c := range comps {
-		if len(c.ForIdea) > 0 && !fit[c.ID] {
-			never[c.ID] = true
-		}
-	}
+	never := UnfitCompositions(tokens)
+	never["art"] = true
 	shared := map[string]int{}
 	for _, k := range kitNames {
 		for _, v := range kits[k].Compositions {

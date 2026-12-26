@@ -2,6 +2,21 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.56.0] - 2026-12-26
+
+- fix(mockup): tabs beside their panels, icon stats, unknown token and tab checks (#389) (8ff3bd69f)
+- feat(mockup): draw an app once around its screens; bars chart; no_size check (#388) (af4947235)
+- feat(mockup): open app ideas as the app itself (#387) (be8dc734b)
+- feat(mockup): layout, contrast and stand-in picture checks; kit fixes they found (#386) (d5bcf1fe9)
+- fix(localmodel): answer when the thinking block is cut (#385) (8943498d8)
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - fix(mockup): an app design keeps working where the drawing is slightly off. Tabs find their panels beside the tab row, not only inside it, and the panel a tab shows loses a `hidden` class. A `stat` holding an icon keeps the icon and the number on one line. The layout check reports a page's own styles reading a token nothing defines (`unknown_token`: `var(--space-4)` with no `--space-4` gives no padding) and tabs with no panel of their id (`tab_without_panel`). `cmd/variety` reads only its own report from a page whose scripts also post messages.

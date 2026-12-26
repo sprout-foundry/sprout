@@ -222,7 +222,7 @@ transport and nothing else.
   state (opening a review buffer, the model picker, session restore, fork).
 
 The standalone app mounts the provider with its own `clientFetch` and
-`LocalEventsProvider`, so its behaviour is unchanged; a host mounts it with
+`LocalEventsProvider`, so its behavior is unchanged; a host mounts it with
 its host's transport.
 
 **Mount `SpacesAgentPrompts` with it.** The agent can stop mid-turn and

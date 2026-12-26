@@ -63,7 +63,7 @@ type QualityCheck struct {
 	// skipped because no command was configured.
 	Command string `json:"command,omitempty"`
 	// Skipped marks a step that did not run (no command configured, or the
-	// run was cancelled before it started). A skipped step does not gate the
+	// run was canceled before it started). A skipped step does not gate the
 	// result but is listed in it.
 	Skipped bool `json:"skipped,omitempty"`
 	// Passed reports whether the step passed. For a skipped step it is false.
@@ -354,7 +354,7 @@ func (r *QualityRunner) RunQualitySnapshot(ctx context.Context, root string, sna
 	for i := range result.Checks {
 		if ctx.Err() != nil {
 			result.Checks[i].Skipped = true
-			result.Checks[i].Reason = "quality run cancelled before this step"
+			result.Checks[i].Reason = "quality run canceled before this step"
 			continue
 		}
 		r.runQualityCheck(ctx, root, &result.Checks[i])

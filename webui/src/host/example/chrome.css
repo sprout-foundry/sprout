@@ -2,12 +2,12 @@
  * Example host chrome styling.
  *
  * The example host carries its own chrome, so it carries its own stylesheet.
- * Every colour and radius here reads a design token (`--*`) with an inline
+ * Every color and radius here reads a design token (`--*`) with an inline
  * fallback: the host's own theme supplies the values (its `theme.tokens` are
  * applied as CSS custom properties), and when nothing supplies one the
  * fallback paints a neutral frame. No hard-coded palette lives in the
  * component — the host looks themed because it consumes the tokens rather
- * than because it re-declares colours.
+ * than because it re-declares colors.
  */
 
 .host-example {

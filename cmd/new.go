@@ -98,7 +98,7 @@ func runNewProject(starterID, dir string, out io.Writer) error {
 	return err
 }
 
-// printAvailableStarters writes the user-facing starter catalogue (id and
+// printAvailableStarters writes the user-facing starter catalog (id and
 // version, one per line, sorted by id) to out. It is the "here is what you
 // can pick" help shown on both the no-starter and unknown-starter paths.
 // Test-only trees (ListForUsers, e.g. the fixture) are withheld, since their

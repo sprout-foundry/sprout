@@ -449,7 +449,7 @@ func blankLineLocked(w io.Writer) {
 //
 // Re-asserting unconditionally is deliberate: the footer's appliedReserved /
 // appliedRows only describe what the footer last sent, not what the screen
-// currently honours. A child process, a pager, or a resize can drop the
+// currently honors. A child process, a pager, or a resize can drop the
 // margins without the footer knowing, and the cost of being wrong in the
 // other direction (re-sending margins that were already correct) is two
 // escape sequences.

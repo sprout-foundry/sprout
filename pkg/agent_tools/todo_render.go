@@ -52,7 +52,7 @@ func RenderTodosForCLI(w io.Writer, todos []TodoItem) {
 		summary += fmt.Sprintf(" · %d pending", pending)
 	}
 	if cancelled > 0 {
-		summary += fmt.Sprintf(" · %d cancelled", cancelled)
+		summary += fmt.Sprintf(" · %d canceled", cancelled)
 	}
 	fmt.Fprintln(w, summary)
 	fmt.Fprintln(w, bar)

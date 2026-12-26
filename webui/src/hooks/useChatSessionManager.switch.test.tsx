@@ -23,7 +23,7 @@ vi.mock('../utils/log', () => ({ debugLog: vi.fn() }));
 vi.mock('../services/notificationBus', () => ({ notificationBus: { notify: vi.fn() } }));
 
 // The store's own flag is the default answer, so the cases below that do not
-// care about run status keep the behaviour they had.
+// care about run status keep the behavior they had.
 const runStatus = vi.hoisted(() => ({
   resolveChatRunning: vi.fn((_chatId: string | null | undefined, storeSaysRunning: boolean | undefined) =>
     Promise.resolve(storeSaysRunning === true),

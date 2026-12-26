@@ -422,7 +422,7 @@ describe('QueuedMessagesPanel – editing', () => {
         window.HTMLTextAreaElement.prototype,
         'value',
       )?.set!;
-      nativeInputValueSetter.call(textarea, 'Changed but cancelled');
+      nativeInputValueSetter.call(textarea, 'Changed but canceled');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
@@ -620,7 +620,7 @@ describe('QueuedMessagesPanel – editing UX polish', () => {
     // Cancel edit
     clickButton('.queue-panel-action.cancel');
 
-    // No item should have editing class after cancelling
+    // No item should have editing class after canceling
     const updatedItems = container.querySelectorAll('.queue-panel-item');
     expect(updatedItems[0].classList.contains('editing')).toBe(false);
     expect(updatedItems[1].classList.contains('editing')).toBe(false);

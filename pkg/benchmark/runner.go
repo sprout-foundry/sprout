@@ -285,7 +285,7 @@ func (r *Runner) RunTask(ctx context.Context, task *Task, spec ModelSpec) ([]Run
 	runs := make([]Run, 0, total)
 	for n := 1; n <= total; n++ {
 		if err := ctx.Err(); err != nil {
-			return runs, fmt.Errorf("benchmark: task %s cancelled before run %d of %d: %w", task.ID, n, total, err)
+			return runs, fmt.Errorf("benchmark: task %s canceled before run %d of %d: %w", task.ID, n, total, err)
 		}
 		runs = append(runs, r.runOnce(task, spec, n))
 	}

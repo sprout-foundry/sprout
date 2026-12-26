@@ -116,7 +116,7 @@ func RunAgentWorkflowLoop(ctx context.Context, chatAgent *agent.Agent, eventBus 
 					console.GlyphWarning.Printf("Failed to persist fallback checkpoint: %v", fbErr)
 				}
 			}
-			return false, fmt.Errorf("loop cancelled: %w", err)
+			return false, fmt.Errorf("loop canceled: %w", err)
 		}
 
 		// Check budget exceeded.

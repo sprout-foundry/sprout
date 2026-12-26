@@ -68,7 +68,7 @@ func runMCPRemove(serverName string) error {
 		}
 		if !ok {
 			fmt.Println()
-			console.GlyphInfo.Print("Removal cancelled.")
+			console.GlyphInfo.Print("Removal canceled.")
 			return nil
 		}
 		serverName = value
@@ -87,7 +87,7 @@ func runMCPRemove(serverName string) error {
 	}
 
 	if strings.ToLower(strings.TrimSpace(confirm)) != "y" {
-		fmt.Println("Removal cancelled.")
+		fmt.Println("Removal canceled.")
 		return nil
 	}
 

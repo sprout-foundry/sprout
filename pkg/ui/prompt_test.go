@@ -516,7 +516,7 @@ func TestPromptForSelection(t *testing.T) {
 		}
 	})
 
-	t.Run("zero selection prints cancelled message", func(t *testing.T) {
+	t.Run("zero selection prints canceled message", func(t *testing.T) {
 		var idx int
 		var ok bool
 		captured := testutil.CaptureStdout(t, func() {
@@ -530,8 +530,8 @@ func TestPromptForSelection(t *testing.T) {
 		if idx != 0 {
 			t.Errorf("idx = %d, want 0", idx)
 		}
-		if !bytes.Contains([]byte(captured), []byte("Cancelled.")) {
-			t.Errorf("output does not contain 'Cancelled.': %q", captured)
+		if !bytes.Contains([]byte(captured), []byte("Canceled.")) {
+			t.Errorf("output does not contain 'Canceled.': %q", captured)
 		}
 	})
 

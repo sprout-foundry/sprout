@@ -87,7 +87,7 @@ func (m *ClarificationManager) RequestClarification(ctx context.Context, subagen
 		m.mu.Lock()
 		delete(m.requests, requestID)
 		m.mu.Unlock()
-		return "", agenterrors.NewAgent("clarification", "clarification request cancelled", ctx.Err())
+		return "", agenterrors.NewAgent("clarification", "clarification request canceled", ctx.Err())
 	case <-time.After(m.timeout):
 		m.mu.Lock()
 		delete(m.requests, requestID)

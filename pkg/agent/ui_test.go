@@ -544,8 +544,8 @@ func TestErrCancelled(t *testing.T) {
 	if ErrCancelled == nil {
 		t.Fatal("ErrCancelled should not be nil")
 	}
-	if ErrCancelled.Error() != "user cancelled" {
-		t.Errorf("expected error message 'user cancelled', got %q", ErrCancelled.Error())
+	if ErrCancelled.Error() != "user canceled" {
+		t.Errorf("expected error message 'user canceled', got %q", ErrCancelled.Error())
 	}
 }
 
@@ -697,8 +697,8 @@ func TestErrCancelled2(t *testing.T) {
 	if ErrCancelled == nil {
 		t.Fatal("ErrCancelled should not be nil")
 	}
-	if ErrCancelled.Error() != "user cancelled" {
-		t.Errorf("expected error message 'user cancelled', got %q", ErrCancelled.Error())
+	if ErrCancelled.Error() != "user canceled" {
+		t.Errorf("expected error message 'user canceled', got %q", ErrCancelled.Error())
 	}
 }
 

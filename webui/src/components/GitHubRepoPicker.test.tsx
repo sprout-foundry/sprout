@@ -354,7 +354,7 @@ describe('GitHubRepoPicker', () => {
       expect(document.querySelector('[data-testid="gh-picker-list"]')).toBeNull();
     });
 
-    it('logout cancelled keeps the session intact', async () => {
+    it('logout canceled keeps the session intact', async () => {
       mockConfirm.mockResolvedValueOnce(false);
       renderPicker();
 

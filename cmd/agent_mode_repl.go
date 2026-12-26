@@ -4,7 +4,7 @@ package cmd
 
 // agent_mode_repl.go — the interactive REPL loop, split out of
 // runInteractiveMode (agent_mode_interactive.go). runInteractiveREPL
-// runs until ctx is cancelled, the user exits (double Ctrl+C,
+// runs until ctx is canceled, the user exits (double Ctrl+C,
 // exit/quit, or EOF), and handles per-turn steer/drain/summary work.
 import (
 	"context"
@@ -126,7 +126,7 @@ func runInteractiveREPL(ctx context.Context, chatAgent *agent.Agent, eventBus *e
 					}
 					// EOF and context cancellation are graceful exits, not
 					// errors. When the web server shuts down or the context
-					// is cancelled, ReadLine returns io.EOF — treating it as
+					// is canceled, ReadLine returns io.EOF — treating it as
 					// an error prints "✗ failed to run agent: EOF" on exit,
 					// which looks like a crash.
 					if err == io.EOF || errors.Is(err, context.Canceled) || errors.Is(err, io.ErrClosedPipe) {

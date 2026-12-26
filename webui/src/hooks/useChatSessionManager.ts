@@ -344,7 +344,7 @@ export function useChatSessionManager({
 
         setState((prev) => {
           // Backend is authoritative when it has at least as many messages,
-          // OR the query is not active (backend has finalised and persisted
+          // OR the query is not active (backend has finalized and persisted
           // everything), OR the cache had pending events (stale signal).
           // Previously this used a naive length comparison that could prefer
           // shorter local state when streaming hadn't been persisted yet.

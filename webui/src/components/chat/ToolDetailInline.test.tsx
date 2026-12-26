@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe('ToolDetailInline', () => {
-  it('renders an accessible region labelled for the tool', () => {
+  it('renders an accessible region labeled for the tool', () => {
     act(() => {
       root.render(createElement(ToolDetailInline, { tool, onToggle: vi.fn() }));
     });

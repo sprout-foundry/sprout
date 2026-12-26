@@ -84,7 +84,7 @@ func TestShortlist(t *testing.T) {
 	// A named colour wins over avoidance.
 	named := Shortlist(nil, []string{"blue"}, map[string]bool{"blue": true}, 42, 6)
 	if len(named) == 0 {
-		t.Fatal("named colour lost the shortlist")
+		t.Fatal("named color lost the shortlist")
 	}
 	for _, p := range named {
 		if p.Family() != "blue" {
@@ -98,7 +98,7 @@ func TestShortlist(t *testing.T) {
 		got[p.Family()] = true
 	}
 	if !got["blue"] || !got["orange"] {
-		t.Errorf("shortlist did not span the named colours: %v", both)
+		t.Errorf("shortlist did not span the named colors: %v", both)
 	}
 }
 

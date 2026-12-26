@@ -102,7 +102,7 @@ func RunAgent(chatAgent *agent.Agent, isInteractive bool, args []string) (err er
 	if daemonMode && chatAgent != nil {
 		oomWatchdog := agent.NewOOMWatchdog(eventBus)
 		oomWatchdog.Start(ctx)
-		// Goroutine automatically exits when ctx is cancelled on shutdown.
+		// Goroutine automatically exits when ctx is canceled on shutdown.
 	}
 
 	webServer, webUISup, bindAddr, webSocketCleanup, webSetupErr := setupWebUIServer(ctx, cancel, chatAgent, eventBus, enableWebUI)
@@ -442,7 +442,7 @@ func RunAgent(chatAgent *agent.Agent, isInteractive bool, args []string) (err er
 		}
 	}
 
-	// Check if context was cancelled due to interrupt
+	// Check if context was canceled due to interrupt
 	continuationPrinted := false
 	if ctx.Err() == context.Canceled {
 		select {

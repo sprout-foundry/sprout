@@ -383,7 +383,7 @@ function hotkeyToCodeMirror(key: string): string | null {
 
   if (!mainKey) return null;
 
-  // Normalise the main key part for CodeMirror.
+  // Normalize the main key part for CodeMirror.
   // CodeMirror expects ArrowUp, ArrowDown, ArrowLeft, ArrowRight, etc.
   const keyMap: Record<string, string> = {
     ArrowUp: 'ArrowUp',

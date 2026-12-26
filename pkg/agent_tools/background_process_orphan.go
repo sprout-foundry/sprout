@@ -227,7 +227,7 @@ func CleanupOrphanedBackgroundProcessesWithContext(ctx context.Context, baseDir 
 		// If context was cancelled mid-batch, log a summary
 		if err := ctx.Err(); err != nil && err != context.DeadlineExceeded {
 			done := processedCount.Load()
-			log.Printf("warn: orphan cleanup cancelled after processing %d of %d files: %v", done, len(items), err)
+			log.Printf("warn: orphan cleanup canceled after processing %d of %d files: %v", done, len(items), err)
 		} else if err == context.DeadlineExceeded {
 			done := processedCount.Load()
 			log.Printf("warn: orphan cleanup timed out after processing %d of %d files", done, len(items))

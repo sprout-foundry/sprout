@@ -72,7 +72,7 @@ func startDevServer(ctx context.Context, root, devCommand string, port int, time
 			return ds, "the dev command exited before the dev port accepted a request"
 		case <-ctx.Done():
 			stopDevServer(ds)
-			return ds, "verification run cancelled before the dev server became ready"
+			return ds, "verification run canceled before the dev server became ready"
 		case <-ticker.C:
 			if time.Now().After(deadline) {
 				stopDevServer(ds)

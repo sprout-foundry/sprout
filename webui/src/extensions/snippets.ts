@@ -481,7 +481,7 @@ export function setSnippetLanguage(view: EditorView, langId: string | null): voi
     debugLog('[setSnippetLanguage] failed to dispatch snippet language compartment:', err);
     // Edge case: view already destroyed or compartment not attached.
     // Ignore silently — the next Tab press will see the fresh language
-    // when the editor is re-initialised for a different buffer.
+    // when the editor is re-initialized for a different buffer.
   }
 }
 

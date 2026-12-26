@@ -17,7 +17,7 @@ import (
 // FormatTodoListBlock renders the multi-line todo block printed in the
 // scroll region in response to EventTypeTodoUpdate. The header is a
 // one-line summary (counts by status); the body is one row per item
-// with a status-coded glyph (✓ done, → active, · pending, ⏹ cancelled).
+// with a status-coded glyph (✓ done, → active, · pending, ⏹ canceled).
 // Truncates long lists to keep the terminal scannable.
 func FormatTodoListBlock(todosRaw []interface{}) string {
 	return formatTodoListBlockLocked(todosRaw)
@@ -92,7 +92,7 @@ func buildTodoPanelTitle(counts map[string]int) string {
 		parts = append(parts, fmt.Sprintf("%d pending", counts["pending"]))
 	}
 	if counts["cancelled"] > 0 {
-		parts = append(parts, fmt.Sprintf("%d cancelled", counts["cancelled"]))
+		parts = append(parts, fmt.Sprintf("%d canceled", counts["cancelled"]))
 	}
 	return "Todos · " + strings.Join(parts, " · ")
 }
@@ -173,7 +173,7 @@ func formatTodoListBlockLocked(todosRaw []interface{}) string {
 		parts = append(parts, fmt.Sprintf("%d pending", pending))
 	}
 	if cancelled > 0 {
-		parts = append(parts, fmt.Sprintf("%d cancelled", cancelled))
+		parts = append(parts, fmt.Sprintf("%d canceled", cancelled))
 	}
 	b.WriteString(console.GlyphInfo.Prefix() + "Todos · " + strings.Join(parts, " · "))
 

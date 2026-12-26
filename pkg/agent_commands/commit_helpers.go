@@ -117,7 +117,7 @@ func (c *CommitCommand) printStagedFileSummary(stagedFilenames []string, commitM
 }
 
 // promptCommitChoice shows the commit-confirm picker (Approve / Retry / Edit /
-// Cancel) and returns (editedMessage, action, cancelled, error) where action
+// Cancel) and returns (editedMessage, action, canceled, error) where action
 // is "y" (proceed), "r" (regenerate), or "e" (proceed with edited message).
 func (c *CommitCommand) promptCommitChoice(message string) (string, string, bool, error) {
 	// Unified picker for the commit-confirm choice. Replaces the
@@ -141,7 +141,7 @@ func (c *CommitCommand) promptCommitChoice(message string) (string, string, bool
 		return "", "", false, fmt.Errorf("confirmation failed: %w", perr)
 	}
 	if !ok || choice == "n" {
-		c.println("Commit cancelled")
+		c.println("Commit canceled")
 		return "", "", true, nil
 	}
 	switch choice {

@@ -59,7 +59,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 	} else {
 		text = strings.Replace(text, staticKitsByKind, "Each kit in the catalogue says what kinds of idea it suits.", 1)
 	}
-	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
+	return stripCharterVersion(text) + "\n\n## The kit's catalog\n\n" + cat
 }
 
 // withOfferedComposition rewrites the charter's composition/font guidance

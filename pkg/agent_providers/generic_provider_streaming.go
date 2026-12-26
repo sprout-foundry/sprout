@@ -293,7 +293,7 @@ func (p *GenericProvider) handleStreamingResponse(ctx context.Context, resp *htt
 			// Cancellation: close the body to unblock the reader goroutine,
 			// then return a cancellation error.
 			resp.Body.Close()
-			return nil, agenterrors.NewNetwork("streaming response cancelled", ctx.Err())
+			return nil, agenterrors.NewNetwork("streaming response canceled", ctx.Err())
 		case <-time.After(deadline):
 			// Deadline: no chunk arrived in the allowed window. Close the body
 			// and surface a transient error so seed's retry logic can retry.

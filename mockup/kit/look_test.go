@@ -23,7 +23,7 @@ func TestLookClean_KeepsOnlyPlainValues(t *testing.T) {
 		t.Fatal("a look with good values is kept")
 	}
 	if l.Colors["primary"] != "#2563eb" || l.Colors["bg"] != "rgb(10, 12, 20)" {
-		t.Fatalf("plain colours kept: %v", l.Colors)
+		t.Fatalf("plain colors kept: %v", l.Colors)
 	}
 	for _, k := range []string{"text", "accent", "hover"} {
 		if _, bad := l.Colors[k]; bad {

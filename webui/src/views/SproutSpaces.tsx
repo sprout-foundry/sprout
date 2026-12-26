@@ -407,7 +407,7 @@ export function SproutSpaces({
 
   // Own mode: register the host for the module-level services (the non-React
   // accessor the client-session fetch and the WebSocket URL read), open the
-  // events transport, and honour the host's agent backend — so a host that
+  // events transport, and honor the host's agent backend — so a host that
   // mounts spaces gets working transport with no extra wiring. Ambient
   // mode does none of it: the caller registered its host and owns its
   // transport, so doing it here would fight the caller's registration and

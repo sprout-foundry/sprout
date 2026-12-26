@@ -343,7 +343,7 @@ vi.mock('../hooks/useEditorContextMenu', () => {
 });
 
 vi.mock('../hooks/useEditorLSP', () => {
-  // Resolve language from buffer file extension, mimicking real behaviour
+  // Resolve language from buffer file extension, mimicking real behavior
   const resolveLang = (buffer: any) => {
     if (!buffer || !buffer.file) return { languageId: null, isAutoDetected: false };
     if (buffer.languageOverride) return { languageId: buffer.languageOverride, isAutoDetected: false };
@@ -556,7 +556,7 @@ vi.mock('../extensions/languageRegistry', () => {
     getLanguageExtensions: () => [],
     resolveLanguageId: (override, ext, _name) => {
       if (override) return { languageId: override, isAutoDetected: false };
-      // Mimic real behaviour: return languageId + sub-variant for known extensions
+      // Mimic real behavior: return languageId + sub-variant for known extensions
       const extensionMap: Record<string, string> = {
         ts: 'typescript',
         tsx: 'typescript',

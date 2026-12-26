@@ -51,7 +51,7 @@ func PrintSubagentDone(persona string, res *SubagentResult) {
 func FormatSubagentDone(label string, res *SubagentResult) string {
 	switch {
 	case res.Cancelled:
-		return console.GlyphStopped.Prefix() + fmt.Sprintf("subagent [%s] cancelled%s", label, subagentStatSuffix(res))
+		return console.GlyphStopped.Prefix() + fmt.Sprintf("subagent [%s] canceled%s", label, subagentStatSuffix(res))
 	case res.BudgetExceeded || res.Truncated:
 		return console.GlyphWarning.Prefix() + fmt.Sprintf("subagent [%s] stopped: budget exceeded%s", label, subagentStatSuffix(res))
 	case res.Error != nil:

@@ -50,7 +50,7 @@ func TestSelectList_ClearRenderedNoDeadlockWithFooter(t *testing.T) {
 	}
 }
 
-// TestSelectList_ClearRenderedRepaintsFooter pins the behaviour the
+// TestSelectList_ClearRenderedRepaintsFooter pins the behavior the
 // deadlock fix had to preserve: with a footer-driven picker the footer
 // still repaints itself on teardown, so the hint row it lent the picker
 // does not survive as stale chrome.

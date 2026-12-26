@@ -90,7 +90,7 @@ func TestPastePlaceholderShowsPreview(t *testing.T) {
 }
 
 // The preview is echoed verbatim into the composer, so it must never carry
-// control bytes — a paste of coloured terminal output would otherwise
+// control bytes — a paste of colored terminal output would otherwise
 // re-emit raw ANSI escapes and let the terminal interpret them.
 func TestPastePlaceholderStripsControlBytes(t *testing.T) {
 	got := pastePlaceholder("\x1b[31mERROR\x1b[0m something failed\nsecond line")

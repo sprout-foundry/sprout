@@ -174,7 +174,7 @@ describe('ProjectTimeline restore confirmation', () => {
     expect(container.querySelector('[data-testid="ptl-restore-confirm"]')).toBeNull();
   });
 
-  it('cancelling the confirm never calls onRestore', () => {
+  it('canceling the confirm never calls onRestore', () => {
     const onRestore = vi.fn();
     render({ entries: [checkpoint], onRestore });
 

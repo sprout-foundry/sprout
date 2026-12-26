@@ -62,7 +62,7 @@ func (cf *CommitFlow) promptForFiles(files []string, prompt string) ([]string, e
 	input = strings.TrimSpace(strings.ToLower(input))
 
 	if input == "q" {
-		return nil, errors.New("selection cancelled")
+		return nil, errors.New("selection canceled")
 	}
 
 	if input == "all" {
@@ -133,7 +133,7 @@ func (cf *CommitFlow) selectFilesToCommitConsole() error {
 	// Let user select files
 	selectedFiles, err := cf.promptForFiles(unstagedFiles, console.GlyphAction.Prefix()+"Select Files to Commit")
 	if err != nil {
-		fmt.Printf("\r\nFile selection cancelled.\r\n")
+		fmt.Printf("\r\nFile selection canceled.\r\n")
 		return nil
 	}
 
@@ -187,7 +187,7 @@ func (cf *CommitFlow) singleFileCommitConsole() error {
 
 	input = strings.TrimSpace(input)
 	if input == "q" || input == "Q" {
-		fmt.Printf("\r\nFile selection cancelled.\r\n")
+		fmt.Printf("\r\nFile selection canceled.\r\n")
 		return nil
 	}
 

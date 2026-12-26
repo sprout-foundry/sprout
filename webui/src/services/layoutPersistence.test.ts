@@ -625,7 +625,7 @@ describe('dispose', () => {
     expect(getBeforeUnloadListeners().length).toBe(0);
   });
 
-  it('is safe to call when nothing has been initialised', () => {
+  it('is safe to call when nothing has been initialized', () => {
     expect(() => dispose()).not.toThrow();
   });
 

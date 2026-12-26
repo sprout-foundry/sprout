@@ -299,9 +299,9 @@ func TestRequestAskUser_ContextCancelled(t *testing.T) {
 
 	_, err := mgr.RequestAskUser(ctx, bus, AskUserRequest{Question: "Will context cancel?"}, "c1", "", "")
 	if err == nil {
-		t.Fatal("expected error for cancelled context")
+		t.Fatal("expected error for canceled context")
 	}
-	if !strings.Contains(err.Error(), "cancelled") {
+	if !strings.Contains(err.Error(), "canceled") {
 		t.Errorf("expected cancellation error, got: %v", err)
 	}
 }

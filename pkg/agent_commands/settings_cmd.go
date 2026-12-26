@@ -115,7 +115,7 @@ func (s *SettingsCommand) Execute(args []string, chatAgent *agent.Agent) error {
 			Options:  options,
 		})
 		if err != nil {
-			// Non-TTY or cancelled: print summary and exit gracefully
+			// Non-TTY or canceled: print summary and exit gracefully
 			if err == tools.ErrAskUserNoChannel {
 				return nil
 			}

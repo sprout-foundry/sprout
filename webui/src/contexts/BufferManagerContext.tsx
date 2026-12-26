@@ -446,7 +446,7 @@ export const BufferManagerProvider: React.FC<BufferManagerProviderProps> = ({
       const shouldActivate = options.activate ?? true;
       // A caller that just split gets an id for a pane this render has not
       // seen yet (the split's setPanes and this open land in the same commit).
-      // Honour the requested id rather than falling back to a heuristic pick,
+      // Honor the requested id rather than falling back to a heuristic pick,
       // which put the buffer in the wrong pane.
       //
       // A background open (activate: false) refreshes a tab that already

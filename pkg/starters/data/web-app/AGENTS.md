@@ -22,4 +22,4 @@ Run `npm ci` first if `node_modules/` is missing.
 - Reusable hooks: `src/hooks/`, one per file.
 - Styles: `src/styles/`.
 - Static files copied as-is: `public/`.
-- A new page or behaviour gets a test in `test/`.
+- A new page or behavior gets a test in `test/`.

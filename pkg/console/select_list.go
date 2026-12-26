@@ -56,7 +56,7 @@ type SelectListOptions struct {
 	DismissOnAnyKey bool
 	// ArmDelay ignores confirming keys (Enter, item shortcuts) for this
 	// long after the list appears, so keys typed ahead for something else
-	// can't pick an option the user never saw. Cancelling works at once.
+	// can't pick an option the user never saw. Canceling works at once.
 	ArmDelay time.Duration
 	// FallbackReader overrides the input source for the non-TTY numbered
 	// list (os.Stdin by default). Inject the caller's own bufio.Reader
@@ -189,7 +189,7 @@ func (s *SelectList) runFallback(ctx context.Context) (string, bool, error) {
 	if reader == nil {
 		reader = bufio.NewReader(s.fallbackReader)
 	}
-	// Race the blocking read against ctx so a cancelled context
+	// Race the blocking read against ctx so a canceled context
 	// (timeout / user interrupt) doesn't hang the fallback forever on
 	// an idle piped stdin. A single goroutine owns the reader for the
 	// whole fallback; close(done) unblocks it after the read resolves.
@@ -211,7 +211,7 @@ func (s *SelectList) runFallback(ctx context.Context) (string, bool, error) {
 	var raw string
 	select {
 	case <-ctx.Done():
-		// Cancelled: treat like the TTY path's Esc/cancel — an empty
+		// Canceled: treat like the TTY path's Esc/cancel — an empty
 		// value with ok=false and no error.
 		return "", false, nil
 	case res := <-ch:

@@ -250,7 +250,7 @@ func runAutomatePicker() error {
 		return fmt.Errorf("selection failed: %w", err)
 	}
 	if !ok {
-		fmt.Println("Cancelled.")
+		fmt.Println("Canceled.")
 		return nil
 	}
 

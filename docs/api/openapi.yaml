@@ -2390,7 +2390,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorModel'
           description: Error
-      summary: List the starter project catalogue.
+      summary: List the starter project catalog.
       tags:
         - starters
   /api/starters/instantiate:
@@ -2786,7 +2786,7 @@ tags:
     name: diagnostics
   - description: Design-tree status and signals.
     name: design
-  - description: Starter project catalogue and instantiation.
+  - description: Starter project catalog and instantiation.
     name: starters
   - description: Bootstrap, static assets, and other non-family routes.
     name: misc/static

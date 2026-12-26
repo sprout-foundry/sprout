@@ -34,7 +34,7 @@ var (
 	ErrGitNotAvailable    = errors.New("git binary not available on PATH")
 )
 
-// InstallOptions controls the behaviour of Install* functions.
+// InstallOptions controls the behavior of Install* functions.
 type InstallOptions struct {
 	Force bool
 }

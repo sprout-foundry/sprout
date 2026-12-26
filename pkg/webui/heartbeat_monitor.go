@@ -58,7 +58,7 @@ func (ws *ReactWebServer) checkStaleConnections() {
 
 	for _, clientID := range staleClients {
 		ws.log().Warn("stale connection detected; cancelling active query", slog.String("client_id", clientID), slog.Duration("stale_threshold", heartbeatStaleThreshold))
-		ws.cancelQueryForClient(clientID, "heartbeat_timeout", "Query cancelled: no heartbeat received for 60 seconds")
+		ws.cancelQueryForClient(clientID, "heartbeat_timeout", "Query canceled: no heartbeat received for 60 seconds")
 	}
 }
 

@@ -247,7 +247,7 @@ func pastePlaceholder(content string) string {
 //
 // Escape sequences and non-printable runes are removed before clipping.
 // This is load-bearing, not cosmetic: the preview is echoed verbatim into
-// the composer line, so a paste of coloured terminal output or a log would
+// the composer line, so a paste of colored terminal output or a log would
 // otherwise re-emit raw ANSI escapes and let the terminal interpret them,
 // garbling the prompt. (The image branch returns "[image]" for the same
 // reason.) Newlines and tabs collapse to single spaces so the preview

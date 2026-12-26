@@ -108,7 +108,7 @@ func hasStoredCredential(provider string) bool {
 // cancels an interactive prompt. Callers in runCustomModelAdd translate
 // this into a nil error so the wizard exits cleanly without saving a
 // half-configured provider.
-var errCustomSetupCancelled = errors.New("custom provider setup cancelled by user")
+var errCustomSetupCancelled = errors.New("custom provider setup canceled by user")
 
 func discoverAndPickModel(reader *bufio.Reader, provider *configuration.CustomProviderConfig, apiKey string) error {
 	models, discoverErr := configuration.DiscoverCustomProviderModelsWithKey(*provider, apiKey)
@@ -160,7 +160,7 @@ func discoverAndPickModel(reader *bufio.Reader, provider *configuration.CustomPr
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return errCustomSetupCancelled
 	}
 	// The picker only returns discovered model IDs, so the resolve
@@ -240,7 +240,7 @@ func pickVisionModel(reader *bufio.Reader, provider *configuration.CustomProvide
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Setup cancelled.")
+		console.GlyphInfo.Print("Setup canceled.")
 		return errCustomSetupCancelled
 	}
 	// Empty value = "use default model" option picked.

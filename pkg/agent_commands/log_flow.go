@@ -282,7 +282,7 @@ func (lf *LogFlow) interactiveRollback() error {
 	fmt.Fprintf(lf.out(), "This will restore %d file(s). Continue? (y/n): ", len(revisions[selection-1].Changes))
 
 	if !ui.PromptForConfirmation("") {
-		fmt.Fprintln(lf.out(), "Rollback cancelled.")
+		fmt.Fprintln(lf.out(), "Rollback canceled.")
 		return nil
 	}
 

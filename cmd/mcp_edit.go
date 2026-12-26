@@ -66,7 +66,7 @@ func runMCPEdit(serverName string, trust bool, trustSet bool) error {
 			return err
 		}
 		if serverName == "" {
-			return nil // cancelled
+			return nil // canceled
 		}
 	}
 
@@ -144,7 +144,7 @@ func pickServerForEdit(mcpConfig mcp.MCPConfig) (string, error) {
 	}
 	if !ok {
 		fmt.Println()
-		console.GlyphInfo.Print("Edit cancelled.")
+		console.GlyphInfo.Print("Edit canceled.")
 		return "", nil
 	}
 	return value, nil

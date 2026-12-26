@@ -94,7 +94,7 @@ export function EscalationListener() {
   const [startingDevSpace, setStartingDevSpace] = useState(false);
   const [devSpaceError, setDevSpaceError] = useState<string | null>(null);
   // The confirmation step: opened by the txn CTA, closed by confirming or
-  // cancelling. The command reaches a remote machine only from there.
+  // canceling. The command reaches a remote machine only from there.
   const [confirmTxn, setConfirmTxn] = useState(false);
   // Mode A's own confirmation step, opened by the cloud-task CTA. Until it is
   // confirmed nothing is submitted to the platform.
@@ -590,7 +590,7 @@ export function EscalationListener() {
                   </p>
                 ) : null}
                 <p className="escalation-toast-confirm-detail" data-testid="escalation-toast-txn-confirm-cost">
-                  Cloud and runner machines bill per minute while they run. A run that fails or is cancelled is billed
+                  Cloud and runner machines bill per minute while they run. A run that fails or is canceled is billed
                   for the time it used.
                 </p>
                 <div className="escalation-toast-actions">

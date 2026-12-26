@@ -83,7 +83,7 @@ func (r *SubagentRunner) announceSubagentFinished(taskID string, opts SubagentOp
 func subagentOutcomeMessage(res *SubagentResult) string {
 	switch {
 	case res.Cancelled:
-		return "Subagent cancelled"
+		return "Subagent canceled"
 	case res.Error != nil:
 		return "Subagent failed: " + res.Error.Error()
 	default:

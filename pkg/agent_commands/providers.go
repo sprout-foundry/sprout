@@ -340,7 +340,7 @@ func (p *ProvidersCommand) selectProvider(configManager *configuration.Manager, 
 		return fmt.Errorf("provider picker: %w", err)
 	}
 	if !ok || chosen == "" {
-		p.println("Provider selection cancelled.")
+		p.println("Provider selection canceled.")
 		return nil
 	}
 	return p.setProvider(chosen, configManager, chatAgent)

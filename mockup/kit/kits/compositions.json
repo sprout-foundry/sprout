@@ -9,7 +9,7 @@
  },
  {
   "id": "app",
-  "about": "The app itself, as the person using it sees it, with no website around it. Every screen of the app is its own `data-screen` holding one `app`: a `sidebar` (the app's name with its `logo`, then the app's three to five screens as links with an icon and `data-go`, the same links on every screen) and a `main` that starts with a `topbar` (the screen's title as an `h1`, the date or whose it is, one main action) and then the screen's real content to use: today's list to tick, the board, the inbox, the week's slots, the totals. No hero headline, no marketing sections, no site `nav` or footer. On a phone the sidebar becomes a tab bar at the bottom. For things people use: trackers, family and team tools, booking, lending and inbox apps, dashboards.",
+  "about": "The app itself, as the person using it sees it, with no website around it. One `app` holds the whole app: a `sidebar` (the app's name with its `logo`, then the app's three to five screens as links with an icon and `data-go`), drawn once, and a `main` holding every screen, each its own `data-screen` that starts with a `topbar` (the screen's title as an `h1`, the date or whose it is, one main action) and then the screen's real content to use: today's list to tick, the board, the inbox, the week's slots, the totals. A chart is `bars` and a grid of days or people is a `table`. No hero headline, no marketing sections, no site `nav` or footer. On a phone the sidebar becomes a tab bar at the bottom. For things people use: trackers, family and team tools, booking, lending and inbox apps, dashboards.",
   "for_idea": [
    "app",
    "apps",

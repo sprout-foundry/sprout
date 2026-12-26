@@ -49,6 +49,11 @@ func TestChecksFindEachFault(t *testing.T) {
 		{"no_size", `<div class="box"><h1>Visits</h1><div style="display:flex;align-items:flex-end;height:120px;gap:4px">
 			<div style="flex:1;display:flex;flex-direction:column"><span class="fill" style="width:100%;height:60%;background:#345"></span><small>Mon</small></div></div></div>`, "no_size"},
 		{"no_size_value", `<div class="box"><h1>Paid in</h1><div class="mini-bars"><div><div class="bar" style="--v:45%"></div><span>Sep</span></div></div></div>`, "no_size"},
+		{"tab_without_panel", `<div class="box"><h1>Week</h1><div data-tabs><button data-tab="a">A</button><button data-tab="b">B</button></div>
+			<div><p>A's week</p></div><div data-panel="b" hidden><p>B's week</p></div></div>`, "tab_without_panel"},
+		{"tabs", `<div class="box"><h1>Week</h1><div data-tabs><button data-tab="a">A</button><button data-tab="b">B</button></div>
+			<div data-panel="a"><p>A's week</p></div><div data-panel="b" hidden><p>B's week</p></div></div>`, ""},
+		{"unknown_token", `<style>.pad{padding:var(--space-4)}</style><div class="box pad"><h1>Spaced</h1><p>Words.</p></div>`, "unknown_token"},
 		{"screen_low", `<div class="box"><h1>Home</h1><div style="height:1200px"></div></div>
 			<section data-screen="home"><p class="box">Home screen</p></section><section data-screen="app"><p class="box">App screen</p></section>`, "screen_low"},
 	}

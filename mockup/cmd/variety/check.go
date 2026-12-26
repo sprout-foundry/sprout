@@ -97,6 +97,8 @@ func frameHTML(page string, w window) string {
 	return fmt.Sprintf(`<!doctype html><html><body style="margin:0">
 <iframe src="%s" style="border:0;display:block;width:%dpx;height:%dpx"></iframe>
 <script>addEventListener('message', function (e) {
+  try { if (!Array.isArray(JSON.parse(e.data))) return; } catch (x) { return; }
+  if (document.getElementById('variety-check')) return;
   var el = document.createElement('script');
   el.type = 'application/json';
   el.id = 'variety-check';

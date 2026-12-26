@@ -101,7 +101,10 @@
     var tab=e.target.closest&&e.target.closest('[data-tabs] [data-tab]');
     if(tab){var box=tab.closest('[data-tabs]');var id=tab.getAttribute('data-tab');
       box.querySelectorAll('[data-tab]').forEach(function(t){t.setAttribute('aria-selected',t===tab?'true':'false');});
-      box.querySelectorAll('[data-panel]').forEach(function(p){p.hidden=p.getAttribute('data-panel')!==id;});}
+      var ids=[].map.call(box.querySelectorAll('[data-tab]'),function(t){return t.getAttribute('data-tab');});
+      var mine=function(el){return [].filter.call(el.querySelectorAll('[data-panel]'),function(p){return ids.indexOf(p.getAttribute('data-panel'))>=0;});};
+      var scope=box;while(scope.parentElement&&!mine(scope).length)scope=scope.parentElement;
+      mine(scope).forEach(function(p){var off=p.getAttribute('data-panel')!==id;p.hidden=off;if(!off)p.classList.remove('hidden');});}
     var tog=e.target.closest&&e.target.closest('[data-toggle]');
     if(tog){var el=document.getElementById(tog.getAttribute('data-toggle'));if(el)el.hidden=!el.hidden;}
   });

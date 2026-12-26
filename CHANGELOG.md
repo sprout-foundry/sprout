@@ -2,6 +2,20 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.55.0] - 2026-12-26
+
+- feat(mockup): draw an app once around its screens; bars chart; no_size check (#388) (af4947235)
+- feat(mockup): open app ideas as the app itself (#387) (be8dc734b)
+- feat(mockup): layout, contrast and stand-in picture checks; kit fixes they found (#386) (d5bcf1fe9)
+- fix(localmodel): answer when the thinking block is cut (#385) (8943498d8)
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - feat(mockup): an app is drawn once around its screens. The `app` composition and the charter now ask for one `app` whose `sidebar` is drawn once and whose `main` holds every screen, so the sidebar's labels are one set of fields instead of a copy per screen. The kit adds `bars`, a bar chart (a child per bar, its value as `--v`, its label as its text), lays out a sidebar's `nav` or `nav-links` as a column, and drops a website `section`'s band padding inside an app. The layout check reports shapes drawn with no size (`no_size`): a bar whose height in % has nothing to be a part of, or an empty element carrying `--v` that no rule turns into a bar. `cmd/variety` no longer hangs on a Chrome whose helper processes keep its output open after a time-out.

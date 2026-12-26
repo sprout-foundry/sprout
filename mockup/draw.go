@@ -164,6 +164,7 @@ func Draw(ctx context.Context, stream StreamText, req Request, publish func(even
 			seed = rand.Int64()
 		}
 		d.shortlist = kit.Shortlist(tokens, named, avoid, seed, ShortlistSize)
+		d.unfit = kit.UnfitCompositions(tokens)
 		d.recentSurfaces = recentSurfaces(req.Avoid, req.Fresh, current)
 		d.rng = rand.New(rand.NewPCG(uint64(seed), uint64(seed)>>1))
 		if d.look == nil {
@@ -258,6 +259,9 @@ type draw struct {
 	// looks are what a new design is offered (nil when the current
 	// design is kept).
 	looks []kit.LookOption
+	// unfit are compositions for other kinds of idea, left out of a new
+	// design's catalogue even when it is drawn in a given look.
+	unfit map[string]bool
 	// named is the colour families the person named in their words.
 	named  []string
 	locale string
@@ -299,7 +303,7 @@ func (d *draw) whole(ctx context.Context, plan []byte, current, note string, kee
 	d.start("whole")
 	var seq int
 	streamer := kit.Streamer{Look: d.look}
-	text, err := d.stream(ctx, charter(kit.Offer{Palettes: d.shortlist, Looks: d.looks}), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
+	text, err := d.stream(ctx, charter(kit.Offer{Palettes: d.shortlist, Looks: d.looks, Unfit: d.unfit}), wholeRequest(plan, current, note)+localeLine(d.locale)+lookRequest(d.look, d.lookNotes, false, d.lookIsBrand)+d.steer, func(chunk string) {
 		seq++
 		d.emit(EventChunk, map[string]any{"seq": seq, "chunk": streamer.Feed(chunk)})
 	})

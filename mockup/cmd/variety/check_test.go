@@ -43,6 +43,12 @@ func TestChecksFindEachFault(t *testing.T) {
 			<div style="grid-row:span 2;background:#abc"></div><div style="background:#abc"></div><div style="background:#abc"></div><div style="background:#abc"></div></div></div>`, "grid_holes"},
 		{"flat_picture", `<div class="box"><h1>Pictures</h1><div style="display:flex;align-items:flex-start"><div data-img="a" data-label="Photo of a lake"></div></div></div>`, "flat_picture"},
 		{"hidden_by_picture", `<div class="box"><h1>Pictures</h1><div data-img="b" data-label="Photo of a field" style="height:200px"><p>Words inside the slot</p></div></div>`, "hidden_by_picture"},
+		{"bar_chart", `<div class="box"><h1>Visits</h1><div style="display:flex;height:120px;gap:4px">
+			<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><span style="display:block;height:60%;background:#345"></span><small>Mon</small></div>
+			<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><span style="display:block;height:0%;background:#345"></span><small>Tue</small></div></div></div>`, ""},
+		{"no_size", `<div class="box"><h1>Visits</h1><div style="display:flex;align-items:flex-end;height:120px;gap:4px">
+			<div style="flex:1;display:flex;flex-direction:column"><span class="fill" style="width:100%;height:60%;background:#345"></span><small>Mon</small></div></div></div>`, "no_size"},
+		{"no_size_value", `<div class="box"><h1>Paid in</h1><div class="mini-bars"><div><div class="bar" style="--v:45%"></div><span>Sep</span></div></div></div>`, "no_size"},
 		{"screen_low", `<div class="box"><h1>Home</h1><div style="height:1200px"></div></div>
 			<section data-screen="home"><p class="box">Home screen</p></section><section data-screen="app"><p class="box">App screen</p></section>`, "screen_low"},
 	}

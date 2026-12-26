@@ -54,10 +54,10 @@ It is added to your document for you, so do not copy any of it.
   - Navigation: `<nav class="nav"><div class="container">` with
     `nav-brand` (a `logo` square holding an icon or initial) and
     `nav-links`; app screens use `app` with `sidebar` and `main`, a
-    `topbar`, or a phone `tabbar`. Each app screen is its own `data-screen`
-    holding a whole `app` (the same `sidebar` links, `data-go`, on every
-    screen); the kit turns the sidebar into a tab bar on a phone and leaves
-    out the site's nav and footer while an app screen shows. With the `app`
+    `topbar`, or a phone `tabbar`. An app is one `app` drawn once: its
+    `sidebar` (links with `data-go`) and a `main` holding the app's screens,
+    each its own `data-screen`; the kit turns the sidebar into a tab bar on a
+    phone and leaves out the site's nav and footer while an app screen shows. With the `app`
     composition the kit's brief sets the look (color, corners, type, card
     style); its first-screen and section plan are for websites.
   - Type: `display` (an oversized headline for a hero), `h1`–`h4`,
@@ -81,7 +81,8 @@ It is added to your document for you, so do not copy any of it.
     `list-item`, `check-list`, `steps` (an `<ol>` whose items get large
     numbers), `menu-item` (a name, a `<span class="leader">`, a `price`:
     for menus and price lists), `logo-row` (a row of names: press,
-    partners, customers), `table`, `footer`.
+    partners, customers), `table`, `bars` (a bar chart: a child per bar,
+    its value as `style="--v:62%"`, its label as its text), `footer`.
   - Pictures: mark each photo a real business would show (the cakes, the
     stall, the dogs out on a walk, the teacher, the room) as a slot:
     `data-img` with a short key and a `data-label` saying what the photo

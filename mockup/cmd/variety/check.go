@@ -200,7 +200,10 @@ func chromeOnce(ctx context.Context, chrome, page string, w window, extra ...str
 	if err != nil {
 		return nil, err
 	}
-	return exec.CommandContext(ctx, chrome, chromeArgs(dataDir, abs, w, extra...)...).Output()
+	cmd := exec.CommandContext(ctx, chrome, chromeArgs(dataDir, abs, w, extra...)...)
+	// Chrome's helper processes can hold its output open after it is killed.
+	cmd.WaitDelay = 5 * time.Second
+	return cmd.Output()
 }
 
 // checkPages checks the pages at paths, parallel at a time, writes each

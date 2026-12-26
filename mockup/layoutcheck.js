@@ -274,5 +274,22 @@
     say('overlap', lead('picture slots are drawn over each other (' + quoted(p) +
       '): a picture taller than its grid row spills into the next; let the rows size to the pictures, or give the picture its row’s height.'));
   });
+  // A bar's height in % (or a fill's width) comes to nothing when what
+  // holds it has no height of its own, or no rule makes it a box: it never
+  // shows.
+  var sizeless = [].slice.call(document.querySelectorAll('[style*="height"],[style*="width"],[style*="--v"]')).filter(function (el) {
+    var st = el.getAttribute('style') || '';
+    var tall = /(?:^|;)\s*height\s*:\s*([\d.]+)%/.exec(st), wide = /(?:^|;)\s*width\s*:\s*([\d.]+)%/.exec(st);
+    var value = /(?:^|;)\s*--v\s*:\s*([\d.]+)%/.exec(st);
+    if (el.closest('svg') || ownText(el) || !el.parentElement || !shown(el.parentElement)) return false;
+    if (getComputedStyle(el).display === 'none') return false;
+    var r = el.getBoundingClientRect();
+    return (tall && Number(tall[1]) > 0 && r.height < 1) || (wide && Number(wide[1]) > 0 && r.width < 1) ||
+      (value && Number(value[1]) > 0 && !el.children.length && (r.width < 1 || r.height < 1));
+  });
+  if (sizeless.length) {
+    var holder = sizeless[0].parentElement.closest('.card, section, [data-screen]') || sizeless[0].parentElement;
+    say('no_size', lead(sizeless.length + ' shapes in “' + label(holder) + '” are drawn with no size: their style sets a size in %, but no rule turns it into one (or what holds them has no height to take a part of), so they do not show. Draw a bar chart with `bars`.'));
+  }
   return JSON.stringify(out);
 })

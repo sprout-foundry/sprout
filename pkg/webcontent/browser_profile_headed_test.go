@@ -215,8 +215,9 @@ func TestProfileHeadedCloseAll(t *testing.T) {
 	root := t.TempDir()
 	mgr := NewProfileManager(root)
 	t.Cleanup(func() {
-		// CloseAll must wait for the Chromium process to exit before
-		// TempDir cleanup runs, otherwise the directory is not removable.
+		// The Close is fire-and-forget over CDP; CloseAll must wait for the
+		// Chromium process to exit before TempDir cleanup runs, otherwise
+		// the directory is not removable.
 		if err := mgr.CloseAll(); err != nil {
 			t.Errorf("close all: %v", err)
 		}

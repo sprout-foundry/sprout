@@ -291,5 +291,30 @@
     var holder = sizeless[0].parentElement.closest('.card, section, [data-screen]') || sizeless[0].parentElement;
     say('no_size', lead(sizeless.length + ' shapes in “' + label(holder) + '” are drawn with no size: their style sets a size in %, but no rule turns it into one (or what holds them has no height to take a part of), so they do not show. Draw a bar chart with `bars`.'));
   }
+  // A page's own rule that reads a token nothing defines (var(--space-4)
+  // without a fallback) gets no value: its padding or colour silently drops.
+  var own = [].slice.call(document.querySelectorAll('style:not([data-mockupkit])')).map(function (st) { return st.textContent; })
+    .concat([].slice.call(document.querySelectorAll('[style]')).map(function (el) { return el.getAttribute('style'); })).join('\n');
+  var everything = own + [].slice.call(document.querySelectorAll('style[data-mockupkit]')).map(function (st) { return st.textContent; }).join('\n');
+  var defined = {};
+  everything.replace(/(--[\w-]+)\s*:/g, function (m, name) { defined[name] = true; });
+  var unknown = {};
+  own.replace(/var\(\s*(--[\w-]+)\s*\)/g, function (m, name) { if (!defined[name]) unknown[name] = true; });
+  var names = Object.keys(unknown);
+  if (names.length) {
+    say('unknown_token', 'The page’s own styles read ' + names.slice(0, 6).map(function (n) { return '`' + n + '`'; }).join(', ') +
+      ', which nothing defines, so those paddings, gaps or colours come out empty. Use the kit’s own values (`--radius`, `--card-pad`, `--grid-gap`, `--primary`, `--muted`, `--border`) or plain lengths.');
+  }
+  // Each tab shows the panel with its id: a tab with no panel leaves its
+  // content showing under every tab.
+  var orphan = [];
+  [].forEach.call(document.querySelectorAll('[data-tabs] [data-tab]'), function (t) {
+    var id = t.getAttribute('data-tab');
+    if (!document.querySelector('[data-panel="' + id.replace(/"/g, '') + '"]') && orphan.indexOf(id) < 0) orphan.push(id);
+  });
+  if (orphan.length) {
+    say('tab_without_panel', 'The tabs ' + orphan.slice(0, 4).map(function (id) { return '“' + id + '”'; }).join(', ') +
+      ' have no panel: give the content each tab shows `data-panel` with the tab’s id, so only the chosen tab’s panel shows.');
+  }
   return JSON.stringify(out);
 })

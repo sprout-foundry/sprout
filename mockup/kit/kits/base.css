@@ -132,6 +132,12 @@ form.is-done .form-done{display:flex}form.is-done .form-fields{display:none}
 .app>.sidebar{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto}
 .app>.sidebar a:has(.logo){color:var(--text);font-family:var(--font-head);font-weight:700;margin-bottom:.75rem}
 .app>.sidebar a:has(.logo):hover{background:none}
+.sidebar :is(nav,.nav-links,ul){display:flex;flex-direction:column;align-items:stretch;gap:.25rem;margin:0;padding:0;list-style:none;width:auto;flex-basis:auto}
+.app>:is(.main,main) .section{padding:0;margin-bottom:1.5rem}
+.bars{display:flex;align-items:stretch;gap:.5rem;height:var(--bars-h,10rem);margin-top:1rem}
+.bars>*{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.35rem;font-size:.75rem;color:var(--muted)}
+.bars>*::before{content:"";flex:0 1 var(--v,50%);align-self:stretch;min-height:2px;background:var(--primary);border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.bars>:is(.active,.is-now)::before{background:var(--accent)}
 .app>:is(.main,main){min-width:0;max-width:none;margin:0}
 .app>:is(.main,main)>.topbar,.app>:is(.main,main)>[data-screen]>.topbar:first-child,.main>.topbar{position:sticky;top:0;z-index:15;margin:-1.75rem -1.75rem 1.5rem}
 .topbar :is(h1,h2,.h1,.h2){font-size:clamp(1.25rem,2.4vw,1.6rem);margin:0}

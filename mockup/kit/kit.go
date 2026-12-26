@@ -739,7 +739,7 @@ func catalog(o Offer) string {
 	b.WriteString("Kits (data-kit), each with what it suits, the first-screen compositions it suits, the heading fonts that suit it, and how its pages are built:\n")
 	for _, k := range kitIDs {
 		kt := kits[k]
-		comps, surfaces, fonts := kt.Compositions, kt.Surfaces, kt.Fonts
+		comps, surfaces, fonts := o.fitting(kt.Compositions), kt.Surfaces, kt.Fonts
 		if l, ok := looks[k]; ok {
 			comps, fonts, surfaces = []string{l.Composition}, []string{l.Font}, []string{"none"}
 			if l.Surface != "" {
@@ -750,7 +750,7 @@ func catalog(o Offer) string {
 	}
 	b.WriteString("\nFirst-screen compositions (data-composition):\n")
 	for _, c := range comps {
-		if !offering || used[c.ID] {
+		if (!offering || used[c.ID]) && !o.Unfit[c.ID] {
 			fmt.Fprintf(&b, "- %s: %s\n", c.ID, c.About)
 		}
 	}

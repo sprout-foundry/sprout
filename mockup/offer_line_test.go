@@ -92,3 +92,30 @@ func TestDraw_AnAppIsOfferedTheAppItself(t *testing.T) {
 		}
 	}
 }
+
+// A website drawn in a brand's look picks its own composition from the
+// catalogue, which then leaves out the app; an app in a brand's look keeps it.
+func TestDraw_InABrandLookOnlyAnAppIsOfferedTheApp(t *testing.T) {
+	look := &kit.Look{Colors: map[string]string{"bg": "#ffffff", "text": "#222222", "primary": "#8a4b2a"}}
+	for _, tc := range []struct {
+		plan string
+		app  bool
+	}{
+		{`{"goal":"a website for a small bakery: today's bakes, opening hours and cake orders"}`, false},
+		{`{"goal":"a habit tracker where each family member ticks off daily habits"}`, true},
+	} {
+		var system string
+		stream := func(_ context.Context, s, _ string, _ func(string)) (string, error) {
+			system = s
+			return page, nil
+		}
+		if _, err := Draw(context.Background(), stream, Request{Plan: []byte(tc.plan), Look: look, LookIsBrand: true}, nil); err != nil {
+			t.Fatal(err)
+		}
+		offered := strings.Contains(system, "\n- app: ")
+		clause := strings.Contains(system, "`app` when the idea is")
+		if offered != tc.app || clause != tc.app {
+			t.Errorf("%s: app composition listed %v, charter names it %v, want %v", tc.plan, offered, clause, tc.app)
+		}
+	}
+}

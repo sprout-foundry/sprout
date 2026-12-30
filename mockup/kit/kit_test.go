@@ -407,6 +407,7 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 		":where(.gallery-hero){display:flex;grid-template-rows:none;",
 		".invite-date span{font-family:var(--font-body);",
 		".has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}",
+		".logo.has-img{color:transparent;text-shadow:none}",
 		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
 		".container>.split-photo>.media{border-radius:var(--radius)}",
 		".media{position:relative;max-width:100%;min-width:0;",

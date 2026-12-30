@@ -6,6 +6,8 @@ All notable changes to Sprout will be documented in this file.
 
 - perf(localmodel): local Inkling 2 reads long prompts faster on Apple Silicon. sinter v0.17.0 runs prefill with a grouped expert GEMM, fp16 attention and projections, fused short convs, 2048-token chunks and one layer of GPU lookahead; on an M1 Max the first token of a 16K-token prompt arrives in about 29 s instead of 44 s, and of a 30K-token prompt in 56 s instead of 67 s.
 
+- fix(mockup): a logo slot holding a picture hides its own text. A logo drawn as a letter (`<div class="logo">S</div>`) kept the letter over the brand's logo once the picture was in.
+
 - fix(mockup): icons a page names in its data are drawn. A screen that builds its list from data writes its icon references as it runs (`#i-${item.cold ? "snowflake" : "package"}`), which named no icon the sprite could include, so those icons drew nothing. When a page builds an `#i-` reference, `IconsUsed` also takes every kit icon named in a quoted string.
 
 - fix(mockup): a website drawn in a brand's or project's own look is no longer drawn as an app. Such a draw is offered no looks and picks its first screen from the catalogue, which listed the `app` composition for every idea, so a bakery's site could open as an app with a sidebar. The catalogue and the charter now leave out a composition with `for_idea` words the plan does not use (`Offer.Unfit`, `kit.UnfitCompositions`), as the offered looks already did.

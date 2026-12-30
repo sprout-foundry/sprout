@@ -150,6 +150,19 @@ func TestWebAppLockfileMatchesPackageJSON(t *testing.T) {
 		require.Truef(t, ok, "devDependency %s must have a lockfile entry", name)
 		assert.Equal(t, version, entry.Version, "devDependency %s must resolve to its pinned version", name)
 	}
+
+	// minimatch is transitive (via @eslint/config-array); the overrides
+	// floor must hold for every resolved entry, top-level and nested alike.
+	foundMinimatch := false
+	for path, entry := range lock.Packages {
+		if !isMinimatchEntry(path) {
+			continue
+		}
+		foundMinimatch = true
+		assert.GreaterOrEqualf(t, compareSemver(entry.Version, "11.0.25"), 0,
+			"minimatch at %s must be >= 11.0.25, got %s", path, entry.Version)
+	}
+	require.True(t, foundMinimatch, "lockfile must resolve minimatch")
 }
 
 // TestWebAppIsUserFacing pins the catalogue split: the web-app starter is

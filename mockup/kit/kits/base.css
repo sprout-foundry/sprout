@@ -83,6 +83,7 @@ p{margin:0 0 1em}
 /* A picture slot holding the person's picture (set by whoever shows the page) */
 .has-img{background:var(--img) center/cover no-repeat}
 .has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}
+.logo.has-img{color:transparent;text-shadow:none}
 .media-wide{--ratio:16/9}.media-square{--ratio:1}.media-tall{--ratio:3/4}
 .media-caption{position:absolute;left:1rem;bottom:1rem;background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--text);padding:.35rem .7rem;border-radius:var(--radius-sm);font-size:.82rem}
 /* Icons (from the sprite: <svg class="i"><use href="#i-name"/></svg>) */

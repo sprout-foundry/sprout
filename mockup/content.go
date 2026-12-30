@@ -113,7 +113,7 @@ type frame struct {
 // back, so the person's picture stays in it (keepPictureKeys). The page is
 // otherwise left as written.
 func Keyed(doc string, saved *Content) (string, Content) {
-	doc = keepPictureKeys(doc, saved)
+	doc = keepPictureKeys(tidyPictureKeys(doc), saved)
 	mine := map[string]Field{}
 	if saved != nil {
 		for _, f := range saved.Fields {

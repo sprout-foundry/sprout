@@ -2,6 +2,29 @@
 
 All notable changes to Sprout will be documented in this file.
 
+## [v0.57.5] - 2026-12-30
+
+- fix(mockup): keep icons inside text on the text line (#399) (4019e5e32)
+- feat(mockup): water and cleaning icons in the kit (#398) (7d5e5e753)
+- fix(mockup): include data-built icons and hide a pictured logo's text (#396) (73bbcb04e)
+- Security update for minimatch (#395) (3c57654df)
+- chore(deps): bump sinter to v0.18.0 for faster long-context Inkling decode (#394) (5cac0d0d6)
+- chore(deps): bump the web-app-data group in /pkg/starters/data/web-app-data with 8 updates (#393) (4916507d0)
+- chore(deps): bump sinter to v0.17.0 for faster Inkling 2 prefill (#391) (42c8fcc29)
+- fix(mockup): a website in a brand's look is not drawn as an app (#390) (0d55d220c)
+- fix(mockup): tabs beside their panels, icon stats, unknown token and tab checks (#389) (8ff3bd69f)
+- feat(mockup): draw an app once around its screens; bars chart; no_size check (#388) (af4947235)
+- feat(mockup): open app ideas as the app itself (#387) (be8dc734b)
+- feat(mockup): layout, contrast and stand-in picture checks; kit fixes they found (#386) (d5bcf1fe9)
+- fix(localmodel): answer when the thinking block is cut (#385) (8943498d8)
+- fix(kit): lay out loosely written mockup markup; variety ideas for the new kits (#384) (d73902044)
+- feat(mockup): fifteen more looks, more type per look, body fonts at their real weight (#383) (0c0212252)
+- perf(localmodel): resume from the saved conversation, faster qwen35 prefill (#382) (002f66ac5)
+- fix(mockup): charter names no kits of its own; more picture slots and compositions (#381) (ba169de63)
+- fix(chat): send a chat's host turn calls in order (#379) (304e70439)
+- perf(localmodel): faster local runtime — sinter v0.14.0, decode, prefix reuse, load (#380) (5f9bb619c)
+- fix(release): a re-run skips what the first run published (#378) (1feaf0c80)
+
 ## [Unreleased]
 
 - perf(localmodel): local Inkling 2 reads long prompts faster on Apple Silicon. sinter v0.17.0 runs prefill with a grouped expert GEMM, fp16 attention and projections, fused short convs, 2048-token chunks and one layer of GPU lookahead; on an M1 Max the first token of a 16K-token prompt arrives in about 29 s instead of 44 s, and of a 30K-token prompt in 56 s instead of 67 s.

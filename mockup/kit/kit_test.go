@@ -407,6 +407,7 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 		":where(.gallery-hero){display:flex;grid-template-rows:none;",
 		".invite-date span{font-family:var(--font-body);",
 		".has-img:not(.section-photo)>:not(.float-card,.media-caption,.photo-hero-text){visibility:hidden}",
+		".logo.has-img{color:transparent;text-shadow:none}",
 		".photo-hero-over>.media>.photo-hero-text{position:absolute;",
 		".container>.split-photo>.media{border-radius:var(--radius)}",
 		".media{position:relative;max-width:100%;min-width:0;",
@@ -421,5 +422,24 @@ func TestBaseCSSToleratesLooseMarkup(t *testing.T) {
 	}
 	if strings.Contains(baseCSS, ".facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--border)") {
 		t.Error("facts still paint their gaps, which fills an empty last cell")
+	}
+}
+
+// A page that builds its icon references from its data names the icons only
+// in quoted strings: those join the sprite, and a page without such a
+// reference keeps only the icons it names in full.
+func TestIconsUsed_ReferencesBuiltAsThePageRuns(t *testing.T) {
+	built := "<svg class=\"i\"><use href=\"#i-cake\"/></svg><script>el.innerHTML=items.map(p=>`<use href=\"#i-${p.cold?\"snowflake\":'package'}\"/>`)</script>"
+	got := IconsUsed(built)
+	for _, want := range []string{"cake", "snowflake", "package"} {
+		if !slices.Contains(got, want) {
+			t.Fatalf("IconsUsed = %v, missing %s", got, want)
+		}
+	}
+	if joined := IconsUsed(`<script>use.setAttribute("href", "#i-" + icon); const icon = "leaf";</script>`); !slices.Contains(joined, "leaf") {
+		t.Fatalf("IconsUsed with a joined reference = %v", joined)
+	}
+	if plain := IconsUsed(`<p class="home">x</p><use href="#i-cake"/>`); !slices.Equal(plain, []string{"cake"}) {
+		t.Fatalf("IconsUsed without a built reference = %v", plain)
 	}
 }

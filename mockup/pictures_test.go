@@ -40,6 +40,29 @@ func TestPictures_SlotsAndThePersonsPictures(t *testing.T) {
 	}
 }
 
+// A key the drawing misspelt is written as a key, so its slot is kept.
+func TestPictures_MisspeltKeysAreSlots(t *testing.T) {
+	page, c := Keyed(`<html><body><section data-screen="team">
+<div class="media" data-img="groomer- Sam" data-label="Photo of groomer Sam"></div>
+<div class="media" data-img='Groomer Maya!' data-label="Photo of groomer Maya"></div>
+<div class="media" data-img="!!" data-label="Nothing"></div>
+</section></body></html>`, nil)
+	var keys []string
+	for _, p := range c.Pictures {
+		keys = append(keys, p.Key)
+	}
+	if strings.Join(keys, ",") != "groomer-sam,groomer-maya" {
+		t.Fatalf("keys = %v", keys)
+	}
+	if !strings.Contains(page, `data-img="groomer-sam"`) || !strings.Contains(page, `data-img="groomer-maya"`) {
+		t.Errorf("the page keeps the misspelt keys:\n%s", page)
+	}
+	built := "<script>list.innerHTML = rows.map(r => `<div data-img=\"${r.key}\"></div>`).join('')</script>"
+	if got := tidyPictureKeys(built); got != built {
+		t.Errorf("a key a script builds was rewritten: %s", got)
+	}
+}
+
 // An <img> is a slot too, whether written <img> or <img/>, and keeps the
 // person's picture through a text save.
 func TestPictures_ImgSlots(t *testing.T) {

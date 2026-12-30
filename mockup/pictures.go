@@ -6,6 +6,7 @@ package mockup
 // its id (data-img-id), and whoever shows the page puts the picture in.
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -124,6 +125,50 @@ func tidyPictureKeys(doc string) string {
 			return m
 		}
 		return sub[1] + `"` + key + `"`
+	})
+}
+
+// splitSharedKeys gives each slot that repeats another's key under a
+// different label its own key ("Photo of Dan", "Photo of Marcus" both
+// barber-portrait become barber-portrait and barber-portrait-2), so each
+// can hold its own picture. A key repeated with the same label is one
+// picture shown twice and stays shared.
+func splitSharedKeys(doc string) string {
+	labelOf := func(tag string) string {
+		if l := pictureLabelRe.FindStringSubmatch(tag); l != nil {
+			return strings.ToLower(strings.TrimSpace(l[1]))
+		}
+		return ""
+	}
+	taken := map[string]bool{}
+	for _, m := range pictureSlotRe.FindAllStringSubmatch(doc, -1) {
+		taken[m[1]] = true
+	}
+	first := map[string]string{}
+	renamed := map[string]string{}
+	return pictureSlotRe.ReplaceAllStringFunc(doc, func(tag string) string {
+		key := pictureSlotRe.FindStringSubmatch(tag)[1]
+		label := labelOf(tag)
+		seen, ok := first[key]
+		if !ok {
+			first[key] = label
+			return tag
+		}
+		if label == seen || label == "" || seen == "" || key == LogoSlot {
+			return tag
+		}
+		fresh, ok := renamed[key+"\x00"+label]
+		if !ok {
+			for n := 2; ; n++ {
+				fresh = fmt.Sprintf("%s-%d", strings.TrimSuffix(key[:min(len(key), 36)], "-"), n)
+				if !taken[fresh] {
+					break
+				}
+			}
+			taken[fresh] = true
+			renamed[key+"\x00"+label] = fresh
+		}
+		return pictureKeyAttrRe.ReplaceAllString(tag, "${1}\""+fresh+"\"")
 	})
 }
 

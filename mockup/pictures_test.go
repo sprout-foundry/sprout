@@ -63,6 +63,42 @@ func TestPictures_MisspeltKeysAreSlots(t *testing.T) {
 	}
 }
 
+// Slots sharing a key under different labels are different pictures; the
+// same label under one key is one picture shown twice.
+func TestPictures_SharedKeysSplitByLabel(t *testing.T) {
+	page, c := Keyed(`<html><body><section data-screen="team">
+<div class="media" data-img="barber-portrait" data-label="Photo of Dan at the chair"></div>
+<div class="media" data-img="barber-portrait" data-label="Photo of Marcus at the chair"></div>
+<div class="media" data-img="barber-portrait-2" data-label="Photo of the shop"></div>
+<div class="media" data-img="barber-portrait" data-label="Photo of Theo at the chair"></div>
+</section><section data-screen="visit">
+<div class="media" data-img="barber-portrait" data-label="Photo of Dan at the chair"></div>
+</section></body></html>`, nil)
+	var got []string
+	for _, p := range c.Pictures {
+		got = append(got, p.Key+"="+p.Label)
+	}
+	want := "barber-portrait=Photo of Dan at the chair,barber-portrait-3=Photo of Marcus at the chair,barber-portrait-2=Photo of the shop,barber-portrait-4=Photo of Theo at the chair"
+	if strings.Join(dedupe(got), ",") != want {
+		t.Fatalf("pictures = %v", got)
+	}
+	if strings.Count(page, `data-img="barber-portrait"`) != 2 {
+		t.Errorf("Dan's picture on both screens should share its key:\n%s", page)
+	}
+}
+
+func dedupe(list []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range list {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // An <img> is a slot too, whether written <img> or <img/>, and keeps the
 // person's picture through a text save.
 func TestPictures_ImgSlots(t *testing.T) {

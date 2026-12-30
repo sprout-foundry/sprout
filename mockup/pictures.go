@@ -101,6 +101,32 @@ func applyPictures(doc string, current Content, set map[string]string, picked bo
 	return Keyed(doc, &saved)
 }
 
+var (
+	pictureKeyAttrRe = regexp.MustCompile(`(\sdata-img\s*=\s*)(?:"([^"]*)"|'([^']*)')`)
+	notKeyRunRe      = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// tidyPictureKeys writes each slot's key the way a key is written
+// ("groomer- Sam" is groomer-sam), so a slot the drawing misspelt is still
+// a slot.
+func tidyPictureKeys(doc string) string {
+	return pictureKeyAttrRe.ReplaceAllStringFunc(doc, func(m string) string {
+		sub := pictureKeyAttrRe.FindStringSubmatch(m)
+		raw := sub[2] + sub[3]
+		if strings.ContainsAny(raw, "${}+") {
+			return m
+		}
+		key := strings.Trim(notKeyRunRe.ReplaceAllString(strings.ToLower(raw), "-"), "-")
+		if len(key) > 40 {
+			key = strings.TrimRight(key[:40], "-")
+		}
+		if key == "" || key == raw {
+			return m
+		}
+		return sub[1] + `"` + key + `"`
+	})
+}
+
 var pictureSlotRe = regexp.MustCompile(`<[a-zA-Z][^>]*\sdata-img\s*=\s*["']?([a-z0-9][a-z0-9-]*)["']?[^>]*>`)
 var pictureLabelRe = regexp.MustCompile(`\sdata-label\s*=\s*"([^"]*)"`)
 

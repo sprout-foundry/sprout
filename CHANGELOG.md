@@ -4,6 +4,8 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- fix(mockup): a picture slot whose key the drawing misspelt (`data-img="groomer- Sam"`) is still a slot. Its key is written the way keys are (`groomer-sam`); before, the slot was dropped and the person could not put a picture in it.
+
 - perf(localmodel): local Inkling 2 reads long prompts faster on Apple Silicon. sinter v0.17.0 runs prefill with a grouped expert GEMM, fp16 attention and projections, fused short convs, 2048-token chunks and one layer of GPU lookahead; on an M1 Max the first token of a 16K-token prompt arrives in about 29 s instead of 44 s, and of a 30K-token prompt in 56 s instead of 67 s.
 
 - fix(mockup): an icon inside a line of text stays on that line. The kit drew every `svg` as a block, so a contact line (a pin icon, then the address) put the icon on its own row above the words.

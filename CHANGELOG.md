@@ -4,6 +4,8 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- fix(mockup): slots drawn under one key with different labels are separate pictures. Three barbers' portraits all keyed `barber-portrait` were one slot, so the person could put only one picture in all three; each now gets its own key (`barber-portrait-2`, …). One key under one label, such as the same picture on two screens, stays shared.
+
 - fix(mockup): a picture slot whose key the drawing misspelt (`data-img="groomer- Sam"`) is still a slot. Its key is written the way keys are (`groomer-sam`); before, the slot was dropped and the person could not put a picture in it.
 
 - perf(localmodel): local Inkling 2 reads long prompts faster on Apple Silicon. sinter v0.17.0 runs prefill with a grouped expert GEMM, fp16 attention and projections, fused short convs, 2048-token chunks and one layer of GPU lookahead; on an M1 Max the first token of a 16K-token prompt arrives in about 29 s instead of 44 s, and of a 30K-token prompt in 56 s instead of 67 s.

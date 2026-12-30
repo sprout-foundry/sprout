@@ -161,6 +161,26 @@ func TestStaticSiteLockfileMatchesPackageJSON(t *testing.T) {
 			"postcss-selector-parser at %s must be >= 7.1.8, got %s", path, entry.Version)
 	}
 	require.True(t, foundSelectorParser, "lockfile must resolve postcss-selector-parser")
+
+	// minimatch is transitive (via @eslint/config-array); the overrides
+	// floor must hold for every resolved entry, top-level and nested alike.
+	foundMinimatch := false
+	for path, entry := range lock.Packages {
+		if !isMinimatchEntry(path) {
+			continue
+		}
+		foundMinimatch = true
+		assert.GreaterOrEqualf(t, compareSemver(entry.Version, "11.0.25"), 0,
+			"minimatch at %s must be >= 11.0.25, got %s", path, entry.Version)
+	}
+	require.True(t, foundMinimatch, "lockfile must resolve minimatch")
+}
+
+// isMinimatchEntry reports whether a lockfile packages path is a minimatch
+// entry (top-level or nested under node_modules).
+func isMinimatchEntry(path string) bool {
+	const name = "node_modules/minimatch"
+	return path == name || filepath.Base(path) == name
 }
 
 // isPostcssSelectorParserEntry reports whether a lockfile packages path is a

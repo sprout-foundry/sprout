@@ -21,6 +21,7 @@
         "patch_structured_file",
         "search",
         "browse_url",
+        "browser_profile",
         "run_subagent",
         "run_parallel_subagents",
         "mcp_tools",

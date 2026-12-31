@@ -108,6 +108,23 @@
     var tog=e.target.closest&&e.target.closest('[data-toggle]');
     if(tog){var el=document.getElementById(tog.getAttribute('data-toggle'));if(el)el.hidden=!el.hidden;}
   });
+  // On a phone, a site menu whose links do not fit one row folds them
+  // behind a Menu button, as the built site's menu does.
+  var MENU_ICON={closed:'M4 7h16M4 12h16M4 17h16',open:'M6 6l12 12M18 6L6 18'};
+  document.querySelectorAll('.nav').forEach(function(nav){
+    var links=nav.querySelector('.nav-links');
+    if(!links||nav.closest('.sidebar, .app'))return;
+    if(getComputedStyle(nav).position==='static')nav.style.position='relative';
+    var btn=document.createElement('button');
+    btn.type='button';btn.className='site-menu-toggle';btn.setAttribute('aria-expanded','false');
+    btn.innerHTML='<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="'+MENU_ICON.closed+'"></path></svg>Menu';
+    links.parentNode.insertBefore(btn,links);
+    function setOpen(on){nav.classList.toggle('menu-open',on);btn.setAttribute('aria-expanded',on?'true':'false');btn.querySelector('path').setAttribute('d',on?MENU_ICON.open:MENU_ICON.closed);}
+    function fit(){nav.classList.remove('menu-folds');nav.classList.toggle('menu-folds',window.innerWidth<=720&&links.scrollWidth>links.clientWidth+1);}
+    btn.addEventListener('click',function(){setOpen(!nav.classList.contains('menu-open'));});
+    links.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('a, button'))setOpen(false);});
+    fit();window.addEventListener('resize',fit);
+  });
   // Forms: submitting shows the form's .form-done message instead of sending anything.
   document.addEventListener('submit',function(e){var f=e.target;if(!(f instanceof HTMLFormElement))return;e.preventDefault();f.classList.add('is-done');f.querySelectorAll('.form-done').forEach(function(d){d.hidden=false;});});
   // Tabs start on their first tab.

@@ -4,6 +4,8 @@ All notable changes to Sprout will be documented in this file.
 
 ## [Unreleased]
 
+- feat(mockup): on a phone, a design's menu whose links do not fit one row folds them behind a Menu button that opens a panel, as the built site's menu does. The design used to scroll its links sideways, so the design and the built site differed on a phone. A menu that fits, and an app's sidebar, are left as they were; a masthead keeps its brand centred with the button below it.
+
 - fix(mockup): slots drawn under one key with different labels are separate pictures. Three barbers' portraits all keyed `barber-portrait` were one slot, so the person could put only one picture in all three; each now gets its own key (`barber-portrait-2`, …). One key under one label, such as the same picture on two screens, stays shared.
 
 - fix(mockup): a picture slot whose key the drawing misspelt (`data-img="groomer- Sam"`) is still a slot. Its key is written the way keys are (`groomer-sam`); before, the slot was dropped and the person could not put a picture in it.

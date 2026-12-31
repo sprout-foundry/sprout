@@ -180,6 +180,26 @@ func TestWebAppDataLockfileMatchesPackageJSON(t *testing.T) {
 			"minimatch at %s must be >= 11.0.25, got %s", path, entry.Version)
 	}
 	require.True(t, foundMinimatch, "lockfile must resolve minimatch")
+
+	// ws is transitive; the overrides floor must hold for every resolved
+	// entry, top-level and nested alike.
+	foundWS := false
+	for path, entry := range lock.Packages {
+		if !isWsEntry(path) {
+			continue
+		}
+		foundWS = true
+		assert.GreaterOrEqualf(t, compareSemver(entry.Version, "8.23.4"), 0,
+			"ws at %s must be >= 8.23.4, got %s", path, entry.Version)
+	}
+	require.True(t, foundWS, "lockfile must resolve ws")
+}
+
+// isWsEntry reports whether a lockfile packages path is a ws entry
+// (top-level or nested under node_modules).
+func isWsEntry(path string) bool {
+	const name = "node_modules/ws"
+	return path == name || filepath.Base(path) == name
 }
 
 // specSatisfiedBy reports whether resolved satisfies the npm version spec

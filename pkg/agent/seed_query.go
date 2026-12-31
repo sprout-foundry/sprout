@@ -414,6 +414,9 @@ func (a *Agent) prepareQueryRun(userQuery, source string) (*queryRunContext, err
 	opts.CompactionSettleMargin = budget.SettleMargin
 	// The cache-aware whole-session summary is the default compaction path.
 	opts.ContinuationCompaction = budget.Continuation
+	// Summary-only compaction: continuation, then the LLM summarizer, and
+	// if neither settles, an error — never the drop/truncate cascade.
+	opts.NoLossyCompaction = true
 	opts.SubstitutionTargetFraction = 0.50
 
 	// When the project's starter manifest names a starter, its

@@ -50,9 +50,34 @@ func TestPersonaToolsCatalogIsAuthoritative(t *testing.T) {
 		"todo_write",
 		"todo_read",
 		"manage_memory",
+		"browser_profile",
 	}
 	for _, tool := range expectedTools {
 		assert.Contains(t, persona.AllowedTools, tool, "orchestrator catalog should include %s", tool)
+	}
+}
+
+// TestBrowserProfileOfferedWhereBrowseURLIs pins the grant: browser_profile is
+// a sibling of browse_url, so every catalog persona offered browse_url is
+// offered browser_profile (the headed-profile lifecycle plus the profile
+// argument browse_url takes). Without it the tool is filtered out of the
+// turn's registry entirely — the model sees "not available" although the
+// handler, registration and headed launch path are all in place. Confined
+// personas keep browse_url but read-only (planner) or neither (dev_planner),
+// and browser_profile is refused for them at execution too; read-only
+// personas without browse_url keep neither.
+func TestBrowserProfileOfferedWhereBrowseURLIs(t *testing.T) {
+	cfg := configuration.NewConfig()
+	for _, id := range []string{"orchestrator", "general", "coder", "tester", "researcher", "coordinator", "designer"} {
+		persona := cfg.GetSubagentType(id)
+		require.NotNil(t, persona, "%s persona should exist in catalog", id)
+		assert.Contains(t, persona.AllowedTools, "browse_url", "%s should carry browse_url", id)
+		assert.Contains(t, persona.AllowedTools, "browser_profile", "%s should carry browser_profile alongside browse_url", id)
+	}
+	for _, id := range []string{"planner", "dev_planner", "reviewer", "worker"} {
+		persona := cfg.GetSubagentType(id)
+		require.NotNil(t, persona, "%s persona should exist in catalog", id)
+		assert.NotContains(t, persona.AllowedTools, "browser_profile", "%s must not carry browser_profile", id)
 	}
 }
 

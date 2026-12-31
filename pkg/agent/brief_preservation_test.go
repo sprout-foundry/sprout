@@ -27,10 +27,13 @@ func TestSeedCompactionPreservesOpeningBrief(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAgentWithClient: %v", err)
 	}
-	// Force a tiny compaction trigger: a modest history crosses it without a
-	// 90K-token fixture.
+	// Force a low compaction trigger: a modest history crosses it without a
+	// 90K-token fixture. 0.15 keeps seed's continuation budget (its 8K
+	// minimum target needs a trigger above ~0.125 on this window); below
+	// that, no summary path can settle under the trigger and compaction
+	// rightly fails instead of dropping history.
 	a.contextProfile = configuration.ContextProfile{
-		CompactionTriggerFraction: 0.05,
+		CompactionTriggerFraction: 0.15,
 	}
 	a.initSubManagers()
 

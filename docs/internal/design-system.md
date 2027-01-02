@@ -2,7 +2,7 @@
 
 The webui's design tokens live in `@sprout-foundry/design` (`packages/design/tokens.css`, imported once by `webui/src/index.css`); `webui/src/App.css` holds only the app-runtime tokens JS sets or reads.
 
-## Token catalogue
+## Token catalog
 
 **Surfaces** — `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--bg-elevated`, `--bg-surface`, `--bg-hover` (alias for elevated).
 **Status-tinted surfaces** — `--bg-error`, `--bg-success`, `--bg-warning`, `--bg-info` (12% accent-tinted via `color-mix`).

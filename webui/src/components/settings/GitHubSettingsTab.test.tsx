@@ -182,7 +182,7 @@ describe('GitHubSettingsTab', () => {
     expect(document.querySelector('[data-testid="gh-signin-form"]')).not.toBeNull();
   });
 
-  it('sign-out cancelled keeps the stored token', async () => {
+  it('sign-out canceled keeps the stored token', async () => {
     mockConfirm.mockResolvedValueOnce(false);
     localStorage.setItem('github_pat', TOKEN);
     localStorage.setItem('github_user', JSON.stringify(SAMPLE_USER));

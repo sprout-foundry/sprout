@@ -234,7 +234,7 @@ func TestRunHealth_NoDuplicatesFlagSkips(t *testing.T) {
 }
 
 // TestRunHealth_DuplicateThresholdFlag pins that --duplicate-threshold is
-// honoured: a very high threshold suppresses a pair that the default reports.
+// honored: a very high threshold suppresses a pair that the default reports.
 func TestRunHealth_DuplicateThresholdFlag(t *testing.T) {
 	root := duplicateFixtureProject(t)
 	cmd, buf := newHealthTestCmd(t)

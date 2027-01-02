@@ -21,7 +21,7 @@ through the tree.
 Embedded prompts and skill text **stay English** — they are instructions to
 the model, and the model reasons in English. User-facing wording never lives
 in them. US spelling is enforced at write time, not at runtime: the spelling
-sweep (the first part of this feature) normalises the embedded text and the
+sweep (the first part of this feature) normalizes the embedded text and the
 copy text in one pass, and a vocabulary check guards that no UK spelling
 re-enters. There is no runtime English→English filter.
 
@@ -108,10 +108,10 @@ The sweep never touches:
 - **Skill frontmatter** — YAML frontmatter in `pkg/skills/library/<id>/SKILL.md`
   and skill ids. The body is swept, the frontmatter is not.
 - **Comments** — prose comments are not user-facing copy.
-- **Palette ids / colour map keys** (e.g. palette ids, `namedColours` map
-  keys) — identifiers, not display text.
+- **Palette ids / color map keys** (e.g. palette ids, the `named*` map in
+   `mockup/shortlist.go`) — identifiers, not display text.
 - **`aria-labelledby`** — a DOM attribute, not display copy.
-- **Third-party licence text** (ISC/Apache licence bodies).
+- **Third-party license text** (ISC/Apache license bodies).
 
 ## `docs/CLI_REFERENCE.md` — how it is maintained
 
@@ -146,5 +146,5 @@ own help text (the Cobra `Use`/`Short`/`Long` strings) and hand-edit
 - Identifier / enum / JSON-key renames.
 - Skill frontmatter changes.
 - Comments (prose, not display copy).
-- Licence bodies.
+- License bodies.
 - Any change to the default table or the `config/copy.ts` API.

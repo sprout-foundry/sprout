@@ -396,8 +396,8 @@ func TestHandleCreatePullRequest_UserDenies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(result, "cancelled") {
-		t.Errorf("result should mention 'cancelled', got: %s", result)
+	if !strings.Contains(result, "canceled") {
+		t.Errorf("result should mention 'canceled', got: %s", result)
 	}
 }
 

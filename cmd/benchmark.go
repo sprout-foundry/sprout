@@ -4,7 +4,7 @@
 // agent task benchmark (pkg/benchmark): load a task suite, run it against
 // real providers (network + cost — never part of `go test`), and write the
 // markdown + JSON report. The suite-level failures (a bad suite dir, no
-// tasks, a cancelled run) exit non-zero; a run's own failure rides on the
+// tasks, a canceled run) exit non-zero; a run's own failure rides on the
 // report, exactly as the harness's record-and-continue contract promises.
 package cmd
 
@@ -195,7 +195,7 @@ func runBenchmarkCmd(cmd *cobra.Command, args []string) error {
 	runs, runErr := runner.RunSuite(runCtx, tasks)
 
 	// The report is written from every completed run, even when the suite
-	// stopped early (a cancelled run returns the runs accumulated so far):
+	// stopped early (a canceled run returns the runs accumulated so far):
 	// an interrupted benchmark is exactly when its partial numbers matter.
 	meta := benchmark.Meta{
 		RunDate: time.Now().Format("2006-01-02"),

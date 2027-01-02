@@ -19,10 +19,10 @@ first `session/prompt`.
 `--acp` cannot be combined with `--daemon` or `--automate-session-file`; both
 are rejected with a usage error. An intent argument (`sprout agent --acp "do x"`)
 is ignored with a note on stderr — the client sends prompts over the protocol.
-`--provider` and `--model` are honoured the same way as interactive sessions:
+`--provider` and `--model` are honored the same way as interactive sessions:
 the agent is constructed with that `provider:model` spec, so ACP sessions use
 the provider/model from the CLI flags when given (and the project's configured
-provider otherwise). `--mock-llm` is still honoured: it makes ACP
+provider otherwise). `--mock-llm` is still honored: it makes ACP
 sessions use the deterministic offline mock provider (no network, no keys),
 which is the supported way to smoke-test the protocol and the `--acp` wiring:
 `sprout agent --acp --mock-llm`.
@@ -345,13 +345,13 @@ def call(method, params):
 call("initialize", {"protocolVersion": 1})
 session = call("session/new", {"cwd": "/absolute/path/to/project", "mcpServers": []})
 print(call("session/prompt", {"sessionId": session["result"]["sessionId"],
-                              "prompt": [{"type": "text", "text": "summarise this repo"}]}))
+                              "prompt": [{"type": "text", "text": "summarize this repo"}]}))
 # -> {"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}
 proc.stdin.close()
 proc.wait()
 ```
 
-In-repo, the protocol behaviour is pinned by the tests in `pkg/acp`, which drive
+In-repo, the protocol behavior is pinned by the tests in `pkg/acp`, which drive
 a real server over in-memory pipes with a fake `TurnRunner` — no model, network
 or provider configuration is involved.
 

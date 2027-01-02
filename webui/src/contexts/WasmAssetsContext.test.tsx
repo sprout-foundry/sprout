@@ -230,7 +230,7 @@ describe('initWasmShell — the host WASM base', () => {
     expect(mockScript.getAttribute('src')).toBe('/host/sprout-wasm/wasm_exec.def7654321.js');
   });
 
-  it('honours the wasmBase config override when a host passes it directly', async () => {
+  it('honors the wasmBase config override when a host passes it directly', async () => {
     (window as unknown as Record<string, unknown>).fetch = createManifestFetch(
       '{"wasm":"sprout.0011223344.wasm","wasmExec":"wasm_exec.ffeeddccbb.js"}',
     );

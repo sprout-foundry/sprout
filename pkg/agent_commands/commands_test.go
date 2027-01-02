@@ -809,7 +809,7 @@ func TestCompactCommand_Execute_NilAgent(t *testing.T) {
 // TestCompactCommand_ContextWiring pins the context-selection contract:
 // the context the registry wired via SetContext wins over a fresh
 // InterruptCtx() read. The registry wires chatAgent.InterruptCtx() before
-// every Execute (commands.go), and the agent side heals a stale-cancelled
+// every Execute (commands.go), and the agent side heals a stale-canceled
 // context there (pkg/agent InterruptCtx → ensureLiveInterruptCtx) — so
 // after a stopped turn /compact gets a live context instead of failing
 // instantly with "LLM summarization failed: context canceled".

@@ -155,7 +155,7 @@ func promptRewindTurn(chatAgent *agent.Agent) (int, error) {
 		return 0, fmt.Errorf("rewind picker: %w", err)
 	}
 	if !ok || chosen == "" {
-		return 0, errors.New("rewind cancelled")
+		return 0, errors.New("rewind canceled")
 	}
 	n, err := strconv.Atoi(chosen)
 	if err != nil {

@@ -147,7 +147,7 @@ const guidePlugin = ViewPlugin.fromClass(
 
     constructor(view: EditorView) {
       this.decorations = this.buildDecorations(view);
-      // Initialise cursor-line cache so the first selection-only update
+      // Initialize cursor-line cache so the first selection-only update
       // can short-circuit when the head hasn't moved lines.
       const sel = view.state.selection.main;
       this.lastCursorLine = view.state.doc.length > 0 ? view.state.doc.lineAt(sel.head).number : -1;

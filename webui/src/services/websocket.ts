@@ -512,7 +512,7 @@ class WebSocketService {
   freeze() {
     // Tell the server we're backgrounding (not closing) so it keeps any
     // in-flight query running and reattaches when we return, rather than
-    // cancelling it on heartbeat staleness. Sent before the close below.
+    // canceling it on heartbeat staleness. Sent before the close below.
     // Only a shell with a local terminal dead-letters this frame: in a hosted
     // shell the platform hub ignores it (lifecycle-only WS) and the in-browser
     // WASM agent keeps running by construction — skip the dead-letter.

@@ -299,7 +299,7 @@ func generateRepoMapFromFS(ctx context.Context, absRoot string, depth int, query
 		select {
 		case <-ctx.Done():
 			truncated = true
-			truncationReason = "context cancelled"
+			truncationReason = "context canceled"
 			break
 		default:
 		}

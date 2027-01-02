@@ -144,7 +144,7 @@ func TestRunSuite_PartialErrorMidSuite(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want the context cancellation wrapped", err)
 	}
-	if !strings.Contains(err.Error(), "cancelled before run 1") {
+	if !strings.Contains(err.Error(), "canceled before run 1") {
 		t.Errorf("err = %v, want the second model's first run named (the suite-level error fires in its RunTask)", err)
 	}
 	// The first model's runs are returned alongside (the partial report

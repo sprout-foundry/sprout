@@ -14,7 +14,7 @@ interface UIManagerProps {
 function UIManager({ children }: UIManagerProps): JSX.Element {
   const events = useEvents();
 
-  // Lazily initialise UIService once with the events provider.
+  // Lazily initialize UIService once with the events provider.
   const uiServiceRef = useRef<UIService | null>(null);
   if (!uiServiceRef.current) {
     uiServiceRef.current = UIService.getInstance(events);

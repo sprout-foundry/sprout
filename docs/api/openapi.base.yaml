@@ -52,6 +52,6 @@ tags:
   - name: design
     description: Design-tree status and signals.
   - name: starters
-    description: Starter project catalogue and instantiation.
+    description: Starter project catalog and instantiation.
   - name: misc/static
     description: Bootstrap, static assets, and other non-family routes.

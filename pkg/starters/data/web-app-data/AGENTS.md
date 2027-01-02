@@ -27,5 +27,5 @@ Run `npm ci` first if `node_modules/` is missing.
   that `npm run build` makes: code the worker uses must be imported from it.
 - A schema change needs a new SQL migration in `drizzle/migrations/` — never
   edit an applied one.
-- New UI behaviour gets a test in `test/app.test.tsx`; new API behaviour in
+- New UI behavior gets a test in `test/app.test.tsx`; new API behavior in
   `test/api.test.ts`.

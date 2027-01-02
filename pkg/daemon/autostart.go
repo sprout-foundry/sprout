@@ -283,7 +283,7 @@ func startDaemonInner(ctx context.Context, spec DaemonSpec, logger *slog.Logger)
 
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("start cancelled: %w", ctx.Err())
+			return fmt.Errorf("start canceled: %w", ctx.Err())
 		case <-ticker.C:
 		}
 	}
@@ -376,7 +376,7 @@ func ensureDaemonInner(ctx context.Context, spec DaemonSpec, logger *slog.Logger
 
 			select {
 			case <-ctx.Done():
-				return false, fmt.Errorf("wait cancelled: %w", ctx.Err())
+				return false, fmt.Errorf("wait canceled: %w", ctx.Err())
 			case <-ticker.C:
 			}
 		}

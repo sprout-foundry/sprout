@@ -190,6 +190,7 @@ Full layout, data flow and the platform matrix (Linux/macOS/Windows/WASM/no-CGO)
 | [Provider Registry](docs/PROVIDER_REGISTRY.md) | Remote provider registry, community provider PRs |
 | [MCP Integration](docs/MCP_INTEGRATION.md) | MCP server setup, configuration, troubleshooting |
 | [Testing](docs/TESTING.md) | Test strategy, categories, commands |
+| [Localization & Copy](docs/LOCALIZATION.md) | Copy seam, default locale, keeps-list, embedded-text decision |
 | [Roadmap](roadmap/) | Authoritative spec docs (`SP-###.md`) for planned and shipped work |
 
 ## License and support

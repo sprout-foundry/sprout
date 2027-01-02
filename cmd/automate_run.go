@@ -66,13 +66,13 @@ func handleNoAutomateDir(dir string) error {
 	reader := bufio.NewReader(os.Stdin)
 	response, err := reader.ReadString('\n')
 	if err != nil {
-		fmt.Println("Cancelled. You can set up workflows later with: activate_skill workflow-automation")
+		fmt.Println("Canceled. You can set up workflows later with: activate_skill workflow-automation")
 		return nil
 	}
 	response = strings.TrimSpace(strings.ToLower(response))
 
 	if response != "y" && response != "yes" {
-		fmt.Println("Cancelled. You can set up workflows later with: activate_skill workflow-automation")
+		fmt.Println("Canceled. You can set up workflows later with: activate_skill workflow-automation")
 		return nil
 	}
 
@@ -129,7 +129,7 @@ func runWorkflowByPath(path string) error {
 
 	if !automateAssumeYes {
 		if !confirmStartAutomation(name) {
-			fmt.Println("Cancelled. The workflow was not started.")
+			fmt.Println("Canceled. The workflow was not started.")
 			return nil
 		}
 	}

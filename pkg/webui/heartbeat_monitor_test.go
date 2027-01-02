@@ -149,7 +149,7 @@ func TestCancelQueryForStaleClientNilAgent(t *testing.T) {
 	eventCh := server.eventBus.Subscribe("test-cleanup")
 	defer server.eventBus.Unsubscribe("test-cleanup")
 
-	server.cancelQueryForClient("no-agent-client", "heartbeat_timeout", "Query cancelled: no heartbeat received for 60 seconds")
+	server.cancelQueryForClient("no-agent-client", "heartbeat_timeout", "Query canceled: no heartbeat received for 60 seconds")
 
 	// ActiveQuery should be false after decrementActiveQueries
 	if ctx.ActiveQuery {
@@ -166,7 +166,7 @@ func TestCancelQueryForStaleClientNilAgent(t *testing.T) {
 			if data["reason"] != "heartbeat_timeout" {
 				t.Errorf("expected reason=heartbeat_timeout, got %v", data["reason"])
 			}
-			if data["message"] != "Query cancelled: no heartbeat received for 60 seconds" {
+			if data["message"] != "Query canceled: no heartbeat received for 60 seconds" {
 				t.Errorf("unexpected message: %v", data["message"])
 			}
 		} else {

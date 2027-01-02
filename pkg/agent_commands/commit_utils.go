@@ -99,7 +99,7 @@ func (h *CommitMessageHandler) HandleCommitConfirmation(commitMessage string, fi
 		case "y", "yes":
 			return commitMessage, true, nil
 		case "n", "no":
-			console.GlyphError.Print("Commit cancelled")
+			console.GlyphError.Print("Commit canceled")
 			return "", false, nil
 		case "e", "edit":
 			editedMessage, err := h.EditCommitMessage(commitMessage)

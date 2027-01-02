@@ -37,7 +37,7 @@ func TestDrawMockup_KitIsStreamedAndSaved(t *testing.T) {
 
 	// A project with no styling yet is a new design: the charter carries the
 	// kit's catalogue of the looks it is offered.
-	if !strings.Contains(system, "## The kit's catalogue") || !strings.Contains(system, "Kits (data-kit)") || !strings.Contains(system, "## On offer for this design") {
+	if !strings.Contains(system, "## The kit's catalog") || !strings.Contains(system, "Kits (data-kit)") || !strings.Contains(system, "## On offer for this design") {
 		t.Errorf("the charter must carry the kit's catalogue and the looks on offer")
 	}
 	saved := surfaceAttrRe.ReplaceAllString(readMockup(t, root), "")

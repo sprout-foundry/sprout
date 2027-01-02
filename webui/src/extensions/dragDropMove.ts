@@ -192,7 +192,7 @@ function createDragDropHandlers(): DOMEventHandlers<null> {
     },
 
     dragend: (_event: DragEvent, view: EditorView) => {
-      // Clear drag state on dragend (handles cancelled drags)
+      // Clear drag state on dragend (handles canceled drags)
       if (dragStateMap.has(view)) {
         dragStateMap.delete(view);
         return true;

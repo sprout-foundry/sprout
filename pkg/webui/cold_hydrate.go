@@ -287,7 +287,7 @@ func (ws *ReactWebServer) handleColdHydrateRequest(safeConn *SafeConn, projectFo
 	for i, fi := range files {
 		select {
 		case <-ctx.Done():
-			ws.log().Info("project folder hydration cancelled", slog.Int64("files_sent", filesSent), slog.Int64("total_files", totalFiles))
+			ws.log().Info("project folder hydration canceled", slog.Int64("files_sent", filesSent), slog.Int64("total_files", totalFiles))
 			return
 		default:
 		}
@@ -347,7 +347,7 @@ func (ws *ReactWebServer) handleColdHydrateRequest(safeConn *SafeConn, projectFo
 		if (i+1)%hydrateFileBatchSize == 0 {
 			select {
 			case <-ctx.Done():
-				ws.log().Info("project folder hydration cancelled during batch pause", slog.Int64("files_sent", filesSent))
+				ws.log().Info("project folder hydration canceled during batch pause", slog.Int64("files_sent", filesSent))
 				return
 			case <-time.After(hydrateBatchPause):
 			}

@@ -21,7 +21,7 @@ const (
 )
 
 // errInterrupted marks a run the user stopped with a signal, so scripts can
-// tell "I cancelled it" (130, the shell convention for SIGINT) from a failure.
+// tell "I canceled it" (130, the shell convention for SIGINT) from a failure.
 var errInterrupted = errors.New("interrupted")
 
 // usageError is a mistake in how the command was invoked, as opposed to a

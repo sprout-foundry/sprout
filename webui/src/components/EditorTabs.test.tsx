@@ -534,7 +534,7 @@ describe('EditorTabs empty area context menu', () => {
       expect(mockCloseBuffer).toHaveBeenCalledWith('buf-2');
     });
 
-    test('cancelling does not close any buffers', async () => {
+    test('canceling does not close any buffers', async () => {
       const { showThemedConfirm } = await import('./ThemedDialog');
       (showThemedConfirm as any).mockClear();
       (showThemedConfirm as any).mockResolvedValue(false);

@@ -212,7 +212,7 @@ func (c *CommitCommand) selectAndStageFiles(chatAgent *agent.Agent, reader *bufi
 	input = strings.TrimSpace(input)
 	switch strings.ToLower(input) {
 	case "q", "quit":
-		console.GlyphError.Print("Commit cancelled")
+		console.GlyphError.Print("Commit canceled")
 		return nil, nil
 	case "a", "all":
 		filesToAdd = selectAllModifiedFiles(validStatusLines)

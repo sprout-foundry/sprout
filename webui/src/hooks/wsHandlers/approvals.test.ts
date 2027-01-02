@@ -58,7 +58,7 @@ describe('handleAskUserRequest — multi-window dismiss', () => {
     expect(next.askUserRequest.requestId).toBe('ask-2');
   });
 
-  it('clears the dialog on cancelled status (pre-existing contract)', () => {
+  it('clears the dialog on canceled status (pre-existing contract)', () => {
     const ctx = makeCtx({ request_id: 'ask-3', status: 'cancelled' });
     handleAskUserRequest(ctx as EventHandlerContext);
     expect(ctx.setState).toHaveBeenCalledTimes(1);

@@ -56,7 +56,7 @@ func (s *TerminalSubscriberState) summarizeProgressEvent(evtType string, data ma
 		build = func(*configuration.Config) ModelClient { return s.summaryModelClient }
 	}
 	// The call is bounded by SummarizeProgress's own timeout, so a
-	// background parent is correct: the summary must not be cancelled by
+	// background parent is correct: the summary must not be canceled by
 	// an unrelated caller context and must never outlive its own timeout.
 	summary, usage := SummarizeProgressWithUsageFn(context.Background(), cfg, evtType, data, build)
 	if usage != (SummaryUsage{}) {

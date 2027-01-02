@@ -22,7 +22,7 @@ func checkWriteContext(ctx context.Context) error {
 		return nil
 	}
 	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("write cancelled before it ran; the file is unchanged: %w", err)
+		return fmt.Errorf("write canceled before it ran; the file is unchanged: %w", err)
 	}
 	return nil
 }

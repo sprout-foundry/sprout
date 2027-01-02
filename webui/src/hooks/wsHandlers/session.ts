@@ -61,7 +61,7 @@ function endStepParagraph(messages: Message[]): Message[] {
 // Worktrees panel), we refresh workspace-dependent UI in place instead of
 // doing a hard page reload.  A reload destroys all in-memory React state
 // (chat messages, open files, terminal sessions) and in service mode the
-// per-client server context is re-initialised from ws.projectFolder — which,
+// per-client server context is re-initialized from ws.projectFolder — which,
 // combined with the old unconditional reload, caused the "lands in home
 // directory" bug.
 //

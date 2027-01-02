@@ -193,7 +193,7 @@ func (m *ModelsCommand) selectModel(chatAgent *agent.Agent) error {
 		return fmt.Errorf("model picker: %w", err)
 	}
 	if !ok || chosen == "" {
-		m.println("Model selection cancelled.")
+		m.println("Model selection canceled.")
 		return nil
 	}
 	return m.setModel(chosen, chatAgent)

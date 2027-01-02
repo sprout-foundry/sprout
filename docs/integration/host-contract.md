@@ -135,7 +135,7 @@ makes its own model calls, and its `/api/proxy/chat` is a query route, not an
 OpenAI-shaped base URL.
 
 A host that mounts a workspace through `SproutSpaces` gets this wiring for
-free: in own mode the composition honours `transport.agent` (a daemon backend is
+free: in own mode the composition honors `transport.agent` (a daemon backend is
 the no-wiring default; a wasm backend installs the adapter and the dispatcher).
 A host that composes its own provider stack (ambient mode) owns the wiring.
 
@@ -517,7 +517,7 @@ daemon — a browser-local store. A host that advertises
 `capabilities.chatSessions: true` takes over that store: the chat session
 list / create / rename / delete / delete-all / switch / messages calls go to
 the host, and finished turns are appended to it, for both the daemon and the
-in-browser agent backends. With the capability off (the default) behaviour is
+in-browser agent backends. With the capability off (the default) behavior is
 unchanged.
 
 When the capability is on, the calls are made at
@@ -636,7 +636,7 @@ body: { "chat_id": string, "query": string, "response"?: string }
 
 The call is best-effort — a failure is swallowed, because the turn has
 already rendered in the UI. A host that does not implement it still gets the
-list/create/rename/delete/switch behaviour.
+list/create/rename/delete/switch behavior.
 
 On reload, the active chat's transcript is restored through `GET
 /api/chat-sessions` + `POST /api/chat-sessions/switch` (the same calls the
@@ -646,7 +646,7 @@ own mode makes these calls each time the workspace connects (and again after
 a reconnect), so the session list is populated at start. For an in-browser
 agent, "connected" means the adapter is installed (see "Agent backend").
 
-**The running flag.** `ChatSession.active_query` is honoured as the running
+**The running flag.** `ChatSession.active_query` is honored as the running
 state only when the store is the backend that runs the agent — the daemon's
 own store, or an in-page agent (which keeps its runs in the page's registry).
 When the agent runs behind a daemon the host named (`transport.agent.kind:

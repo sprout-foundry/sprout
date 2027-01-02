@@ -68,7 +68,7 @@ func runMCPTest(serverName string) error {
 		}
 		if !ok {
 			fmt.Println()
-			console.GlyphInfo.Print("Test cancelled.")
+			console.GlyphInfo.Print("Test canceled.")
 			return nil
 		}
 		serverName = value

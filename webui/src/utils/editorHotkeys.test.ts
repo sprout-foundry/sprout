@@ -392,7 +392,7 @@ describe('getEditorKeymap', () => {
   describe('EDITOR_COMMAND_IDS coverage', () => {
     it('includes editor_insert_line_below as a handled command_id', () => {
       // Pass an entry with editor_insert_line_below and verify it produces
-      // a binding (which means the command_id was recognised).
+      // a binding (which means the command_id was recognized).
       const entries: HotkeyEntry[] = [{ key: 'Ctrl+Enter', command_id: 'editor_insert_line_below' }];
       const keymap = getEditorKeymap(entries, emptyActions);
       // If the command_id were not in EDITOR_COMMAND_IDS, it would be

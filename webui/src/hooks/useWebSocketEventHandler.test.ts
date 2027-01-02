@@ -308,7 +308,7 @@ describe('subagent_activity', () => {
     expect(stateHolder.current.subagentActivities[0].status).toBe('queued');
   });
 
-  it('captures status=cancelled from event data', () => {
+  it('captures status=canceled from event data', () => {
     const stateHolder = { current: createDefaultState() };
     const setStateMock = vi.fn((updater: unknown) => {
       if (typeof updater === 'function') {
@@ -333,13 +333,13 @@ describe('subagent_activity', () => {
 
     act(() => {
       hookHandleEvent!({
-        id: 'evt-cancelled',
+        id: 'evt-canceled',
         type: 'subagent_activity',
         data: {
-          tool_call_id: 'tc-cancelled',
+          tool_call_id: 'tc-canceled',
           tool_name: 'run_subagent',
           phase: 'output',
-          message: 'Subagent cancelled by user',
+          message: 'Subagent canceled by user',
           task_id: 'task-4',
           status: 'cancelled',
         },
@@ -937,7 +937,7 @@ describe('error cause surfacing', () => {
 //
 // Bug: the old handler called window.location.reload() unconditionally,
 // which in service mode caused the user to land in the home directory
-// because per-client server state was re-initialised from ws.projectFolder
+// because per-client server state was re-initialized from ws.projectFolder
 // (home) after the reload destroyed in-memory React state.
 //
 // Fix: the handler now does an in-place refresh — LSP teardown, cache

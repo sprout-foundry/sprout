@@ -97,7 +97,7 @@ A host serves that directory at a URL it owns and tells Sprout where it is:
 
 `wasmBase` is also a `SproutProviders` prop, or use `WasmAssetsProvider` /
 `setActiveWasmBase` directly. With no base, Sprout probes `/webui/wasm` versus
-`/wasm` (the shipped local and cloud builds' behaviour).
+`/wasm` (the shipped local and cloud builds' behavior).
 
 ## Build
 

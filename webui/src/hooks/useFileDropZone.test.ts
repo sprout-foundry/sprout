@@ -449,7 +449,7 @@ describe('useFileDropZone', () => {
       // Start a file drag (sets isFileDrag=true, counter=1, isDragging=true)
       fireDragEvent('dragenter', createFileDataTransfer(['test.txt']));
 
-      // Simulate browser cancelling the drag (e.g. Escape pressed) — dragend fires
+      // Simulate browser canceling the drag (e.g. Escape pressed) — dragend fires
       act(() => {
         document.dispatchEvent(new Event('dragend'));
       });

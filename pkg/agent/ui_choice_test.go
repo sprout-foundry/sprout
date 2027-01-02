@@ -99,6 +99,6 @@ func TestCommitTool_InteractiveDenialStopsTheCommit(t *testing.T) {
 
 	out, err := handleCommitTool(context.Background(), a, map[string]interface{}{"message": "fix: tidy"})
 	require.NoError(t, err)
-	require.Equal(t, "Commit cancelled by user.", out)
+	require.Equal(t, "Commit canceled by user.", out)
 	require.Equal(t, 1, *asked)
 }

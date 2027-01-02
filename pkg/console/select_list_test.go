@@ -604,7 +604,7 @@ func TestSelectList_MouseOutDefaultsToStderr(t *testing.T) {
 
 // Under `go test` stdin is not a terminal, so NewSelectList naturally
 // takes the fallback path. An idle pipe reader used to block
-// runFallback forever; cancelling the ctx must return the same
+// runFallback forever; canceling the ctx must return the same
 // ("", false, nil) the TTY path returns for Esc/cancel.
 func TestSelectListRunFallbackHonorsContext(t *testing.T) {
 	s := NewSelectList(SelectListOptions{

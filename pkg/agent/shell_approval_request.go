@@ -29,7 +29,7 @@ import (
 //     in requestShellApprovalViaWebUI).
 //  3. Otherwise, call console.PromptShellApprovalParts (the CLI picker).
 //
-// Errors come from the picker (e.g. context cancelled); a per-part
+// Errors come from the picker (e.g. context canceled); a per-part
 // rejection does NOT return an error — it's encoded in the decisions map.
 func (a *Agent) RequestShellApproval(ctx context.Context, p ShellProposal) (map[string]bool, error) {
 	if len(p.Parts) == 0 {
@@ -121,7 +121,7 @@ func (a *Agent) requestShellApprovalViaWebUI(ctx context.Context, p ShellProposa
 		}
 		return decisions, nil
 	case <-ctx.Done():
-		log.Printf("[shell-approval] request %s — context cancelled (denying all parts)", requestID)
+		log.Printf("[shell-approval] request %s — context canceled (denying all parts)", requestID)
 		return denyAll, nil
 	case <-timer.C:
 		log.Printf("[shell-approval] request %s — timed out after %v (denying all parts)", requestID, shellApprovalTimeout)

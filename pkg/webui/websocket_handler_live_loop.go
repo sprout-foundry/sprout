@@ -296,7 +296,7 @@ func (ws *ReactWebServer) runConnectionLiveLoop(
 	for {
 		select {
 		case <-ctx.Done():
-			ws.log().Debug("WebSocket context cancelled", slog.String("session_id", sessionID))
+			ws.log().Debug("WebSocket context canceled", slog.String("session_id", sessionID))
 			return
 
 		case event := <-eventCh:

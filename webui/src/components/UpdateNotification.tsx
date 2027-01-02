@@ -219,7 +219,7 @@ function UpdateNotification(): JSX.Element | null {
       const result = await window.sproutDesktop.cancelPendingInstall();
       if (result.ok) {
         setPendingInstall(false);
-        addNotification('info', copy('update.cancelled'), copy('update.installation.has.been.cancelled'));
+        addNotification('info', copy('update.canceled'), copy('update.installation.has.been.canceled'));
       }
     } catch (error) {
       console.error('Cancel pending install error:', error);

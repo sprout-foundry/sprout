@@ -113,7 +113,7 @@ function createMockView(opts: { viewportFrom?: number; lineCount?: number } = {}
   const { viewportFrom = 0, lineCount = 100 } = opts;
 
   // Build simple mock lines.  lineAt(pos) searches from the end so that
-  // the highest `from <= pos` wins (mirrors real CM behaviour).
+  // the highest `from <= pos` wins (mirrors real CM behavior).
   const lines: Array<{ number: number; from: number; to: number }> = [];
   let pos = 0;
   for (let i = 1; i <= lineCount; i++) {
@@ -261,7 +261,7 @@ describe('linkedScroll', () => {
   });
 
   // ==================================================================
-  // Plugin update behaviour
+  // Plugin update behavior
   // ==================================================================
 
   describe('LinkedScrollPlugin update', () => {
@@ -567,7 +567,7 @@ describe('linkedScroll', () => {
       // Destroy after scheduling but before flush
       plugin.destroy();
 
-      // Flush should be a no-op since destroy cancelled the rAF
+      // Flush should be a no-op since destroy canceled the rAF
       flushAnimationFrame();
       expect(dispatch.captured).toHaveLength(0); // still no dispatch
     });
@@ -607,7 +607,7 @@ describe('linkedScroll', () => {
       plugin.update(createMockUpdate(view, { viewportChanged: true }));
       plugin.update(createMockUpdate(view, { viewportChanged: true }));
 
-      // Only the last rAF should fire (the first two were cancelled)
+      // Only the last rAF should fire (the first two were canceled)
       flushAnimationFrame();
       expect(dispatch.captured).toHaveLength(1);
     });

@@ -165,14 +165,14 @@ func (d *discardingWriter) Write(p []byte) (int, error) { return len(p), nil }
 
 func TestPromptShellApprovalPartsIO_ContextCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // pre-cancelled
+	cancel() // pre-canceled
 
 	parts := []ShellPartInfo{
 		{ID: "part-0", Text: "echo hi", Kind: "unknown", RiskLabel: "LOW", Semantic: "x"},
 	}
 	_, err := promptShellApprovalPartsIO(ctx, parts, strings.NewReader("y\ny\n"), io.Discard)
 	if err == nil {
-		t.Fatal("expected non-nil error from cancelled context, got nil")
+		t.Fatal("expected non-nil error from canceled context, got nil")
 	}
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("expected context.Canceled, got %v", err)
@@ -180,7 +180,7 @@ func TestPromptShellApprovalPartsIO_ContextCancelled(t *testing.T) {
 }
 
 // A pipe that never delivers a line blocks the picker mid-prompt;
-// cancelling the ctx must unblock it with an error and deny the rest.
+// canceling the ctx must unblock it with an error and deny the rest.
 func TestPromptShellApprovalPartsIO_ContextCancelledMidPrompt(t *testing.T) {
 	parts := makeTestParts(3)
 	pr, pw := io.Pipe()

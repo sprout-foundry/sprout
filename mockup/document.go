@@ -62,7 +62,7 @@ func withKitCatalog(text string, offer kit.Offer) string {
 	if offer.Unfit["app"] {
 		text = strings.Replace(text, appCompositionClause, "", 1)
 	}
-	return stripCharterVersion(text) + "\n\n## The kit's catalogue\n\n" + cat
+	return stripCharterVersion(text) + "\n\n## The kit's catalog\n\n" + cat
 }
 
 const appCompositionClause = "`app` when the idea is\n  something people use rather than read about (a tracker, a family or team\n  tool, a booking, lending or inbox app, a dashboard), so it opens as the\n  app itself, "

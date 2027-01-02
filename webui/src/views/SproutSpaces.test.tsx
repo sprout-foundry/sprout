@@ -255,7 +255,7 @@ describe('SproutSpaces', () => {
     expect(probe).toHaveAttribute('data-auth', 'bearer');
   });
 
-  it('honours a supplied layout: the space content renders through ViewsLayout', async () => {
+  it('honors a supplied layout: the space content renders through ViewsLayout', async () => {
     render(
       <SproutSpaces
         project={PROJECT}
@@ -314,7 +314,7 @@ describe('SproutSpaces', () => {
     expect(instances?.some((p) => p.connect.mock.calls.length > 0)).toBe(true);
   });
 
-  it('honours a wasm agent backend: wires the host backend with the project repo', async () => {
+  it('honors a wasm agent backend: wires the host backend with the project repo', async () => {
     // A host that selects the in-browser agent must get the cloud adapter and
     // the agent-event dispatcher installed, with its project's repo (not the
     // ?repo= parameter). The composition delegates that wiring; assert it ran
@@ -334,7 +334,7 @@ describe('SproutSpaces', () => {
     expect(wireHostAgentBackend).toHaveBeenCalledWith(host, 'https://github.com/acme/widgets');
   });
 
-  it('honours a daemon agent backend: wires the host backend (the daemon default)', async () => {
+  it('honors a daemon agent backend: wires the host backend (the daemon default)', async () => {
     // The daemon backend is the preferred one; the composition still routes the
     // host through the wiring, which is a no-op for daemon (the transport URLs
     // already drive the calls) but keeps a single decision point.

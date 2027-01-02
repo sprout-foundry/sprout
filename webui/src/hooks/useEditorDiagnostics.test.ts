@@ -670,7 +670,7 @@ describe('fetch debounce / coalescing', () => {
     expect(mockGetSemanticDiagnostics).toHaveBeenCalledTimes(1);
     expect(mockGetSemanticDiagnostics).toHaveBeenCalledWith('/test/file.ts', 'const b = 1;', 'typescript', 'save');
 
-    // Advancing timers must NOT fire the cancelled edit fetch.
+    // Advancing timers must NOT fire the canceled edit fetch.
     await flushFetches();
     expect(mockGetSemanticDiagnostics).toHaveBeenCalledTimes(1);
   });

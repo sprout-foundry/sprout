@@ -150,7 +150,7 @@ export interface DelegatedTaskOutcomeData {
   provider?: string;
   /** Role the model was resolved through (e.g. "worker", "coder") */
   role?: string;
-  /** Task type: "read/search", "summarise", "edit", "test", or "other" */
+  /** Task type: "read/search", "summarize", "edit", "test", or "other" */
   task_type?: string;
   /** Verification outcome: "verified", "escalated", or "failed" */
   outcome?: string;

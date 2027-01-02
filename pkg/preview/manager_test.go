@@ -282,7 +282,7 @@ func TestStartTimeout(t *testing.T) {
 }
 
 // TestStartCancelledContext pins the cancellation path: a start whose
-// context is cancelled settles stopped (the spawned process group is
+// context is canceled settles stopped (the spawned process group is
 // killed), not failed.
 func TestStartCancelledContext(t *testing.T) {
 	nodeAvailable(t)
@@ -296,8 +296,8 @@ func TestStartCancelledContext(t *testing.T) {
 	defer cancel()
 
 	st := m.Start(ctx)
-	assert.Equal(t, StatusStopped, st.Status, "a cancelled start settles stopped, not failed")
-	assert.Contains(t, st.Error, "cancelled")
+	assert.Equal(t, StatusStopped, st.Status, "a canceled start settles stopped, not failed")
+	assert.Contains(t, st.Error, "canceled")
 }
 
 // TestStopOwnedServer pins the owned stop: the dev server is killed and

@@ -25,7 +25,7 @@ type NumericPromptOption struct {
 }
 
 // PromptForSelection prompts the user to select from a numbered list of options
-// Returns the 1-based index of the selected option, or 0 if cancelled, and ok=true if valid
+// Returns the 1-based index of the selected option, or 0 if canceled, and ok=true if valid
 func PromptForSelection(options []string, prompt string) (int, bool) {
 	if prompt == "" {
 		prompt = DefaultPrompt
@@ -52,7 +52,7 @@ func PromptForSelection(options []string, prompt string) (int, bool) {
 
 	// Check for cancellation
 	if selection == 0 {
-		fmt.Println("Cancelled.")
+		fmt.Println("Canceled.")
 		return 0, true
 	}
 

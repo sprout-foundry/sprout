@@ -311,7 +311,7 @@ describe('ProjectFolderGateModal', () => {
     expect(props.onSelectProjectFolder).toHaveBeenCalledWith('/home/alice/dev');
   });
 
-  it('returns to the picker when the browser is cancelled', async () => {
+  it('returns to the picker when the browser is canceled', async () => {
     browseMock.mockResolvedValue({ path: '/home/alice', daemonRoot: '/home/alice', directories: [] });
 
     renderModal();
@@ -375,7 +375,7 @@ describe('ProjectFolderGateModal', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('clears pending (no reload, no error) when the native pick is cancelled', async () => {
+  it('clears pending (no reload, no error) when the native pick is canceled', async () => {
     modeState.studio = true;
     const reloadSpy = vi.fn();
     Object.defineProperty(window, 'location', { value: { reload: reloadSpy }, writable: true });
@@ -499,7 +499,7 @@ describe('ProjectFolderGateModal', () => {
 
   // ── Starter chooser ────────────────────────────────────────────────
   //
-  // The studio create form offers the embedded starter catalogue. "Blank"
+  // The studio create form offers the embedded starter catalog. "Blank"
   // (no starter) is the default; picking a starter instantiates it into the
   // new project folder on create. A failed/empty list degrades to "blank".
 

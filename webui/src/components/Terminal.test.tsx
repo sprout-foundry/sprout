@@ -1345,7 +1345,7 @@ describe('Terminal flat N-pane splits', () => {
 
 describe('nextActiveAfterClose', () => {
   // No pinning — display order matches insertion order.
-  it('picks the right-neighbour when closing a middle tab', () => {
+  it('picks the right-neighbor when closing a middle tab', () => {
     const sessions = [
       { id: 'a', name: 'A', is_pinned: false },
       { id: 'b', name: 'B', is_pinned: false },
@@ -1354,7 +1354,7 @@ describe('nextActiveAfterClose', () => {
     expect(nextActiveAfterClose(sessions, 'b')).toBe('c');
   });
 
-  it('picks the previous-neighbour when closing the last tab', () => {
+  it('picks the previous-neighbor when closing the last tab', () => {
     const sessions = [
       { id: 'a', name: 'A', is_pinned: false },
       { id: 'b', name: 'B', is_pinned: false },

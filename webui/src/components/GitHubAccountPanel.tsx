@@ -82,7 +82,7 @@ function TokenGitHubAccountPanel({
     let interval = session.interval;
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, interval));
-      if (flowGeneration.current !== generation) return; // cancelled / unmounted
+      if (flowGeneration.current !== generation) return; // canceled / unmounted
       try {
         const result = await pollDeviceFlow(session);
         if (flowGeneration.current !== generation) return;

@@ -26,7 +26,7 @@ the text that replaces it
   unique. Never repeat the whole document.
 - To add something, FIND the text just before where it goes and replace it
   with that same text followed by the new part.
-- The mockup is built with the design kit (its catalogue is below), which
+- The mockup is built with the design kit (its catalog is below), which
   is added to the document for you: build anything you add from the kit's
   classes or the page's own (from its `<style>`), keep the kit and palette
   named on `<html>` unless the change is to them, and load nothing from

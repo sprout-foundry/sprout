@@ -242,7 +242,7 @@ func (ws *ReactWebServer) handleWebSocketMessage(safeConn *SafeConn, sessionID s
 		// Tab closing/navigating away — cancel the in-flight query now rather
 		// than waiting out the heartbeat timeout.
 		ws.setClientPaused(clientID, false)
-		ws.cancelQueryForClient(clientID, "session_closed", "Query cancelled: the Web UI was closed")
+		ws.cancelQueryForClient(clientID, "session_closed", "Query canceled: the Web UI was closed")
 
 	case AllowedMessageTypeSubscribe:
 		// Handle subscription requests for specific event types AND

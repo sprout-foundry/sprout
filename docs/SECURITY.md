@@ -266,7 +266,7 @@ mental models, easy to forget the wrapper on new handlers).
 
 ### Credential Redaction
 
-All HTTP request payloads logged to disk are passed through `pkg/redact` which replaces recognised secret patterns (AWS keys, GitHub tokens, API keys, private keys, env-style secrets) with `[REDACTED:<kind>]` tokens. See the redaction package for the full list of patterns.
+All HTTP request payloads logged to disk are passed through `pkg/redact` which replaces recognized secret patterns (AWS keys, GitHub tokens, API keys, private keys, env-style secrets) with `[REDACTED:<kind>]` tokens. See the redaction package for the full list of patterns.
 
 ### Memory Files
 

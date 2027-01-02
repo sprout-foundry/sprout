@@ -208,7 +208,7 @@ func (ws *ReactWebServer) handleTerminalWebSocket(w http.ResponseWriter, r *http
 		for {
 			select {
 			case <-ctx.Done():
-				ws.log().Debug("terminal output writer stopped", slog.String("session_id", sessionID), slog.String("reason", "context cancelled"))
+				ws.log().Debug("terminal output writer stopped", slog.String("session_id", sessionID), slog.String("reason", "context canceled"))
 				return
 
 			case output, ok := <-sub.ch:
@@ -261,7 +261,7 @@ func (ws *ReactWebServer) handleTerminalWebSocket(w http.ResponseWriter, r *http
 	for {
 		select {
 		case <-ctx.Done():
-			ws.log().Debug("terminal read loop stopped", slog.String("session_id", sessionID), slog.String("reason", "context cancelled"))
+			ws.log().Debug("terminal read loop stopped", slog.String("session_id", sessionID), slog.String("reason", "context canceled"))
 			return
 
 		case <-writeDone:

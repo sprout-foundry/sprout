@@ -82,7 +82,7 @@ describe('WorktreePanel switching', () => {
     await waitFor(() => expect(checkoutWorktree).toHaveBeenCalledWith(OTHER.path));
   });
 
-  it('does not switch when the confirmation is cancelled', async () => {
+  it('does not switch when the confirmation is canceled', async () => {
     confirm.mockResolvedValue(false);
     render(<WorktreePanel />);
     await waitFor(() => expect(screen.getAllByTestId('worktree-switch')).toHaveLength(2));

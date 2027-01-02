@@ -149,7 +149,7 @@
   display: none;
 }
 
-/* Disabled — grey the row and drop the cursor cue. The collapsed body
+/* Disabled — gray the row and drop the cursor cue. The collapsed body
  * is already display:none so doesn't need an opacity. */
 .collapsible--disabled {
   opacity: 0.5;

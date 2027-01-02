@@ -21,7 +21,7 @@ import (
 // message. With it, the agent wakes up automatically and acts on the
 // completed task — printing its output and deciding what to do next.
 //
-// The poller runs on a ticker (every `interval`) and is cancelled when
+// The poller runs on a ticker (every `interval`) and is canceled when
 // the REPL exits via `ctx`.
 func startCLIWakeupPoller(ctx context.Context, chatAgent *agent.Agent, indicator *console.ActivityIndicator, interval time.Duration) {
 	agent.SetBackgroundHost(true)

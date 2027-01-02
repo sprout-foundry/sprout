@@ -215,7 +215,7 @@ describe('extractSymbols', () => {
     it('extracts const FOO_BAR as variable (uppercase consts match generic const pattern first in TS)', () => {
       // In TypeScript patterns, `const FOO_BAR = 1` is matched by the
       // generic `const x =` pattern before the uppercase constant pattern.
-      // This is the actual production behaviour.
+      // This is the actual production behavior.
       const content = 'const FOO_BAR = 1;\n';
       const symbols = extractSymbols(content, '.ts');
       expect(symbols).toHaveLength(1);

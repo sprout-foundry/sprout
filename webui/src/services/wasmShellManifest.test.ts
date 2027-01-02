@@ -241,7 +241,7 @@ describe('initWasmShell — content-hashed WASM assets', () => {
     expect(capturedFetchUrls).toContain('/wasm/sprout.wasm');
   });
 
-  it('honours an explicit wasmUrl override and still reads the manifest for wasm_exec', async () => {
+  it('honors an explicit wasmUrl override and still reads the manifest for wasm_exec', async () => {
     (window as unknown as Record<string, unknown>).fetch = createManifestFetch(
       '{"wasm":"sprout.abc1234567.wasm","wasmExec":"wasm_exec.def7654321.js"}',
     );

@@ -136,7 +136,7 @@ func (h *waitHandler) Execute(ctx context.Context, _ tools.ToolEnv, args map[str
 		}, nil
 	case <-ctx.Done():
 		return tools.ToolResult{
-			Output:  fmt.Sprintf("Wait cancelled after %d ms", ms),
+			Output:  fmt.Sprintf("Wait canceled after %d ms", ms),
 			IsError: true,
 		}, ctx.Err()
 	}

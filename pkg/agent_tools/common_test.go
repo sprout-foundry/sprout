@@ -249,7 +249,7 @@ func TestFormatStatusUpdate(t *testing.T) {
 			title:       "Write tests",
 			id:          "todo_1",
 			remaining:   3,
-			mustContain: "[FAIL] Cancelled: Write tests [todo_1]",
+			mustContain: "[FAIL] Canceled: Write tests [todo_1]",
 		},
 		{
 			name:        "pending (default case)",

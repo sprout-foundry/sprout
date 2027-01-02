@@ -141,7 +141,7 @@ export function useSwipeGesture(options: UseSwipeGestureOptions = {}): void {
     };
 
     const handleTouchCancel = () => {
-      // Browser cancelled the touch gesture (incoming call, overlay, etc.).
+      // Browser canceled the touch gesture (incoming call, overlay, etc.).
       // Reset active so a stray touchend won't trigger a phantom swipe.
       active = false;
     };

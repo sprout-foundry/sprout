@@ -100,8 +100,8 @@ describe('parseMessageSegments', () => {
       expect((result[0] as any).todos[0].status).toBe('in_progress');
     });
 
-    it('parses cancelled todo', () => {
-      const content = '   [-] Cancelled task';
+    it('parses canceled todo', () => {
+      const content = '   [-] Canceled task';
       const result = parseMessageSegments(content);
       expect(result[0].type).toBe('todo_update');
       expect((result[0] as any).todos[0].status).toBe('cancelled');

@@ -22,7 +22,7 @@ import (
 // TestSummarizeProgressTimeoutFallsBackToTemplate proves a hung
 // summarizer cannot stall the turn/stream: SummarizeProgress bounds the
 // call and returns the deterministic template when the bound elapses.
-// The fake's Complete blocks until its derived context is cancelled, so
+// The fake's Complete blocks until its derived context is canceled, so
 // the timeout path is exercised without a real sleep or provider.
 func TestSummarizeProgressTimeoutFallsBackToTemplate(t *testing.T) {
 	// Shrink the bound so the timeout path is exercised in milliseconds

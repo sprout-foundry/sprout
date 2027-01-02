@@ -130,7 +130,7 @@ describe('useSubagentRuns resource counts', () => {
     });
   });
 
-  it('counts a single "cancelled" activity as cancelled', () => {
+  it('counts a single "canceled" activity as canceled', () => {
     const props = makeBaseProps({
       subagentActivities: [makeActivity({ taskId: 'task-1', status: 'cancelled' })],
     });
@@ -423,8 +423,8 @@ describe('useSubagentRuns resource counts', () => {
         makeActivity({ taskId: 'task-2', status: 'completed', message: 'clean run' }),
         // task-3: started (still running)
         makeActivity({ taskId: 'task-3', status: 'started', message: 'running' }),
-        // task-4: cancelled
-        makeActivity({ taskId: 'task-4', status: 'cancelled', message: 'user cancelled' }),
+        // task-4: canceled
+        makeActivity({ taskId: 'task-4', status: 'cancelled', message: 'user canceled' }),
       ],
     });
     const { result } = renderHook(() => useSubagentRuns(props));

@@ -170,7 +170,7 @@ func RunTodoLoop(ctx context.Context, loopAgent LoopAgent, configPath string, lo
 		// Check context cancellation.
 		if err := ctx.Err(); err != nil {
 			stopBudget()
-			result.Error = agenterrors.NewAgent("workflow_runner", "workflow cancelled", err)
+			result.Error = agenterrors.NewAgent("workflow_runner", "workflow canceled", err)
 			return result, nil
 		}
 

@@ -269,7 +269,7 @@ func TestDraw_InABrand(t *testing.T) {
 		t.Fatalf("a brand was drawn as an existing product's screen: %s", q)
 	}
 	if !strings.Contains(res.HTML, "--primary:#4f6f52;") {
-		t.Fatal("the finished page carries the brand's colours")
+		t.Fatal("the finished page carries the brand's colors")
 	}
 }
 

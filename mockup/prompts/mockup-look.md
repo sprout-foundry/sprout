@@ -56,7 +56,7 @@ Markdown, no code fences.
   This is read by whoever draws the mockup, so be concrete and specific to
   this product. Do not describe a hypothetical redesign.
 
-## Judgement
+## Judgment
 
 Report what the project's styling actually says. Where the CSS is silent (a
 slot never defined), leave it out rather than inventing a color. Where the

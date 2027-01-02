@@ -57,7 +57,7 @@ func NotifyTurnCompletion(chatAgent *agent.Agent, turnStart time.Time, skipPromp
 // PrintAssistantHeader writes the dim "▌ assistant · <model>" header that
 // marks the start of an assistant turn. Honors NO_COLOR via the existing
 // color preference resolver. The brand cyan `▌` aligns visually with the
-// glyph vocabulary in pkg/console; the model name sits in dim grey so the
+// glyph vocabulary in pkg/console; the model name sits in dim gray so the
 // eye is drawn to the bar, not the metadata.
 //
 // The separating blank line is emitted here via console.SectionBreak rather

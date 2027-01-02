@@ -7,7 +7,7 @@
 // still exits zero).
 //
 // The end-to-end test never touches a provider: its fixture task names a
-// starter that no starter catalogue carries, so every run fails at the
+// starter that no starter catalog carries, so every run fails at the
 // fresh-copy step — before any agent is built — and the report records
 // those failed runs. That is the record-and-continue contract the report
 // path must demonstrate. The flags-to-runner wiring is pinned through the
@@ -69,7 +69,7 @@ func resetBenchmarkFlags(t *testing.T) {
 
 // writeBenchmarkFixtureTask writes one valid task fixture into the suite
 // layout (<suite>/<starter-id>/<task-id>.json). The starter name is the
-// caller's choice: the CLI tests use one that no starter catalogue carries,
+// caller's choice: the CLI tests use one that no starter catalog carries,
 // so runs fail at the fresh-copy step without any agent or provider.
 func writeBenchmarkFixtureTask(t *testing.T, suiteDir, starterID, taskID string) string {
 	t.Helper()
@@ -127,7 +127,7 @@ func executeBenchmarkRaw(t *testing.T, args ...string) (string, error) {
 }
 
 // executeBenchmarkRawContext is executeBenchmarkRaw for the stopped-early
-// path: the command runs on the caller's context, so cancelling it stops
+// path: the command runs on the caller's context, so canceling it stops
 // the suite between pairs exactly as an interrupt would.
 func executeBenchmarkRawContext(t *testing.T, ctx context.Context, args ...string) (string, error) {
 	t.Helper()
@@ -354,8 +354,8 @@ func TestBenchmarkCmd_FlagsReachRunner(t *testing.T) {
 }
 
 // TestBenchmarkCmd_SuiteStoppedEarlyWritesPartialReportAndFails pins the
-// cancelled-suite path: when the harness stops the suite early (the ctx is
-// cancelled between pairs), the command still writes the partial report
+// canceled-suite path: when the harness stops the suite early (the ctx is
+// canceled between pairs), the command still writes the partial report
 // from the runs accumulated so far, says so on stdout, and exits non-zero.
 func TestBenchmarkCmd_SuiteStoppedEarlyWritesPartialReportAndFails(t *testing.T) {
 	resetBenchmarkFlags(t)

@@ -43,7 +43,7 @@ func TestSelectList_ProcessesEveryKeyInABurst(t *testing.T) {
 	}
 }
 
-// An arrow key split across reads must still be recognised: the follow-up
+// An arrow key split across reads must still be recognized: the follow-up
 // bytes come from the queue rather than a fresh blocking read.
 func TestSelectList_EscapeSequenceFromQueue(t *testing.T) {
 	s := NewSelectList(SelectListOptions{

@@ -38,7 +38,7 @@ var ErrNoInteractiveSurface = errors.New("no interactive surface available for p
 // ErrPromptCancelled is returned when the user dismissed an interactive
 // prompt. The shell scanner closes the child's stdin so the command stops,
 // instead of writing a blank line that a prompt would accept as its default.
-var ErrPromptCancelled = errors.New("interactive prompt cancelled by user")
+var ErrPromptCancelled = errors.New("interactive prompt canceled by user")
 
 // passwordPrompterKey is an unexported context key type.
 type passwordPrompterKey struct{}

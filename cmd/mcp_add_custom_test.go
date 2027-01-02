@@ -292,7 +292,7 @@ func TestSetupCustomMCPServer_CancelAtTypePicker(t *testing.T) {
 	if addErr != nil {
 		t.Fatalf("cancel at the type picker should return nil, got: %v", addErr)
 	}
-	if !strings.Contains(out, "Setup cancelled") {
+	if !strings.Contains(out, "Setup canceled") {
 		t.Errorf("expected cancellation message:\n%s", out)
 	}
 	if len(mcpCfg.Servers) != 0 {
